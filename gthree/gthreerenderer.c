@@ -169,6 +169,8 @@ typedef struct {
   GthreeMaterial *current_material;
   GthreeCamera *current_camera;
   graphene_rect_t current_viewport; // Either ->viewport, or from the render target
+  graphene_rect_t current_scissor;
+  gboolean current_scissor_test;   // -1 = not yet set
   guint current_framebuffer;
   GArray *clipping_state;
   gboolean clipping_state_is_global;
@@ -253,6 +255,10 @@ static void set_clear_color (GthreeRenderer *renderer,
                              float alpha);
 static void set_depth_write (GthreeRenderer *renderer,
                              gboolean depth_write);
+static void set_scissor_rect (GthreeRenderer *renderer,
+                               const graphene_rect_t *rect);
+static void set_scissor_test (GthreeRenderer *renderer,
+                               gboolean scissor_test);
 
 static void render_item (GthreeRenderer *renderer,
                          GthreeCamera *camera,
@@ -407,6 +413,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->old_blend_dst = -1;
   priv->old_depth_write = -1;
   priv->old_depth_test = -1;
+  priv->current_scissor_test = -1;
 
   gthree_set_default_gl_state (renderer);
 
@@ -1253,19 +1260,11 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
                                     gthree_render_target_get_viewport (render_target));
 
       pixel_ratio = 1;
-#ifdef TODO
-      _currentScissor.copy( renderTarget.scissor );
-      _currentScissorTest = renderTarget.scissorTest;
-#endif
     }
   else
     {
       graphene_rect_init_from_rect (&priv->current_viewport,
                                     &priv->viewport);
-#ifdef TODO
-      _currentScissor.copy( _scissor ).multiplyScalar( _pixelRatio );
-      _currentScissorTest = _scissorTest;
-#endif
       pixel_ratio = priv->pixel_ratio;
     }
 
@@ -1278,10 +1277,19 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
               graphene_rect_get_y (&priv->current_viewport) * pixel_ratio,
               graphene_rect_get_width (&priv->current_viewport) * pixel_ratio,
               graphene_rect_get_height (&priv->current_viewport) * pixel_ratio);
-#ifdef TODO
-  state.scissor( _currentScissor );
-  state.setScissorTest( _currentScissorTest );
-#endif
+
+  if (render_target)
+    {
+      const graphene_rect_t *scissor = gthree_render_target_get_scissor (render_target);
+      gboolean scissor_test = gthree_render_target_get_scissor_test (render_target);
+      if (scissor_test)
+        set_scissor_rect (renderer, scissor);
+      set_scissor_test (renderer, scissor_test);
+    }
+  else
+    {
+      set_scissor_test (renderer, FALSE);
+    }
 
   if (is_cube)
     {
@@ -1305,6 +1313,12 @@ gthree_set_default_gl_state (GthreeRenderer *renderer)
   graphene_vec4_init (&priv->old_clear_color, 0, 0, 0, 1);
   glClearDepthf (1);
   glClearStencil (0);
+
+  GLint scissor_box[4];
+  glGetIntegerv (GL_SCISSOR_BOX, scissor_box);
+  graphene_rect_init (&priv->current_scissor,
+                      scissor_box[0], scissor_box[1],
+                      scissor_box[2], scissor_box[3]);
 
   if (epoxy_is_desktop_gl ())
     glEnable (GL_VERTEX_PROGRAM_POINT_SIZE);
@@ -1400,6 +1414,39 @@ set_material_faces (GthreeRenderer *renderer,
 
     priv->old_flip_sided = flip_sided;
   }
+}
+
+static void
+set_scissor_rect (GthreeRenderer        *renderer,
+                  const graphene_rect_t *rect)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  if (!graphene_rect_equal (rect, &priv->current_scissor))
+    {
+      glScissor (graphene_rect_get_x (rect),
+                 graphene_rect_get_y (rect),
+                 graphene_rect_get_width (rect),
+                 graphene_rect_get_height (rect));
+      priv->current_scissor = *rect;
+    }
+}
+
+static void
+set_scissor_test (GthreeRenderer *renderer,
+                  gboolean        scissor_test)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  if (priv->current_scissor_test != scissor_test)
+    {
+      if (scissor_test)
+        glEnable (GL_SCISSOR_TEST);
+      else
+        glDisable (GL_SCISSOR_TEST);
+
+      priv->current_scissor_test = scissor_test;
+    }
 }
 
 static void

@@ -468,6 +468,39 @@ gthree_render_target_set_viewport (GthreeRenderTarget *target,
   graphene_rect_init (&priv->viewport, x, y, width, height);
 }
 
+const graphene_rect_t *
+gthree_render_target_get_scissor (GthreeRenderTarget *target)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  return &priv->scissor;
+}
+
+void
+gthree_render_target_set_scissor (GthreeRenderTarget *target,
+                                  float               x,
+                                  float               y,
+                                  float               width,
+                                  float               height)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  graphene_rect_init (&priv->scissor, x, y, width, height);
+}
+
+gboolean
+gthree_render_target_get_scissor_test (GthreeRenderTarget *target)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  return priv->scissor_test;
+}
+
+void
+gthree_render_target_set_scissor_test (GthreeRenderTarget *target,
+                                       gboolean            scissor_test)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  priv->scissor_test = scissor_test;
+}
+
 static gboolean
 texture_needs_generate_mipmaps (GthreeTexture *texture)
 {
