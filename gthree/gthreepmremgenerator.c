@@ -1,58 +1,90 @@
 #include <math.h>
-#include <epoxy/gl.h>
 
 #include "gthreepmremgeneratorprivate.h"
 #include "gthreecubetexture.h"
 #include "gthreeprivate.h"
-#include "gthreeprogramprivate.h"
 #include "gthree-resources.h"
+#include "gthreescene.h"
+#include "gthreemesh.h"
+#include "gthreeshadermaterial.h"
+#include "gthreeshader.h"
+#include "gthreeuniforms.h"
+#include "gthreegeometry.h"
+#include "gthreeattribute.h"
+#include "gthreeorthographiccamera.h"
+#include "gthreerendertarget.h"
+#include "gthreeobject.h"
 
 #define PMREM_SHADER_PATH "/org/gnome/gthree/shader_lib/"
 
-#define LOD_MIN 4
-#define MIN_TILE_SIZE 16
-#define EXTRA_LOD_COUNT 6
-#define GGX_SAMPLES 256
+#define LOD_MIN          4
+#define MIN_TILE_SIZE    16
+#define EXTRA_LOD_COUNT  6
+#define GGX_SAMPLES      256
 
 typedef struct {
-  GthreeRenderer *renderer;
+  GthreeRenderer *renderer; /* not owned */
 
   GBytes *vert_src;
   GBytes *cubemap_frag_src;
   GBytes *ggx_frag_src;
 
-  /* Size-independent (built once) */
-  guint vert_shader;
-  guint cubemap_program;
+  /* Scene graph — created once */
+  GthreeScene  *scene;
+  GthreeMesh   *mesh;
+  GthreeCamera *camera;
 
-  /* Size-dependent (rebuilt when cube_size changes) */
-  int cube_size;
-  guint ggx_program;
-  guint *lod_vaos;
-  guint *lod_vbos;
-  int total_lods;
+  /* Cubemap material — size-independent */
+  GthreeShaderMaterial *cubemap_material;
+  GthreeUniforms       *cubemap_uniforms; /* non-owning */
+
+  /* GGX material — rebuilt when cube_size changes */
+  int                   cube_size;
+  int                   total_lods;
+  GthreeShaderMaterial *ggx_material;
+  GthreeUniforms       *ggx_uniforms; /* non-owning */
+
+  /* Per-LOD geometries — rebuilt when cube_size changes */
+  GthreeGeometry **lod_geometries; /* array of total_lods, owned */
 } GthreePMREMGeneratorPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreePMREMGenerator, gthree_pmrem_generator, G_TYPE_OBJECT)
 
+static GthreeShaderMaterial *
+build_pmrem_material (const char     *vert_src,
+                      const char     *frag_src,
+                      const char     *name,
+                      GPtrArray      *defines,
+                      GthreeUniforms *uniforms)
+{
+  GthreeShader *shader = gthree_shader_new (defines, uniforms, vert_src, frag_src);
+  gthree_shader_set_name (shader, name);
+
+  GthreeShaderMaterial *mat = gthree_shader_material_new (shader);
+  g_object_unref (shader);
+
+  gthree_material_set_depth_test  (GTHREE_MATERIAL (mat), FALSE);
+  gthree_material_set_depth_write (GTHREE_MATERIAL (mat), FALSE);
+  gthree_material_set_side        (GTHREE_MATERIAL (mat), GTHREE_SIDE_DOUBLE);
+  gthree_material_set_blend_mode  (GTHREE_MATERIAL (mat), GTHREE_BLEND_NO, 0, 0, 0);
+
+  return mat;
+}
+
 static void
 cleanup_sized_resources (GthreePMREMGeneratorPrivate *priv)
 {
-  if (priv->ggx_program)
+  if (priv->lod_geometries)
     {
-      glDeleteProgram (priv->ggx_program);
-      priv->ggx_program = 0;
+      for (int i = 0; i < priv->total_lods; i++)
+        g_clear_object (&priv->lod_geometries[i]);
+      g_clear_pointer (&priv->lod_geometries, g_free);
     }
-  if (priv->lod_vaos)
-    {
-      glDeleteVertexArrays (priv->total_lods, priv->lod_vaos);
-      glDeleteBuffers (priv->total_lods, priv->lod_vbos);
-      g_free (priv->lod_vaos);
-      g_free (priv->lod_vbos);
-      priv->lod_vaos = NULL;
-      priv->lod_vbos = NULL;
-    }
-  priv->cube_size = 0;
+
+  g_clear_object (&priv->ggx_material);
+  priv->ggx_uniforms = NULL;
+
+  priv->cube_size  = 0;
   priv->total_lods = 0;
 }
 
@@ -60,19 +92,7 @@ void
 gthree_pmrem_generator_unrealize (GthreePMREMGenerator *gen)
 {
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (gen);
-
   cleanup_sized_resources (priv);
-
-  if (priv->vert_shader)
-    {
-      glDeleteShader (priv->vert_shader);
-      priv->vert_shader = 0;
-    }
-  if (priv->cubemap_program)
-    {
-      glDeleteProgram (priv->cubemap_program);
-      priv->cubemap_program = 0;
-    }
 }
 
 static void
@@ -81,14 +101,18 @@ gthree_pmrem_generator_finalize (GObject *obj)
   GthreePMREMGenerator *gen = GTHREE_PMREM_GENERATOR (obj);
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (gen);
 
-  g_warn_if_fail (priv->vert_shader == 0);
-  g_warn_if_fail (priv->cubemap_program == 0);
-  g_warn_if_fail (priv->ggx_program == 0);
-  g_warn_if_fail (priv->lod_vaos == NULL);
+  cleanup_sized_resources (priv);
 
-  g_clear_pointer (&priv->vert_src, g_bytes_unref);
-  g_clear_pointer (&priv->cubemap_frag_src, g_bytes_unref);
-  g_clear_pointer (&priv->ggx_frag_src, g_bytes_unref);
+  g_clear_object (&priv->cubemap_material);
+  priv->cubemap_uniforms = NULL;
+
+  g_clear_object (&priv->mesh);
+  g_clear_object (&priv->scene);
+  g_clear_object (&priv->camera);
+
+  g_clear_pointer (&priv->vert_src,          g_bytes_unref);
+  g_clear_pointer (&priv->cubemap_frag_src,  g_bytes_unref);
+  g_clear_pointer (&priv->ggx_frag_src,      g_bytes_unref);
 
   G_OBJECT_CLASS (gthree_pmrem_generator_parent_class)->finalize (obj);
 }
@@ -100,9 +124,9 @@ gthree_pmrem_generator_init (GthreePMREMGenerator *gen)
 
   gthree_register_resource ();
 
-  priv->vert_src = g_resources_lookup_data (PMREM_SHADER_PATH "pmrem_cubemap_vert.glsl", 0, NULL);
+  priv->vert_src         = g_resources_lookup_data (PMREM_SHADER_PATH "pmrem_cubemap_vert.glsl", 0, NULL);
   priv->cubemap_frag_src = g_resources_lookup_data (PMREM_SHADER_PATH "pmrem_cubemap_frag.glsl", 0, NULL);
-  priv->ggx_frag_src = g_resources_lookup_data (PMREM_SHADER_PATH "pmrem_ggx_frag.glsl", 0, NULL);
+  priv->ggx_frag_src     = g_resources_lookup_data (PMREM_SHADER_PATH "pmrem_ggx_frag.glsl",    0, NULL);
 }
 
 static void
@@ -114,44 +138,32 @@ gthree_pmrem_generator_class_init (GthreePMREMGeneratorClass *klass)
 GthreePMREMGenerator *
 gthree_pmrem_generator_new (GthreeRenderer *renderer)
 {
-  GthreePMREMGenerator *gen;
-  GthreePMREMGeneratorPrivate *priv;
+  GthreePMREMGenerator *gen = g_object_new (GTHREE_TYPE_PMREM_GENERATOR, NULL);
+  GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (gen);
 
-  gen = g_object_new (GTHREE_TYPE_PMREM_GENERATOR, NULL);
-  priv = gthree_pmrem_generator_get_instance_private (gen);
   priv->renderer = renderer;
 
+  /* Scene graph */
+  priv->camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0, 1));
+  priv->scene  = gthree_scene_new ();
+  priv->mesh   = gthree_mesh_new (NULL, NULL);
+  gthree_object_add_child (GTHREE_OBJECT (priv->scene), GTHREE_OBJECT (priv->mesh));
+
+  /* Cubemap material (size-independent) */
+  const char *vert_src = g_bytes_get_data (priv->vert_src, NULL);
+  const char *cubemap_frag_src = g_bytes_get_data (priv->cubemap_frag_src, NULL);
+
+  GthreeUniformsDefinition cubemap_defs[] = {
+    { "envMap",     GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+    { "flipEnvMap", GTHREE_UNIFORM_TYPE_FLOAT,   NULL },
+  };
+  GthreeUniforms *u = gthree_uniforms_new_from_definitions (cubemap_defs, G_N_ELEMENTS (cubemap_defs));
+  priv->cubemap_material = build_pmrem_material (vert_src, cubemap_frag_src,
+                                                 "pmrem_cubemap", NULL, u);
+  priv->cubemap_uniforms = u; /* non-owning: lives inside the material's shader */
+  g_object_unref (u);
+
   return gen;
-}
-
-static guint
-link_program (guint vert, guint frag)
-{
-  guint program = glCreateProgram ();
-  GLint status;
-
-  glAttachShader (program, vert);
-  glAttachShader (program, frag);
-
-  glBindAttribLocation (program, 0, "position");
-  glBindAttribLocation (program, 1, "uv");
-  glBindAttribLocation (program, 2, "faceIndex");
-
-  glLinkProgram (program);
-  glGetProgramiv (program, GL_LINK_STATUS, &status);
-  if (!status)
-    {
-      char log[1024];
-      glGetProgramInfoLog (program, sizeof (log), NULL, log);
-      g_warning ("PMREM program link error: %s", log);
-      glDeleteProgram (program);
-      return 0;
-    }
-
-  glDetachShader (program, vert);
-  glDetachShader (program, frag);
-
-  return program;
 }
 
 static void
@@ -163,101 +175,43 @@ ensure_gpu_resources (GthreePMREMGeneratorPrivate *priv,
   if (priv->cube_size == cube_size)
     return;
 
-  if (!priv->vert_src || !priv->cubemap_frag_src || !priv->ggx_frag_src)
-    {
-      g_warning ("PMREM shader resources not loaded");
-      return;
-    }
-
   cleanup_sized_resources (priv);
 
-  priv->cube_size = cube_size;
+  priv->cube_size  = cube_size;
   priv->total_lods = total_lods;
 
-  gboolean is_gles = !epoxy_is_desktop_gl ();
-  const char *frag_header;
+  /* GGX material (size-dependent: defines baked into shader) */
+  char tw[G_ASCII_DTOSTR_BUF_SIZE], th[G_ASCII_DTOSTR_BUF_SIZE];
+  g_ascii_dtostr (tw, sizeof (tw), 1.0 / tex_width);
+  g_ascii_dtostr (th, sizeof (th), 1.0 / tex_height);
 
-  if (is_gles)
-    frag_header =
-      "#version 300 es\n"
-      "precision highp float;\n"
-      "precision highp int;\n"
-      "#define varying in\n"
-      "#define textureCube texture\n"
-      "#define texture2D texture\n"
-      "#define gl_FragColor pmrem_FragColor\n"
-      "out vec4 pmrem_FragColor;\n";
-  else
-    frag_header =
-      "#version 150\n"
-      "#define varying in\n"
-      "#define textureCube texture\n"
-      "#define texture2D texture\n"
-      "#define gl_FragColor pmrem_FragColor\n"
-      "out vec4 pmrem_FragColor;\n";
+  GPtrArray *defines = g_ptr_array_new_with_free_func (g_free);
+  g_ptr_array_add (defines, g_strdup ("GGX_SAMPLES"));
+  g_ptr_array_add (defines, g_strdup_printf ("%d", GGX_SAMPLES));
+  g_ptr_array_add (defines, g_strdup ("CUBEUV_TEXEL_WIDTH"));
+  g_ptr_array_add (defines, g_strdup (tw));
+  g_ptr_array_add (defines, g_strdup ("CUBEUV_TEXEL_HEIGHT"));
+  g_ptr_array_add (defines, g_strdup (th));
+  g_ptr_array_add (defines, g_strdup ("CUBEUV_MAX_MIP"));
+  g_ptr_array_add (defines, g_strdup_printf ("%d.0", lod_max));
 
-  /* Build cubemap program once (size-independent) */
-  if (!priv->cubemap_program)
-    {
-      const char *vert_header;
+  const char *vert_src     = g_bytes_get_data (priv->vert_src, NULL);
+  const char *ggx_frag_src = g_bytes_get_data (priv->ggx_frag_src, NULL);
 
-      if (is_gles)
-        vert_header =
-          "#version 300 es\n"
-          "precision highp float;\n"
-          "precision highp int;\n"
-          "#define attribute in\n"
-          "#define varying out\n"
-          "#define textureCube texture\n";
-      else
-        vert_header =
-          "#version 150\n"
-          "#define attribute in\n"
-          "#define varying out\n"
-          "#define textureCube texture\n";
+  GthreeUniformsDefinition ggx_defs[] = {
+    { "envMap",    GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+    { "roughness", GTHREE_UNIFORM_TYPE_FLOAT,   NULL },
+    { "mipInt",    GTHREE_UNIFORM_TYPE_FLOAT,   NULL },
+  };
+  GthreeUniforms *u = gthree_uniforms_new_from_definitions (ggx_defs, G_N_ELEMENTS (ggx_defs));
+  priv->ggx_material = build_pmrem_material (vert_src, ggx_frag_src, "pmrem_ggx", defines, u);
+  priv->ggx_uniforms = u; /* non-owning */
+  g_object_unref (u);
+  g_ptr_array_unref (defines);
 
-      const char *vert_src_raw = g_bytes_get_data (priv->vert_src, NULL);
-      const char *cubemap_frag_src_raw = g_bytes_get_data (priv->cubemap_frag_src, NULL);
-
-      g_autofree char *vert_src = g_strconcat (vert_header, vert_src_raw, NULL);
-      g_autofree char *cubemap_frag_src = g_strconcat (frag_header, cubemap_frag_src_raw, NULL);
-
-      priv->vert_shader = gthree_create_shader (GL_VERTEX_SHADER, vert_src);
-      guint cubemap_frag = gthree_create_shader (GL_FRAGMENT_SHADER, cubemap_frag_src);
-      priv->cubemap_program = link_program (priv->vert_shader, cubemap_frag);
-      glDeleteShader (cubemap_frag);
-    }
-
-  /* Build GGX program (size-dependent due to texel size and max mip defines) */
-  const char *ggx_frag_src_raw = g_bytes_get_data (priv->ggx_frag_src, NULL);
-
-  char texel_w[G_ASCII_DTOSTR_BUF_SIZE], texel_h[G_ASCII_DTOSTR_BUF_SIZE];
-  g_ascii_dtostr (texel_w, sizeof (texel_w), 1.0 / tex_width);
-  g_ascii_dtostr (texel_h, sizeof (texel_h), 1.0 / tex_height);
-
-  g_autofree char *ggx_frag_src = g_strdup_printf (
-    "%s"
-    "#define GGX_SAMPLES %d\n"
-    "#define CUBEUV_TEXEL_WIDTH %s\n"
-    "#define CUBEUV_TEXEL_HEIGHT %s\n"
-    "#define CUBEUV_MAX_MIP %d.0\n"
-    "%s",
-    frag_header,
-    GGX_SAMPLES,
-    texel_w, texel_h,
-    lod_max,
-    ggx_frag_src_raw);
-
-  guint ggx_frag = gthree_create_shader (GL_FRAGMENT_SHADER, ggx_frag_src);
-  priv->ggx_program = link_program (priv->vert_shader, ggx_frag);
-  glDeleteShader (ggx_frag);
-
-  /* Create per-LOD geometry: 6 faces x 2 triangles x 3 vertices = 36 vertices
-     Each vertex: position(3) + uv(2) + faceIndex(1) = 6 floats */
-  priv->lod_vaos = g_new0 (guint, total_lods);
-  priv->lod_vbos = g_new0 (guint, total_lods);
-  glGenVertexArrays (total_lods, priv->lod_vaos);
-  glGenBuffers (total_lods, priv->lod_vbos);
+  /* Per-LOD geometries: 6 faces × 2 triangles × 3 vertices = 36 verts
+     Vertex layout: position(3) + uv(2) + faceIndex(1) as separate attributes */
+  priv->lod_geometries = g_new0 (GthreeGeometry *, total_lods);
 
   for (int lod_idx = 0; lod_idx < total_lods; lod_idx++)
     {
@@ -266,56 +220,50 @@ ensure_gpu_resources (GthreePMREMGeneratorPrivate *priv,
       float uv_min = -texel_size;
       float uv_max = 1.0f + texel_size;
 
-      float verts[6 * 6 * 6];
-      int vi = 0;
+      float positions[36 * 3];
+      float uvs[36 * 2];
+      float face_indices[36];
+      int pi = 0, ui = 0, fi = 0;
 
       for (int face = 0; face < 6; face++)
         {
-          float x = (face % 3) * 2.0f / 3.0f - 1.0f;
-          float y = face > 2 ? 0.0f : -1.0f;
-          float w = 2.0f / 3.0f;
-          float h = 1.0f;
-          float fi = (float)face;
+          float x  = (face % 3) * 2.0f / 3.0f - 1.0f;
+          float y  = face > 2 ? 0.0f : -1.0f;
+          float w  = 2.0f / 3.0f;
+          float h  = 1.0f;
+          float fi_f = (float)face;
+
+#define VERT(px,py, pu,pv) \
+          positions[pi++]=(px); positions[pi++]=(py); positions[pi++]=0.0f; \
+          uvs[ui++]=(pu); uvs[ui++]=(pv); \
+          face_indices[fi++]=(fi_f);
 
           /* Triangle 1 */
-          verts[vi++] = x;     verts[vi++] = y;     verts[vi++] = 0;
-          verts[vi++] = uv_min; verts[vi++] = uv_min; verts[vi++] = fi;
-          verts[vi++] = x + w; verts[vi++] = y;     verts[vi++] = 0;
-          verts[vi++] = uv_max; verts[vi++] = uv_min; verts[vi++] = fi;
-          verts[vi++] = x + w; verts[vi++] = y + h; verts[vi++] = 0;
-          verts[vi++] = uv_max; verts[vi++] = uv_max; verts[vi++] = fi;
-
+          VERT (x,     y,     uv_min, uv_min)
+          VERT (x + w, y,     uv_max, uv_min)
+          VERT (x + w, y + h, uv_max, uv_max)
           /* Triangle 2 */
-          verts[vi++] = x;     verts[vi++] = y;     verts[vi++] = 0;
-          verts[vi++] = uv_min; verts[vi++] = uv_min; verts[vi++] = fi;
-          verts[vi++] = x + w; verts[vi++] = y + h; verts[vi++] = 0;
-          verts[vi++] = uv_max; verts[vi++] = uv_max; verts[vi++] = fi;
-          verts[vi++] = x;     verts[vi++] = y + h; verts[vi++] = 0;
-          verts[vi++] = uv_min; verts[vi++] = uv_max; verts[vi++] = fi;
+          VERT (x,     y,     uv_min, uv_min)
+          VERT (x + w, y + h, uv_max, uv_max)
+          VERT (x,     y + h, uv_min, uv_max)
+#undef VERT
         }
 
-      glBindVertexArray (priv->lod_vaos[lod_idx]);
-      glBindBuffer (GL_ARRAY_BUFFER, priv->lod_vbos[lod_idx]);
-      glBufferData (GL_ARRAY_BUFFER, sizeof (verts), verts, GL_STATIC_DRAW);
-
-      GLint stride = 6 * sizeof (float);
-      glEnableVertexAttribArray (0);
-      glVertexAttribPointer (0, 3, GL_FLOAT, GL_FALSE, stride, (void *)0);
-      glEnableVertexAttribArray (1);
-      glVertexAttribPointer (1, 2, GL_FLOAT, GL_FALSE, stride, (void *)(3 * sizeof(float)));
-      glEnableVertexAttribArray (2);
-      glVertexAttribPointer (2, 1, GL_FLOAT, GL_FALSE, stride, (void *)(5 * sizeof(float)));
-
-      glBindVertexArray (0);
-      glBindBuffer (GL_ARRAY_BUFFER, 0);
+      GthreeGeometry *geo = gthree_geometry_new ();
+      gthree_geometry_add_attribute (geo, "position",
+          gthree_attribute_new_from_float ("position",   positions,    36, 3));
+      gthree_geometry_add_attribute (geo, "uv",
+          gthree_attribute_new_from_float ("uv",         uvs,          36, 2));
+      gthree_geometry_add_attribute (geo, "faceIndex",
+          gthree_attribute_new_from_float ("faceIndex",  face_indices, 36, 1));
+      priv->lod_geometries[lod_idx] = geo;
     }
 }
 
 /**
  * gthree_pmrem_generator_from_cubemap:
  *
- * GPU-accelerated PMREM generation. Renders fullscreen quads through
- * GGX filter shaders into a CubeUV layout texture.
+ * GPU-accelerated PMREM generation via the normal gthree rendering pipeline.
  *
  * Returns: (transfer full): A CubeUV texture
  */
@@ -325,10 +273,11 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
                                      int                   cube_size)
 {
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
+  GthreeRenderer *renderer = priv->renderer;
 
-  int lod_max = (int)floor (log2 (cube_size));
-  cube_size = 1 << lod_max;
-  int tex_width = 3 * MAX (cube_size, MIN_TILE_SIZE * 7);
+  int lod_max    = (int)floor (log2 (cube_size));
+  cube_size      = 1 << lod_max;
+  int tex_width  = 3 * MAX (cube_size, MIN_TILE_SIZE * 7);
   int tex_height = 4 * cube_size;
   int total_lods = lod_max - LOD_MIN + 1 + EXTRA_LOD_COUNT;
 
@@ -346,182 +295,129 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   ensure_gpu_resources (priv, cube_size, lod_max, total_lods,
                         tex_width, tex_height, size_lods);
 
-  /* Save GL state */
-  GLint old_fbo, old_viewport[4], old_program, old_vao;
-  GLint old_active_texture;
-  GLfloat old_clear_color[4];
-  GLboolean old_depth_test, old_blend, old_scissor_test;
-  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &old_fbo);
-  glGetIntegerv (GL_VIEWPORT, old_viewport);
-  glGetIntegerv (GL_CURRENT_PROGRAM, &old_program);
-  glGetIntegerv (GL_VERTEX_ARRAY_BINDING, &old_vao);
-  glGetIntegerv (GL_ACTIVE_TEXTURE, &old_active_texture);
-  glGetFloatv (GL_COLOR_CLEAR_VALUE, old_clear_color);
-  old_depth_test = glIsEnabled (GL_DEPTH_TEST);
-  old_blend = glIsEnabled (GL_BLEND);
-  old_scissor_test = glIsEnabled (GL_SCISSOR_TEST);
-  GLboolean old_cull_face = glIsEnabled (GL_CULL_FACE);
+  /* Per-call render targets (freed at end of this function) */
+  GthreeRenderTarget *cubeuv_target = gthree_render_target_new (tex_width, tex_height);
+  gthree_render_target_set_texture_format (cubeuv_target, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_depth_buffer   (cubeuv_target, FALSE);
+  gthree_render_target_set_stencil_buffer (cubeuv_target, FALSE);
 
-  glDisable (GL_DEPTH_TEST);
-  glDisable (GL_BLEND);
-  glDisable (GL_CULL_FACE);
-  glEnable (GL_SCISSOR_TEST);
-  glActiveTexture (GL_TEXTURE0);
+  GthreeRenderTarget *pingpong_target = gthree_render_target_new (tex_width, tex_height);
+  gthree_render_target_set_texture_format (pingpong_target, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_depth_buffer   (pingpong_target, FALSE);
+  gthree_render_target_set_stencil_buffer (pingpong_target, FALSE);
 
-  /* Create the two render targets (FBO + texture) */
-  guint cubeuv_tex, cubeuv_fbo;
-  guint pingpong_tex, pingpong_fbo;
+  /* Save renderer state */
+  GthreeRenderTarget *old_target    = gthree_renderer_get_render_target (renderer);
+  gboolean            old_autoclear = gthree_renderer_get_autoclear (renderer);
+  gthree_renderer_set_autoclear (renderer, FALSE);
 
-  glGenTextures (1, &cubeuv_tex);
-  glBindTexture (GL_TEXTURE_2D, cubeuv_tex);
-  glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA16F, tex_width, tex_height, 0, GL_RGBA, GL_HALF_FLOAT, NULL);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  /* Initial full clears (no scissor) */
+  graphene_vec3_t black;
+  graphene_vec3_init (&black, 0, 0, 0);
+  gthree_renderer_set_clear_color (renderer, &black);
+  gthree_renderer_set_clear_alpha (renderer, 1.0f);
 
-  glGenFramebuffers (1, &cubeuv_fbo);
-  glBindFramebuffer (GL_FRAMEBUFFER, cubeuv_fbo);
-  glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, cubeuv_tex, 0);
+  gthree_render_target_set_scissor_test (cubeuv_target, FALSE);
+  gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
+  gthree_renderer_clear (renderer, TRUE, FALSE, FALSE);
 
-  glViewport (0, 0, tex_width, tex_height);
-  glScissor (0, 0, tex_width, tex_height);
-  glClearColor (0, 0, 0, 1);
-  glClear (GL_COLOR_BUFFER_BIT);
+  gthree_render_target_set_scissor_test (pingpong_target, FALSE);
+  gthree_renderer_set_render_target (renderer, pingpong_target, 0, 0);
+  gthree_renderer_clear (renderer, TRUE, FALSE, FALSE);
 
-  glGenTextures (1, &pingpong_tex);
-  glBindTexture (GL_TEXTURE_2D, pingpong_tex);
-  glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA16F, tex_width, tex_height, 0, GL_RGBA, GL_HALF_FLOAT, NULL);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  /* Ensure cube texture is uploaded */
+  gthree_texture_realize (cube_texture, renderer);
+  gthree_texture_load (cube_texture, renderer, 0);
 
-  glGenFramebuffers (1, &pingpong_fbo);
-  glBindFramebuffer (GL_FRAMEBUFFER, pingpong_fbo);
-  glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pingpong_tex, 0);
-  glClearColor (0, 0, 0, 1);
-  glClear (GL_COLOR_BUFFER_BIT);
-
-  /* Ensure cube texture is realized */
-  gthree_texture_realize (cube_texture, priv->renderer);
-  gthree_texture_load (cube_texture, priv->renderer, 0);
-
-  /* Step 1: Render cubemap into CubeUV LOD 0 */
+  /* Step 1: Cubemap → CubeUV LOD 0 */
   {
     int size = size_lods[0];
-    int vp_w = 3 * size;
-    int vp_h = 2 * size;
-    int vp_x = 0;
     int vp_y = 4 * (cube_size - size);
 
-    glBindFramebuffer (GL_FRAMEBUFFER, cubeuv_fbo);
-    glViewport (vp_x, vp_y, vp_w, vp_h);
-    glScissor (vp_x, vp_y, vp_w, vp_h);
+    gthree_uniforms_set_texture (priv->cubemap_uniforms, "envMap",
+                                 cube_texture);
+    gthree_uniforms_set_float   (priv->cubemap_uniforms, "flipEnvMap",
+                                 GTHREE_IS_CUBE_TEXTURE (cube_texture) ? -1.0f : 1.0f);
 
-    glUseProgram (priv->cubemap_program);
+    gthree_mesh_set_geometry (priv->mesh, priv->lod_geometries[0]);
+    gthree_mesh_set_material (priv->mesh, 0, GTHREE_MATERIAL (priv->cubemap_material));
 
-    GLint loc_env = glGetUniformLocation (priv->cubemap_program, "envMap");
-    GLint loc_flip = glGetUniformLocation (priv->cubemap_program, "flipEnvMap");
-
-    glUniform1i (loc_env, 0);
-    glUniform1f (loc_flip, GTHREE_IS_CUBE_TEXTURE (cube_texture) ? -1.0f : 1.0f);
-
-    gthree_texture_bind (cube_texture, priv->renderer, 0, GL_TEXTURE_CUBE_MAP);
-
-    GLint old_min_filter;
-    glGetTexParameteriv (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, &old_min_filter);
-    glTexParameteri (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-
-    glBindVertexArray (priv->lod_vaos[0]);
-    glDrawArrays (GL_TRIANGLES, 0, 36);
-
-    glTexParameteri (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, old_min_filter);
+    gthree_render_target_set_viewport    (cubeuv_target, 0, vp_y, 3 * size, 2 * size);
+    gthree_render_target_set_scissor     (cubeuv_target, 0, vp_y, 3 * size, 2 * size);
+    gthree_render_target_set_scissor_test(cubeuv_target, TRUE);
+    gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
+    gthree_renderer_render (renderer, priv->scene, priv->camera);
   }
 
-  /* Step 2: GGX filter for each subsequent LOD level */
+  /* Step 2: GGX filter for each subsequent LOD */
+  GthreeTexture *cubeuv_tex   = gthree_render_target_get_texture (cubeuv_target);
+  GthreeTexture *pingpong_tex = gthree_render_target_get_texture (pingpong_target);
+
+  gthree_mesh_set_material (priv->mesh, 0, GTHREE_MATERIAL (priv->ggx_material));
+
   for (int lod_out = 1; lod_out < total_lods; lod_out++)
     {
-      int lod_in = lod_out - 1;
-      int out_size = size_lods[lod_out];
+      int   lod_in    = lod_out - 1;
+      int   out_size  = size_lods[lod_out];
 
-      float target_roughness = (float)lod_out / (float)(total_lods - 1);
-      float source_roughness = (float)lod_in / (float)(total_lods - 1);
-      float incremental_roughness = sqrtf (target_roughness * target_roughness - source_roughness * source_roughness);
-      float blur_strength = target_roughness * 1.25f;
-      float adjusted_roughness = incremental_roughness * blur_strength;
+      float target_roughness      = (float)lod_out / (float)(total_lods - 1);
+      float source_roughness      = (float)lod_in  / (float)(total_lods - 1);
+      float incremental_roughness = sqrtf (target_roughness * target_roughness -
+                                           source_roughness * source_roughness);
+      float adjusted_roughness    = incremental_roughness * (target_roughness * 1.25f);
 
-      int x = 3 * out_size * (lod_out > lod_max - LOD_MIN ? lod_out - lod_max + LOD_MIN : 0);
-      int y = 4 * (cube_size - out_size);
+      int x    = 3 * out_size * (lod_out > lod_max - LOD_MIN ? lod_out - lod_max + LOD_MIN : 0);
+      int y    = 4 * (cube_size - out_size);
       int vp_w = 3 * out_size;
       int vp_h = 2 * out_size;
 
-      GLint loc_env = glGetUniformLocation (priv->ggx_program, "envMap");
-      GLint loc_rough = glGetUniformLocation (priv->ggx_program, "roughness");
-      GLint loc_mip = glGetUniformLocation (priv->ggx_program, "mipInt");
+      gthree_mesh_set_geometry (priv->mesh, priv->lod_geometries[lod_out]);
 
-      glUseProgram (priv->ggx_program);
-      glUniform1i (loc_env, 0);
+      /* Pass 1: cubeuv → pingpong */
+      gthree_uniforms_set_texture (priv->ggx_uniforms, "envMap",    cubeuv_tex);
+      gthree_uniforms_set_float   (priv->ggx_uniforms, "roughness", adjusted_roughness);
+      gthree_uniforms_set_float   (priv->ggx_uniforms, "mipInt",    (float)(lod_max - lod_in));
 
-      /* Pass 1: Filter from cubeUV into pingPong */
-      glBindFramebuffer (GL_FRAMEBUFFER, pingpong_fbo);
-      glViewport (x, y, vp_w, vp_h);
-      glScissor (x, y, vp_w, vp_h);
+      gthree_render_target_set_viewport    (pingpong_target, x, y, vp_w, vp_h);
+      gthree_render_target_set_scissor     (pingpong_target, x, y, vp_w, vp_h);
+      gthree_render_target_set_scissor_test(pingpong_target, TRUE);
+      gthree_renderer_set_render_target (renderer, pingpong_target, 0, 0);
+      gthree_renderer_render (renderer, priv->scene, priv->camera);
 
-      glBindTexture (GL_TEXTURE_2D, cubeuv_tex);
-      glUniform1f (loc_rough, adjusted_roughness);
-      glUniform1f (loc_mip, (float)(lod_max - lod_in));
+      /* Pass 2: pingpong → cubeuv */
+      gthree_uniforms_set_texture (priv->ggx_uniforms, "envMap",    pingpong_tex);
+      gthree_uniforms_set_float   (priv->ggx_uniforms, "roughness", 0.0f);
+      gthree_uniforms_set_float   (priv->ggx_uniforms, "mipInt",    (float)(lod_max - lod_out));
 
-      glBindVertexArray (priv->lod_vaos[lod_out]);
-      glDrawArrays (GL_TRIANGLES, 0, 36);
-
-      /* Pass 2: Copy from pingPong back to cubeUV */
-      glBindFramebuffer (GL_FRAMEBUFFER, cubeuv_fbo);
-      glViewport (x, y, vp_w, vp_h);
-      glScissor (x, y, vp_w, vp_h);
-
-      glBindTexture (GL_TEXTURE_2D, pingpong_tex);
-      glUniform1f (loc_rough, 0.0f);
-      glUniform1f (loc_mip, (float)(lod_max - lod_out));
-
-      glDrawArrays (GL_TRIANGLES, 0, 36);
+      gthree_render_target_set_viewport    (cubeuv_target, x, y, vp_w, vp_h);
+      gthree_render_target_set_scissor     (cubeuv_target, x, y, vp_w, vp_h);
+      gthree_render_target_set_scissor_test(cubeuv_target, TRUE);
+      gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
+      gthree_renderer_render (renderer, priv->scene, priv->camera);
     }
 
-  /* Clean up render targets */
-  glDeleteFramebuffers (1, &pingpong_fbo);
-  glDeleteTextures (1, &pingpong_tex);
-  glDeleteFramebuffers (1, &cubeuv_fbo);
+  /* Restore renderer state */
+  gthree_renderer_set_render_target (renderer, old_target, 0, 0);
+  gthree_renderer_set_autoclear (renderer, old_autoclear);
 
-  /* Restore GL state */
-  glBindVertexArray (old_vao);
-  glUseProgram (old_program);
-  glBindFramebuffer (GL_FRAMEBUFFER, old_fbo);
-  glViewport (old_viewport[0], old_viewport[1], old_viewport[2], old_viewport[3]);
-  glActiveTexture (old_active_texture);
-  glClearColor (old_clear_color[0], old_clear_color[1], old_clear_color[2], old_clear_color[3]);
-  if (old_depth_test) glEnable (GL_DEPTH_TEST); else glDisable (GL_DEPTH_TEST);
-  if (old_blend) glEnable (GL_BLEND); else glDisable (GL_BLEND);
-  if (old_cull_face) glEnable (GL_CULL_FACE); else glDisable (GL_CULL_FACE);
-  if (old_scissor_test) glEnable (GL_SCISSOR_TEST); else glDisable (GL_SCISSOR_TEST);
-
-  /* Wrap the GL texture in a GthreeTexture */
-  GthreeTexture *result = gthree_texture_new_empty (tex_width, tex_height, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
-  gthree_texture_set_mapping (result, GTHREE_MAPPING_CUBE_UV_REFLECTION);
+  /* Build output texture.
+     We ref the render target's texture before freeing the target; the FBO is
+     deleted but the GL texture handle lives on as long as result is alive. */
+  GthreeTexture *result = g_object_ref (gthree_render_target_get_texture (cubeuv_target));
+  gthree_texture_set_mapping          (result, GTHREE_MAPPING_CUBE_UV_REFLECTION);
   gthree_texture_set_generate_mipmaps (result, FALSE);
-  gthree_texture_set_mag_filter (result, GTHREE_FILTER_LINEAR);
-  gthree_texture_set_min_filter (result, GTHREE_FILTER_LINEAR);
-  gthree_texture_set_name (result, "PMREM.cubeUv");
+  gthree_texture_set_mag_filter       (result, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_min_filter       (result, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_name             (result, "PMREM.cubeUv");
 
-  gthree_texture_set_gl_texture (result, priv->renderer, cubeuv_tex);
-  gthree_resource_mark_clean_for (GTHREE_RESOURCE (result), priv->renderer);
+  float *meta = g_new (float, 3);
+  meta[0] = 1.0f / tex_width;
+  meta[1] = 1.0f / tex_height;
+  meta[2] = (float)lod_max;
+  g_object_set_data_full (G_OBJECT (result), "cubeuv-meta", meta, g_free);
 
-  {
-    float *meta = g_new (float, 3);
-    meta[0] = 1.0f / tex_width;
-    meta[1] = 1.0f / tex_height;
-    meta[2] = (float)lod_max;
-    g_object_set_data_full (G_OBJECT (result), "cubeuv-meta", meta, g_free);
-  }
+  g_object_unref (pingpong_target);
+  g_object_unref (cubeuv_target);
 
   return result;
 }
