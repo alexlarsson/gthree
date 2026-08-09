@@ -37,6 +37,22 @@ typedef struct {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderTarget, gthree_render_target, GTHREE_TYPE_RESOURCE)
 
+static GthreeTexture *
+create_render_target_texture (GthreeMemoryFormat format)
+{
+  GthreeTexture *texture = gthree_texture_new_empty (0, 0, format);
+
+  gthree_texture_set_wrap_s (texture, GTHREE_WRAPPING_CLAMP);
+  gthree_texture_set_wrap_t (texture, GTHREE_WRAPPING_CLAMP);
+  gthree_texture_set_generate_mipmaps (texture, FALSE);
+  gthree_texture_set_mag_filter (texture, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_encoding (texture, GTHREE_ENCODING_FORMAT_LINEAR);
+  gthree_texture_set_anisotropy (texture, 1);
+
+  return texture;
+}
+
 static void
 gthree_render_target_init (GthreeRenderTarget *target)
 {
@@ -50,21 +66,11 @@ gthree_render_target_init (GthreeRenderTarget *target)
 
   priv->scissor_test = FALSE;
 
-  priv->texture = gthree_texture_new_empty (0, 0, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  priv->texture = create_render_target_texture (GTHREE_MEMORY_FORMAT_R8G8B8A8);
 
 #ifdef DEBUG_LABELS
   gthree_texture_set_name (priv->texture, texture_name);
 #endif
-
-  gthree_texture_set_wrap_s (priv->texture, GTHREE_WRAPPING_CLAMP);
-  gthree_texture_set_wrap_t (priv->texture, GTHREE_WRAPPING_CLAMP);
-
-  gthree_texture_set_generate_mipmaps (priv->texture, FALSE);
-  gthree_texture_set_mag_filter (priv->texture, GTHREE_FILTER_LINEAR);
-  gthree_texture_set_min_filter (priv->texture, GTHREE_FILTER_LINEAR);
-
-  gthree_texture_set_encoding (priv->texture, GTHREE_ENCODING_FORMAT_LINEAR);
-  gthree_texture_set_anisotropy (priv->texture, 1);
 
   priv->depth_buffer = TRUE;
   priv->stencil_buffer = TRUE;
@@ -226,6 +232,24 @@ gthree_render_target_get_texture (GthreeRenderTarget *target)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
   return priv->texture;
+}
+
+void
+gthree_render_target_set_texture_format (GthreeRenderTarget *target,
+                                         GthreeMemoryFormat  format)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  GthreeTexture *new_texture = create_render_target_texture (format);
+
+  /* Preserve any name set for debugging */
+#ifdef DEBUG_LABELS
+  const char *name = gthree_texture_get_name (priv->texture);
+  if (name)
+    gthree_texture_set_name (new_texture, name);
+#endif
+
+  g_set_object (&priv->texture, new_texture);
+  g_object_unref (new_texture);
 }
 
 int

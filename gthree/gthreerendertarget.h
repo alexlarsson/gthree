@@ -81,6 +81,9 @@ void           gthree_render_target_set_scissor_test  (GthreeRenderTarget *targe
 GTHREE_API
 GthreeTexture *gthree_render_target_get_texture       (GthreeRenderTarget *target);
 GTHREE_API
+void           gthree_render_target_set_texture_format (GthreeRenderTarget *target,
+                                                        GthreeMemoryFormat  format);
+GTHREE_API
 gboolean       gthree_render_target_get_depth_buffer  (GthreeRenderTarget *target);
 GTHREE_API
 void           gthree_render_target_set_depth_buffer  (GthreeRenderTarget *target,
