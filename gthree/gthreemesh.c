@@ -631,6 +631,15 @@ gthree_mesh_get_geometry (GthreeMesh *mesh)
   return priv->geometry;
 }
 
+void
+gthree_mesh_set_geometry (GthreeMesh     *mesh,
+                          GthreeGeometry *geometry)
+{
+  GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
+
+  g_set_object (&priv->geometry, geometry);
+}
+
 static void
 gthree_mesh_class_init (GthreeMeshClass *klass)
 {
