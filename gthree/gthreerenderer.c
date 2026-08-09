@@ -181,6 +181,7 @@ typedef struct {
   gboolean rendering_shadows;
 
   GthreeRenderList *current_render_list;
+  GPtrArray *render_list_pool; /* reusable GthreeRenderList* objects */
 
   int max_textures;
   int max_vertex_textures;
@@ -406,6 +407,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->light_setup.hemi = g_ptr_array_new ();
 
   priv->current_render_list = gthree_render_list_new ();
+  priv->render_list_pool = g_ptr_array_new ();
 
   priv->old_blending = -1;
   priv->old_blend_equation = -1;
@@ -577,6 +579,9 @@ gthree_renderer_finalize (GObject *obj)
   g_ptr_array_free (priv->light_setup.hemi, TRUE);
 
   gthree_render_list_free (priv->current_render_list);
+  for (guint i = 0; i < priv->render_list_pool->len; i++)
+    gthree_render_list_free (g_ptr_array_index (priv->render_list_pool, i));
+  g_ptr_array_free (priv->render_list_pool, FALSE);
 
   g_clear_object (&priv->bg_box_mesh);
   g_clear_object (&priv->bg_plane_mesh);
@@ -1731,7 +1736,8 @@ material_apply_light_setup (GthreeUniforms *m_uniforms,
 
 static GthreeTexture *material_get_pmrem_env_map (GthreeMaterial *material);
 static gboolean material_uses_env_map (GthreeMaterial *material);
-static GthreeTexture *lookup_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex);
+static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
+static GthreeTexture *get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex, gboolean *was_regenerated);
 
 static void
 init_material (GthreeRenderer *renderer,
@@ -1768,8 +1774,9 @@ init_material (GthreeRenderer *renderer,
        GTHREE_IS_MESH_PHONG_MATERIAL (material)))
     {
       GthreeTexture *effective_env = priv->scene_environment;
-      if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && priv->scene_environment_pmrem)
-        effective_env = priv->scene_environment_pmrem;
+      GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
+      if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && scene_env_pmrem)
+        effective_env = scene_env_pmrem;
 
       parameters.env_map = TRUE;
       parameters.env_map_mode = gthree_texture_get_mapping (effective_env);
@@ -1782,10 +1789,10 @@ init_material (GthreeRenderer *renderer,
       parameters.env_map_mode != GTHREE_MAPPING_CUBE_UV_REFLECTION)
     {
       GthreeTexture *env_tex = material_get_pmrem_env_map (material);
-      if (env_tex && lookup_pmrem (renderer, env_tex))
+      if (env_tex && get_or_create_pmrem (renderer, env_tex, NULL))
         parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
       else if (!env_tex && !material_uses_env_map (material) &&
-               priv->scene_environment_pmrem)
+               get_scene_environment_pmrem (renderer))
         parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
     }
 
@@ -1796,14 +1803,15 @@ init_material (GthreeRenderer *renderer,
       /* If material has a cube env map, look up its PMREM version for meta */
       if (env_tex)
         {
-          GthreeTexture *pmrem = lookup_pmrem (renderer, env_tex);
+          GthreeTexture *pmrem = get_or_create_pmrem (renderer, env_tex, NULL);
           if (pmrem)
             env_tex = pmrem;
         }
       else
         {
-          if (priv->scene_environment_pmrem)
-            env_tex = priv->scene_environment_pmrem;
+          GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
+          if (scene_env_pmrem)
+            env_tex = scene_env_pmrem;
           else
             env_tex = priv->scene_environment;
         }
@@ -2960,8 +2968,9 @@ set_program (GthreeRenderer *renderer,
               GthreeUniform *uni;
 
               GthreeTexture *effective_env = priv->scene_environment;
-              if (priv->scene_environment_pmrem)
-                effective_env = priv->scene_environment_pmrem;
+              GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
+              if (scene_env_pmrem)
+                effective_env = scene_env_pmrem;
 
               uni = gthree_uniforms_lookup_from_string (m_uniforms, "envMap");
               if (uni != NULL)
@@ -2985,7 +2994,7 @@ set_program (GthreeRenderer *renderer,
             {
               if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
                 {
-                  GthreeTexture *pmrem = lookup_pmrem (renderer, mat_env);
+                  GthreeTexture *pmrem = get_or_create_pmrem (renderer, mat_env, NULL);
                   if (pmrem)
                     {
                       GthreeUniform *uni;
@@ -3942,63 +3951,19 @@ material_uses_env_map (GthreeMaterial *material)
 }
 
 static GthreeTexture *
-lookup_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  PmremCacheEntry *entry = g_hash_table_lookup (priv->pmrem_cache, cube_tex);
-  if (entry)
-    return entry->pmrem_texture;
-  return NULL;
-}
-
-static void
-ensure_pmrem_textures (GthreeRenderer *renderer, GthreeScene *scene)
+get_scene_environment_pmrem (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  gboolean was_regenerated = FALSE;
+  if (priv->scene_environment == NULL || !should_pmrem_convert (priv->scene_environment))
+    return NULL;
 
-  priv->scene_environment_pmrem = NULL;
-  if (priv->scene_environment && should_pmrem_convert (priv->scene_environment))
-    priv->scene_environment_pmrem = get_or_create_pmrem (renderer, priv->scene_environment, &was_regenerated);
+  if (priv->scene_environment_pmrem == NULL)
+    priv->scene_environment_pmrem = get_or_create_pmrem (renderer, priv->scene_environment, NULL);
 
-  /* Pre-generate PMREM for standard material env maps (lambert/phong only
-     get PMREM for scene environment, not per-material env maps) */
-  for (guint i = 0; i < priv->current_render_list->items->len; i++)
-    {
-      GthreeRenderListItem *item = &g_array_index (priv->current_render_list->items,
-                                                    GthreeRenderListItem, i);
-      GthreeTexture *env_tex = material_get_pmrem_env_map (item->material);
-      if (env_tex && should_pmrem_convert (env_tex))
-        {
-          gboolean mat_pmrem_regenerated = FALSE;
-          get_or_create_pmrem (renderer, env_tex, &mat_pmrem_regenerated);
-          if (mat_pmrem_regenerated)
-            was_regenerated = TRUE;
-        }
-    }
-
-  if (was_regenerated)
-    {
-      for (guint i = 0; i < priv->current_render_list->items->len; i++)
-        {
-          GthreeRenderListItem *item = &g_array_index (priv->current_render_list->items,
-                                                        GthreeRenderListItem, i);
-          GthreeTexture *env_tex = material_get_pmrem_env_map (item->material);
-          if (env_tex && should_pmrem_convert (env_tex))
-            {
-              gthree_material_set_needs_update (item->material);
-              continue;
-            }
-
-          if (!env_tex && priv->scene_environment_pmrem &&
-              (GTHREE_IS_MESH_STANDARD_MATERIAL (item->material) ||
-               GTHREE_IS_MESH_LAMBERT_MATERIAL (item->material) ||
-               GTHREE_IS_MESH_PHONG_MATERIAL (item->material)))
-            gthree_material_set_needs_update (item->material);
-        }
-    }
+  return priv->scene_environment_pmrem;
 }
+
 
 void
 gthree_renderer_render (GthreeRenderer *renderer,
@@ -4034,6 +3999,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
 
   priv->scene_environment = gthree_scene_get_environment (scene);
   priv->scene_environment_intensity = gthree_scene_get_environment_intensity (scene);
+  priv->scene_environment_pmrem = NULL; /* computed lazily during rendering */
   priv->current_material = NULL;
   priv->current_camera = NULL;
 
@@ -4056,7 +4022,20 @@ gthree_renderer_render (GthreeRenderer *renderer,
   /* Flush lazily deleted resources to avoid leaking until widget unrealize */
   gthree_renderer_flush_deletes (renderer);
 
-  gthree_render_list_init (priv->current_render_list);
+  /* Push a fresh render list. Saving the outer pointer on the C stack means
+     nested render() calls (e.g. from lazy PMREM generation) get their own
+     list without disturbing ours. */
+  GthreeRenderList *saved_render_list = priv->current_render_list;
+  {
+    GthreeRenderList *list;
+    if (priv->render_list_pool->len > 0)
+      list = g_ptr_array_steal_index (priv->render_list_pool,
+                                      priv->render_list_pool->len - 1);
+    else
+      list = gthree_render_list_new ();
+    gthree_render_list_init (list);
+    priv->current_render_list = list;
+  }
 
   unbind_vao (renderer);
 
@@ -4064,8 +4043,6 @@ gthree_renderer_render (GthreeRenderer *renderer,
 
   if (priv->sort_objects)
     gthree_render_list_sort (priv->current_render_list);
-
-  ensure_pmrem_textures (renderer, scene);
 
   if (priv->clipping_enabled )
     clipping_begin_shadows (renderer);
@@ -4131,6 +4108,10 @@ gthree_renderer_render (GthreeRenderer *renderer,
     }
 
   pop_debug_group ();
+
+  /* Pop the render list — return it to the pool for reuse next frame. */
+  g_ptr_array_add (priv->render_list_pool, priv->current_render_list);
+  priv->current_render_list = saved_render_list;
 
   gthree_renderer_pop_current (renderer);
 }
