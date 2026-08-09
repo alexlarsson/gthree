@@ -267,8 +267,6 @@ guint gthree_render_target_get_gl_framebuffer_for_face (GthreeRenderTarget *targ
                                                         int face);
 void gthree_render_target_realize (GthreeRenderTarget *target,
                                    GthreeRenderer *renderer);
-const graphene_rect_t * gthree_render_target_get_viewport (GthreeRenderTarget *target);
-
 
 void gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry);
 GthreeRawTexture *gthree_geometry_get_morph_texture (GthreeGeometry *geometry);

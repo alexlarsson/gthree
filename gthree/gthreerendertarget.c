@@ -457,6 +457,17 @@ gthree_render_target_get_viewport (GthreeRenderTarget *target)
   return &priv->viewport;
 }
 
+void
+gthree_render_target_set_viewport (GthreeRenderTarget *target,
+                                   float               x,
+                                   float               y,
+                                   float               width,
+                                   float               height)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  graphene_rect_init (&priv->viewport, x, y, width, height);
+}
+
 static gboolean
 texture_needs_generate_mipmaps (GthreeTexture *texture)
 {

@@ -7,6 +7,7 @@
 
 #include <gio/gio.h>
 #include <cairo.h>
+#include <graphene.h>
 #include <gthree/gthreeenums.h>
 #include <gthree/gthreetypes.h>
 #include <gthree/gthreeresource.h>
@@ -56,6 +57,14 @@ GTHREE_API
 void           gthree_render_target_set_size          (GthreeRenderTarget *target,
                                                        int                 width,
                                                        int                 height);
+GTHREE_API
+const graphene_rect_t *gthree_render_target_get_viewport (GthreeRenderTarget *target);
+GTHREE_API
+void           gthree_render_target_set_viewport      (GthreeRenderTarget *target,
+                                                       float               x,
+                                                       float               y,
+                                                       float               width,
+                                                       float               height);
 GTHREE_API
 GthreeTexture *gthree_render_target_get_texture       (GthreeRenderTarget *target);
 GTHREE_API
