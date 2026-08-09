@@ -182,6 +182,7 @@ typedef struct {
 
   GthreeRenderList *current_render_list;
   GPtrArray *render_list_pool; /* reusable GthreeRenderList* objects */
+  int render_nesting_depth;
 
   int max_textures;
   int max_vertex_textures;
@@ -265,7 +266,8 @@ static void render_item (GthreeRenderer *renderer,
                          GthreeCamera *camera,
                          GthreeFog *fog,
                          GthreeMaterial *material,
-                         GthreeRenderListItem *item);
+                         GthreeRenderListItem *item,
+                         gboolean use_blending);
 
 static void
 push_debug_group (const char   *format, ...)
@@ -2388,7 +2390,7 @@ shadow_map_render_object (GthreeRenderer *renderer,
               GthreeMaterial *depthMaterial = getDepthMaterial (renderer, object, geometry, material, is_point_light, _lightPositionWorld,
                                                                 gthree_camera_get_near (shadow_camera), gthree_camera_get_far (shadow_camera));
               GthreeRenderListItem item = { object, geometry, depthMaterial, NULL, 0.0, 0 };
-              render_item (renderer, shadow_camera, NULL, depthMaterial, &item);
+              render_item (renderer, shadow_camera, NULL, depthMaterial, &item, FALSE);
             }
         }
     }
@@ -3420,7 +3422,8 @@ render_item (GthreeRenderer *renderer,
              GthreeCamera *camera,
              GthreeFog *fog,
              GthreeMaterial *material,
-             GthreeRenderListItem *item)
+             GthreeRenderListItem *item,
+             gboolean use_blending)
 {
   GthreeGeometry *geometry = item->geometry;
   GthreeGeometryGroup *group = item->group;
@@ -3440,6 +3443,27 @@ render_item (GthreeRenderer *renderer,
     wireframe = TRUE;
 
   program = set_program (renderer, camera, fog, material, object);
+
+  /* Apply material GL state AFTER set_program(). This must come after
+     set_program because init_material() inside set_program may trigger lazy
+     PMREM generation via nested render() calls, which leave the renderer's
+     GL state cache in a different state. Matching three.js's renderBufferDirect
+     where state.setMaterial() follows setProgram(). */
+  if (use_blending)
+    {
+      guint equation, src_factor, dst_factor;
+      GthreeBlendMode mode = gthree_material_get_blend_mode (material, &equation, &src_factor, &dst_factor);
+      set_blending (renderer, mode, equation, src_factor, dst_factor);
+    }
+  set_depth_test (renderer, gthree_material_get_depth_test (material));
+  set_depth_write (renderer, gthree_material_get_depth_write (material));
+  {
+    gboolean polygon_offset;
+    float factor, units;
+    polygon_offset = gthree_material_get_polygon_offset (material, &factor, &units);
+    set_polygon_offset (renderer, polygon_offset, factor, units);
+  }
+  set_material_faces (renderer, material);
 
   if (GTHREE_IS_MESH (object) &&
       gthree_mesh_has_morph_targets (GTHREE_MESH (object)) &&
@@ -3645,27 +3669,7 @@ render_objects (GthreeRenderer *renderer,
       if (material == NULL)
         continue;
 
-      if (use_blending)
-        {
-          guint equation, src_factor, dst_factor;
-          GthreeBlendMode mode = gthree_material_get_blend_mode (material, &equation, &src_factor, &dst_factor);
-
-          set_blending (renderer, mode, equation, src_factor, dst_factor);
-        }
-
-      set_depth_test (renderer, gthree_material_get_depth_test (material));
-      set_depth_write (renderer, gthree_material_get_depth_write (material));
-
-      {
-        gboolean polygon_offset;
-        float factor, units;
-
-        polygon_offset = gthree_material_get_polygon_offset (material, &factor, &units);
-        set_polygon_offset (renderer, polygon_offset, factor, units);
-      }
-      set_material_faces (renderer, material);
-
-      render_item (renderer, camera, fog, material, item);
+      render_item (renderer, camera, fog, material, item, use_blending);
     }
 }
 
@@ -3987,16 +3991,28 @@ gthree_renderer_render (GthreeRenderer *renderer,
       priv->window_framebuffer = current_fbo;
     }
 
+  priv->render_nesting_depth++;
+
   gthree_renderer_push_current (renderer);
 
   push_debug_group ("gthree render to %p", priv->current_render_target);
 
-  g_list_free (priv->lights);
-  priv->lights = NULL;
+  /* Save all per-render state onto the C stack. This is gthree's equivalent of
+     three.js's renderStateStack: each render() call gets a fresh state and
+     restores the caller's state on return, making nested calls from lazy PMREM
+     generation fully re-entrant. g_steal_pointer leaves priv->lights/shadows as
+     NULL so the nested render starts clean without freeing the caller's list. */
+  GList *saved_lights = g_steal_pointer (&priv->lights);
+  GList *saved_shadows = g_steal_pointer (&priv->shadows);
+  GthreeTexture *saved_scene_env = priv->scene_environment;
+  GthreeTexture *saved_scene_env_pmrem = priv->scene_environment_pmrem;
+  float saved_scene_env_intensity = priv->scene_environment_intensity;
+  gboolean saved_clipping_enabled = priv->clipping_enabled;
+  GthreeMaterial *saved_current_material = priv->current_material;
+  GthreeCamera *saved_current_camera = priv->current_camera;
 
-  g_list_free (priv->shadows);
-  priv->shadows = NULL;
-
+  /* Initialise fresh per-render state */
+  /* priv->lights/shadows already NULL from g_steal_pointer */
   priv->scene_environment = gthree_scene_get_environment (scene);
   priv->scene_environment_intensity = gthree_scene_get_environment_intensity (scene);
   priv->scene_environment_pmrem = NULL; /* computed lazily during rendering */
@@ -4044,15 +4060,21 @@ gthree_renderer_render (GthreeRenderer *renderer,
   if (priv->sort_objects)
     gthree_render_list_sort (priv->current_render_list);
 
-  if (priv->clipping_enabled )
-    clipping_begin_shadows (renderer);
+  /* Shadow maps and light setup only run for the top-level render. Nested
+     renders (from lazy PMREM generation) have no lights and would zero out
+     the shared light_setup arrays, which are too expensive to deep-copy. */
+  if (priv->render_nesting_depth == 1)
+    {
+      if (priv->clipping_enabled)
+        clipping_begin_shadows (renderer);
 
-  render_shadow_map (renderer, scene, camera);
+      render_shadow_map (renderer, scene, camera);
 
-  setup_lights (renderer, camera);
+      setup_lights (renderer, camera);
 
-  if (priv->clipping_enabled)
-    clipping_end_shadows (renderer);
+      if (priv->clipping_enabled)
+        clipping_end_shadows (renderer);
+    }
 
   gthree_renderer_set_render_target (renderer, priv->current_render_target,
                                      priv->current_active_cube_face,
@@ -4112,6 +4134,20 @@ gthree_renderer_render (GthreeRenderer *renderer,
   /* Pop the render list — return it to the pool for reuse next frame. */
   g_ptr_array_add (priv->render_list_pool, priv->current_render_list);
   priv->current_render_list = saved_render_list;
+
+  /* Restore per-render state saved at the top of this call. */
+  g_list_free (priv->lights);
+  g_list_free (priv->shadows);
+  priv->lights = saved_lights;
+  priv->shadows = saved_shadows;
+  priv->scene_environment = saved_scene_env;
+  priv->scene_environment_pmrem = saved_scene_env_pmrem;
+  priv->scene_environment_intensity = saved_scene_env_intensity;
+  priv->clipping_enabled = saved_clipping_enabled;
+  priv->current_material = saved_current_material;
+  priv->current_camera = saved_current_camera;
+
+  priv->render_nesting_depth--;
 
   gthree_renderer_pop_current (renderer);
 }
