@@ -76,10 +76,9 @@ gthree_resource_get_data_for (GthreeResource  *resource,
   return gthree_resource_get_data_at (resource, gthree_renderer_get_resource_id (renderer));
 }
 
-static void
-gthree_resource_dispose (GObject *obj)
+void
+gthree_resource_unrealize_all (GthreeResource *resource)
 {
-  GthreeResource *resource = GTHREE_RESOURCE (obj);
   guint32 id, n_data;
 
   n_data = gthree_resource_get_n_realize_data (resource);
@@ -91,6 +90,12 @@ gthree_resource_dispose (GObject *obj)
         gthree_resource_unrealize (resource, data->realized_for);
     }
 
+}
+
+static void
+gthree_resource_dispose (GObject *obj)
+{
+  gthree_resource_unrealize_all (GTHREE_RESOURCE (obj));
   G_OBJECT_CLASS (gthree_resource_parent_class)->dispose (obj);
 }
 

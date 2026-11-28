@@ -472,6 +472,93 @@ renderer_resource_id_reuse (Fixture *fixture, gconstpointer data)
   g_object_unref (second);
 }
 
+static float
+read_buffer_first (GLuint buffer)
+{
+  float value;
+  glBindBuffer (GL_ARRAY_BUFFER, buffer);
+  glGetBufferSubData (GL_ARRAY_BUFFER, 0, sizeof value, &value);
+  return value;
+}
+
+static void
+attribute_content_versions (Fixture *fixture, gconstpointer data)
+{
+  GthreeAttributeArray *array;
+  GthreeAttribute *a, *b;
+  GthreeRenderer *other;
+  GLuint buffer, other_buffer;
+  float sentinel = 99;
+
+  if (!fixture->renderer)
+    return;
+
+  array = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 2, 6);
+  a = gthree_attribute_new_with_array_interleaved ("position", array, FALSE, 3, 0, 2);
+  b = gthree_attribute_new_with_array_interleaved ("normal", array, FALSE, 3, 3, 2);
+  gthree_attribute_array_peek_float (array)[0] = 1;
+  gthree_attribute_update (a, fixture->renderer, GL_ARRAY_BUFFER);
+  buffer = gthree_attribute_get_gl_buffer (a, fixture->renderer);
+  glBufferSubData (GL_ARRAY_BUFFER, 0, sizeof sentinel, &sentinel);
+  gthree_attribute_update (b, fixture->renderer, GL_ARRAY_BUFFER);
+  g_assert_cmpfloat (read_buffer_first (buffer), ==, sentinel);
+
+  other = gthree_renderer_new ();
+  gthree_attribute_update (b, other, GL_ARRAY_BUFFER);
+  other_buffer = gthree_attribute_get_gl_buffer (b, other);
+  g_assert_cmpfloat (read_buffer_first (other_buffer), ==, 1);
+  gthree_attribute_array_peek_float (array)[0] = 2;
+  gthree_attribute_set_needs_update (a);
+  gthree_attribute_update (b, other, GL_ARRAY_BUFFER);
+  g_assert_cmpfloat (read_buffer_first (other_buffer), ==, 2);
+  g_assert_cmpfloat (read_buffer_first (buffer), ==, sentinel);
+  gthree_attribute_update (b, fixture->renderer, GL_ARRAY_BUFFER);
+  g_assert_cmpfloat (read_buffer_first (buffer), ==, 2);
+  glBufferSubData (GL_ARRAY_BUFFER, 0, sizeof sentinel, &sentinel);
+  gthree_attribute_update (a, fixture->renderer, GL_ARRAY_BUFFER);
+  g_assert_cmpfloat (read_buffer_first (buffer), ==, sentinel);
+  gthree_renderer_unrealize (other);
+  g_object_unref (other);
+  g_object_unref (a);
+  g_object_unref (b);
+  gthree_attribute_array_unref (array);
+}
+
+static void
+attribute_replace_array (Fixture *fixture, gconstpointer data)
+{
+  GthreeAttributeArray *array, *replacement;
+  GthreeAttribute *a, *b;
+  GLuint old_buffer, new_buffer;
+
+  if (!fixture->renderer)
+    return;
+
+  array = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 2, 3);
+  replacement = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 3);
+  gthree_attribute_array_peek_float (replacement)[0] = 8;
+  a = gthree_attribute_new_with_array ("position", array, FALSE);
+  b = gthree_attribute_new_with_array ("normal", array, FALSE);
+  gthree_attribute_update (a, fixture->renderer, GL_ARRAY_BUFFER);
+  gthree_attribute_update (b, fixture->renderer, GL_ARRAY_BUFFER);
+  old_buffer = gthree_attribute_get_gl_buffer (b, fixture->renderer);
+  gthree_attribute_set_array (a, replacement);
+  g_assert_false (gthree_resource_is_realized_for (GTHREE_RESOURCE (a), fixture->renderer));
+  g_assert_true (glIsBuffer (old_buffer));
+  gthree_attribute_update (a, fixture->renderer, GL_ARRAY_BUFFER);
+  new_buffer = gthree_attribute_get_gl_buffer (a, fixture->renderer);
+  g_assert_cmpuint (new_buffer, !=, old_buffer);
+  g_assert_cmpfloat (read_buffer_first (new_buffer), ==, 8);
+  g_assert_cmpint (gthree_attribute_get_count (a), ==, 3);
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (glIsBuffer (old_buffer));
+  g_assert_false (glIsBuffer (new_buffer));
+  g_object_unref (a);
+  g_object_unref (b);
+  gthree_attribute_array_unref (array);
+  gthree_attribute_array_unref (replacement);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -489,6 +576,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/attributes/shared-realizations", Fixture, NULL, setup, shared_attribute_realizations, teardown);
   g_test_add ("/resources/renderer/context-lifetime", Fixture, NULL, setup, renderer_context_lifetime, teardown);
   g_test_add ("/resources/renderer/resource-id-reuse", Fixture, NULL, setup, renderer_resource_id_reuse, teardown);
+  g_test_add ("/resources/attributes/content-versions", Fixture, NULL, setup, attribute_content_versions, teardown);
+  g_test_add ("/resources/attributes/replace-array", Fixture, NULL, setup, attribute_replace_array, teardown);
 
   return g_test_run ();
 }
