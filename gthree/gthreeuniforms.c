@@ -21,6 +21,7 @@ struct _GthreeUniform {
 
 typedef struct {
   GHashTable *hash;
+  guint64 version;
 } GthreeUniformsPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeUniforms, gthree_uniforms, G_TYPE_OBJECT);
@@ -74,6 +75,7 @@ gthree_uniforms_add (GthreeUniforms *uniforms,
   GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
 
   g_hash_table_replace (priv->hash, GINT_TO_POINTER (uniform->name), uniform);
+  priv->version++;
 }
 
 /**
@@ -146,16 +148,78 @@ void
 gthree_uniforms_merge (GthreeUniforms *uniforms,
                        GthreeUniforms *source)
 {
-  GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
   GthreeUniformsPrivate *source_priv = gthree_uniforms_get_instance_private (source);
   GHashTableIter iter;
   GthreeUniform *uniform;
 
   g_hash_table_iter_init (&iter, source_priv->hash);
   while (g_hash_table_iter_next (&iter, NULL, (gpointer *)&uniform))
-    g_hash_table_replace (priv->hash, GINT_TO_POINTER (uniform->name), gthree_uniform_clone (uniform));
+    gthree_uniforms_add (uniforms, gthree_uniform_clone (uniform));
 }
 
+void
+gthree_uniforms_update_locations (GthreeUniforms *uniforms, GthreeProgram *program)
+{
+  GList *unis, *l, *ll;
+
+  unis = gthree_uniforms_get_all (uniforms);
+  for (l = unis; l != NULL; l = l->next)
+    {
+      GthreeUniform *uni = l->data;
+      GthreeUniformType uni_type = gthree_uniform_get_type (uni);
+      gint location;
+
+      if (uni_type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY)
+        {
+          GPtrArray *uarray = gthree_uniform_get_uarray (uni);
+          int i;
+
+          for (i = 0; uarray && i < uarray->len; i++)
+            {
+              GthreeUniforms *child_unis = g_ptr_array_index (uarray, i);
+              GList *child_unis_list;
+              const char *child_name;
+              g_autofree char *full_name = NULL;
+
+              if (child_unis == NULL)
+                continue;
+
+              child_unis_list = gthree_uniforms_get_all (child_unis);
+
+              for (ll = child_unis_list; ll != NULL; ll = ll->next)
+                {
+                  GthreeUniform *child_uni = ll->data;
+
+                  child_name = gthree_uniform_get_name (child_uni);
+
+                  g_clear_pointer (&full_name, g_free);
+                  full_name = g_strdup_printf ("%s[%d].%s",
+                                               gthree_uniform_get_name (uni), i, child_name);
+
+                  location = gthree_program_lookup_uniform_location_from_string (program, full_name);
+                  gthree_uniform_set_location (child_uni, location);
+                }
+              g_list_free (child_unis_list);
+            }
+        }
+      else
+        {
+          const char *u_name;
+          g_autofree char *real_name = NULL;
+
+          u_name = gthree_uniform_get_name (uni);
+          if (gthree_uniform_is_array (uni))
+            {
+              real_name = g_strdup_printf ("%s[0]", u_name);
+              u_name = real_name;
+            }
+
+          location = gthree_program_lookup_uniform_location_from_string (program, u_name);
+          gthree_uniform_set_location (uni, location);
+        }
+    }
+  g_list_free (unis);
+}
 void
 gthree_uniforms_load (GthreeUniforms *uniforms,
                       GthreeRenderer *renderer)
@@ -342,6 +406,29 @@ gthree_uniforms_copy_values (GthreeUniforms *uniforms,
         g_warning ("gthree_uniforms_copy_values, dst has no %s uniform", gthree_uniform_get_name (src_uniform));
       else
         gthree_uniform_copy_value (dst_uniform, src_uniform);
+    }
+}
+
+guint64
+gthree_uniforms_get_version (GthreeUniforms *uniforms)
+{
+  GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
+  return priv->version;
+}
+
+void
+gthree_uniforms_sync_values (GthreeUniforms *uniforms, GthreeUniforms *source)
+{
+  GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (source);
+  GHashTableIter iter;
+  GthreeUniform *src;
+
+  g_hash_table_iter_init (&iter, priv->hash);
+  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &src))
+    {
+      GthreeUniform *dst = gthree_uniforms_lookup (uniforms, src->name);
+      gthree_uniform_copy_value (dst, src);
+      dst->needs_update = src->needs_update;
     }
 }
 

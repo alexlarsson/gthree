@@ -181,7 +181,11 @@ struct  _GthreeProgramParameters {
 
 struct _GthreeMaterialProperties
 {
-  GthreeProgram *program; /* Not owned, only use while valid for the owning renderer */
+  GthreeProgram *program; /* Owned by the renderer's program cache */
+  GthreeUniforms *uniforms;
+  GthreeShader *source_shader;
+  GthreeUniforms *source_uniforms; /* Owned by the material's shader */
+  guint64 uniforms_version;
   GthreeFog *fog; /* Not owned, only use while valid for the owning renderer */
   GthreeLightSetupHash light_hash;
   GthreeProgramParameters parameters;
@@ -321,11 +325,15 @@ GthreeSpotLightShadow *gthree_spot_light_shadow_new (void);
 void gthree_spot_light_shadow_update (GthreeSpotLightShadow *shadow,
                                       GthreeSpotLight *light);
 
-GthreeMaterialProperties *gthree_material_get_properties   (GthreeMaterial *material);
-void                      gthree_material_mark_valid_for   (GthreeMaterial *material,
-                                                            guint32         renderer_id);
-gboolean                  gthree_material_is_valid_for     (GthreeMaterial *material,
-                                                            guint32         renderer_id);
+typedef struct _GthreeMaterialCache GthreeMaterialCache;
+GthreeMaterialCache *gthree_material_cache_new (void);
+void gthree_material_cache_free (GthreeMaterialCache *cache);
+GthreeMaterialProperties *gthree_material_cache_get (GthreeMaterialCache *cache, GthreeMaterial *material);
+GthreeMaterialProperties *gthree_renderer_get_material_properties (GthreeRenderer *renderer, GthreeMaterial *material);
+guint64 gthree_material_get_version (GthreeMaterial *material);
+guint64 gthree_uniforms_get_version (GthreeUniforms *uniforms);
+void gthree_uniforms_sync_values (GthreeUniforms *uniforms, GthreeUniforms *source);
+void gthree_uniforms_update_locations (GthreeUniforms *uniforms, GthreeProgram *program);
 
 graphene_matrix_t *gthree_camera_get_projection_matrix_for_write (GthreeCamera *camera);
 

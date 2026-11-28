@@ -925,7 +925,7 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_material_set_vertex_colors (material, TRUE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetIntegerv (GL_CURRENT_PROGRAM, &alpha);
-  properties = gthree_material_get_properties (material);
+  properties = gthree_renderer_get_material_properties (fixture->renderer, material);
   g_assert_true (properties->parameters.vertex_alphas);
   g_assert_cmpint (alpha, !=, plain);
 
@@ -1044,6 +1044,98 @@ uniform_copy_ownership (void)
   g_ptr_array_unref (lights);
 }
 
+static void
+material_renderer_isolation (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeShader) shader = NULL;
+  g_autoptr(GthreeMaterial) material = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  GthreeUniforms *uniforms;
+  GthreeUniformsDefinition definition;
+  GthreeRenderer *other;
+  GthreeCamera *camera;
+  GthreeMesh *mesh;
+  GthreeMaterialProperties *first, *second;
+  EGLContext other_context;
+  EGLConfig config;
+  EGLint config_id, count;
+  GLint program, location;
+  float gain = 0.25, actual;
+  gboolean finalized = FALSE;
+
+  if (!fixture->renderer)
+    return;
+
+  definition = (GthreeUniformsDefinition) { "gain", GTHREE_UNIFORM_TYPE_FLOAT, &gain };
+  uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  shader = gthree_shader_new (NULL, uniforms, NULL,
+                              "uniform float gain; void main() { gl_FragColor = vec4(gain); }");
+  material = GTHREE_MATERIAL (gthree_shader_material_new (shader));
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  mesh = gthree_mesh_new (geometry, material);
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  first = gthree_renderer_get_material_properties (fixture->renderer, material);
+  g_assert_true (first->uniforms != uniforms);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+  location = glGetUniformLocation (program, "gain");
+  glGetUniformfv (program, location, &actual);
+  g_assert_cmpfloat (actual, ==, gain);
+
+  eglQueryContext (fixture->display, fixture->context, EGL_CONFIG_ID, &config_id);
+  EGLint attributes[] = { EGL_CONFIG_ID, config_id, EGL_NONE };
+  g_assert_true (eglChooseConfig (fixture->display, attributes, &config, 1, &count));
+  other_context = eglCreateContext (fixture->display, config, EGL_NO_CONTEXT, NULL);
+  g_assert_true (other_context != EGL_NO_CONTEXT);
+  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
+  other = gthree_renderer_new ();
+  gthree_renderer_set_render_target (other, target, 0, 0);
+  gthree_uniforms_set_float (uniforms, "gain", 0.5);
+  gthree_renderer_render (other, scene, camera);
+  second = gthree_renderer_get_material_properties (other, material);
+  g_assert_true (second != first);
+  g_assert_true (second->uniforms != first->uniforms);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+  location = glGetUniformLocation (program, "gain");
+  glGetUniformfv (program, location, &actual);
+  g_assert_cmpfloat (actual, ==, 0.5);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  gthree_uniform_set_location (gthree_uniforms_lookup_from_string (uniforms, "gain"), 12345);
+  gthree_uniforms_set_float (uniforms, "gain", 0.75);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material) == first);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+  location = glGetUniformLocation (program, "gain");
+  glGetUniformfv (program, location, &actual);
+  g_assert_cmpfloat (actual, ==, 0.75);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_renderer_unrealize (fixture->renderer);
+
+  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
+  gthree_renderer_render (other, scene, camera);
+  g_assert_true (gthree_renderer_get_material_properties (other, material) == second);
+  g_object_weak_ref (G_OBJECT (material), object_finalized, &finalized);
+  g_clear_object (&scene);
+  g_object_unref (mesh);
+  g_clear_object (&material);
+  g_assert_true (finalized);
+  gthree_renderer_unrealize (other);
+  g_object_unref (other);
+  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  eglDestroyContext (fixture->display, other_context);
+  g_object_unref (camera);
+  g_object_unref (uniforms);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1076,6 +1168,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/program/variants", Fixture, NULL, setup, program_variants, teardown);
 
   g_test_add_func ("/resources/uniforms/copy-ownership", uniform_copy_ownership);
+
+  g_test_add ("/resources/material/renderer-isolation", Fixture, NULL, setup, material_renderer_isolation, teardown);
 
   return g_test_run ();
 }

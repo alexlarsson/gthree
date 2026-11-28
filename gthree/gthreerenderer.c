@@ -153,6 +153,7 @@ typedef struct {
 
   /* Render state */
   GthreeProgramCache *program_cache;
+  GthreeMaterialCache *material_cache;
 
   graphene_frustum_t frustum;
   graphene_matrix_t proj_screen_matrix;
@@ -233,7 +234,6 @@ typedef struct {
   GthreeTexture *current_bg_texture;
 
   /* Resources */
-  guint32 renderer_id; /* Globally unique id for renderer even after lifetime */
   guint32 resource_id; /* Unique id for alive renderer, as small as possible to use as offset */
   GPtrArray *realized_resources;
   GArray *lazy_deletes;
@@ -266,7 +266,6 @@ static GQuark q_bindMatrixInverse;
 
 static GArray *free_resource_ids;
 static guint32 next_unused_resource_id = 0;
-static guint32 next_renderer_id = 0;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderer, gthree_renderer, G_TYPE_OBJECT);
 
@@ -375,7 +374,6 @@ gthree_renderer_init (GthreeRenderer *renderer)
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GLint fbo_id = 0;
 
-  priv->renderer_id = ++next_renderer_id;
 
   if (free_resource_ids != NULL && free_resource_ids->len > 0)
     {
@@ -398,6 +396,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
 #endif
 
   priv->program_cache = gthree_program_cache_new ();
+  priv->material_cache = gthree_material_cache_new ();
 
   priv->auto_clear = TRUE;
   priv->auto_clear_color = TRUE;
@@ -834,6 +833,7 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   g_clear_object (&priv->dfg_lut_texture);
   g_clear_pointer (&priv->shadowmap_depth_materials, g_ptr_array_unref);
   g_clear_pointer (&priv->shadowmap_distance_materials, g_ptr_array_unref);
+  g_clear_pointer (&priv->material_cache, gthree_material_cache_free);
   gthree_program_cache_free (priv->program_cache);
   priv->program_cache = NULL;
   priv->current_material = NULL;
@@ -1855,6 +1855,14 @@ static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
 static GthreeTexture *get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex, gboolean *was_regenerated);
 static gboolean should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer);
 
+GthreeMaterialProperties *
+gthree_renderer_get_material_properties (GthreeRenderer *renderer, GthreeMaterial *material)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  g_return_val_if_fail (gthree_renderer_is_active (renderer), NULL);
+  return gthree_material_cache_get (priv->material_cache, material);
+}
+
 static gboolean
 init_material (GthreeRenderer *renderer,
                GthreeMaterial *material,
@@ -1867,9 +1875,23 @@ init_material (GthreeRenderer *renderer,
   GthreeShader *shader;
   GthreeProgramParameters parameters = {0};
   GthreeUniforms *m_uniforms;
-  GthreeMaterialProperties *material_properties = gthree_material_get_properties (material);
+  GthreeMaterialProperties *material_properties = gthree_renderer_get_material_properties (renderer, material);
 
   shader = gthree_material_get_shader (material);
+  GthreeUniforms *source_uniforms = gthree_shader_get_uniforms (shader);
+  guint64 uniforms_version = source_uniforms ? gthree_uniforms_get_version (source_uniforms) : 0;
+  if (material_properties->source_shader != shader ||
+      material_properties->uniforms == NULL ||
+      material_properties->source_uniforms != source_uniforms ||
+      material_properties->uniforms_version != uniforms_version)
+    {
+      g_set_object (&material_properties->source_shader, shader);
+      g_clear_object (&material_properties->uniforms);
+      material_properties->uniforms = source_uniforms ? gthree_uniforms_clone (source_uniforms) : gthree_uniforms_new ();
+      material_properties->source_uniforms = source_uniforms;
+      material_properties->uniforms_version = uniforms_version;
+      material_properties->program = NULL;
+    }
 
   parameters.precision = GTHREE_PRECISION_HIGH;
   parameters.supports_vertex_textures = priv->supports_vertex_textures;
@@ -1990,7 +2012,8 @@ init_material (GthreeRenderer *renderer,
   parameters.use_fog = gthree_material_get_fog (material);
   parameters.fog_exp = fog != NULL && gthree_fog_get_style (fog) == GTHREE_FOG_STYLE_EXP2;
 
-  if (gthree_material_is_valid_for (material, priv->renderer_id) &&
+  if (material_properties->program != NULL &&
+      material_properties->material_version == gthree_material_get_version (material) &&
       material_properties->shader_version == gthree_shader_get_version (shader) &&
       material_properties->fog == fog &&
       gthree_light_setup_hash_equal (&material_properties->light_hash, &priv->light_setup.hash) &&
@@ -2002,7 +2025,7 @@ init_material (GthreeRenderer *renderer,
   program = gthree_program_cache_get (priv->program_cache, shader, &parameters, renderer);
   material_properties->program = program;
 
-  m_uniforms = gthree_shader_get_uniforms (shader);
+  m_uniforms = material_properties->uniforms;
 
   // store the light setup it was created for
   material_properties->light_hash = priv->light_setup.hash;
@@ -2025,8 +2048,8 @@ init_material (GthreeRenderer *renderer,
 
   material_apply_light_setup (m_uniforms, &priv->light_setup, FALSE);
 
-  gthree_shader_update_uniform_locations_for_program (shader, program);
-  gthree_material_mark_valid_for (material, priv->renderer_id);
+  gthree_uniforms_update_locations (m_uniforms, program);
+  material_properties->material_version = gthree_material_get_version (material);
   return TRUE;
 }
 
@@ -2877,9 +2900,8 @@ set_program (GthreeRenderer *renderer,
   gboolean refreshMaterial = false;
   gboolean refreshLights = false;
   GthreeProgram *program;
-  GthreeShader *shader;
   GthreeUniforms *m_uniforms;
-  GthreeMaterialProperties *material_properties = gthree_material_get_properties (material);
+  GthreeMaterialProperties *material_properties = gthree_renderer_get_material_properties (renderer, material);
 
   if (priv->clipping_enabled)
     {
@@ -2898,8 +2920,7 @@ set_program (GthreeRenderer *renderer,
   refreshMaterial = init_material (renderer, material, fog, object, geometry);
 
   program = material_properties->program;
-  shader = gthree_material_get_shader (material);
-  m_uniforms = gthree_shader_get_uniforms (shader);
+  m_uniforms = material_properties->uniforms;
 
   if (program != priv->current_program )
     {
@@ -3030,6 +3051,13 @@ set_program (GthreeRenderer *renderer,
           }
     }
 
+  if (GTHREE_IS_SHADER_MATERIAL (material) && material_properties->source_uniforms)
+    {
+      gthree_uniforms_sync_values (m_uniforms, material_properties->source_uniforms);
+      refreshMaterial = TRUE;
+      refreshLights = TRUE;
+    }
+
   if (priv->clipping_enabled)
     {
       // We always update the clipping planes because they changes outside of the material
@@ -3041,8 +3069,9 @@ set_program (GthreeRenderer *renderer,
         }
     }
 
-  if ( refreshMaterial )
+  if (refreshMaterial)
     {
+      refreshLights = TRUE;
       if (gthree_material_needs_lights (material))
         {
           mark_uniforms_lights_needs_update (m_uniforms, refreshLights);

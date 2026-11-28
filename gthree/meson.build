@@ -40,6 +40,7 @@ gthree_sources = [
     'gthreeline.c',
     'gthreeloader.c',
     'gthreematerial.c',
+    'gthreematerialproperties.c',
     'gthreemesh.c',
     'gthreeskinnedmesh.c',
     'gthreeinstancedmesh.c',

@@ -132,7 +132,7 @@ gthree_shader_material_real_get_shader (GthreeMaterial *material)
   GthreeShaderMaterial *shader = GTHREE_SHADER_MATERIAL (material);
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 
-  return priv->shader;
+  return g_object_ref (priv->shader);
 }
 
 static void
