@@ -559,6 +559,61 @@ attribute_replace_array (Fixture *fixture, gconstpointer data)
   gthree_attribute_array_unref (replacement);
 }
 
+static void
+vertex_binding_versions (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMaterial) material = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  GthreeAttributeArray *array;
+  GthreeAttribute *a, *b;
+  GthreeMesh *mesh;
+  GthreeCamera *camera;
+  GLint program, location, buffer;
+  gpointer offset;
+  guint64 allocation;
+
+  if (!fixture->renderer)
+    return;
+
+  array = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 6);
+  a = gthree_attribute_new_with_array_interleaved ("position", array, FALSE, 3, 0, 3);
+  b = gthree_attribute_new_with_array_interleaved ("position", array, FALSE, 3, 3, 3);
+  geometry = gthree_geometry_new ();
+  gthree_geometry_add_attribute (geometry, "position", a);
+  material = GTHREE_MATERIAL (gthree_mesh_basic_material_new ());
+  mesh = gthree_mesh_new (geometry, material);
+  gthree_object_set_is_frustum_culled (GTHREE_OBJECT (mesh), FALSE);
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  target = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+  location = glGetAttribLocation (program, "position");
+  g_assert_cmpint (location, >=, 0);
+  gthree_geometry_add_attribute (geometry, "position", b);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetVertexAttribPointerv (location, GL_VERTEX_ATTRIB_ARRAY_POINTER, &offset);
+  g_assert_cmpuint (GPOINTER_TO_SIZE (offset), ==, 3 * sizeof (float));
+
+  allocation = gthree_attribute_get_buffer_allocation (b, fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (a), fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (b), fixture->renderer);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_cmpuint (gthree_attribute_get_buffer_allocation (b, fixture->renderer), >, allocation);
+  glGetVertexAttribiv (location, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &buffer);
+  g_assert_cmpuint (buffer, ==, gthree_attribute_get_gl_buffer (b, fixture->renderer));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_object_unref (camera);
+  g_object_unref (mesh);
+  g_object_unref (a);
+  g_object_unref (b);
+  gthree_attribute_array_unref (array);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -578,6 +633,7 @@ main (int argc, char **argv)
   g_test_add ("/resources/renderer/resource-id-reuse", Fixture, NULL, setup, renderer_resource_id_reuse, teardown);
   g_test_add ("/resources/attributes/content-versions", Fixture, NULL, setup, attribute_content_versions, teardown);
   g_test_add ("/resources/attributes/replace-array", Fixture, NULL, setup, attribute_replace_array, teardown);
+  g_test_add ("/resources/vao/binding-versions", Fixture, NULL, setup, vertex_binding_versions, teardown);
 
   return g_test_run ();
 }

@@ -206,6 +206,10 @@ void gthree_render_list_sort (GthreeRenderList *list);
 
 guint32 gthree_renderer_get_resource_id (GthreeRenderer *renderer);
 gboolean gthree_renderer_is_active (GthreeRenderer *renderer);
+guint64 gthree_renderer_next_allocation_id (GthreeRenderer *renderer);
+guint64 gthree_resource_get_allocation_id (GthreeResource *resource, GthreeRenderer *renderer);
+void gthree_resource_update_allocation_id (GthreeResource *resource, GthreeRenderer *renderer);
+guint64 gthree_attribute_get_buffer_allocation (GthreeAttribute *attribute, GthreeRenderer *renderer);
 void gthree_resource_unrealize_all (GthreeResource *resource);
 guint64 gthree_attribute_get_version (GthreeAttribute *attribute);
 void gthree_renderer_mark_realized (GthreeRenderer *renderer,

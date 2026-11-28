@@ -157,7 +157,24 @@ gthree_resource_set_realized_for (GthreeResource *resource,
      finalized it must be unrealized first which will NULL this out */
   data->realized_for = renderer;
   data->dirty = TRUE;
+  data->allocation_id = gthree_renderer_next_allocation_id (renderer);
   gthree_renderer_mark_realized (renderer, resource);
+}
+
+guint64
+gthree_resource_get_allocation_id (GthreeResource *resource, GthreeRenderer *renderer)
+{
+  GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
+
+  return data && data->realized_for ? data->allocation_id : 0;
+}
+
+void
+gthree_resource_update_allocation_id (GthreeResource *resource, GthreeRenderer *renderer)
+{
+  GthreeResourceRealizeData *data = gthree_resource_get_data_for (resource, renderer);
+
+  data->allocation_id = gthree_renderer_next_allocation_id (renderer);
 }
 
 void

@@ -22,6 +22,7 @@ typedef struct {
   guint32 realize_count;
   guint gl_buffer;
   guint64 uploaded_version;
+  guint64 allocation_id;
   int update_range_offset;
   int update_range_count;
 } GthreeAttributeArrayRealizeData;
@@ -1278,7 +1279,8 @@ gthree_attribute_copy_at (GthreeAttribute      *attribute,
 
 static void
 gthree_attribute_array_realize (GthreeAttributeArray *array,
-                                GthreeAttributeArrayRealizeData *data)
+                                GthreeAttributeArrayRealizeData *data,
+                                GthreeRenderer *renderer)
 {
   data->realize_count++;
   if (data->gl_buffer == 0)
@@ -1287,6 +1289,7 @@ gthree_attribute_array_realize (GthreeAttributeArray *array,
       data->update_range_offset = 0;
 
       glGenBuffers (1, &data->gl_buffer);
+      data->allocation_id = gthree_renderer_next_allocation_id (renderer);
     }
 }
 
@@ -1748,7 +1751,7 @@ gthree_attribute_update (GthreeAttribute *attribute, GthreeRenderer *renderer, g
 
   if (!gthree_resource_is_realized_for (GTHREE_RESOURCE (attribute), renderer))
     {
-      gthree_attribute_array_realize (array, array_data);
+      gthree_attribute_array_realize (array, array_data, renderer);
       gthree_resource_set_realized_for (GTHREE_RESOURCE (attribute), renderer);
     }
 
@@ -1764,6 +1767,14 @@ gthree_attribute_get_gl_buffer (GthreeAttribute *attribute, GthreeRenderer *rend
 {
   GthreeAttributeArrayRealizeData *data = gthree_attribute_array_get_realize_data_at (attribute->array, gthree_renderer_get_resource_id (renderer));
   return data->gl_buffer;
+}
+
+guint64
+gthree_attribute_get_buffer_allocation (GthreeAttribute *attribute, GthreeRenderer *renderer)
+{
+  GthreeAttributeArrayRealizeData *data = gthree_attribute_array_get_realize_data_at (attribute->array, gthree_renderer_get_resource_id (renderer));
+
+  return data->gl_buffer ? data->allocation_id : 0;
 }
 
 int

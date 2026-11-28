@@ -885,6 +885,8 @@ gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer,
 
   if (!data->parent.realized_for)
     gthree_resource_set_realized_for (GTHREE_RESOURCE (texture), renderer);
+  else if (data->gl_texture != gl_texture)
+    gthree_resource_update_allocation_id (GTHREE_RESOURCE (texture), renderer);
 
   data->gl_texture = gl_texture;
 }
