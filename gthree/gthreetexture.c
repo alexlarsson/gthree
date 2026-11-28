@@ -96,6 +96,7 @@ gthree_memory_format_bytes_per_pixel (GthreeMemoryFormat format)
     case GTHREE_MEMORY_FORMAT_R8G8B8A8_PREMULTIPLIED:
     case GTHREE_MEMORY_FORMAT_B8G8R8A8_PREMULTIPLIED:
     case GTHREE_MEMORY_FORMAT_A8R8G8B8_PREMULTIPLIED:
+    case GTHREE_MEMORY_FORMAT_R16G16_FLOAT:
       return 4;
     case GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT:
       return 8;
@@ -146,6 +147,12 @@ gthree_memory_format_to_gl (GthreeMemoryFormat format,
       info->gl_format = GL_RGBA;
       info->gl_type = GL_HALF_FLOAT;
       info->gl_internal_format = GL_RGBA16F;
+      info->gl_internal_format_srgb = 0;
+      break;
+    case GTHREE_MEMORY_FORMAT_R16G16_FLOAT:
+      info->gl_format = GL_RG;
+      info->gl_type = GL_HALF_FLOAT;
+      info->gl_internal_format = GL_RG16F;
       info->gl_internal_format_srgb = 0;
       break;
     case GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT:

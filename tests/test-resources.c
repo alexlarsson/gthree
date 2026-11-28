@@ -208,6 +208,64 @@ program_cache_retained (Fixture *fixture, gconstpointer data)
   g_object_unref (program);
 }
 
+static void
+dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMaterial) material = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  GthreeCubeTexture *environment;
+  GthreeCamera *camera;
+  GthreeMesh *mesh;
+  GBytes *faces[6];
+  guint16 pixels[16 * 16 * 4] = {0};
+  GLint program, location, unit, texture, width, height, format;
+
+  if (fixture->renderer == NULL)
+    return;
+
+  for (int i = 0; i < 6; i++)
+    faces[i] = g_bytes_new_static (pixels, sizeof pixels);
+  environment = gthree_cube_texture_new_from_bytes (faces, 16, 16 * 4 * sizeof (guint16),
+                                                     GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  for (int i = 0; i < 6; i++)
+    g_bytes_unref (faces[i]);
+
+  geometry = gthree_geometry_new_sphere (1, 8, 8);
+  material = GTHREE_MATERIAL (gthree_mesh_standard_material_new ());
+  gthree_mesh_standard_material_set_env_map (GTHREE_MESH_STANDARD_MATERIAL (material), GTHREE_TEXTURE (environment));
+  mesh = gthree_mesh_new (geometry, material);
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (32, 32);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+
+  glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+  location = glGetUniformLocation (program, "dfgLUT");
+  g_assert_cmpint (location, >=, 0);
+  glGetUniformiv (program, location, &unit);
+  glActiveTexture (GL_TEXTURE0 + unit);
+  glGetIntegerv (GL_TEXTURE_BINDING_2D, &texture);
+  glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+  glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
+  glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+  g_assert_cmpint (width, ==, 16);
+  g_assert_cmpint (height, ==, 16);
+  g_assert_cmpint (format, ==, GL_RG16F);
+  g_assert_true (glIsTexture (texture));
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (glIsTexture (texture));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  g_object_unref (camera);
+  g_object_unref (mesh);
+  g_object_unref (environment);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -218,6 +276,7 @@ main (int argc, char **argv)
   g_test_add ("/resources/program/current-dispose", Fixture, NULL, setup, program_current_dispose, teardown);
   g_test_add ("/resources/program/cache-ownership", Fixture, NULL, setup, program_cache_ownership, teardown);
   g_test_add ("/resources/program/cache-retained", Fixture, NULL, setup, program_cache_retained, teardown);
+  g_test_add ("/resources/dfg/shutdown", Fixture, NULL, setup, dfg_texture_shutdown, teardown);
 
   return g_test_run ();
 }

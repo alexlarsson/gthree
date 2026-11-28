@@ -153,9 +153,10 @@
         cannot be used again; create a new program instead.
       </para>
       <para>
-        At present, the DFG lookup texture is still deleted during renderer
-        finalization. The remaining lifecycle changes move this allocation
-        into resource tracking and enforce the terminal renderer state.
+        The renderer's DFG lookup table is an ordinary texture resource with
+        two half-float channels. Its GL allocation follows texture realization
+        and renderer shutdown. Vertex arrays remain owned by the renderer's
+        binding cache, which has explicit unrealize cleanup.
       </para>
     </refsect2>
   </refsect1>

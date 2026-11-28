@@ -197,7 +197,7 @@ typedef struct {
   GHashTable *vao_geometries; /* set of GthreeGeometry* with weak refs */
   guint bound_vao;
 
-  guint dfg_lut_texture;
+  GthreeTexture *dfg_lut_texture;
 
   /* PMREM auto-conversion cache */
   GthreePMREMGenerator *pmrem_generator;
@@ -589,8 +589,7 @@ gthree_renderer_finalize (GObject *obj)
   g_clear_object (&priv->bg_plane_mesh);
   g_clear_object (&priv->current_bg_texture);
 
-  if (priv->dfg_lut_texture != 0)
-    glDeleteTextures (1, &priv->dfg_lut_texture);
+  g_clear_object (&priv->dfg_lut_texture);
 
   if (priv->lazy_deletes)
     g_array_unref (priv->lazy_deletes);
@@ -2743,17 +2742,18 @@ ensure_dfg_lut (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  if (priv->dfg_lut_texture != 0)
+  if (priv->dfg_lut_texture != NULL)
     return;
 
-  glGenTextures (1, &priv->dfg_lut_texture);
-  glBindTexture (GL_TEXTURE_2D, priv->dfg_lut_texture);
-  glTexImage2D (GL_TEXTURE_2D, 0, GL_RG16F, 16, 16, 0, GL_RG, GL_HALF_FLOAT, dfg_lut_data);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glBindTexture (GL_TEXTURE_2D, 0);
+  priv->dfg_lut_texture = gthree_texture_new_from_memory ((const guchar *)dfg_lut_data,
+                                                         16, 16, 16 * 2 * sizeof (guint16),
+                                                         GTHREE_MEMORY_FORMAT_R16G16_FLOAT,
+                                                         0, NULL, NULL);
+  gthree_texture_set_generate_mipmaps (priv->dfg_lut_texture, FALSE);
+  gthree_texture_set_min_filter (priv->dfg_lut_texture, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_mag_filter (priv->dfg_lut_texture, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_wrap_s (priv->dfg_lut_texture, GTHREE_WRAPPING_CLAMP);
+  gthree_texture_set_wrap_t (priv->dfg_lut_texture, GTHREE_WRAPPING_CLAMP);
 }
 
 static GthreeProgram *
@@ -3088,8 +3088,7 @@ set_program (GthreeRenderer *renderer,
       {
         ensure_dfg_lut (renderer);
         guint unit = gthree_renderer_allocate_texture_unit (renderer);
-        glActiveTexture (GL_TEXTURE0 + unit);
-        glBindTexture (GL_TEXTURE_2D, priv->dfg_lut_texture);
+        gthree_texture_load (priv->dfg_lut_texture, renderer, unit);
         glUniform1i (dfg_location, unit);
       }
   }
