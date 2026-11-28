@@ -386,7 +386,9 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
                           NULL);
   priv = gthree_program_get_instance_private (program);
 
-  priv->shader = g_object_ref (shader);
+  priv->shader = gthree_shader_new (gthree_shader_get_defines (shader), NULL,
+                                     gthree_shader_get_vertex_shader_text (shader),
+                                     gthree_shader_get_fragment_shader_text (shader));
   memcpy (&priv->params, parameters, sizeof (GthreeProgramParameters));
 
   //var attributes = material.attributes;

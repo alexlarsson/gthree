@@ -56,18 +56,6 @@ struct _GthreeLightSetup
   GthreeLightSetupHash hash;
 };
 
-/* Keep track of what state the material is wired up for */
-struct _GthreeMaterialProperties
-{
-  GthreeProgram *program; /* Not owned, only use while valid for the owning renderer */
-  GthreeFog *fog; /* Not owned, only use while valid for the owning renderer */
-  GthreeLightSetupHash light_hash;
-  guint num_clipping_planes;
-  guint num_intersection;
-  GthreeColorSpace output_color_space;
-  GthreeToneMapping tone_mapping;
-};
-
 struct  _GthreeProgramParameters {
   guint precision : 2; /* GthreePrecision */
   guint supports_vertex_textures : 1;
@@ -189,6 +177,19 @@ struct  _GthreeProgramParameters {
   guint16 morph_targets_count;
   guint8 morph_texture_stride;
 };
+
+
+struct _GthreeMaterialProperties
+{
+  GthreeProgram *program; /* Not owned, only use while valid for the owning renderer */
+  GthreeFog *fog; /* Not owned, only use while valid for the owning renderer */
+  GthreeLightSetupHash light_hash;
+  GthreeProgramParameters parameters;
+  guint64 material_version;
+  guint64 shader_version;
+};
+
+guint64 gthree_shader_get_version (GthreeShader *shader);
 
 
 gboolean gthree_uniform_is_array (GthreeUniform *uniform);

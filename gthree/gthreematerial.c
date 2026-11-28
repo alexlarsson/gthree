@@ -28,6 +28,7 @@ typedef struct {
 
   GthreeShader *shader;
   guint32 valid_for_renderer_id;
+  guint64 version;
 
   GArray *clipping_planes;
   gboolean clip_intersection;
@@ -92,6 +93,7 @@ gthree_material_init (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
+  priv->version = 1;
   priv->visible = TRUE;
   priv->transparent = FALSE;
   priv->opacity = 1.0;
@@ -390,7 +392,7 @@ gthree_material_set_is_visible (GthreeMaterial *material,
 
   priv->visible = !!visible;
 
-  priv->valid_for_renderer_id = 0;
+  gthree_material_set_needs_update (material);
 }
 
 float
@@ -473,7 +475,8 @@ gthree_material_is_valid_for (GthreeMaterial *material,
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  return priv->valid_for_renderer_id == renderer_id;
+  return priv->valid_for_renderer_id == renderer_id &&
+    priv->properties.material_version == priv->version;
 }
 
 void
@@ -481,7 +484,7 @@ gthree_material_set_needs_update (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  priv->valid_for_renderer_id = 0;
+  priv->version++;
 }
 
 void
@@ -491,6 +494,7 @@ gthree_material_mark_valid_for   (GthreeMaterial *material,
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
   priv->valid_for_renderer_id = renderer_id;
+  priv->properties.material_version = priv->version;
 }
 
 void

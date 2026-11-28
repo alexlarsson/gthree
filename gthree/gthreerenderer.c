@@ -1834,11 +1834,12 @@ static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
 static GthreeTexture *get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex, gboolean *was_regenerated);
 static gboolean should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer);
 
-static void
+static gboolean
 init_material (GthreeRenderer *renderer,
                GthreeMaterial *material,
                GthreeFog *fog,
-               GthreeObject *object)
+               GthreeObject *object,
+               GthreeGeometry *geometry)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeProgram *program;
@@ -1848,10 +1849,6 @@ init_material (GthreeRenderer *renderer,
   GthreeMaterialProperties *material_properties = gthree_material_get_properties (material);
 
   shader = gthree_material_get_shader (material);
-
-  //material.addEventListener( 'dispose', onMaterialDispose );
-  //var u, a, identifiers, i, parameters, maxBones, maxShadows, shaderID;
-
 
   parameters.precision = GTHREE_PRECISION_HIGH;
   parameters.supports_vertex_textures = priv->supports_vertex_textures;
@@ -1940,28 +1937,24 @@ init_material (GthreeRenderer *renderer,
   parameters.morph_targets = GTHREE_IS_MESH_MATERIAL (material) && gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material));
   parameters.morph_normals = GTHREE_IS_MESH_MATERIAL (material) && gthree_mesh_material_get_morph_normals (GTHREE_MESH_MATERIAL (material));
 
+  GthreeAttribute *color = gthree_geometry_get_attribute (geometry, "color");
+  parameters.vertex_alphas = parameters.vertex_colors && color && gthree_attribute_get_item_size (color) == 4;
+  parameters.vertex_tangents = gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
+    (parameters.normal_map || parameters.anisotropy);
+  parameters.points_uvs = GTHREE_IS_POINTS (object) &&
+    gthree_geometry_get_attribute (geometry, "uv") != NULL && (parameters.map || parameters.alpha_map);
+
+  GPtrArray *morph_pos = gthree_geometry_get_morph_attributes (geometry, "position");
+  GPtrArray *morph_norm = gthree_geometry_get_morph_attributes (geometry, "normal");
+  GPtrArray *morph_col = gthree_geometry_get_morph_attributes (geometry, "color");
+  parameters.morph_targets = parameters.morph_targets && morph_pos && morph_pos->len > 0;
+  parameters.morph_normals = parameters.morph_targets && parameters.morph_normals && morph_norm && morph_norm->len > 0;
+  parameters.morph_colors = parameters.morph_targets && morph_col && morph_col->len > 0;
   if (parameters.morph_targets)
     {
-      GthreeGeometry *geom = NULL;
-      if (GTHREE_IS_MESH (object))
-        geom = gthree_mesh_get_geometry (GTHREE_MESH (object));
-
-      if (geom)
-        {
-          GPtrArray *morph_pos = gthree_geometry_get_morph_attributes (geom, "position");
-          if (morph_pos && morph_pos->len > 0)
-            {
-              GPtrArray *morph_norm = gthree_geometry_get_morph_attributes (geom, "normal");
-              GPtrArray *morph_col = gthree_geometry_get_morph_attributes (geom, "color");
-              int s = 1;
-              if (morph_norm && morph_norm->len > 0)
-                s = 2;
-              if (morph_col && morph_col->len > 0)
-                s = 3;
-              parameters.morph_targets_count = morph_pos->len;
-              parameters.morph_texture_stride = s;
-            }
-        }
+      parameters.morph_targets_count = morph_pos->len;
+      parameters.morph_texture_stride = parameters.morph_colors ? 3 :
+        ((morph_norm && morph_norm->len > 0) ? 2 : 1);
     }
 
   parameters.num_clipping_planes = priv->num_clipping_planes;
@@ -1975,13 +1968,17 @@ init_material (GthreeRenderer *renderer,
   parameters.use_fog = gthree_material_get_fog (material);
   parameters.fog_exp = fog != NULL && gthree_fog_get_style (fog) == GTHREE_FOG_STYLE_EXP2;
 
-  program = gthree_program_cache_get (priv->program_cache, shader, &parameters, renderer);
-  /* This is owned by the cache, so it will live as long as the renderer (as it owns the cache and it never frees) */
-  /* This isn't a ref to avoid leaking the program until something else uses the material */
-  material_properties->program = program;
+  if (gthree_material_is_valid_for (material, priv->renderer_id) &&
+      material_properties->shader_version == gthree_shader_get_version (shader) &&
+      material_properties->fog == fog &&
+      gthree_light_setup_hash_equal (&material_properties->light_hash, &priv->light_setup.hash) &&
+      memcmp (&material_properties->parameters, &parameters, sizeof parameters) == 0)
+    return FALSE;
 
-  // TODO: thee.js uses the lightstate current_hash and other stuff to avoid some stuff here?
-  // I think it caches the material uniforms we calculate here and avoid reloading if switching to a new program?
+  material_properties->parameters = parameters;
+  material_properties->shader_version = gthree_shader_get_version (shader);
+  program = gthree_program_cache_get (priv->program_cache, shader, &parameters, renderer);
+  material_properties->program = program;
 
   m_uniforms = gthree_shader_get_uniforms (shader);
 
@@ -2000,17 +1997,15 @@ init_material (GthreeRenderer *renderer,
           uni = gthree_uniform_newq (q_clippingPlanes, GTHREE_UNIFORM_TYPE_FLOAT4_ARRAY);
           gthree_uniforms_add (m_uniforms, uni); // takes ownership
         }
-      material_properties->num_clipping_planes = priv->num_clipping_planes;
-      material_properties->num_intersection = priv->num_clipping_intersections;
     }
 
   material_properties->fog = fog;
-  material_properties->output_color_space = parameters.output_color_space;
-  material_properties->tone_mapping = priv->tone_mapping;
 
   material_apply_light_setup (m_uniforms, &priv->light_setup, FALSE);
 
   gthree_shader_update_uniform_locations_for_program (shader, program);
+  gthree_material_mark_valid_for (material, priv->renderer_id);
+  return TRUE;
 }
 
 #if 0
@@ -2852,7 +2847,8 @@ set_program (GthreeRenderer *renderer,
              GthreeCamera *camera,
              GthreeFog *fog,
              GthreeMaterial *material,
-             GthreeObject *object)
+             GthreeObject *object,
+             GthreeGeometry *geometry)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   gboolean refreshProgram = false;
@@ -2876,21 +2872,8 @@ set_program (GthreeRenderer *renderer,
 
   priv->used_texture_units = 0;
 
-  /* Maybe the light state (e.g. nr of lights, or if this is a shaded
-     object) changed since we last initialized the material, even if
-     the material itself didn't change */
   priv->light_setup.hash.obj_receive_shadow = gthree_object_get_receive_shadow (object) && priv->shadowmap_enabled;
-  if (!gthree_material_is_valid_for (material, priv->renderer_id) ||
-      !gthree_light_setup_hash_equal (&material_properties->light_hash, &priv->light_setup.hash) ||
-      (gthree_material_get_fog (material) && material_properties->fog != fog) ||
-      material_properties->num_clipping_planes != priv->num_clipping_planes ||
-      material_properties->num_intersection != priv->num_clipping_intersections ||
-      material_properties->output_color_space != gthree_renderer_get_output_color_space (renderer) ||
-      material_properties->tone_mapping != priv->tone_mapping)
-    {
-      init_material (renderer, material, fog, object);
-      gthree_material_mark_valid_for (material, priv->renderer_id);
-    }
+  refreshMaterial = init_material (renderer, material, fog, object, geometry);
 
   program = material_properties->program;
   shader = gthree_material_get_shader (material);
@@ -3426,7 +3409,7 @@ render_item (GthreeRenderer *renderer,
       gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
     wireframe = TRUE;
 
-  program = set_program (renderer, camera, fog, material, object);
+  program = set_program (renderer, camera, fog, material, object, geometry);
 
   /* Apply material GL state AFTER set_program(). This must come after
      set_program because init_material() inside set_program may trigger lazy

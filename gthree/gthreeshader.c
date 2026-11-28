@@ -15,6 +15,7 @@ typedef struct {
   char *fragment_shader_text;
   GthreeShader *owner_of_shader_text;
   guint hash;
+  guint64 version;
 } GthreeShaderPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeShader, gthree_shader, G_TYPE_OBJECT);
@@ -38,8 +39,6 @@ gthree_shader_new (GPtrArray *defines,
   shader = g_object_new (gthree_shader_get_type (), NULL);
   priv = gthree_shader_get_instance_private (shader);
 
-  if (defines)
-    priv->defines = g_ptr_array_ref (defines);
   if (uniforms)
     priv->uniforms = g_object_ref (uniforms);
 
@@ -55,7 +54,7 @@ gthree_shader_new (GPtrArray *defines,
 
   priv->owner_of_shader_text = NULL;
 
-  gthree_shader_init_hash (shader);
+  gthree_shader_set_defines (shader, defines);
 
   return shader;
 }
@@ -66,6 +65,7 @@ gthree_shader_init (GthreeShader *shader)
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
   priv->owner_of_shader_text = NULL;
+  priv->version = 1;
 }
 
 static void
@@ -175,6 +175,13 @@ gthree_shader_init_hash (GthreeShader *shader)
     defines_hash (priv->defines) ^
     g_str_hash (priv->vertex_shader_text) ^
     g_str_hash (priv->fragment_shader_text);
+}
+
+guint64
+gthree_shader_get_version (GthreeShader *shader)
+{
+  GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
+  return priv->version;
 }
 
 guint
@@ -290,14 +297,16 @@ gthree_shader_set_defines (GthreeShader *shader,
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
+  GPtrArray *copy = NULL;
   if (defines)
-    g_ptr_array_ref (defines);
-
-  if (priv->defines)
-    g_ptr_array_unref (priv->defines);
-
-  priv->defines = defines;
-
+    {
+      copy = g_ptr_array_new_with_free_func (g_free);
+      for (guint i = 0; i < defines->len; i++)
+        g_ptr_array_add (copy, g_strdup (g_ptr_array_index (defines, i)));
+    }
+  g_clear_pointer (&priv->defines, g_ptr_array_unref);
+  priv->defines = copy;
+  priv->version++;
   gthree_shader_init_hash (shader);
 
 }

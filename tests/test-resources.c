@@ -853,6 +853,107 @@ morph_versions (Fixture *fixture, gconstpointer data)
   g_object_unref (other);
 }
 
+static void
+program_variants (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMaterial) material = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeAttribute) color = NULL;
+  g_autoptr(GthreeAttribute) morph = NULL;
+  g_autoptr(GthreeTexture) texture = NULL;
+  g_autoptr(GPtrArray) defines = g_ptr_array_new_with_free_func (g_free);
+  GthreeMesh *mesh;
+  GthreeInstancedMesh *instanced;
+  GthreeCamera *camera;
+  GthreeShader *shader;
+  GthreeMaterialProperties *properties;
+  GLint plain, instance, alpha, mapped, mapped_uv1, defined, restored;
+  guint8 pixels[4] = {255, 255, 255, 255};
+  int count;
+
+  if (!fixture->renderer)
+    return;
+
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  material = GTHREE_MATERIAL (gthree_mesh_basic_material_new ());
+  mesh = gthree_mesh_new (geometry, material);
+  instanced = gthree_instanced_mesh_new (geometry, material, 1);
+  gthree_object_set_is_frustum_culled (GTHREE_OBJECT (mesh), FALSE);
+  gthree_object_set_is_frustum_culled (GTHREE_OBJECT (instanced), FALSE);
+  gthree_object_set_visible (GTHREE_OBJECT (instanced), FALSE);
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (instanced));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &plain);
+  g_assert_cmpint (glGetAttribLocation (plain, "instanceMatrix"), ==, -1);
+  gthree_object_set_visible (GTHREE_OBJECT (mesh), FALSE);
+  gthree_object_set_visible (GTHREE_OBJECT (instanced), TRUE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &instance);
+  g_assert_cmpint (instance, !=, plain);
+  g_assert_cmpint (glGetAttribLocation (instance, "instanceMatrix"), >=, 0);
+  gthree_object_set_visible (GTHREE_OBJECT (mesh), TRUE);
+  gthree_object_set_visible (GTHREE_OBJECT (instanced), FALSE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &restored);
+  g_assert_cmpint (restored, ==, plain);
+
+  count = gthree_geometry_get_position_count (geometry);
+  color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 4, FALSE);
+  gthree_geometry_add_attribute (geometry, "color", color);
+  gthree_material_set_vertex_colors (material, TRUE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &alpha);
+  properties = gthree_material_get_properties (material);
+  g_assert_true (properties->parameters.vertex_alphas);
+  g_assert_cmpint (alpha, !=, plain);
+
+  texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  gthree_mesh_basic_material_set_map (GTHREE_MESH_BASIC_MATERIAL (material), texture);
+  gthree_geometry_add_attribute (geometry, "uv1", gthree_geometry_get_uv (geometry));
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &mapped);
+  gthree_texture_set_channel (texture, 1);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &mapped_uv1);
+  g_assert_cmpint (mapped_uv1, !=, mapped);
+  g_assert_cmpint (glGetAttribLocation (mapped_uv1, "uv1"), >=, 0);
+
+  shader = gthree_material_get_shader (material);
+  g_ptr_array_add (defines, g_strdup ("VERSION_TEST"));
+  g_ptr_array_add (defines, g_strdup ("1"));
+  gthree_shader_set_defines (shader, defines);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &defined);
+  g_assert_cmpint (defined, !=, mapped_uv1);
+  gthree_shader_set_defines (shader, NULL);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &restored);
+  g_assert_cmpint (restored, ==, mapped_uv1);
+
+  morph = gthree_attribute_new ("morph", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph);
+  gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), TRUE);
+  gthree_mesh_update_morph_targets (mesh);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_cmpint (properties->parameters.morph_targets_count, ==, 1);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph);
+  gthree_mesh_update_morph_targets (mesh);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_cmpint (properties->parameters.morph_targets_count, ==, 2);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_object_unref (camera);
+  g_object_unref (mesh);
+  g_object_unref (instanced);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -881,6 +982,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/geometry/wireframe-versions", Fixture, NULL, setup, wireframe_versions, teardown);
 
   g_test_add ("/resources/geometry/morph-versions", Fixture, NULL, setup, morph_versions, teardown);
+
+  g_test_add ("/resources/program/variants", Fixture, NULL, setup, program_variants, teardown);
 
   return g_test_run ();
 }
