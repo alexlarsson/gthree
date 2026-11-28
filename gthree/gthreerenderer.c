@@ -1971,6 +1971,7 @@ init_material (GthreeRenderer *renderer,
   parameters.morph_targets = parameters.morph_targets && morph_pos && morph_pos->len > 0;
   parameters.morph_normals = parameters.morph_targets && parameters.morph_normals && morph_norm && morph_norm->len > 0;
   parameters.morph_colors = parameters.morph_targets && morph_col && morph_col->len > 0;
+  parameters.instancing_morph = parameters.instancing_morph && parameters.morph_targets;
   if (parameters.morph_targets)
     {
       parameters.morph_targets_count = morph_pos->len;

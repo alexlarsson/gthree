@@ -456,7 +456,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
         }
       else
         {
-          g_string_append (vertex, "#version 130\n");
+          g_string_append (vertex, parameters->instancing_morph ? "#version 140\n" : "#version 130\n");
           g_string_append_printf (vertex, "precision %s float;\n", precision_to_string (parameters->precision));
           g_string_append_printf (vertex, "precision %s int;\n", precision_to_string (parameters->precision));
         }
@@ -720,7 +720,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
         }
       else
         {
-          g_string_append (fragment, "#version 130\n");
+          g_string_append (fragment, parameters->instancing_morph ? "#version 140\n" : "#version 130\n");
           g_string_append_printf (fragment, "precision %s float;\n", precision_to_string (parameters->precision));
           g_string_append_printf (fragment, "precision %s int;\n", precision_to_string (parameters->precision));
           g_string_append (fragment, "#define texture2DLodEXT textureLod\n");

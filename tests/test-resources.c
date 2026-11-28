@@ -962,6 +962,23 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_mesh_update_morph_targets (mesh);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_cmpint (properties->parameters.morph_targets_count, ==, 2);
+  g_clear_object (&color);
+  color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE);
+  gthree_geometry_add_attribute (geometry, "color", color);
+  gthree_geometry_add_morph_attribute (geometry, "color", color);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (properties->parameters.morph_colors);
+  g_assert_false (properties->parameters.vertex_alphas);
+  gthree_mesh_update_morph_targets (GTHREE_MESH (instanced));
+  gthree_instanced_mesh_set_morph_at (instanced, 0, mesh);
+  gthree_object_set_visible (GTHREE_OBJECT (mesh), FALSE);
+  gthree_object_set_visible (GTHREE_OBJECT (instanced), TRUE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (properties->parameters.instancing_morph);
+  gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), FALSE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_false (properties->parameters.instancing_morph);
+
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   g_object_unref (camera);
   g_object_unref (mesh);
