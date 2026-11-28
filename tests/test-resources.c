@@ -614,6 +614,72 @@ vertex_binding_versions (Fixture *fixture, gconstpointer data)
   gthree_attribute_array_unref (array);
 }
 
+static void
+render_target_versions (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeTexture) depth = NULL;
+  GthreeRenderer *other;
+  GthreeTexture *texture;
+  guint64 allocation, other_allocation;
+  GLint width, type, format;
+
+  if (!fixture->renderer)
+    return;
+
+  target = gthree_render_target_new (8, 8);
+  other = gthree_renderer_new ();
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer);
+  gthree_renderer_set_render_target (other, target, 0, 0);
+  other_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), other);
+  gthree_render_target_set_viewport (target, 1, 1, 6, 6);
+  gthree_render_target_set_scissor (target, 2, 2, 4, 4);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer), ==, allocation);
+
+  gthree_render_target_set_size (target, 16, 16);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer), >, allocation);
+  texture = gthree_render_target_get_texture (target);
+  gthree_texture_bind (texture, fixture->renderer, 0, GL_TEXTURE_2D);
+  glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+  g_assert_cmpint (width, ==, 16);
+  gthree_texture_bind (texture, other, 0, GL_TEXTURE_2D);
+  glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+  g_assert_cmpint (width, ==, 8);
+  gthree_renderer_set_render_target (other, target, 0, 0);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), other), >, other_allocation);
+
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_stencil_buffer (target, FALSE);
+  depth = gthree_texture_new_empty (16, 16, GTHREE_MEMORY_FORMAT_R8);
+  gthree_render_target_set_depth_texture (target, depth);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+  glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                         GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type);
+  g_assert_cmpint (type, ==, GL_TEXTURE);
+  texture = gthree_render_target_get_texture (target);
+  gthree_texture_bind (texture, fixture->renderer, 0, GL_TEXTURE_2D);
+  glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+  g_assert_cmpint (format, ==, GL_RGBA16F);
+
+  allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer), >, allocation);
+  g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+  gthree_render_target_set_depth_buffer (target, FALSE);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                         GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type);
+  g_assert_cmpint (type, ==, GL_NONE);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_renderer_unrealize (other);
+  g_object_unref (other);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -634,6 +700,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/attributes/content-versions", Fixture, NULL, setup, attribute_content_versions, teardown);
   g_test_add ("/resources/attributes/replace-array", Fixture, NULL, setup, attribute_replace_array, teardown);
   g_test_add ("/resources/vao/binding-versions", Fixture, NULL, setup, vertex_binding_versions, teardown);
+
+  g_test_add ("/resources/render-target/versions", Fixture, NULL, setup, render_target_versions, teardown);
 
   return g_test_run ();
 }

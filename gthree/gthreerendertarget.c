@@ -12,6 +12,7 @@ typedef struct {
 
   int width;
   int height;
+  guint64 configuration_version;
 
   graphene_rect_t scissor;
   gboolean scissor_test;
@@ -29,6 +30,9 @@ typedef struct {
 
 typedef struct {
   GthreeResourceRealizeData parent;
+  guint64 configuration_version;
+  guint64 color_allocation;
+  guint64 depth_allocation;
   guint gl_framebuffer;
   guint gl_depthbuffer;
   guint gl_cube_framebuffers[6];
@@ -64,6 +68,7 @@ gthree_render_target_init (GthreeRenderTarget *target)
   g_autofree char *texture_name = g_strdup_printf ("rendertarget.%d.TEX", priv->instance_id);
 #endif
 
+  priv->configuration_version = 1;
   priv->scissor_test = FALSE;
 
   priv->texture = create_render_target_texture (GTHREE_MEMORY_FORMAT_R8G8B8A8);
@@ -158,6 +163,8 @@ gthree_render_target_new (int width,
   GthreeRenderTarget *target = g_object_new (GTHREE_TYPE_RENDER_TARGET, NULL);
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
 
+  if (priv->width != width || priv->height != height)
+    priv->configuration_version++;
   priv->width = width;
   priv->height = height;
 
@@ -204,7 +211,8 @@ gthree_render_target_clone (GthreeRenderTarget *target)
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
   GthreeRenderTargetPrivate *clone_priv;
 
-  clone = gthree_render_target_new (priv->width, priv->height);
+  clone = priv->is_cube ? gthree_render_target_new_cube (priv->width) :
+                         gthree_render_target_new (priv->width, priv->height);
   clone_priv = gthree_render_target_get_instance_private (clone);
 
   clone_priv->scissor = priv->scissor;
@@ -239,7 +247,14 @@ gthree_render_target_set_texture_format (GthreeRenderTarget *target,
                                          GthreeMemoryFormat  format)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
-  GthreeTexture *new_texture = create_render_target_texture (format);
+  GthreeTexture *new_texture;
+
+  if (gthree_texture_get_memory_format (priv->texture) == format)
+    return;
+
+  new_texture = create_render_target_texture (format);
+  gthree_texture_set_mapping (new_texture, gthree_texture_get_mapping (priv->texture));
+  priv->configuration_version++;
 
   /* Preserve any name set for debugging */
 #ifdef DEBUG_LABELS
@@ -272,6 +287,8 @@ gthree_render_target_set_size (GthreeRenderTarget *target,
                                int height)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  if (priv->width != width || priv->height != height)
+    priv->configuration_version++;
   priv->width = width;
   priv->height = height;
 
@@ -291,7 +308,12 @@ gthree_render_target_set_depth_buffer (GthreeRenderTarget *target,
                                        gboolean            depth_buffer)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
-  priv->depth_buffer = depth_buffer;
+  depth_buffer = !!depth_buffer;
+  if (priv->depth_buffer != depth_buffer)
+    {
+      priv->depth_buffer = depth_buffer;
+      priv->configuration_version++;
+    }
 }
 
 gboolean
@@ -306,7 +328,12 @@ gthree_render_target_set_stencil_buffer (GthreeRenderTarget *target,
                                          gboolean            stencil_buffer)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
-  priv->stencil_buffer = stencil_buffer;
+  stencil_buffer = !!stencil_buffer;
+  if (priv->stencil_buffer != stencil_buffer)
+    {
+      priv->stencil_buffer = stencil_buffer;
+      priv->configuration_version++;
+    }
 }
 
 /**
@@ -327,7 +354,8 @@ gthree_render_target_set_depth_texture (GthreeRenderTarget *target,
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
 
-  g_set_object (&priv->depth_texture, texture);
+  if (g_set_object (&priv->depth_texture, texture))
+    priv->configuration_version++;
 }
 
 // Setup storage for internal depth/stencil buffers and bind to correct framebuffer
@@ -571,17 +599,17 @@ gthree_render_target_realize (GthreeRenderTarget *target,
   GthreeRenderTargetRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
   GthreeTexture *texture;
 
-  if (priv->is_cube)
-    {
-      if (data->gl_cube_framebuffers[0])
-        return;
-    }
-  else
-    {
-      if (data->gl_framebuffer)
-        return;
-    }
+  guint64 color_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (priv->texture), renderer);
+  guint64 depth_allocation = priv->depth_texture ?
+    gthree_resource_get_allocation_id (GTHREE_RESOURCE (priv->depth_texture), renderer) : 0;
 
+  if (data->parent.realized_for &&
+      data->configuration_version == priv->configuration_version &&
+      data->color_allocation == color_allocation &&
+      data->depth_allocation == depth_allocation)
+    return;
+
+  gthree_resource_unrealize (GTHREE_RESOURCE (target), renderer);
   gthree_resource_set_realized_for (GTHREE_RESOURCE (target), renderer);
 
   texture = priv->texture;
@@ -645,6 +673,12 @@ gthree_render_target_realize (GthreeRenderTarget *target,
 
   if (priv->depth_buffer)
     setup_depth_renderbuffer (target, data, renderer);
+
+  data->configuration_version = priv->configuration_version;
+  data->color_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (texture), renderer);
+  data->depth_allocation = priv->depth_texture ?
+    gthree_resource_get_allocation_id (GTHREE_RESOURCE (priv->depth_texture), renderer) : 0;
+
 }
 
 void
