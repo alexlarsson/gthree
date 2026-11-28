@@ -156,7 +156,9 @@
         The renderer's DFG lookup table is an ordinary texture resource with
         two half-float channels. Its GL allocation follows texture realization
         and renderer shutdown. Vertex arrays remain owned by the renderer's
-        binding cache, which has explicit unrealize cleanup.
+        binding cache. Shutdown unbinds and releases this cache before
+        unrealizing buffers and programs, and removes its weak callbacks so
+        later geometry destruction cannot access the renderer.
       </para>
     </refsect2>
   </refsect1>

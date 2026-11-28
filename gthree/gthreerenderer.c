@@ -759,6 +759,9 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
 
   gthree_renderer_push_current (renderer);
 
+  unbind_vao (renderer);
+  vao_cache_unrealize (renderer);
+
   /* Clear PMREM cache before unrealizing resources — the cached CubeUV textures
      are realized resources and will be unrealized+finalized when we drop our ref */
   g_hash_table_remove_all (priv->pmrem_cache);
@@ -773,8 +776,6 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
 
       /* TEST */ g_assert (!g_ptr_array_find (priv->realized_resources, resource, NULL));
     }
-
-  vao_cache_unrealize (renderer);
 
   gthree_renderer_flush_deletes (renderer);
 

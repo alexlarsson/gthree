@@ -266,6 +266,49 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   g_object_unref (environment);
 }
 
+static void
+vao_shutdown (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMaterial) material = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  GthreeMesh *mesh;
+  GthreeCamera *camera;
+  GLint vao;
+
+  if (fixture->renderer == NULL)
+    return;
+
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  material = GTHREE_MATERIAL (gthree_mesh_basic_material_new ());
+  mesh = gthree_mesh_new (geometry, material);
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (32, 32);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_VERTEX_ARRAY_BINDING, &vao);
+  g_assert_true (glIsVertexArray (vao));
+
+  if (GPOINTER_TO_INT (data))
+    {
+      g_clear_object (&scene);
+      g_clear_object (&mesh);
+      g_clear_object (&geometry);
+    }
+
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (glIsVertexArray (vao));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_clear_object (&fixture->renderer);
+  eglMakeCurrent (fixture->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+  g_clear_object (&mesh);
+  g_object_unref (camera);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -277,6 +320,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/program/cache-ownership", Fixture, NULL, setup, program_cache_ownership, teardown);
   g_test_add ("/resources/program/cache-retained", Fixture, NULL, setup, program_cache_retained, teardown);
   g_test_add ("/resources/dfg/shutdown", Fixture, NULL, setup, dfg_texture_shutdown, teardown);
+  g_test_add ("/resources/vao/renderer-first", Fixture, NULL, setup, vao_shutdown, teardown);
+  g_test_add ("/resources/vao/geometry-first", Fixture, GINT_TO_POINTER (1), setup, vao_shutdown, teardown);
 
   return g_test_run ();
 }
