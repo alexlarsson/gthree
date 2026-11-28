@@ -998,6 +998,52 @@ program_variants (Fixture *fixture, gconstpointer data)
   g_object_unref (instanced);
 }
 
+static void
+uniform_copy_ownership (void)
+{
+  GthreeUniformsDefinition definitions[] = {
+    { "textures", GTHREE_UNIFORM_TYPE_TEXTURE_ARRAY, NULL },
+    { "lights", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL }
+  };
+  float intensity = 1;
+  GthreeUniformsDefinition light_definition = { "intensity", GTHREE_UNIFORM_TYPE_FLOAT, &intensity };
+  GthreeUniforms *source = gthree_uniforms_new_from_definitions (definitions, G_N_ELEMENTS (definitions));
+  GthreeUniforms *child = gthree_uniforms_new_from_definitions (&light_definition, 1);
+  GthreeTexture *texture = gthree_texture_new_empty (1, 1, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  GPtrArray *textures = g_ptr_array_new ();
+  GPtrArray *lights = g_ptr_array_new ();
+  gboolean finalized = FALSE;
+
+  g_object_weak_ref (G_OBJECT (texture), object_finalized, &finalized);
+  g_ptr_array_add (textures, texture);
+  g_ptr_array_add (textures, NULL);
+  g_ptr_array_add (lights, child);
+  gthree_uniforms_set_texture_array (source, "textures", textures);
+  gthree_uniforms_set_uarray (source, "lights", lights, FALSE);
+  GthreeUniforms *copy = gthree_uniforms_clone (source);
+  GPtrArray *source_lights = gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (source, "lights"));
+  GPtrArray *copy_lights = gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (copy, "lights"));
+  g_assert_cmpuint (source_lights->len, ==, 1);
+  g_assert_cmpuint (copy_lights->len, ==, 1);
+  g_assert_true (g_ptr_array_index (source_lights, 0) != g_ptr_array_index (copy_lights, 0));
+  g_ptr_array_set_size (textures, 0);
+  gthree_uniforms_set_texture_array (source, "textures", textures);
+  g_object_unref (texture);
+  g_assert_false (finalized);
+  for (int i = 0; i < 3; i++)
+    gthree_uniforms_copy_values (copy, source);
+  g_assert_true (finalized);
+  g_ptr_array_set_size (lights, 0);
+  gthree_uniforms_set_uarray (source, "lights", lights, FALSE);
+  gthree_uniforms_copy_values (copy, source);
+  g_assert_cmpuint (copy_lights->len, ==, 0);
+  g_object_unref (source);
+  g_object_unref (copy);
+  g_object_unref (child);
+  g_ptr_array_unref (textures);
+  g_ptr_array_unref (lights);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1028,6 +1074,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/geometry/morph-versions", Fixture, NULL, setup, morph_versions, teardown);
 
   g_test_add ("/resources/program/variants", Fixture, NULL, setup, program_variants, teardown);
+
+  g_test_add_func ("/resources/uniforms/copy-ownership", uniform_copy_ownership);
 
   return g_test_run ();
 }

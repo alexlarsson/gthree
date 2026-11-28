@@ -488,12 +488,11 @@ maybe_g_object_unref (gpointer object)
 }
 
 void
-gthree_uniform_copy_value (GthreeUniform   *uniform,
-                           GthreeUniform   *source)
+gthree_uniform_copy_value (GthreeUniform *uniform, GthreeUniform *source)
 {
-  g_assert (uniform->type == source->type);
-
-  uniform->value = source->value;
+  g_return_if_fail (uniform->type == source->type);
+  if (uniform == source)
+    return;
 
   switch (uniform->type)
     {
@@ -508,57 +507,62 @@ gthree_uniform_copy_value (GthreeUniform   *uniform,
     case GTHREE_UNIFORM_TYPE_VEC4_ARRAY:
     case GTHREE_UNIFORM_TYPE_MATRIX3_ARRAY:
     case GTHREE_UNIFORM_TYPE_MATRIX4_ARRAY:
-      if (uniform->value.array)
+      if (source->value.array)
         {
-          gsize elem_size = g_array_get_element_size (uniform->value.array);
-          guint len = uniform->value.array->len;
-          uniform->value.array =
-            g_array_sized_new (FALSE, FALSE, elem_size, len);
-          g_array_set_size (uniform->value.array, len);
-          memcpy (uniform->value.array->data, source->value.array->data, len * elem_size);
+          gsize size = g_array_get_element_size (source->value.array);
+          if (uniform->value.array && g_array_get_element_size (uniform->value.array) != size)
+            g_clear_pointer (&uniform->value.array, g_array_unref);
+          if (!uniform->value.array)
+            uniform->value.array = g_array_new (FALSE, FALSE, size);
+          g_array_set_size (uniform->value.array, source->value.array->len);
+          memcpy (uniform->value.array->data, source->value.array->data, source->value.array->len * size);
         }
+      else
+        g_clear_pointer (&uniform->value.array, g_array_unref);
       break;
     case GTHREE_UNIFORM_TYPE_TEXTURE:
-      if (uniform->value.texture)
-        g_object_ref (uniform->value.texture);
+      g_set_object (&uniform->value.texture, source->value.texture);
       break;
     case GTHREE_UNIFORM_TYPE_TEXTURE_ARRAY:
-      if (uniform->value.ptr_array)
-        {
-          guint i, len = uniform->value.ptr_array->len;
-          uniform->value.ptr_array = g_ptr_array_new_with_free_func (maybe_g_object_unref);
-          for (i = 0; i < len; i++)
-            g_ptr_array_add (uniform->value.ptr_array,
-                             g_object_ref (g_ptr_array_index (source->value.ptr_array, i)));
-        }
+      if (source->value.ptr_array)
+        gthree_uniform_set_texture_array (uniform, source->value.ptr_array);
+      else
+        g_clear_pointer (&uniform->value.ptr_array, g_ptr_array_unref);
       break;
     case GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY:
-      if (uniform->value.ptr_array)
+      if (source->value.ptr_array)
         {
-          guint i, len = uniform->value.ptr_array->len;
-          uniform->value.ptr_array = g_ptr_array_new_with_free_func (g_object_unref);
-
-          /* Deep clone */
-          for (i = 0; i < len; i++)
-            g_ptr_array_add (uniform->value.ptr_array,
-                             gthree_uniform_clone (g_ptr_array_index (source->value.ptr_array, i)));
+          if (!uniform->value.ptr_array)
+            uniform->value.ptr_array = g_ptr_array_new_with_free_func (g_object_unref);
+          guint count = source->value.ptr_array->len;
+          if (uniform->value.ptr_array->len > count)
+            g_ptr_array_set_size (uniform->value.ptr_array, count);
+          for (guint i = 0; i < count; i++)
+            {
+              GthreeUniforms *src = g_ptr_array_index (source->value.ptr_array, i);
+              if (i < uniform->value.ptr_array->len)
+                gthree_uniforms_copy_values (g_ptr_array_index (uniform->value.ptr_array, i), src);
+              else
+                g_ptr_array_add (uniform->value.ptr_array, gthree_uniforms_clone (src));
+            }
         }
+      else
+        g_clear_pointer (&uniform->value.ptr_array, g_ptr_array_unref);
       break;
     case GTHREE_UNIFORM_TYPE_MATRIX3:
-      uniform->value.more_floats = g_memdup2 (uniform->value.more_floats, sizeof (float) * 9);
-      break;
     case GTHREE_UNIFORM_TYPE_MATRIX4:
-      uniform->value.more_floats = g_memdup2 (uniform->value.more_floats, sizeof (float) * 16);
+      if (source->value.more_floats)
+        {
+          guint count = uniform->type == GTHREE_UNIFORM_TYPE_MATRIX3 ? 9 : 16;
+          if (!uniform->value.more_floats)
+            uniform->value.more_floats = g_new (float, count);
+          memcpy (uniform->value.more_floats, source->value.more_floats, count * sizeof (float));
+        }
+      else
+        g_clear_pointer (&uniform->value.more_floats, g_free);
       break;
-    case GTHREE_UNIFORM_TYPE_INT:
-    case GTHREE_UNIFORM_TYPE_FLOAT:
-    case GTHREE_UNIFORM_TYPE_FLOAT2:
-    case GTHREE_UNIFORM_TYPE_FLOAT3:
-    case GTHREE_UNIFORM_TYPE_FLOAT4:
-    case GTHREE_UNIFORM_TYPE_VECTOR2:
-    case GTHREE_UNIFORM_TYPE_VECTOR3:
-    case GTHREE_UNIFORM_TYPE_VECTOR4:
-      /* Do nothing */
+    default:
+      uniform->value = source->value;
       break;
     }
 }
@@ -566,77 +570,12 @@ gthree_uniform_copy_value (GthreeUniform   *uniform,
 static GthreeUniform *
 gthree_uniform_clone (GthreeUniform *uniform)
 {
-  GthreeUniform *clone = g_slice_new (GthreeUniform);
-
-  *clone = *uniform;
-
-  switch (uniform->type)
-    {
-    case GTHREE_UNIFORM_TYPE_INT_ARRAY:
-    case GTHREE_UNIFORM_TYPE_INT3_ARRAY:
-    case GTHREE_UNIFORM_TYPE_FLOAT_ARRAY:
-    case GTHREE_UNIFORM_TYPE_FLOAT2_ARRAY:
-    case GTHREE_UNIFORM_TYPE_FLOAT3_ARRAY:
-    case GTHREE_UNIFORM_TYPE_FLOAT4_ARRAY:
-    case GTHREE_UNIFORM_TYPE_VEC2_ARRAY:
-    case GTHREE_UNIFORM_TYPE_VEC3_ARRAY:
-    case GTHREE_UNIFORM_TYPE_VEC4_ARRAY:
-    case GTHREE_UNIFORM_TYPE_MATRIX3_ARRAY:
-    case GTHREE_UNIFORM_TYPE_MATRIX4_ARRAY:
-      if (uniform->value.array)
-        {
-          gsize elem_size = g_array_get_element_size (uniform->value.array);
-          guint len = uniform->value.array->len;
-          clone->value.array =
-            g_array_sized_new (FALSE, FALSE, elem_size, len);
-          g_array_set_size (clone->value.array, len);
-          memcpy (clone->value.array->data, uniform->value.array->data, len * elem_size);
-        }
-      break;
-    case GTHREE_UNIFORM_TYPE_TEXTURE:
-      if (clone->value.texture)
-        g_object_ref (clone->value.texture);
-      break;
-    case GTHREE_UNIFORM_TYPE_TEXTURE_ARRAY:
-      if (uniform->value.ptr_array)
-        {
-          guint i, len = uniform->value.ptr_array->len;
-          uniform->value.ptr_array = g_ptr_array_new_with_free_func (maybe_g_object_unref);
-          for (i = 0; i < len; i++)
-            g_ptr_array_add (uniform->value.ptr_array,
-                             g_object_ref (g_ptr_array_index (uniform->value.ptr_array, i)));
-        }
-      break;
-    case GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY:
-      if (uniform->value.ptr_array)
-        {
-          guint i, len = uniform->value.ptr_array->len;
-          clone->value.ptr_array = g_ptr_array_new_with_free_func (g_object_unref);
-
-          /* Deep clone */
-          for (i = 0; i < len; i++)
-            g_ptr_array_add (clone->value.ptr_array,
-                             gthree_uniform_clone (g_ptr_array_index (uniform->value.ptr_array, i)));
-        }
-      break;
-    case GTHREE_UNIFORM_TYPE_MATRIX3:
-      clone->value.more_floats = g_memdup2 (clone->value.more_floats, sizeof (float) * 9);
-      break;
-    case GTHREE_UNIFORM_TYPE_MATRIX4:
-      clone->value.more_floats = g_memdup2 (clone->value.more_floats, sizeof (float) * 16);
-      break;
-    case GTHREE_UNIFORM_TYPE_INT:
-    case GTHREE_UNIFORM_TYPE_FLOAT:
-    case GTHREE_UNIFORM_TYPE_FLOAT2:
-    case GTHREE_UNIFORM_TYPE_FLOAT3:
-    case GTHREE_UNIFORM_TYPE_FLOAT4:
-    case GTHREE_UNIFORM_TYPE_VECTOR2:
-    case GTHREE_UNIFORM_TYPE_VECTOR3:
-    case GTHREE_UNIFORM_TYPE_VECTOR4:
-      /* Do nothing */
-      break;
-    }
-
+  GthreeUniform *clone = g_slice_new0 (GthreeUniform);
+  clone->name = uniform->name;
+  clone->type = uniform->type;
+  clone->location = uniform->location;
+  clone->needs_update = uniform->needs_update;
+  gthree_uniform_copy_value (clone, uniform);
   return clone;
 }
 
