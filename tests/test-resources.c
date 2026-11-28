@@ -907,17 +907,20 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetIntegerv (GL_CURRENT_PROGRAM, &plain);
   g_assert_cmpint (glGetAttribLocation (plain, "instanceMatrix"), ==, -1);
+  GthreeUniforms *plain_bindings = gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms;
   gthree_object_set_visible (GTHREE_OBJECT (mesh), FALSE);
   gthree_object_set_visible (GTHREE_OBJECT (instanced), TRUE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetIntegerv (GL_CURRENT_PROGRAM, &instance);
   g_assert_cmpint (instance, !=, plain);
+  g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms != plain_bindings);
   g_assert_cmpint (glGetAttribLocation (instance, "instanceMatrix"), >=, 0);
   gthree_object_set_visible (GTHREE_OBJECT (mesh), TRUE);
   gthree_object_set_visible (GTHREE_OBJECT (instanced), FALSE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetIntegerv (GL_CURRENT_PROGRAM, &restored);
   g_assert_cmpint (restored, ==, plain);
+  g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms == plain_bindings);
 
   count = gthree_geometry_get_position_count (geometry);
   color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 4, FALSE);

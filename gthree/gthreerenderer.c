@@ -1505,13 +1505,8 @@ init_material (GthreeRenderer *renderer,
       material_properties->uniforms_version != uniforms_version)
     {
       g_set_object (&material_properties->source_shader, shader);
-      g_clear_object (&material_properties->uniforms);
-      if (!source_uniforms)
-        material_properties->uniforms = gthree_uniforms_new ();
-      else if (GTHREE_IS_SHADER_MATERIAL (material))
-        material_properties->uniforms = gthree_uniforms_new_overlay (source_uniforms);
-      else
-        material_properties->uniforms = gthree_uniforms_clone (source_uniforms);
+      g_hash_table_remove_all (material_properties->program_uniforms);
+      material_properties->uniforms = NULL;
       material_properties->source_uniforms = source_uniforms;
       material_properties->uniforms_version = uniforms_version;
       material_properties->program = NULL;
@@ -1649,7 +1644,19 @@ init_material (GthreeRenderer *renderer,
   program = gthree_program_cache_get (priv->program_cache, shader, &parameters, renderer);
   material_properties->program = program;
 
-  m_uniforms = material_properties->uniforms;
+  m_uniforms = g_hash_table_lookup (material_properties->program_uniforms, program);
+  gboolean new_bindings = m_uniforms == NULL;
+  if (new_bindings)
+    {
+      if (!source_uniforms)
+        m_uniforms = gthree_uniforms_new ();
+      else if (GTHREE_IS_SHADER_MATERIAL (material))
+        m_uniforms = gthree_uniforms_new_overlay (source_uniforms);
+      else
+        m_uniforms = gthree_uniforms_clone (source_uniforms);
+      g_hash_table_insert (material_properties->program_uniforms, g_object_ref (program), m_uniforms);
+    }
+  material_properties->uniforms = m_uniforms;
 
   // store the light setup it was created for
   material_properties->light_hash = priv->render_state->light_setup.hash;
@@ -1670,9 +1677,10 @@ init_material (GthreeRenderer *renderer,
 
   material_properties->fog = fog;
 
-  material_apply_light_setup (m_uniforms, &priv->render_state->light_setup, FALSE);
+  material_apply_light_setup (m_uniforms, &priv->render_state->light_setup, !new_bindings);
 
-  gthree_uniforms_update_locations (m_uniforms, program);
+  if (new_bindings)
+    gthree_uniforms_update_locations (m_uniforms, program);
   material_properties->material_version = gthree_material_get_version (material);
   return TRUE;
 }

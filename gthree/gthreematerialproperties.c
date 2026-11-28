@@ -12,7 +12,7 @@ struct _GthreeMaterialCache {
 static void
 material_entry_free (MaterialEntry *entry)
 {
-  g_clear_object (&entry->properties.uniforms);
+  g_hash_table_unref (entry->properties.program_uniforms);
   g_clear_object (&entry->properties.source_shader);
   g_free (entry);
 }
@@ -54,6 +54,8 @@ gthree_material_cache_get (GthreeMaterialCache *cache, GthreeMaterial *material)
     {
       entry = g_new0 (MaterialEntry, 1);
       entry->material = material;
+      entry->properties.program_uniforms = g_hash_table_new_full (g_direct_hash, g_direct_equal,
+                                                                  g_object_unref, g_object_unref);
       g_hash_table_insert (cache->entries, material, entry);
       g_object_weak_ref (G_OBJECT (material), material_finalized, cache);
     }
