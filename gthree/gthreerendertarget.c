@@ -580,6 +580,7 @@ gthree_render_target_update_mipmap (GthreeRenderTarget *target,
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  gthree_texture_mark_image_changed (priv->texture, renderer);
   if (texture_needs_generate_mipmaps (priv->texture))
     {
       guint gl_target = priv->is_cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
@@ -613,6 +614,7 @@ gthree_render_target_realize (GthreeRenderTarget *target,
   gthree_resource_set_realized_for (GTHREE_RESOURCE (target), renderer);
 
   texture = priv->texture;
+  gthree_texture_set_dimensions (texture, priv->width, priv->height);
 
   if (priv->is_cube)
     {
@@ -674,6 +676,7 @@ gthree_render_target_realize (GthreeRenderTarget *target,
   if (priv->depth_buffer)
     setup_depth_renderbuffer (target, data, renderer);
 
+  gthree_texture_mark_image_changed (texture, renderer);
   data->configuration_version = priv->configuration_version;
   data->color_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (texture), renderer);
   data->depth_allocation = priv->depth_texture ?

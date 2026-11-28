@@ -39,6 +39,7 @@ gthree_cube_texture_new_from_bytes (GBytes             *faces[6],
   priv->size = size;
   priv->stride = stride;
   priv->format = format;
+  gthree_texture_set_dimensions (GTHREE_TEXTURE (cube), size, size);
 
   return cube;
 }
@@ -64,7 +65,9 @@ gthree_cube_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer,
 
   gthree_texture_bind (texture, renderer, slot, GL_TEXTURE_CUBE_MAP);
 
-  if (gthree_resource_get_dirty_for (GTHREE_RESOURCE (texture), renderer))
+  gboolean uploaded = FALSE;
+
+  if (gthree_texture_get_needs_update (texture, renderer))
     {
       GthreeGLFormatInfo gl_info;
       guint gl_internal_format;
@@ -79,7 +82,8 @@ gthree_cube_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer,
 
       needs_swizzle = gthree_memory_format_needs_bgra_swizzle (priv->format);
 
-      gthree_texture_set_parameters (GL_TEXTURE_CUBE_MAP, texture);
+      glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
+      glPixelStorei (GL_UNPACK_ROW_LENGTH, priv->stride / gthree_memory_format_bytes_per_pixel (priv->format));
 
       for (int i = 0; i < 6; i++)
         {
@@ -91,6 +95,7 @@ gthree_cube_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer,
               swizzled = g_malloc (priv->size * priv->size * 4);
               gthree_swizzle_bgra_to_rgba (swizzled, data, priv->size, priv->size, priv->stride, FALSE);
               data = swizzled;
+              glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
             }
 
           glTexImage2D (GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl_internal_format,
@@ -100,14 +105,12 @@ gthree_cube_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer,
           g_free (swizzled);
         }
 
-      if (gthree_texture_get_generate_mipmaps (texture))
-        {
-          glGenerateMipmap (GL_TEXTURE_CUBE_MAP);
-          gthree_texture_set_max_mip_level (texture, log2 (priv->size));
-        }
-
-      gthree_resource_mark_clean_for (GTHREE_RESOURCE (texture), renderer);
+      glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
+      gthree_texture_mark_uploaded (texture, renderer);
+      uploaded = TRUE;
     }
+
+  gthree_texture_update_parameters (texture, renderer, GL_TEXTURE_CUBE_MAP, uploaded);
 }
 
 static void

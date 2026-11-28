@@ -220,7 +220,7 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   GthreeMesh *mesh;
   GBytes *faces[6];
   guint16 pixels[16 * 16 * 4] = {0};
-  GLint program, location, unit, texture, width, height, format;
+  GLint program, location, unit, texture, width, height, format, pmrem, updated_pmrem;
 
   if (fixture->renderer == NULL)
     return;
@@ -257,6 +257,18 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   g_assert_cmpint (height, ==, 16);
   g_assert_cmpint (format, ==, GL_RG16F);
   g_assert_true (glIsTexture (texture));
+  location = glGetUniformLocation (program, "envMap");
+  g_assert_cmpint (location, >=, 0);
+  glGetUniformiv (program, location, &unit);
+  glActiveTexture (GL_TEXTURE0 + unit);
+  glGetIntegerv (GL_TEXTURE_BINDING_2D, &pmrem);
+  gthree_texture_set_needs_update (GTHREE_TEXTURE (environment));
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetUniformiv (program, location, &unit);
+  glActiveTexture (GL_TEXTURE0 + unit);
+  glGetIntegerv (GL_TEXTURE_BINDING_2D, &updated_pmrem);
+  g_assert_cmpint (updated_pmrem, !=, pmrem);
+
   gthree_renderer_unrealize (fixture->renderer);
   g_assert_false (glIsTexture (texture));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
@@ -680,6 +692,65 @@ render_target_versions (Fixture *fixture, gconstpointer data)
   g_object_unref (other);
 }
 
+static void
+texture_versions (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeTexture) texture = NULL;
+  GthreeRenderer *other;
+  guint8 pixels[4] = {1, 2, 3, 255};
+  guint8 sentinel[4] = {10, 20, 30, 255};
+  guint8 actual[4];
+  guint64 image_version, shader_version;
+  GLint wrap;
+
+  if (!fixture->renderer)
+    return;
+
+  texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8,
+                                            GTHREE_TEXTURE_DATA_KEEP_LIVE, NULL, NULL);
+  gthree_texture_set_generate_mipmaps (texture, FALSE);
+  other = gthree_renderer_new ();
+  gthree_texture_load (texture, fixture->renderer, 0);
+  image_version = gthree_texture_get_image_version (texture, fixture->renderer);
+  glTexSubImage2D (GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, sentinel);
+  gthree_texture_load (texture, other, 0);
+  gthree_texture_set_wrap_s (texture, GTHREE_WRAPPING_REPEAT);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  glGetTexImage (GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, 4, sentinel, 4);
+  glGetTexParameteriv (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, &wrap);
+  g_assert_cmpint (wrap, ==, GL_REPEAT);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==, image_version);
+
+  shader_version = gthree_texture_get_shader_version (texture);
+  gthree_texture_set_channel (texture, 1);
+  g_assert_cmpuint (gthree_texture_get_shader_version (texture), >, shader_version);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==, image_version);
+  pixels[0] = 42;
+  gthree_texture_set_needs_update (texture);
+  gthree_texture_load (texture, other, 0);
+  glGetTexImage (GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, 4, pixels, 4);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==, image_version);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  glGetTexImage (GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, 4, pixels, 4);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), >, image_version);
+
+  image_version = gthree_texture_get_image_version (texture, other);
+  gthree_texture_set_needs_pmrem_update (texture, fixture->renderer);
+  g_assert_true (gthree_texture_get_pmrem_ready (texture, fixture->renderer));
+  g_assert_false (gthree_texture_get_pmrem_ready (texture, other));
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, other), ==, image_version);
+  gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  g_assert_false (gthree_texture_get_pmrem_ready (texture, fixture->renderer));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_renderer_unrealize (other);
+  g_object_unref (other);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -702,6 +773,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/vao/binding-versions", Fixture, NULL, setup, vertex_binding_versions, teardown);
 
   g_test_add ("/resources/render-target/versions", Fixture, NULL, setup, render_target_versions, teardown);
+
+  g_test_add ("/resources/texture/versions", Fixture, NULL, setup, texture_versions, teardown);
 
   return g_test_run ();
 }

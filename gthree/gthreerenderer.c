@@ -35,7 +35,8 @@
 
 typedef struct {
   GthreeTexture *pmrem_texture; /* owned */
-  guint source_pmrem_version;
+  guint64 source_image_version;
+  guint64 source_allocation;
 } PmremCacheEntry;
 
 static void
@@ -1831,6 +1832,7 @@ static GthreeTexture *material_get_pmrem_env_map (GthreeMaterial *material);
 static gboolean material_uses_env_map (GthreeMaterial *material);
 static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
 static GthreeTexture *get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex, gboolean *was_regenerated);
+static gboolean should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer);
 
 static void
 init_material (GthreeRenderer *renderer,
@@ -3841,10 +3843,7 @@ get_cube_texture_size (GthreeTexture *texture)
   if (GTHREE_IS_CUBE_TEXTURE (texture))
     return gthree_cube_texture_get_size (GTHREE_CUBE_TEXTURE (texture));
 
-  /* For render target textures, query GL */
-  GLint size = 0;
-  glGetTexLevelParameteriv (GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, GL_TEXTURE_WIDTH, &size);
-  return size > 0 ? size : 256;
+  return gthree_texture_get_width (texture);
 }
 
 /* Returns the cached PMREM texture if up-to-date, or generates a new one.
@@ -3855,10 +3854,15 @@ get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex,
                      gboolean *was_regenerated)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  guint current_version = gthree_texture_get_pmrem_version (cube_tex);
+  if (!should_pmrem_convert (cube_tex, renderer))
+    return NULL;
+
+  gthree_texture_load (cube_tex, renderer, 0);
+  guint64 current_version = gthree_texture_get_image_version (cube_tex, renderer);
+  guint64 allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (cube_tex), renderer);
 
   PmremCacheEntry *entry = g_hash_table_lookup (priv->pmrem_cache, cube_tex);
-  if (entry && entry->source_pmrem_version == current_version)
+  if (entry && entry->source_image_version == current_version && entry->source_allocation == allocation)
     {
       if (was_regenerated)
         *was_regenerated = FALSE;
@@ -3868,26 +3872,34 @@ get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex,
   if (!priv->pmrem_generator)
     priv->pmrem_generator = gthree_pmrem_generator_new (renderer);
 
-  /* Bind the source texture so we can query its size for render target textures */
-  gthree_texture_realize (cube_tex, renderer);
-  gthree_texture_load (cube_tex, renderer, 0);
+  /* PMREM generation samples the source as a cube map. */
   gthree_texture_bind (cube_tex, renderer, 0, GL_TEXTURE_CUBE_MAP);
   int cube_size = get_cube_texture_size (cube_tex);
 
+  GthreeProgram *saved_program = priv->current_program;
+  guint saved_texture_units = priv->used_texture_units;
   GthreeTexture *cubeuv = gthree_pmrem_generator_from_cubemap (priv->pmrem_generator,
                                                                 cube_tex, cube_size);
+  if (saved_program)
+    gthree_program_use (saved_program);
+  else
+    glUseProgram (0);
+  priv->current_program = saved_program;
+  priv->used_texture_units = saved_texture_units;
 
   if (entry)
     {
       g_object_unref (entry->pmrem_texture);
       entry->pmrem_texture = cubeuv;
-      entry->source_pmrem_version = current_version;
+      entry->source_image_version = current_version;
+      entry->source_allocation = allocation;
     }
   else
     {
       entry = g_new (PmremCacheEntry, 1);
       entry->pmrem_texture = cubeuv;
-      entry->source_pmrem_version = current_version;
+      entry->source_image_version = current_version;
+      entry->source_allocation = allocation;
       g_hash_table_insert (priv->pmrem_cache, cube_tex, entry);
     }
 
@@ -3898,7 +3910,7 @@ get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex,
 }
 
 static gboolean
-should_pmrem_convert (GthreeTexture *texture)
+should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   if (!texture_is_cube_mapping (texture))
     return FALSE;
@@ -3907,10 +3919,7 @@ should_pmrem_convert (GthreeTexture *texture)
   if (GTHREE_IS_CUBE_TEXTURE (texture))
     return TRUE;
 
-  /* Render target textures (from CubeCamera) are only eligible after
-     the first CubeCamera update has completed (pmrem_version > 0).
-     This avoids trying to PMREM-convert during CubeCamera sub-renders. */
-  return gthree_texture_get_pmrem_version (texture) > 0;
+  return gthree_texture_get_pmrem_ready (texture, renderer);
 }
 
 /* Returns the material's env map if it should be PMREM-converted.
@@ -3941,7 +3950,7 @@ get_scene_environment_pmrem (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  if (priv->scene_environment == NULL || !should_pmrem_convert (priv->scene_environment))
+  if (priv->scene_environment == NULL || !should_pmrem_convert (priv->scene_environment, renderer))
     return NULL;
 
   if (priv->scene_environment_pmrem == NULL)
