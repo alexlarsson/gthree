@@ -9,6 +9,8 @@ struct _GthreeUniform {
   GthreeUniformType type;
   gint location;
   gboolean needs_update;
+  gboolean value_overridden;
+  guint64 layout_version;
   union {
     float floats[4];
     int ints[4];
@@ -22,11 +24,16 @@ struct _GthreeUniform {
 typedef struct {
   GHashTable *hash;
   guint64 version;
+  GPtrArray *nested;
+  GthreeUniforms *source;
 } GthreeUniformsPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeUniforms, gthree_uniforms, G_TYPE_OBJECT);
 
+static guint64 next_uniforms_version;
+
 static void gthree_uniform_free (GthreeUniform *uniform);
+static void uniform_load_value (GthreeUniform *binding, GthreeUniform *value, GthreeRenderer *renderer);
 static GthreeUniform *gthree_uniform_clone (GthreeUniform *uniform);
 static void gthree_uniforms_init_libs ();
 
@@ -47,6 +54,7 @@ gthree_uniforms_init (GthreeUniforms *uniforms)
   GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
 
   priv->hash = g_hash_table_new_full (g_direct_hash, g_direct_equal, NULL, (GDestroyNotify)gthree_uniform_free);
+  priv->nested = g_ptr_array_new ();
 }
 
 static void
@@ -56,6 +64,8 @@ gthree_uniforms_finalize (GObject *obj)
   GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
 
   g_hash_table_destroy (priv->hash);
+  g_ptr_array_unref (priv->nested);
+  g_clear_object (&priv->source);
 
   G_OBJECT_CLASS (gthree_uniforms_parent_class)->finalize (obj);
 }
@@ -74,8 +84,13 @@ gthree_uniforms_add (GthreeUniforms *uniforms,
 {
   GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
 
+  GthreeUniform *old = g_hash_table_lookup (priv->hash, GINT_TO_POINTER (uniform->name));
+  if (old && old->type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY)
+    g_ptr_array_remove_fast (priv->nested, old);
   g_hash_table_replace (priv->hash, GINT_TO_POINTER (uniform->name), uniform);
-  priv->version++;
+  if (uniform->type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY)
+    g_ptr_array_add (priv->nested, uniform);
+  priv->version = ++next_uniforms_version;
 }
 
 /**
@@ -144,6 +159,34 @@ gthree_uniforms_clone (GthreeUniforms *uniforms)
   return clone;
 }
 
+GthreeUniforms *
+gthree_uniforms_new_overlay (GthreeUniforms *source)
+{
+  GthreeUniforms *uniforms = gthree_uniforms_new ();
+  GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
+  GthreeUniformsPrivate *source_priv = gthree_uniforms_get_instance_private (source);
+  GHashTableIter iter;
+  GthreeUniform *src;
+
+  priv->source = g_object_ref (source);
+  g_hash_table_iter_init (&iter, source_priv->hash);
+  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &src))
+    {
+      GthreeUniform *slot = gthree_uniform_newq (src->name, src->type);
+      slot->location = -1;
+      if (src->type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY)
+        {
+          slot->location = 0;
+          slot->value.ptr_array = g_ptr_array_new_with_free_func (g_object_unref);
+          for (guint i = 0; src->value.ptr_array && i < src->value.ptr_array->len; i++)
+            g_ptr_array_add (slot->value.ptr_array,
+                             gthree_uniforms_new_overlay (g_ptr_array_index (src->value.ptr_array, i)));
+        }
+      gthree_uniforms_add (uniforms, slot);
+    }
+  return uniforms;
+}
+
 void
 gthree_uniforms_merge (GthreeUniforms *uniforms,
                        GthreeUniforms *source)
@@ -157,69 +200,41 @@ gthree_uniforms_merge (GthreeUniforms *uniforms,
     gthree_uniforms_add (uniforms, gthree_uniform_clone (uniform));
 }
 
-void
-gthree_uniforms_update_locations (GthreeUniforms *uniforms, GthreeProgram *program)
+static void
+update_locations (GthreeUniforms *uniforms, GthreeProgram *program, const char *prefix)
 {
-  GList *unis, *l, *ll;
+  GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
+  GHashTableIter iter;
+  GthreeUniform *uniform;
 
-  unis = gthree_uniforms_get_all (uniforms);
-  for (l = unis; l != NULL; l = l->next)
+  g_hash_table_iter_init (&iter, priv->hash);
+  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &uniform))
     {
-      GthreeUniform *uni = l->data;
-      GthreeUniformType uni_type = gthree_uniform_get_type (uni);
-      gint location;
-
-      if (uni_type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY)
+      const char *name = gthree_uniform_get_name (uniform);
+      if (uniform->type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY)
         {
-          GPtrArray *uarray = gthree_uniform_get_uarray (uni);
-          int i;
-
-          for (i = 0; uarray && i < uarray->len; i++)
+          uniform->location = 0;
+          for (guint i = 0; uniform->value.ptr_array && i < uniform->value.ptr_array->len; i++)
             {
-              GthreeUniforms *child_unis = g_ptr_array_index (uarray, i);
-              GList *child_unis_list;
-              const char *child_name;
-              g_autofree char *full_name = NULL;
-
-              if (child_unis == NULL)
-                continue;
-
-              child_unis_list = gthree_uniforms_get_all (child_unis);
-
-              for (ll = child_unis_list; ll != NULL; ll = ll->next)
-                {
-                  GthreeUniform *child_uni = ll->data;
-
-                  child_name = gthree_uniform_get_name (child_uni);
-
-                  g_clear_pointer (&full_name, g_free);
-                  full_name = g_strdup_printf ("%s[%d].%s",
-                                               gthree_uniform_get_name (uni), i, child_name);
-
-                  location = gthree_program_lookup_uniform_location_from_string (program, full_name);
-                  gthree_uniform_set_location (child_uni, location);
-                }
-              g_list_free (child_unis_list);
+              g_autofree char *child_prefix = g_strdup_printf ("%s%s[%u].", prefix, name, i);
+              update_locations (g_ptr_array_index (uniform->value.ptr_array, i), program, child_prefix);
             }
         }
       else
         {
-          const char *u_name;
-          g_autofree char *real_name = NULL;
-
-          u_name = gthree_uniform_get_name (uni);
-          if (gthree_uniform_is_array (uni))
-            {
-              real_name = g_strdup_printf ("%s[0]", u_name);
-              u_name = real_name;
-            }
-
-          location = gthree_program_lookup_uniform_location_from_string (program, u_name);
-          gthree_uniform_set_location (uni, location);
+          g_autofree char *full_name = g_strdup_printf ("%s%s%s", prefix, name,
+                                                       gthree_uniform_is_array (uniform) ? "[0]" : "");
+          uniform->location = gthree_program_lookup_uniform_location_from_string (program, full_name);
         }
     }
-  g_list_free (unis);
 }
+
+void
+gthree_uniforms_update_locations (GthreeUniforms *uniforms, GthreeProgram *program)
+{
+  update_locations (uniforms, program, "");
+}
+
 void
 gthree_uniforms_load (GthreeUniforms *uniforms,
                       GthreeRenderer *renderer)
@@ -232,7 +247,13 @@ gthree_uniforms_load (GthreeUniforms *uniforms,
 
   g_hash_table_iter_init (&iter, priv->hash);
   while (g_hash_table_iter_next (&iter, NULL, (gpointer *)&uniform))
-    gthree_uniform_load (uniform, renderer);
+    {
+      GthreeUniform *value = uniform;
+      if (priv->source && !uniform->value_overridden)
+        value = gthree_uniforms_lookup (priv->source, uniform->name);
+      if (value)
+        uniform_load_value (uniform, value, renderer);
+    }
 }
 
 void
@@ -413,23 +434,15 @@ guint64
 gthree_uniforms_get_version (GthreeUniforms *uniforms)
 {
   GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
-  return priv->version;
-}
-
-void
-gthree_uniforms_sync_values (GthreeUniforms *uniforms, GthreeUniforms *source)
-{
-  GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (source);
-  GHashTableIter iter;
-  GthreeUniform *src;
-
-  g_hash_table_iter_init (&iter, priv->hash);
-  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &src))
+  guint64 version = priv->version;
+  for (guint i = 0; i < priv->nested->len; i++)
     {
-      GthreeUniform *dst = gthree_uniforms_lookup (uniforms, src->name);
-      gthree_uniform_copy_value (dst, src);
-      dst->needs_update = src->needs_update;
+      GthreeUniform *uniform = g_ptr_array_index (priv->nested, i);
+      version = MAX (version, uniform->layout_version);
+      for (guint j = 0; uniform->value.ptr_array && j < uniform->value.ptr_array->len; j++)
+        version = MAX (version, gthree_uniforms_get_version (g_ptr_array_index (uniform->value.ptr_array, j)));
     }
+  return version;
 }
 
 GthreeUniform *
@@ -581,6 +594,7 @@ gthree_uniform_copy_value (GthreeUniform *uniform, GthreeUniform *source)
   if (uniform == source)
     return;
 
+  uniform->value_overridden = TRUE;
   switch (uniform->type)
     {
     case GTHREE_UNIFORM_TYPE_INT_ARRAY:
@@ -670,6 +684,7 @@ void
 gthree_uniform_set_float (GthreeUniform *uniform,
                           double val)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_FLOAT);
   uniform->value.floats[0] = val;
 }
@@ -693,6 +708,7 @@ void
 gthree_uniform_set_float_array (GthreeUniform *uniform,
                                 GArray *array)
 {
+  uniform->value_overridden = TRUE;
  g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_FLOAT_ARRAY);
 
  set_array (uniform, array);
@@ -706,6 +722,7 @@ void
 gthree_uniform_set_float3_array (GthreeUniform *uniform,
                                  GArray *array)
 {
+  uniform->value_overridden = TRUE;
  g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_FLOAT3_ARRAY);
 
  set_array (uniform, array);
@@ -719,6 +736,7 @@ void
 gthree_uniform_set_float4_array (GthreeUniform *uniform,
                                  GArray *array)
 {
+  uniform->value_overridden = TRUE;
  g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_FLOAT4_ARRAY);
 
  set_array (uniform, array);
@@ -732,6 +750,7 @@ void
 gthree_uniform_set_matrix4_array (GthreeUniform  *uniform,
                                   GArray          *array)
 {
+  uniform->value_overridden = TRUE;
  g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_MATRIX4_ARRAY);
 
  set_array (uniform, array);
@@ -741,6 +760,7 @@ void
 gthree_uniform_set_int (GthreeUniform *uniform,
                         int val)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_INT);
   uniform->value.ints[0] = val;
 }
@@ -749,6 +769,7 @@ void
 gthree_uniform_set_vec4 (GthreeUniform *uniform,
                          const graphene_vec4_t *value)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_VECTOR4);
   uniform->value.floats[0] = graphene_vec4_get_x (value);
   uniform->value.floats[1] = graphene_vec4_get_y (value);
@@ -760,6 +781,7 @@ void
 gthree_uniform_set_vec3 (GthreeUniform *uniform,
                          const graphene_vec3_t *value)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_VECTOR3);
   uniform->value.floats[0] = graphene_vec3_get_x (value);
   uniform->value.floats[1] = graphene_vec3_get_y (value);
@@ -776,6 +798,7 @@ void
 gthree_uniform_set_color_srgb (GthreeUniform *uniform,
                                 const graphene_vec3_t *value)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_VECTOR3);
   uniform->value.floats[0] = srgb_eotf (graphene_vec3_get_x (value));
   uniform->value.floats[1] = srgb_eotf (graphene_vec3_get_y (value));
@@ -786,6 +809,7 @@ void
 gthree_uniform_set_vec2 (GthreeUniform *uniform,
                          const graphene_vec2_t *value)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_VECTOR2);
   uniform->value.floats[0] = graphene_vec2_get_x (value);
   uniform->value.floats[1] = graphene_vec2_get_y (value);
@@ -795,6 +819,7 @@ void
 gthree_uniform_set_texture (GthreeUniform *uniform,
                             GthreeTexture *value)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_TEXTURE);
 
   if (value)
@@ -813,6 +838,7 @@ void
 gthree_uniform_set_texture_array (GthreeUniform *uniform,
                                   GPtrArray *value)
 {
+  uniform->value_overridden = TRUE;
   int i;
 
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_TEXTURE_ARRAY);
@@ -840,6 +866,7 @@ gthree_uniform_set_uarray (GthreeUniform *uniform,
                            GPtrArray     *value,
                            gboolean       update_existing)
 {
+  uniform->value_overridden = TRUE;
   g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY);
   int i;
 
@@ -859,6 +886,7 @@ gthree_uniform_set_uarray (GthreeUniform *uniform,
     }
   else
     {
+      uniform->layout_version = ++next_uniforms_version;
       /* Start from scratch */
       g_ptr_array_set_size (uniform->value.ptr_array, 0);
 
@@ -884,77 +912,84 @@ gthree_uniform_get_uarray (GthreeUniform *uniform)
 }
 
 void
-gthree_uniform_load (GthreeUniform *uniform,
-                     GthreeRenderer *renderer)
+gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer)
+{
+  uniform_load_value (uniform, uniform, renderer);
+}
+
+static void
+uniform_load_value (GthreeUniform *binding, GthreeUniform *uniform, GthreeRenderer *renderer)
 {
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
-  if (uniform->location == -1)
+  gint location = binding->location;
+  if (location == -1)
     return;
 
-  if (!uniform->needs_update)
+  if (!binding->needs_update || !uniform->needs_update)
     return;
 
   switch (uniform->type)
     {
     case GTHREE_UNIFORM_TYPE_INT:
-      glUniform1i (uniform->location, uniform->value.ints[0]);
+      glUniform1i (location, uniform->value.ints[0]);
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT:
-      glUniform1f (uniform->location, uniform->value.floats[0]);
+      glUniform1f (location, uniform->value.floats[0]);
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT2:
     case GTHREE_UNIFORM_TYPE_VECTOR2:
-      glUniform2f (uniform->location, uniform->value.floats[0], uniform->value.floats[1]);
+      glUniform2f (location, uniform->value.floats[0], uniform->value.floats[1]);
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT3:
     case GTHREE_UNIFORM_TYPE_VECTOR3:
-      glUniform3f (uniform->location, uniform->value.floats[0], uniform->value.floats[1], uniform->value.floats[2]);
+      glUniform3f (location, uniform->value.floats[0], uniform->value.floats[1], uniform->value.floats[2]);
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT4:
     case GTHREE_UNIFORM_TYPE_VECTOR4:
-      glUniform4f (uniform->location, uniform->value.floats[0], uniform->value.floats[1], uniform->value.floats[2], uniform->value.floats[3]);
+      glUniform4f (location, uniform->value.floats[0], uniform->value.floats[1], uniform->value.floats[2], uniform->value.floats[3]);
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT_ARRAY:
       if (uniform->value.array)
-        glUniform1fv (uniform->location, uniform->value.array->len, &g_array_index (uniform->value.array, float, 0));
+        glUniform1fv (location, uniform->value.array->len, &g_array_index (uniform->value.array, float, 0));
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT2_ARRAY:
       if (uniform->value.array)
-        glUniform2fv (uniform->location, uniform->value.array->len / 2, &g_array_index (uniform->value.array, float, 0));
+        glUniform2fv (location, uniform->value.array->len / 2, &g_array_index (uniform->value.array, float, 0));
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT3_ARRAY:
       if (uniform->value.array)
-        glUniform3fv (uniform->location, uniform->value.array->len / 3, &g_array_index (uniform->value.array, float, 0));
+        glUniform3fv (location, uniform->value.array->len / 3, &g_array_index (uniform->value.array, float, 0));
       break;
     case GTHREE_UNIFORM_TYPE_FLOAT4_ARRAY:
       if (uniform->value.array)
-        glUniform4fv (uniform->location, uniform->value.array->len / 4, &g_array_index (uniform->value.array, float, 0));
+        glUniform4fv (location, uniform->value.array->len / 4, &g_array_index (uniform->value.array, float, 0));
       break;
     case GTHREE_UNIFORM_TYPE_MATRIX3:
-      glUniformMatrix3fv (uniform->location, 1, FALSE, uniform->value.more_floats);
+      glUniformMatrix3fv (location, 1, FALSE, uniform->value.more_floats);
       break;
     case GTHREE_UNIFORM_TYPE_MATRIX4:
-      glUniformMatrix4fv (uniform->location, 1, FALSE, uniform->value.more_floats);
+      glUniformMatrix4fv (location, 1, FALSE, uniform->value.more_floats);
       break;
     case GTHREE_UNIFORM_TYPE_INT_ARRAY:
       if (uniform->value.array)
-        glUniform1iv (uniform->location, uniform->value.array->len, &g_array_index (uniform->value.array, int, 0));
+        glUniform1iv (location, uniform->value.array->len, &g_array_index (uniform->value.array, int, 0));
       break;
     case GTHREE_UNIFORM_TYPE_INT3_ARRAY:
       if (uniform->value.array)
-        glUniform3iv (uniform->location, uniform->value.array->len, &g_array_index (uniform->value.array, int, 0));
+        glUniform3iv (location, uniform->value.array->len, &g_array_index (uniform->value.array, int, 0));
       break;
     case GTHREE_UNIFORM_TYPE_TEXTURE:
       if (uniform->value.texture)
         {
           int unit = gthree_renderer_allocate_texture_unit (renderer);
           gthree_texture_load (uniform->value.texture, renderer, unit);
-          glUniform1i(uniform->location, unit);
+          glUniform1i(location, unit);
         }
 
       break;
     case GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY:
+      uniform = binding;
       if (uniform->value.ptr_array)
         {
           int i;
@@ -977,7 +1012,7 @@ gthree_uniform_load (GthreeUniform *uniform,
                 {
                   units[i] = gthree_renderer_allocate_texture_unit (renderer);
                   gthree_texture_load (texture, renderer, units[i]);
-                  glUniform1iv (uniform->location, len, units);
+                  glUniform1iv (location, len, units);
                 }
             }
         }
@@ -995,7 +1030,7 @@ gthree_uniform_load (GthreeUniform *uniform,
               graphene_matrix_to_float (m, &floats[16*i]);
             }
 
-          glUniformMatrix4fv (uniform->location, len, FALSE, floats);
+          glUniformMatrix4fv (location, len, FALSE, floats);
         }
       break;
     case GTHREE_UNIFORM_TYPE_VEC2_ARRAY:

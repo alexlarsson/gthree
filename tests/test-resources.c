@@ -1053,7 +1053,14 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeMaterial) material = NULL;
   g_autoptr(GthreeRenderTarget) target = NULL;
   GthreeUniforms *uniforms;
-  GthreeUniformsDefinition definition;
+  GthreeUniformsDefinition definitions[] = {
+    { "gain", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
+    { "weights", GTHREE_UNIFORM_TYPE_FLOAT_ARRAY, NULL },
+    { "testLight", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL }
+  };
+  GthreeUniforms *light_uniforms;
+  GArray *weights = g_array_new (FALSE, TRUE, sizeof (float));
+  GPtrArray *lights = g_ptr_array_new ();
   GthreeRenderer *other;
   GthreeCamera *camera;
   GthreeMesh *mesh;
@@ -1068,10 +1075,19 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   if (!fixture->renderer)
     return;
 
-  definition = (GthreeUniformsDefinition) { "gain", GTHREE_UNIFORM_TYPE_FLOAT, &gain };
-  uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  uniforms = gthree_uniforms_new_from_definitions (definitions, G_N_ELEMENTS (definitions));
+  gthree_uniforms_set_float (uniforms, "gain", gain);
+  g_array_set_size (weights, 2);
+  g_array_index (weights, float, 0) = 0.125;
+  g_array_index (weights, float, 1) = 0.375;
+  gthree_uniforms_set_float_array (uniforms, "weights", weights);
+  float strength = 0.5;
+  GthreeUniformsDefinition light_definition = { "strength", GTHREE_UNIFORM_TYPE_FLOAT, &strength };
+  light_uniforms = gthree_uniforms_new_from_definitions (&light_definition, 1);
+  g_ptr_array_add (lights, light_uniforms);
+  gthree_uniforms_set_uarray (uniforms, "testLight", lights, FALSE);
   shader = gthree_shader_new (NULL, uniforms, NULL,
-                              "uniform float gain; void main() { gl_FragColor = vec4(gain); }");
+                              "uniform float gain; uniform float weights[2]; struct Light { float strength; }; uniform Light testLight[1]; void main() { gl_FragColor = vec4(gain + weights[0] + weights[1] + testLight[0].strength); }");
   material = GTHREE_MATERIAL (gthree_shader_material_new (shader));
   geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
   mesh = gthree_mesh_new (geometry, material);
@@ -1111,13 +1127,40 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
   gthree_uniform_set_location (gthree_uniforms_lookup_from_string (uniforms, "gain"), 12345);
   gthree_uniforms_set_float (uniforms, "gain", 0.75);
+  g_array_index (weights, float, 1) = 0.875;
+  GthreeUniforms *source_child = g_ptr_array_index (gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (uniforms, "testLight")), 0);
+  gthree_uniforms_set_float (source_child, "strength", 1.0);
+  GthreeUniforms *bindings = first->uniforms;
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material) == first);
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   location = glGetUniformLocation (program, "gain");
   glGetUniformfv (program, location, &actual);
   g_assert_cmpfloat (actual, ==, 0.75);
+  g_assert_true (first->uniforms == bindings);
+  glGetUniformfv (program, glGetUniformLocation (program, "weights[1]"), &actual);
+  g_assert_cmpfloat (actual, ==, 0.875);
+  glGetUniformfv (program, glGetUniformLocation (program, "testLight[0].strength"), &actual);
+  g_assert_cmpfloat (actual, ==, 1.0);
+  guint64 layout = first->uniforms_version;
+  GthreeUniform *replacement = gthree_uniform_newq (g_quark_from_static_string ("strength"), GTHREE_UNIFORM_TYPE_FLOAT);
+  gthree_uniform_set_float (replacement, 1.25);
+  gthree_uniforms_add (source_child, replacement);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_cmpuint (first->uniforms_version, >, layout);
+  glGetUniformfv (program, glGetUniformLocation (program, "testLight[0].strength"), &actual);
+  g_assert_cmpfloat (actual, ==, 1.25);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  GthreeUniform *gain_uniform = gthree_uniforms_lookup_from_string (uniforms, "gain");
+  gthree_uniform_set_needs_update (gain_uniform, FALSE);
+  gthree_uniforms_set_float (uniforms, "gain", 0.875);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetUniformfv (program, location, &actual);
+  g_assert_cmpfloat (actual, ==, 0.75);
+  gthree_uniform_set_needs_update (gain_uniform, TRUE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetUniformfv (program, location, &actual);
+  g_assert_cmpfloat (actual, ==, 0.875);
   gthree_renderer_unrealize (fixture->renderer);
 
   g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
@@ -1134,6 +1177,9 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   eglDestroyContext (fixture->display, other_context);
   g_object_unref (camera);
   g_object_unref (uniforms);
+  g_object_unref (light_uniforms);
+  g_array_unref (weights);
+  g_ptr_array_unref (lights);
 }
 
 typedef struct {

@@ -332,7 +332,7 @@ GthreeMaterialProperties *gthree_material_cache_get (GthreeMaterialCache *cache,
 GthreeMaterialProperties *gthree_renderer_get_material_properties (GthreeRenderer *renderer, GthreeMaterial *material);
 guint64 gthree_material_get_version (GthreeMaterial *material);
 guint64 gthree_uniforms_get_version (GthreeUniforms *uniforms);
-void gthree_uniforms_sync_values (GthreeUniforms *uniforms, GthreeUniforms *source);
+GthreeUniforms *gthree_uniforms_new_overlay (GthreeUniforms *source);
 void gthree_uniforms_update_locations (GthreeUniforms *uniforms, GthreeProgram *program);
 
 graphene_matrix_t *gthree_camera_get_projection_matrix_for_write (GthreeCamera *camera);

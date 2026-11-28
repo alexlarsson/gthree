@@ -1506,7 +1506,12 @@ init_material (GthreeRenderer *renderer,
     {
       g_set_object (&material_properties->source_shader, shader);
       g_clear_object (&material_properties->uniforms);
-      material_properties->uniforms = source_uniforms ? gthree_uniforms_clone (source_uniforms) : gthree_uniforms_new ();
+      if (!source_uniforms)
+        material_properties->uniforms = gthree_uniforms_new ();
+      else if (GTHREE_IS_SHADER_MATERIAL (material))
+        material_properties->uniforms = gthree_uniforms_new_overlay (source_uniforms);
+      else
+        material_properties->uniforms = gthree_uniforms_clone (source_uniforms);
       material_properties->source_uniforms = source_uniforms;
       material_properties->uniforms_version = uniforms_version;
       material_properties->program = NULL;
@@ -2669,7 +2674,6 @@ set_program (GthreeRenderer *renderer,
 
   if (GTHREE_IS_SHADER_MATERIAL (material) && material_properties->source_uniforms)
     {
-      gthree_uniforms_sync_values (m_uniforms, material_properties->source_uniforms);
       refreshMaterial = TRUE;
       refreshLights = TRUE;
     }
