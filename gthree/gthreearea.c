@@ -100,6 +100,9 @@ gthree_area_real_resize (GtkGLArea *gl_area, int width, int height)
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
   int scale;
 
+  if (priv->renderer == NULL)
+    return;
+
   GTK_GL_AREA_CLASS (gthree_area_parent_class)->resize (gl_area, width, height);
 
   scale = gtk_widget_get_scale_factor (GTK_WIDGET (gl_area));
@@ -154,7 +157,7 @@ gthree_area_render (GtkGLArea    *gl_area,
   GthreeArea *area = GTHREE_AREA (gl_area);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
-  if (priv->scene && priv->camera)
+  if (priv->renderer && priv->scene && priv->camera)
     gthree_renderer_render (priv->renderer,
                             priv->scene,
                             priv->camera);
@@ -171,8 +174,14 @@ gthree_area_realize (GtkWidget *widget)
 
   GTK_WIDGET_CLASS (gthree_area_parent_class)->realize (widget);
 
+  if (gtk_gl_area_get_error (glarea) != NULL)
+    return;
+
   // Ensure we have the right target framebuffer
   gtk_gl_area_attach_buffers (glarea);
+
+  if (gtk_gl_area_get_error (glarea) != NULL)
+    return;
 
   priv->renderer = gthree_renderer_new ();
 }
@@ -184,11 +193,12 @@ gthree_area_unrealize (GtkWidget *widget)
   GthreeArea *area = GTHREE_AREA(widget);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
-  gtk_gl_area_make_current (glarea);
-
-  gthree_renderer_unrealize (priv->renderer);
-
-  g_clear_object (&priv->renderer);
+  if (priv->renderer)
+    {
+      gtk_gl_area_make_current (glarea);
+      gthree_renderer_unrealize (priv->renderer);
+      g_clear_object (&priv->renderer);
+    }
 
   GTK_WIDGET_CLASS (gthree_area_parent_class)->unrealize (widget);
 }

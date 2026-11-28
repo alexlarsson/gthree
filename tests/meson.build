@@ -20,6 +20,14 @@ resource_tests = executable('gthree-resource-tests',
 test('resources', resource_tests)
 
 if get_option('gtk4')
+  area_tests_gtk4 = executable('gthree-area-tests-gtk4',
+    'test-area.c',
+    dependencies: [libgthree_gtk4_dep, epoxy_dep, libm],
+    c_args: ['-DGTHREE_COMPILATION', '-DUSE_GTK4'],
+    install: false,
+  )
+  test('area-gtk4', area_tests_gtk4)
+
   executable('gthree-visual-tests',
     test_sources,
     dependencies: [libgthree_dep, gtk4_dep, epoxy_dep, libm],
@@ -49,6 +57,14 @@ if get_option('gtk4')
 endif
 
 if get_option('gtk3')
+  area_tests_gtk3 = executable('gthree-area-tests-gtk3',
+    'test-area.c',
+    dependencies: [libgthree_gtk3_dep, epoxy_dep, libm],
+    c_args: ['-DGTHREE_COMPILATION', '-DUSE_GTK3'],
+    install: false,
+  )
+  test('area-gtk3', area_tests_gtk3)
+
   executable('gthree-visual-tests-gtk3',
     test_sources,
     dependencies: [libgthree_dep, gtk3_dep, epoxy_dep, libm],

@@ -88,6 +88,8 @@
         renderer when the widget is realized, after GTK has made the context
         current and attached its framebuffer. GTK guarantees the appropriate
         context and framebuffer when it invokes the render callback.
+        If context creation fails, no renderer is created; inspect
+        gtk_gl_area_get_error() for the failure.
       </para>
       <para>
         When the widget is unrealized, it makes its context current,
