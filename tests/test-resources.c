@@ -1136,6 +1136,115 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_object_unref (uniforms);
 }
 
+typedef struct {
+  GthreeRenderer *renderer;
+  GthreeCamera *cameras[3];
+  GthreeRenderTarget *targets[2];
+  guint depth;
+  guint calls;
+  float inner_direction[3];
+} NestedRender;
+
+static void
+nested_render_callback (GthreeObject *object, GthreeScene *scene, GthreeCamera *camera)
+{
+  NestedRender *nested = g_object_get_data (G_OBJECT (object), "nested-render");
+  nested->calls++;
+  if (nested->depth == 2)
+    return;
+
+  GthreeRenderTarget *saved = g_object_ref (gthree_renderer_get_render_target (nested->renderer));
+  gthree_renderer_set_render_target (nested->renderer, nested->targets[nested->depth], 0, 0);
+  nested->depth++;
+  gthree_renderer_render (nested->renderer, scene, nested->cameras[nested->depth]);
+  GLint program, location;
+  glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+  location = glGetUniformLocation (program, "directionalLights[0].direction");
+  g_assert_cmpint (location, >=, 0);
+  glGetUniformfv (program, location, nested->inner_direction);
+  nested->depth--;
+  gthree_renderer_set_render_target (nested->renderer, saved, 0, 0);
+  g_object_unref (saved);
+}
+
+static void
+nested_render_state (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMaterial) material = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  GthreeMesh *mesh;
+  GthreeDirectionalLight *light;
+  NestedRender nested = {0};
+  graphene_vec3_t white, normal;
+  graphene_plane_t plane;
+  guint8 baseline[32 * 32 * 4], actual[32 * 32 * 4];
+  float direction[3], clip[4], final_direction[3], final_clip[4];
+  GLint program, direction_location, clip_location;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  material = GTHREE_MATERIAL (gthree_mesh_lambert_material_new ());
+  mesh = gthree_mesh_new (geometry, material);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  graphene_vec3_init (&white, 1, 1, 1);
+  light = gthree_directional_light_new (&white, 1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 1, 2, 3);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  graphene_vec3_init (&normal, 1, 0, 0);
+  graphene_plane_init (&plane, &normal, 0);
+  gthree_renderer_set_clipping_plane (fixture->renderer, 0, &plane);
+  nested.renderer = fixture->renderer;
+  for (int i = 0; i < 3; i++)
+    nested.cameras[i] = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (nested.cameras[0]), 0, 0, 4);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (nested.cameras[1]), 3, 1, 4);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (nested.cameras[2]), -2, 3, 4);
+  for (int i = 0; i < 3; i++)
+    gthree_object_look_at_xyz (GTHREE_OBJECT (nested.cameras[i]), 0, 0, 0);
+  for (int i = 0; i < 2; i++)
+    nested.targets[i] = gthree_render_target_new (16, 16);
+  target = gthree_render_target_new (32, 32);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, nested.cameras[0]);
+  glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, baseline);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+  direction_location = glGetUniformLocation (program, "directionalLights[0].direction");
+  clip_location = glGetUniformLocation (program, "clippingPlanes[0]");
+  g_assert_cmpint (direction_location, >=, 0);
+  g_assert_cmpint (clip_location, >=, 0);
+  glGetUniformfv (program, direction_location, direction);
+  glGetUniformfv (program, clip_location, clip);
+
+  g_object_set_data (G_OBJECT (mesh), "nested-render", &nested);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), nested_render_callback);
+  gthree_renderer_render (fixture->renderer, scene, nested.cameras[0]);
+  glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  glGetUniformfv (program, direction_location, final_direction);
+  glGetUniformfv (program, clip_location, final_clip);
+  g_assert_cmpuint (nested.calls, ==, 3);
+  g_assert_cmpmem (actual, sizeof actual, baseline, sizeof baseline);
+  g_assert_cmpmem (final_direction, sizeof final_direction, direction, sizeof direction);
+  g_assert_cmpmem (final_clip, sizeof final_clip, clip, sizeof clip);
+  g_assert_true (memcmp (direction, nested.inner_direction, sizeof direction) != 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), NULL);
+  gthree_renderer_remove_all_clipping_planes (fixture->renderer);
+  gthree_renderer_render (fixture->renderer, scene, nested.cameras[0]);
+  g_assert_cmpint (gthree_renderer_get_material_properties (fixture->renderer, material)->parameters.num_clipping_planes, ==, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  for (int i = 0; i < 3; i++)
+    g_object_unref (nested.cameras[i]);
+  for (int i = 0; i < 2; i++)
+    g_object_unref (nested.targets[i]);
+  g_object_unref (light);
+  g_object_unref (mesh);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1170,6 +1279,8 @@ main (int argc, char **argv)
   g_test_add_func ("/resources/uniforms/copy-ownership", uniform_copy_ownership);
 
   g_test_add ("/resources/material/renderer-isolation", Fixture, NULL, setup, material_renderer_isolation, teardown);
+
+  g_test_add ("/resources/renderer/nested-state", Fixture, NULL, setup, nested_render_state, teardown);
 
   return g_test_run ();
 }

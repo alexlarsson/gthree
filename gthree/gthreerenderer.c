@@ -3,6 +3,7 @@
 
 #include "gthreerenderer.h"
 #include "gthreeglstateprivate.h"
+#include "gthreerenderstateprivate.h"
 #include "gthreeobjectprivate.h"
 #include "gthreemesh.h"
 #include "gthreeskinnedmesh.h"
@@ -153,35 +154,19 @@ typedef struct {
 
   graphene_rect_t viewport;
 
-  /* Render state */
   GthreeProgramCache *program_cache;
   GthreeMaterialCache *material_cache;
 
-  graphene_frustum_t frustum;
-  graphene_matrix_t proj_screen_matrix;
-  gboolean clipping_enabled;
 
-  guint used_texture_units;
 
-  GthreeLightSetup light_setup;
-  GList *lights;
 
-  GList *shadows;
 
-  guint old_num_global_clipping_planes;
   GthreeRenderTarget *current_render_target;
   int current_active_cube_face;
   int current_active_mipmap_level;
-  GArray *clipping_state;
-  gboolean clipping_state_is_global;
-  GArray *global_clipping_state;
-  guint num_clipping_planes;
-  guint num_clipping_intersections;
-  guint old_local_clipping_enabled;
-  gboolean rendering_shadows;
 
-  GthreeRenderList *current_render_list;
-  GPtrArray *render_list_pool; /* reusable GthreeRenderList* objects */
+  GthreeRenderState *render_state;
+  GPtrArray *render_states;
   int render_nesting_depth;
 
   int max_textures;
@@ -202,11 +187,7 @@ typedef struct {
   GthreePMREMGenerator *pmrem_generator;
   GHashTable *pmrem_cache; /* GthreeTexture* (cube) -> PmremCacheEntry*, owns values */
 
-  GthreeTexture *scene_environment;
-  GthreeTexture *scene_environment_pmrem; /* CubeUV version, if scene_environment is a cube texture */
-  float scene_environment_intensity;
 
-  GthreeRenderTarget *transmission_render_target;
 
   /* Background */
   GthreeMesh *bg_box_mesh;
@@ -388,28 +369,12 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->shadowmap_needs_update = FALSE;
 
   priv->clipping_planes = g_array_new (FALSE, FALSE, sizeof (graphene_plane_t));
-  priv->clipping_state = g_array_new (FALSE, FALSE, sizeof (float));
-  priv->global_clipping_state = g_array_new (FALSE, FALSE, sizeof (float));
 
   priv->gl_state.framebuffer = 0;
 
-  priv->light_setup.directional = g_ptr_array_new ();
-  priv->light_setup.directional_shadow_map = g_ptr_array_new ();
-  priv->light_setup.directional_shadow_map_matrix = g_array_new (FALSE, FALSE, sizeof (graphene_matrix_t));
-  priv->light_setup.directional_light_shadows = g_ptr_array_new_with_free_func (g_object_unref);
-  priv->light_setup.point = g_ptr_array_new ();
-  priv->light_setup.point_shadow_map = g_ptr_array_new ();
-  priv->light_setup.point_shadow_map_matrix = g_array_new (FALSE, FALSE, sizeof (graphene_matrix_t));
-  priv->light_setup.point_light_shadows = g_ptr_array_new_with_free_func (g_object_unref);
-  priv->light_setup.spot = g_ptr_array_new ();
-  priv->light_setup.spot_shadow_map = g_ptr_array_new ();
-  priv->light_setup.spot_shadow_map_matrix = g_array_new (FALSE, FALSE, sizeof (graphene_matrix_t));
-  priv->light_setup.spot_light_shadows = g_ptr_array_new_with_free_func (g_object_unref);
-  priv->light_setup.shadow = g_ptr_array_new ();
-  priv->light_setup.hemi = g_ptr_array_new ();
-
-  priv->current_render_list = gthree_render_list_new ();
-  priv->render_list_pool = g_ptr_array_new ();
+  priv->render_states = g_ptr_array_new_with_free_func ((GDestroyNotify) gthree_render_state_free);
+  priv->render_state = gthree_render_state_new ();
+  g_ptr_array_add (priv->render_states, priv->render_state);
 
 
   gthree_gl_state_init (&priv->gl_state);
@@ -547,30 +512,6 @@ gthree_renderer_finalize (GObject *obj)
 
   g_hash_table_unref (priv->pmrem_cache);
   g_array_free (priv->clipping_planes, TRUE);
-  g_array_free (priv->clipping_state, TRUE);
-  g_array_free (priv->global_clipping_state, TRUE);
-
-  g_list_free (priv->lights);
-  g_ptr_array_free (priv->light_setup.directional, TRUE);
-  g_ptr_array_free (priv->light_setup.directional_shadow_map, TRUE);
-  g_array_free (priv->light_setup.directional_shadow_map_matrix, TRUE);
-  g_ptr_array_free (priv->light_setup.directional_light_shadows, TRUE);
-  g_ptr_array_free (priv->light_setup.point, TRUE);
-  g_ptr_array_free (priv->light_setup.point_shadow_map, TRUE);
-  g_array_free (priv->light_setup.point_shadow_map_matrix, TRUE);
-  g_ptr_array_free (priv->light_setup.point_light_shadows, TRUE);
-  g_ptr_array_free (priv->light_setup.spot, TRUE);
-  g_ptr_array_free (priv->light_setup.spot_shadow_map, TRUE);
-  g_array_free (priv->light_setup.spot_shadow_map_matrix, TRUE);
-  g_ptr_array_free (priv->light_setup.spot_light_shadows, TRUE);
-  g_ptr_array_free (priv->light_setup.shadow, TRUE);
-  g_ptr_array_free (priv->light_setup.hemi, TRUE);
-
-  gthree_render_list_free (priv->current_render_list);
-  for (guint i = 0; i < priv->render_list_pool->len; i++)
-    gthree_render_list_free (g_ptr_array_index (priv->render_list_pool, i));
-  g_ptr_array_free (priv->render_list_pool, FALSE);
-
   if (priv->lazy_deletes)
     g_array_unref (priv->lazy_deletes);
 
@@ -787,13 +728,14 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   g_clear_object (&priv->pmrem_generator);
 
   g_clear_object (&priv->current_render_target);
-  g_clear_object (&priv->transmission_render_target);
   g_clear_object (&priv->bg_box_mesh);
   g_clear_object (&priv->bg_plane_mesh);
   g_clear_object (&priv->current_bg_texture);
   g_clear_object (&priv->dfg_lut_texture);
   g_clear_pointer (&priv->shadowmap_depth_materials, g_ptr_array_unref);
   g_clear_pointer (&priv->shadowmap_distance_materials, g_ptr_array_unref);
+  g_clear_pointer (&priv->render_states, g_ptr_array_unref);
+  priv->render_state = NULL;
   g_clear_pointer (&priv->material_cache, gthree_material_cache_free);
   gthree_program_cache_free (priv->program_cache);
   priv->program_cache = NULL;
@@ -1457,9 +1399,9 @@ project_object (GthreeRenderer *renderer,
         }
       else if (GTHREE_IS_LIGHT (object))
         {
-          priv->lights = g_list_append (priv->lights, object);
+          priv->render_state->lights = g_list_append (priv->render_state->lights, object);
           if (gthree_object_get_cast_shadow (object))
-            priv->shadows = g_list_append (priv->shadows, object);
+            priv->render_state->shadows = g_list_append (priv->render_state->shadows, object);
         }
       else if (GTHREE_IS_MESH (object) || GTHREE_IS_LINE (object) || GTHREE_IS_SPRITE (object) || GTHREE_IS_POINTS (object))
         {
@@ -1470,7 +1412,7 @@ project_object (GthreeRenderer *renderer,
                 gthree_skeleton_update (skeleton);
             }
 
-          if (!gthree_object_get_is_frustum_culled (object) || gthree_object_is_in_frustum (object, &priv->frustum))
+          if (!gthree_object_get_is_frustum_culled (object) || gthree_object_is_in_frustum (object, &priv->render_state->frustum))
             {
               gthree_object_update (object, renderer);
 
@@ -1482,15 +1424,15 @@ project_object (GthreeRenderer *renderer,
                   graphene_matrix_get_row (gthree_object_get_world_matrix (object), 3, &vector);
 
                   /* project object position to screen */
-                  graphene_matrix_transform_vec4 (&priv->proj_screen_matrix, &vector, &vector);
+                  graphene_matrix_transform_vec4 (&priv->render_state->proj_screen_matrix, &vector, &vector);
 
                   z = graphene_vec4_get_z (&vector) / graphene_vec4_get_w (&vector);
                 }
 
-              priv->current_render_list->current_z = z;
-              priv->current_render_list->current_group_order = group_order;
+              priv->render_state->render_list->current_z = z;
+              priv->render_state->render_list->current_group_order = group_order;
 
-              gthree_object_fill_render_list (object, priv->current_render_list);
+              gthree_object_fill_render_list (object, priv->render_state->render_list);
             }
         }
     }
@@ -1545,14 +1487,14 @@ init_material (GthreeRenderer *renderer,
                GthreeMaterial *material,
                GthreeFog *fog,
                GthreeObject *object,
-               GthreeGeometry *geometry)
+               GthreeGeometry *geometry,
+               GthreeMaterialProperties *material_properties)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeProgram *program;
   GthreeShader *shader;
   GthreeProgramParameters parameters = {0};
   GthreeUniforms *m_uniforms;
-  GthreeMaterialProperties *material_properties = gthree_renderer_get_material_properties (renderer, material);
 
   shader = gthree_material_get_shader (material);
   GthreeUniforms *source_uniforms = gthree_shader_get_uniforms (shader);
@@ -1580,12 +1522,12 @@ init_material (GthreeRenderer *renderer,
     gthree_material_get_blend_mode (material, NULL, NULL, NULL) == GTHREE_BLEND_NORMAL &&
     !parameters.alpha_to_coverage;
 
-  if (!parameters.env_map && priv->scene_environment &&
+  if (!parameters.env_map && priv->render_state->scene_environment &&
       (GTHREE_IS_MESH_STANDARD_MATERIAL (material) ||
        GTHREE_IS_MESH_LAMBERT_MATERIAL (material) ||
        GTHREE_IS_MESH_PHONG_MATERIAL (material)))
     {
-      GthreeTexture *effective_env = priv->scene_environment;
+      GthreeTexture *effective_env = priv->render_state->scene_environment;
       GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
       if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && scene_env_pmrem)
         effective_env = scene_env_pmrem;
@@ -1625,7 +1567,7 @@ init_material (GthreeRenderer *renderer,
           if (scene_env_pmrem)
             env_tex = scene_env_pmrem;
           else
-            env_tex = priv->scene_environment;
+            env_tex = priv->render_state->scene_environment;
         }
       if (env_tex)
         {
@@ -1639,13 +1581,13 @@ init_material (GthreeRenderer *renderer,
         }
     }
 
-  parameters.num_dir_lights = priv->light_setup.directional->len;
-  parameters.num_point_lights = priv->light_setup.point->len;
-  parameters.num_spot_lights = priv->light_setup.spot->len;
-  parameters.num_hemi_lights = priv->light_setup.hemi->len;
-  parameters.num_dir_light_shadows = priv->light_setup.directional_light_shadows->len;
-  parameters.num_point_light_shadows = priv->light_setup.point_light_shadows->len;
-  parameters.num_spot_light_shadows = priv->light_setup.spot_light_shadows->len;
+  parameters.num_dir_lights = priv->render_state->light_setup.directional->len;
+  parameters.num_point_lights = priv->render_state->light_setup.point->len;
+  parameters.num_spot_lights = priv->render_state->light_setup.spot->len;
+  parameters.num_hemi_lights = priv->render_state->light_setup.hemi->len;
+  parameters.num_dir_light_shadows = priv->render_state->light_setup.directional_light_shadows->len;
+  parameters.num_point_light_shadows = priv->render_state->light_setup.point_light_shadows->len;
+  parameters.num_spot_light_shadows = priv->render_state->light_setup.spot_light_shadows->len;
 
   parameters.skinning = GTHREE_IS_MESH_MATERIAL (material) && gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
   parameters.instancing = GTHREE_IS_INSTANCED_MESH (object);
@@ -1678,10 +1620,10 @@ init_material (GthreeRenderer *renderer,
         ((morph_norm && morph_norm->len > 0) ? 2 : 1);
     }
 
-  parameters.num_clipping_planes = priv->num_clipping_planes;
-  parameters.num_clip_intersection = priv->num_clipping_intersections;
+  parameters.num_clipping_planes = priv->render_state->num_clipping_planes;
+  parameters.num_clip_intersection = priv->render_state->num_clipping_intersections;
 
-  parameters.shadow_map_enabled = priv->shadowmap_enabled && gthree_object_get_receive_shadow (object) && priv->shadows != NULL;
+  parameters.shadow_map_enabled = priv->shadowmap_enabled && gthree_object_get_receive_shadow (object) && priv->render_state->shadows != NULL;
   parameters.shadow_map_type = priv->shadowmap_type;
   parameters.tone_mapping = priv->tone_mapping;
 
@@ -1693,7 +1635,7 @@ init_material (GthreeRenderer *renderer,
       material_properties->material_version == gthree_material_get_version (material) &&
       material_properties->shader_version == gthree_shader_get_version (shader) &&
       material_properties->fog == fog &&
-      gthree_light_setup_hash_equal (&material_properties->light_hash, &priv->light_setup.hash) &&
+      gthree_light_setup_hash_equal (&material_properties->light_hash, &priv->render_state->light_setup.hash) &&
       memcmp (&material_properties->parameters, &parameters, sizeof parameters) == 0)
     return FALSE;
 
@@ -1705,7 +1647,7 @@ init_material (GthreeRenderer *renderer,
   m_uniforms = material_properties->uniforms;
 
   // store the light setup it was created for
-  material_properties->light_hash = priv->light_setup.hash;
+  material_properties->light_hash = priv->render_state->light_setup.hash;
 
   if (!GTHREE_IS_SHADER_MATERIAL (material)
 #ifdef TODO
@@ -1723,7 +1665,7 @@ init_material (GthreeRenderer *renderer,
 
   material_properties->fog = fog;
 
-  material_apply_light_setup (m_uniforms, &priv->light_setup, FALSE);
+  material_apply_light_setup (m_uniforms, &priv->render_state->light_setup, FALSE);
 
   gthree_uniforms_update_locations (m_uniforms, program);
   material_properties->material_version = gthree_material_get_version (material);
@@ -1759,7 +1701,7 @@ static void
 setup_lights (GthreeRenderer *renderer, GthreeCamera *camera)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GthreeLightSetup *setup = &priv->light_setup;
+  GthreeLightSetup *setup = &priv->render_state->light_setup;
   GList *l;
 
   graphene_vec3_init (&setup->ambient, 0, 0, 0);
@@ -1778,14 +1720,14 @@ setup_lights (GthreeRenderer *renderer, GthreeCamera *camera)
   g_ptr_array_set_size (setup->spot_light_shadows, 0);
   g_ptr_array_set_size (setup->hemi, 0);
 
-  for (l = priv->lights; l != NULL; l = l->next)
+  for (l = priv->render_state->lights; l != NULL; l = l->next)
     {
       GthreeLight *light = l->data;
       if (gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
         gthree_light_setup (light, camera, setup);
     }
 
-  for (l = priv->lights; l != NULL; l = l->next)
+  for (l = priv->render_state->lights; l != NULL; l = l->next)
     {
       GthreeLight *light = l->data;
       if (!gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
@@ -1813,14 +1755,14 @@ project_planes (GthreeRenderer *renderer,
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   guint flat_size = dst_offset + n_planes * 4;
 
-  g_array_set_size (priv->clipping_state, flat_size);
+  g_array_set_size (priv->render_state->clipping_state, flat_size);
 
   if (n_planes != 0)
     {
       graphene_matrix_t viewNormalMatrix;
       float *dst_array;
 
-      dst_array = (float *)priv->clipping_state->data;
+      dst_array = (float *)priv->render_state->clipping_state->data;
 
       if (!skip_transform)
         {
@@ -1862,7 +1804,7 @@ project_planes (GthreeRenderer *renderer,
         }
     }
 
-  priv->num_clipping_planes = n_planes;
+  priv->render_state->num_clipping_planes = n_planes;
 
   return NULL;
 }
@@ -1874,13 +1816,7 @@ clipping_init (GthreeRenderer *renderer,
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   gboolean enabled;
 
-  enabled =
-    priv->clipping_planes->len != 0 ||
-    priv->local_clipping_enabled ||
-    // enable state of previous frame - the clipping code has to
-    // run another frame in order to reset the state:
-    priv->old_num_global_clipping_planes != 0 ||
-    priv->old_local_clipping_enabled;
+  enabled = priv->clipping_planes->len != 0 || priv->local_clipping_enabled;
 
   project_planes (renderer,
                   (const graphene_plane_t *)priv->clipping_planes->data,
@@ -1888,14 +1824,15 @@ clipping_init (GthreeRenderer *renderer,
                   camera,
                   0, FALSE);
 
-  priv->old_local_clipping_enabled = priv->local_clipping_enabled;
-  priv->old_num_global_clipping_planes = priv->num_clipping_planes;
-  priv->clipping_state_is_global = TRUE;
+  priv->render_state->local_clipping_enabled = priv->local_clipping_enabled;
+  priv->render_state->num_global_clipping_planes = priv->render_state->num_clipping_planes;
+  priv->render_state->clipping_state_is_global = TRUE;
+  priv->render_state->num_clipping_intersections = 0;
 
   /* Save global state */
-  g_array_set_size (priv->global_clipping_state, priv->clipping_state->len);
-  memcpy ((guchar *)priv->global_clipping_state->data, (guchar *)priv->clipping_state->data,
-          sizeof (float) * priv->clipping_state->len);
+  g_array_set_size (priv->render_state->global_clipping_state, priv->render_state->clipping_state->len);
+  memcpy ((guchar *)priv->render_state->global_clipping_state->data, (guchar *)priv->render_state->clipping_state->data,
+          sizeof (float) * priv->render_state->clipping_state->len);
 
   return enabled;
 }
@@ -1905,7 +1842,7 @@ clipping_begin_shadows (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  priv->rendering_shadows = TRUE;
+  priv->render_state->rendering_shadows = TRUE;
   // TODO
 }
 
@@ -1914,7 +1851,7 @@ clipping_end_shadows (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  priv->rendering_shadows = FALSE;
+  priv->render_state->rendering_shadows = FALSE;
   // TODO
 }
 
@@ -1923,17 +1860,17 @@ clipping_reset_global_state (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  if (priv->clipping_state_is_global)
+  if (priv->render_state->clipping_state_is_global)
     return;
 
-  priv->clipping_state_is_global = TRUE;
+  priv->render_state->clipping_state_is_global = TRUE;
 
-  g_array_set_size (priv->clipping_state, priv->global_clipping_state->len);
-  memcpy ((guchar *)priv->clipping_state->data, (guchar *)priv->global_clipping_state->data,
-          sizeof (float) * priv->global_clipping_state->len);
+  g_array_set_size (priv->render_state->clipping_state, priv->render_state->global_clipping_state->len);
+  memcpy ((guchar *)priv->render_state->clipping_state->data, (guchar *)priv->render_state->global_clipping_state->data,
+          sizeof (float) * priv->render_state->global_clipping_state->len);
 
-  priv->num_clipping_planes = priv->old_num_global_clipping_planes;
-  priv->num_clipping_intersections = 0;
+  priv->render_state->num_clipping_planes = priv->render_state->num_global_clipping_planes;
+  priv->render_state->num_clipping_intersections = 0;
 }
 
 static void
@@ -1944,12 +1881,12 @@ clipping_set_state (GthreeRenderer *renderer, GthreeCamera *camera, GthreeMateri
   gboolean clip_shadows = FALSE; // gthree_material_get_clip_shadows (material);
   int i;
 
-  if (!priv->old_local_clipping_enabled ||
+  if (!priv->render_state->local_clipping_enabled ||
       material_planes == NULL || material_planes->len == 0 ||
-      (priv->rendering_shadows && !clip_shadows))
+      (priv->render_state->rendering_shadows && !clip_shadows))
     {
       // there's no local clipping
-      if (priv->rendering_shadows)
+      if (priv->render_state->rendering_shadows)
         {
           // there's no global clipping
           //TODO: projectPlanes( null );
@@ -1961,7 +1898,7 @@ clipping_set_state (GthreeRenderer *renderer, GthreeCamera *camera, GthreeMateri
     }
   else
     {
-      int n_global = priv->rendering_shadows ? 0 : priv->old_num_global_clipping_planes;
+      int n_global = priv->render_state->rendering_shadows ? 0 : priv->render_state->num_global_clipping_planes;
       int l_global = n_global * 4;
 
       /* TODO: We're not using the caching of materials clipping planes from three.js */
@@ -1976,17 +1913,17 @@ clipping_set_state (GthreeRenderer *renderer, GthreeCamera *camera, GthreeMateri
       /* Copy in global planes first */
       if (n_global > 0)
         {
-          float *src_array = (float *)priv->global_clipping_state->data;
-          float *dst_array = (float *)priv->clipping_state->data;
+          float *src_array = (float *)priv->render_state->global_clipping_state->data;
+          float *dst_array = (float *)priv->render_state->clipping_state->data;
 
           for (i = 0; i < l_global; i++)
             dst_array[i] = src_array[i];
 
-          priv->num_clipping_planes += n_global;
+          priv->render_state->num_clipping_planes += n_global;
         }
 
-      priv->num_clipping_intersections = gthree_material_get_clip_intersection (material) ? material_planes->len :  0;
-      priv->clipping_state_is_global = FALSE;
+      priv->render_state->num_clipping_intersections = gthree_material_get_clip_intersection (material) ? material_planes->len :  0;
+      priv->render_state->clipping_state_is_global = FALSE;
     }
 }
 
@@ -2230,7 +2167,7 @@ render_shadow_map (GthreeRenderer *renderer,
   if (!priv->shadowmap_auto_update && !priv->shadowmap_needs_update)
     return;
 
-  if (priv->shadows == NULL)
+  if (priv->render_state->shadows == NULL)
     return;
 
   push_debug_group ("rendering shadow maps");
@@ -2250,7 +2187,7 @@ render_shadow_map (GthreeRenderer *renderer,
 #endif
 
   // render depth map
-  for (l = priv->shadows; l != NULL; l = l->next)
+  for (l = priv->render_state->shadows; l != NULL; l = l->next)
     {
       GthreeLight *light = l->data;
       GthreeLightShadow *shadow = gthree_light_get_shadow (light);
@@ -2583,9 +2520,9 @@ set_program (GthreeRenderer *renderer,
   GthreeUniforms *m_uniforms;
   GthreeMaterialProperties *material_properties = gthree_renderer_get_material_properties (renderer, material);
 
-  if (priv->clipping_enabled)
+  if (priv->render_state->clipping_enabled)
     {
-      if (priv->local_clipping_enabled || camera != priv->gl_state.camera)
+      if (priv->render_state->local_clipping_enabled || camera != priv->gl_state.camera)
         {
           gboolean use_cache =
             camera == priv->gl_state.camera && priv->gl_state.material == material;
@@ -2594,10 +2531,10 @@ set_program (GthreeRenderer *renderer,
         }
     }
 
-  priv->used_texture_units = 0;
+  priv->render_state->used_texture_units = 0;
 
-  priv->light_setup.hash.obj_receive_shadow = gthree_object_get_receive_shadow (object) && priv->shadowmap_enabled;
-  refreshMaterial = init_material (renderer, material, fog, object, geometry);
+  priv->render_state->light_setup.hash.obj_receive_shadow = gthree_object_get_receive_shadow (object) && priv->shadowmap_enabled;
+  refreshMaterial = init_material (renderer, material, fog, object, geometry, material_properties);
 
   program = material_properties->program;
   m_uniforms = material_properties->uniforms;
@@ -2737,13 +2674,13 @@ set_program (GthreeRenderer *renderer,
       refreshLights = TRUE;
     }
 
-  if (priv->clipping_enabled)
+  if (priv->render_state->clipping_enabled)
     {
       // We always update the clipping planes because they changes outside of the material
       GthreeUniform *uni =  gthree_uniforms_lookup (m_uniforms, q_clippingPlanes);
       if (uni)
         {
-          gthree_uniform_set_float4_array (uni, priv->clipping_state);
+          gthree_uniform_set_float4_array (uni, priv->render_state->clipping_state);
           gthree_uniform_set_needs_update (uni, TRUE);
         }
     }
@@ -2760,7 +2697,7 @@ set_program (GthreeRenderer *renderer,
                * the actual values from the light uniforms into the material uniforms
                * (these are not the same because the location differs for each instance)
                */
-              material_apply_light_setup (m_uniforms, &priv->light_setup, TRUE);
+              material_apply_light_setup (m_uniforms, &priv->render_state->light_setup, TRUE);
             }
         }
 
@@ -2772,11 +2709,11 @@ set_program (GthreeRenderer *renderer,
         {
           GthreeTexture *mat_env = NULL;
           g_object_get (material, "env-map", &mat_env, NULL);
-          if (mat_env == NULL && priv->scene_environment)
+          if (mat_env == NULL && priv->render_state->scene_environment)
             {
               GthreeUniform *uni;
 
-              GthreeTexture *effective_env = priv->scene_environment;
+              GthreeTexture *effective_env = priv->render_state->scene_environment;
               GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
               if (scene_env_pmrem)
                 effective_env = scene_env_pmrem;
@@ -2792,7 +2729,7 @@ set_program (GthreeRenderer *renderer,
 
               uni = gthree_uniforms_lookup_from_string (m_uniforms, "envMapIntensity");
               if (uni != NULL)
-                gthree_uniform_set_float (uni, priv->scene_environment_intensity);
+                gthree_uniform_set_float (uni, priv->render_state->scene_environment_intensity);
 
               uni = gthree_uniforms_lookup_from_string (m_uniforms, "maxMipLevel");
               if (uni != NULL)
@@ -2819,10 +2756,10 @@ set_program (GthreeRenderer *renderer,
             }
         }
 
-      if (GTHREE_IS_MESH_PHYSICAL_MATERIAL (material) && priv->transmission_render_target)
+      if (GTHREE_IS_MESH_PHYSICAL_MATERIAL (material) && priv->render_state->transmission_render_target)
         {
           GthreeUniform *uni;
-          GthreeTexture *tx_tex = gthree_render_target_get_texture (priv->transmission_render_target);
+          GthreeTexture *tx_tex = gthree_render_target_get_texture (priv->render_state->transmission_render_target);
 
           uni = gthree_uniforms_lookup_from_string (m_uniforms, "transmissionSamplerMap");
           if (uni != NULL)
@@ -2833,8 +2770,8 @@ set_program (GthreeRenderer *renderer,
             {
               graphene_vec2_t size;
               graphene_vec2_init (&size,
-                                 gthree_render_target_get_width (priv->transmission_render_target),
-                                 gthree_render_target_get_height (priv->transmission_render_target));
+                                 gthree_render_target_get_width (priv->render_state->transmission_render_target),
+                                 gthree_render_target_get_height (priv->render_state->transmission_render_target));
               gthree_uniform_set_vec2 (uni, &size);
             }
         }
@@ -3300,17 +3237,18 @@ render_transmission_pass (GthreeRenderer *renderer,
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  int vp_width = (int)graphene_rect_get_width (&priv->gl_state.viewport);
-  int vp_height = (int)graphene_rect_get_height (&priv->gl_state.viewport);
+  int ratio = priv->current_render_target ? 1 : priv->pixel_ratio;
+  int vp_width = (int)graphene_rect_get_width (&priv->gl_state.viewport) / ratio;
+  int vp_height = (int)graphene_rect_get_height (&priv->gl_state.viewport) / ratio;
 
-  if (priv->transmission_render_target == NULL ||
-      gthree_render_target_get_width (priv->transmission_render_target) != vp_width ||
-      gthree_render_target_get_height (priv->transmission_render_target) != vp_height)
+  if (priv->render_state->transmission_render_target == NULL ||
+      gthree_render_target_get_width (priv->render_state->transmission_render_target) != vp_width ||
+      gthree_render_target_get_height (priv->render_state->transmission_render_target) != vp_height)
     {
-      g_clear_object (&priv->transmission_render_target);
-      priv->transmission_render_target = gthree_render_target_new (vp_width, vp_height);
+      g_clear_object (&priv->render_state->transmission_render_target);
+      priv->render_state->transmission_render_target = gthree_render_target_new (vp_width, vp_height);
 
-      GthreeTexture *tex = gthree_render_target_get_texture (priv->transmission_render_target);
+      GthreeTexture *tex = gthree_render_target_get_texture (priv->render_state->transmission_render_target);
       gthree_texture_set_generate_mipmaps (tex, TRUE);
       gthree_texture_set_min_filter (tex, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
     }
@@ -3319,18 +3257,18 @@ render_transmission_pass (GthreeRenderer *renderer,
   if (saved_target)
     g_object_ref (saved_target);
 
-  gthree_renderer_set_render_target (renderer, priv->transmission_render_target, 0, 0);
+  gthree_renderer_set_render_target (renderer, priv->render_state->transmission_render_target, 0, 0);
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
 
-  render_objects (renderer, scene, priv->current_render_list->background, camera, fog, FALSE, NULL);
-  render_objects (renderer, scene, priv->current_render_list->opaque, camera, fog, FALSE, NULL);
+  render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, FALSE, NULL);
+  render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, FALSE, NULL);
 
-  gthree_render_target_update_mipmap (priv->transmission_render_target, renderer);
+  gthree_render_target_update_mipmap (priv->render_state->transmission_render_target, renderer);
 
   gthree_renderer_set_render_target (renderer, saved_target, 0, 0);
   g_clear_object (&saved_target);
 
-  render_objects (renderer, scene, priv->current_render_list->transmissive, camera, fog, TRUE, NULL);
+  render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog, TRUE, NULL);
 }
 
 static void
@@ -3349,7 +3287,7 @@ render_objects (GthreeRenderer *renderer,
   for (i = 0; i < render_list_indexes->len; i++)
     {
       int render_list_index = g_array_index (render_list_indexes, int, i);
-      GthreeRenderListItem *item = &g_array_index (priv->current_render_list->items, GthreeRenderListItem, render_list_index);
+      GthreeRenderListItem *item = &g_array_index (priv->render_state->render_list->items, GthreeRenderListItem, render_list_index);
 
       gthree_object_call_before_render_callback (item->object, scene, camera);
 
@@ -3539,10 +3477,10 @@ gthree_renderer_render_background (GthreeRenderer *renderer,
       unbind_vao (renderer);
       gthree_object_update (GTHREE_OBJECT (bg_mesh), renderer);
 
-      priv->current_render_list->use_background = TRUE;
-      priv->current_render_list->current_z = 0;
-      gthree_object_fill_render_list (GTHREE_OBJECT (bg_mesh), priv->current_render_list);
-      priv->current_render_list->use_background = FALSE;
+      priv->render_state->render_list->use_background = TRUE;
+      priv->render_state->render_list->current_z = 0;
+      gthree_object_fill_render_list (GTHREE_OBJECT (bg_mesh), priv->render_state->render_list);
+      priv->render_state->render_list->use_background = FALSE;
     }
 }
 
@@ -3590,11 +3528,9 @@ get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex,
   int cube_size = get_cube_texture_size (cube_tex);
 
   GthreeProgram *saved_program = priv->gl_state.program;
-  guint saved_texture_units = priv->used_texture_units;
   GthreeTexture *cubeuv = gthree_pmrem_generator_from_cubemap (priv->pmrem_generator,
                                                                 cube_tex, cube_size);
   gthree_gl_state_use_program (&priv->gl_state, saved_program);
-  priv->used_texture_units = saved_texture_units;
 
   if (entry)
     {
@@ -3659,13 +3595,14 @@ get_scene_environment_pmrem (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  if (priv->scene_environment == NULL || !should_pmrem_convert (priv->scene_environment, renderer))
+  if (priv->render_state->scene_environment == NULL || !should_pmrem_convert (priv->render_state->scene_environment, renderer))
     return NULL;
 
-  if (priv->scene_environment_pmrem == NULL)
-    priv->scene_environment_pmrem = get_or_create_pmrem (renderer, priv->scene_environment, NULL);
+  if (priv->render_state->scene_environment_pmrem == NULL)
+    g_set_object (&priv->render_state->scene_environment_pmrem,
+                  get_or_create_pmrem (renderer, priv->render_state->scene_environment, NULL));
 
-  return priv->scene_environment_pmrem;
+  return priv->render_state->scene_environment_pmrem;
 }
 
 
@@ -3693,33 +3630,16 @@ gthree_renderer_render (GthreeRenderer *renderer,
       priv->window_framebuffer = current_fbo;
     }
 
-  priv->render_nesting_depth++;
-
-  gthree_renderer_push_current (renderer);
-
-  push_debug_group ("gthree render to %p", priv->current_render_target);
-
-  /* Save all per-render state onto the C stack. This is gthree's equivalent of
-     three.js's renderStateStack: each render() call gets a fresh state and
-     restores the caller's state on return, making nested calls from lazy PMREM
-     generation fully re-entrant. g_steal_pointer leaves priv->lights/shadows as
-     NULL so the nested render starts clean without freeing the caller's list. */
-  GList *saved_lights = g_steal_pointer (&priv->lights);
-  GList *saved_shadows = g_steal_pointer (&priv->shadows);
-  GthreeTexture *saved_scene_env = priv->scene_environment;
-  GthreeTexture *saved_scene_env_pmrem = priv->scene_environment_pmrem;
-  float saved_scene_env_intensity = priv->scene_environment_intensity;
-  gboolean saved_clipping_enabled = priv->clipping_enabled;
-  GthreeMaterial *saved_current_material = priv->gl_state.material;
-  GthreeCamera *saved_current_camera = priv->gl_state.camera;
-
-  /* Initialise fresh per-render state */
-  /* priv->lights/shadows already NULL from g_steal_pointer */
-  priv->scene_environment = gthree_scene_get_environment (scene);
-  priv->scene_environment_intensity = gthree_scene_get_environment_intensity (scene);
-  priv->scene_environment_pmrem = NULL; /* computed lazily during rendering */
+  GthreeRenderState *previous_state = priv->render_state;
+  if (priv->render_nesting_depth == priv->render_states->len)
+    g_ptr_array_add (priv->render_states, gthree_render_state_new ());
+  priv->render_state = g_ptr_array_index (priv->render_states, priv->render_nesting_depth++);
+  gthree_render_state_begin (priv->render_state, scene);
   priv->gl_state.material = NULL;
   priv->gl_state.camera = NULL;
+
+  gthree_renderer_push_current (renderer);
+  push_debug_group ("gthree render to %p", priv->current_render_target);
 
   /* update scene graph */
 
@@ -3732,51 +3652,28 @@ gthree_renderer_render (GthreeRenderer *renderer,
 
   gthree_camera_update_matrix (camera);
 
-  gthree_camera_get_proj_screen_matrix (camera, &priv->proj_screen_matrix);
-  graphene_frustum_init_from_matrix (&priv->frustum, &priv->proj_screen_matrix);
+  gthree_camera_get_proj_screen_matrix (camera, &priv->render_state->proj_screen_matrix);
+  graphene_frustum_init_from_matrix (&priv->render_state->frustum, &priv->render_state->proj_screen_matrix);
 
-  priv->clipping_enabled = clipping_init (renderer, camera);
+  priv->render_state->clipping_enabled = clipping_init (renderer, camera);
 
   /* Flush lazily deleted resources to avoid leaking until widget unrealize */
   gthree_renderer_flush_deletes (renderer);
-
-  /* Push a fresh render list. Saving the outer pointer on the C stack means
-     nested render() calls (e.g. from lazy PMREM generation) get their own
-     list without disturbing ours. */
-  GthreeRenderList *saved_render_list = priv->current_render_list;
-  {
-    GthreeRenderList *list;
-    if (priv->render_list_pool->len > 0)
-      list = g_ptr_array_steal_index (priv->render_list_pool,
-                                      priv->render_list_pool->len - 1);
-    else
-      list = gthree_render_list_new ();
-    gthree_render_list_init (list);
-    priv->current_render_list = list;
-  }
 
   unbind_vao (renderer);
 
   project_object (renderer, scene, GTHREE_OBJECT (scene), camera, 0);
 
   if (priv->sort_objects)
-    gthree_render_list_sort (priv->current_render_list);
+    gthree_render_list_sort (priv->render_state->render_list);
 
-  /* Shadow maps and light setup only run for the top-level render. Nested
-     renders (from lazy PMREM generation) have no lights and would zero out
-     the shared light_setup arrays, which are too expensive to deep-copy. */
-  if (priv->render_nesting_depth == 1)
-    {
-      if (priv->clipping_enabled)
-        clipping_begin_shadows (renderer);
-
-      render_shadow_map (renderer, scene, camera);
-
-      setup_lights (renderer, camera);
-
-      if (priv->clipping_enabled)
-        clipping_end_shadows (renderer);
-    }
+  if (priv->render_state->clipping_enabled)
+    clipping_begin_shadows (renderer);
+  render_shadow_map (renderer, scene, camera);
+  setup_lights (renderer, camera);
+  gthree_render_state_snapshot_lights (priv->render_state);
+  if (priv->render_state->clipping_enabled)
+    clipping_end_shadows (renderer);
 
   gthree_renderer_set_render_target (renderer, priv->current_render_target,
                                      priv->current_active_cube_face,
@@ -3802,25 +3699,25 @@ gthree_renderer_render (GthreeRenderer *renderer,
       polygon_offset = gthree_material_get_polygon_offset (override_material, &factor, &units);
       gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
 
-      render_objects (renderer, scene, priv->current_render_list->background, camera, fog, TRUE, override_material );
-      render_objects (renderer, scene, priv->current_render_list->opaque, camera, fog, TRUE, override_material );
-      render_objects (renderer, scene, priv->current_render_list->transparent, camera, fog, TRUE, override_material );
+      render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, TRUE, override_material );
+      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, TRUE, override_material );
+      render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog, TRUE, override_material );
     }
   else
     {
       gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
 
-      render_objects (renderer, scene, priv->current_render_list->background, camera, fog, FALSE, NULL);
+      render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, FALSE, NULL);
 
       // opaque pass (front-to-back order)
-      render_objects (renderer, scene, priv->current_render_list->opaque, camera, fog, FALSE, NULL);
+      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, FALSE, NULL);
 
       // transmission pass
-      if (priv->current_render_list->transmissive->len > 0)
+      if (priv->render_state->render_list->transmissive->len > 0)
         render_transmission_pass (renderer, scene, camera, fog);
 
       // transparent pass (back-to-front order)
-      render_objects (renderer, scene, priv->current_render_list->transparent, camera, fog, TRUE, NULL);
+      render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog, TRUE, NULL);
     }
 
   if (priv->current_render_target != NULL)
@@ -3834,22 +3731,10 @@ gthree_renderer_render (GthreeRenderer *renderer,
 
   pop_debug_group ();
 
-  /* Pop the render list — return it to the pool for reuse next frame. */
-  g_ptr_array_add (priv->render_list_pool, priv->current_render_list);
-  priv->current_render_list = saved_render_list;
-
-  /* Restore per-render state saved at the top of this call. */
-  g_list_free (priv->lights);
-  g_list_free (priv->shadows);
-  priv->lights = saved_lights;
-  priv->shadows = saved_shadows;
-  priv->scene_environment = saved_scene_env;
-  priv->scene_environment_pmrem = saved_scene_env_pmrem;
-  priv->scene_environment_intensity = saved_scene_env_intensity;
-  priv->clipping_enabled = saved_clipping_enabled;
-  priv->gl_state.material = saved_current_material;
-  priv->gl_state.camera = saved_current_camera;
-
+  gthree_render_state_end (priv->render_state);
+  priv->render_state = previous_state;
+  priv->gl_state.material = NULL;
+  priv->gl_state.camera = NULL;
   priv->render_nesting_depth--;
 
   gthree_renderer_pop_current (renderer);
@@ -3859,12 +3744,12 @@ guint
 gthree_renderer_allocate_texture_unit (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  guint texture_unit = priv->used_texture_units;
+  guint texture_unit = priv->render_state->used_texture_units;
 
   if (texture_unit >= priv->max_textures )
     g_warning ("Trying to use %dtexture units while this GPU supports only %d",  texture_unit,priv->max_textures);
 
-  priv->used_texture_units += 1;
+  priv->render_state->used_texture_units += 1;
 
   return texture_unit;
 }
