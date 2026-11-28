@@ -451,6 +451,8 @@ gthree_color_srgb_to_linear (const graphene_vec3_t *srgb, graphene_vec3_t *linea
                       gthree_srgb_eotf (graphene_vec3_get_z (srgb)));
 }
 
+void     gthree_texture_begin_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer);
+gboolean gthree_texture_get_pmrem_update_in_progress (GthreeTexture *texture, GthreeRenderer *renderer);
 void     gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer);
 gboolean gthree_texture_get_pmrem_ready (GthreeTexture *texture, GthreeRenderer *renderer);
 guint64  gthree_texture_get_image_version (GthreeTexture *texture, GthreeRenderer *renderer);

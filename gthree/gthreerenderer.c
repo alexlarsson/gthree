@@ -1433,6 +1433,24 @@ gthree_set_default_gl_state (GthreeRenderer *renderer)
               graphene_rect_get_height (&priv->current_viewport) * priv->pixel_ratio);
 };
 
+static void
+mark_render_target_changed (GthreeRenderer *renderer, gboolean color, gboolean depth)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  GthreeRenderTarget *target = priv->current_render_target;
+
+  if (target == NULL)
+    return;
+  if (color)
+    gthree_texture_mark_image_changed (gthree_render_target_get_texture (target), renderer);
+  if (depth && gthree_render_target_get_depth_buffer (target))
+    {
+      GthreeTexture *texture = gthree_render_target_get_depth_texture (target);
+      if (texture)
+        gthree_texture_mark_image_changed (texture, renderer);
+    }
+}
+
 void
 gthree_renderer_clear (GthreeRenderer *renderer,
                        gboolean color,
@@ -1452,6 +1470,7 @@ gthree_renderer_clear (GthreeRenderer *renderer,
     set_depth_write (renderer, TRUE);
 
   clear (color, depth, stencil);
+  mark_render_target_changed (renderer, color, depth || stencil);
 
   gthree_renderer_pop_current (renderer);
 }
@@ -1466,6 +1485,7 @@ gthree_renderer_clear_depth (GthreeRenderer *renderer)
   set_depth_write (renderer, TRUE);
 
   clear (FALSE, TRUE, FALSE);
+  mark_render_target_changed (renderer, FALSE, TRUE);
 
   gthree_renderer_pop_current (renderer);
 }
@@ -1482,6 +1502,7 @@ gthree_renderer_clear_color (GthreeRenderer *renderer)
   set_clear_color (renderer, &priv->clear_color, priv->clear_alpha);
 
   clear (TRUE, FALSE, FALSE);
+  mark_render_target_changed (renderer, TRUE, FALSE);
 
   gthree_renderer_pop_current (renderer);
 }
@@ -3840,11 +3861,14 @@ get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex,
   if (!should_pmrem_convert (cube_tex, renderer))
     return NULL;
 
+  PmremCacheEntry *entry = g_hash_table_lookup (priv->pmrem_cache, cube_tex);
+  if (gthree_texture_get_pmrem_update_in_progress (cube_tex, renderer))
+    return entry ? entry->pmrem_texture : NULL;
+
   gthree_texture_load (cube_tex, renderer, 0);
   guint64 current_version = gthree_texture_get_image_version (cube_tex, renderer);
   guint64 allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (cube_tex), renderer);
 
-  PmremCacheEntry *entry = g_hash_table_lookup (priv->pmrem_cache, cube_tex);
   if (entry && entry->source_image_version == current_version && entry->source_allocation == allocation)
     {
       if (was_regenerated)
@@ -4099,6 +4123,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
 
   if (priv->current_render_target != NULL)
     {
+      mark_render_target_changed (renderer, TRUE, TRUE);
       // Generate mipmap if we're using any kind of mipmap filtering
       gthree_render_target_update_mipmap (priv->current_render_target, renderer);
       // resolve multisample renderbuffers to a single-sample texture if necessary

@@ -580,7 +580,6 @@ gthree_render_target_update_mipmap (GthreeRenderTarget *target,
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
-  gthree_texture_mark_image_changed (priv->texture, renderer);
   if (texture_needs_generate_mipmaps (priv->texture))
     {
       guint gl_target = priv->is_cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;

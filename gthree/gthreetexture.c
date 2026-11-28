@@ -81,6 +81,7 @@ typedef struct {
   guint64 sampler_version;
   guint64 image_version;
   gboolean pmrem_ready;
+  gboolean pmrem_update_in_progress;
 } GthreeTextureRealizeData;
 
 
@@ -675,9 +676,24 @@ gthree_texture_mark_uploaded (GthreeTexture *texture, GthreeRenderer *renderer)
 }
 
 void
+gthree_texture_begin_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  data->pmrem_update_in_progress = TRUE;
+}
+
+gboolean
+gthree_texture_get_pmrem_update_in_progress (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  return data->pmrem_update_in_progress;
+}
+
+void
 gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  data->pmrem_update_in_progress = FALSE;
   data->pmrem_ready = TRUE;
   gthree_texture_mark_image_changed (texture, renderer);
 }
@@ -967,6 +983,7 @@ gthree_texture_real_unrealize (GthreeResource *resource,
   data->sampler_version = 0;
   data->image_version = 0;
   data->pmrem_ready = FALSE;
+  data->pmrem_update_in_progress = FALSE;
 }
 
 void

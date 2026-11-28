@@ -262,7 +262,14 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   glGetUniformiv (program, location, &unit);
   glActiveTexture (GL_TEXTURE0 + unit);
   glGetIntegerv (GL_TEXTURE_BINDING_2D, &pmrem);
+  gthree_texture_begin_pmrem_update (GTHREE_TEXTURE (environment), fixture->renderer);
   gthree_texture_set_needs_update (GTHREE_TEXTURE (environment));
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetUniformiv (program, location, &unit);
+  glActiveTexture (GL_TEXTURE0 + unit);
+  glGetIntegerv (GL_TEXTURE_BINDING_2D, &updated_pmrem);
+  g_assert_cmpint (updated_pmrem, ==, pmrem);
+  gthree_texture_set_needs_pmrem_update (GTHREE_TEXTURE (environment), fixture->renderer);
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetUniformiv (program, location, &unit);
   glActiveTexture (GL_TEXTURE0 + unit);
@@ -645,6 +652,13 @@ render_target_versions (Fixture *fixture, gconstpointer data)
   allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer);
   gthree_renderer_set_render_target (other, target, 0, 0);
   other_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), other);
+  texture = gthree_render_target_get_texture (target);
+  guint64 other_image = gthree_texture_get_image_version (texture, other);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  guint64 image = gthree_texture_get_image_version (texture, fixture->renderer);
+  gthree_renderer_clear_color (fixture->renderer);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), >, image);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, other), ==, other_image);
   gthree_render_target_set_viewport (target, 1, 1, 6, 6);
   gthree_render_target_set_scissor (target, 2, 2, 4, 4);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);

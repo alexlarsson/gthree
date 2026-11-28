@@ -109,6 +109,8 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
   generate_mipmaps = gthree_texture_get_generate_mipmaps (
     gthree_render_target_get_texture (priv->render_target));
 
+  gthree_texture_begin_pmrem_update (gthree_render_target_get_texture (priv->render_target), renderer);
+
   /* Disable mipmap generation for the first 5 faces, enable for the last
      so mipmaps are generated once after all faces are rendered */
   gthree_texture_set_generate_mipmaps (
