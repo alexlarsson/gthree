@@ -12,10 +12,12 @@ gtk3_headers = [
 content_files = [
   'overview.xml',
   'resources.xml',
+  'versioning.xml',
 ]
 
 expand_content_files = [
   'resources.xml',
+  'versioning.xml',
 ]
 
 graphene_prefix = dependency('graphene-1.0').get_pkgconfig_variable('prefix')

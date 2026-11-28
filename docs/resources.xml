@@ -21,7 +21,8 @@
       any renderer. A realization is the GL allocation used by one renderer
       for that data. Textures, attributes and render targets keep separate
       realizations for each renderer, so the same scene can be used with
-      several renderers without sharing their GL handles.
+      several renderers without sharing their GL handles. Content updates and
+      cache dependencies are described in <link linkend="chap-versioning">Versioning</link>.
     </para>
 
     <refsect2 id="resources-renderer-contract">

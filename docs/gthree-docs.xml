@@ -22,6 +22,7 @@
 
     <xi:include href="overview.xml" />
     <xi:include href="resources.xml" />
+    <xi:include href="versioning.xml" />
 
     <chapter>
       <title>Object hierarchy</title>
