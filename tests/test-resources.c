@@ -783,6 +783,76 @@ wireframe_versions (Fixture *fixture, gconstpointer data)
   g_assert_cmpuint (gthree_attribute_get_uint (wireframe, 11), ==, 3);
 }
 
+static void
+morph_versions (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 3, FALSE);
+  g_autoptr(GthreeAttribute) color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 4, FALSE);
+  GthreeRawTexture *texture;
+  GthreeRenderer *other;
+  GthreeAttributeArray *replacement;
+  GLuint handle, other_handle;
+  float actual[36], sentinel[4] = {99, 0, 0, 0};
+
+  if (!fixture->renderer)
+    return;
+
+  gthree_attribute_peek_float (position)[0] = 1;
+  gthree_geometry_add_morph_attribute (geometry, "position", position);
+  gthree_geometry_ensure_morph_texture (geometry);
+  texture = gthree_geometry_get_morph_texture (geometry);
+  handle = gthree_raw_texture_realize (texture, fixture->renderer);
+  glBindTexture (GL_TEXTURE_2D_ARRAY, handle);
+  glTexSubImage3D (GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, 1, 1, 1, GL_RGBA, GL_FLOAT, sentinel);
+  gthree_geometry_ensure_morph_texture (geometry);
+  gthree_raw_texture_realize (texture, fixture->renderer);
+  glBindTexture (GL_TEXTURE_2D_ARRAY, handle);
+  glGetTexImage (GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, GL_FLOAT, actual);
+  g_assert_cmpfloat (actual[0], ==, 99);
+
+  other = gthree_renderer_new ();
+  other_handle = gthree_raw_texture_realize (texture, other);
+  gthree_attribute_peek_float (position)[0] = 2;
+  gthree_attribute_set_needs_update (position);
+  gthree_geometry_ensure_morph_texture (geometry);
+  g_assert_true (texture == gthree_geometry_get_morph_texture (geometry));
+  gthree_raw_texture_realize (texture, other);
+  glBindTexture (GL_TEXTURE_2D_ARRAY, other_handle);
+  glGetTexImage (GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, GL_FLOAT, actual);
+  g_assert_cmpfloat (actual[0], ==, 2);
+  gthree_raw_texture_realize (texture, fixture->renderer);
+  glBindTexture (GL_TEXTURE_2D_ARRAY, handle);
+  glGetTexImage (GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, GL_FLOAT, actual);
+  g_assert_cmpfloat (actual[0], ==, 2);
+
+  replacement = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 3);
+  gthree_attribute_array_peek_float (replacement)[0] = 3;
+  gthree_attribute_set_array (position, replacement);
+  gthree_attribute_array_unref (replacement);
+  gthree_attribute_peek_float (color)[0] = 0.25;
+  gthree_attribute_peek_float (color)[3] = 0.5;
+  gthree_geometry_add_morph_attribute (geometry, "color", color);
+  gthree_geometry_ensure_morph_texture (geometry);
+  g_assert_cmpint (gthree_geometry_get_morph_texture_stride (geometry), ==, 3);
+  gthree_raw_texture_realize (texture, fixture->renderer);
+  glBindTexture (GL_TEXTURE_2D_ARRAY, handle);
+  glGetTexImage (GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, GL_FLOAT, actual);
+  g_assert_cmpfloat (actual[0], ==, 3);
+  g_assert_cmpfloat (actual[8], ==, 0.25);
+  g_assert_cmpfloat (actual[11], ==, 0.5);
+  gthree_geometry_remove_morph_attributes (geometry, "color");
+  gthree_geometry_ensure_morph_texture (geometry);
+  g_assert_cmpint (gthree_geometry_get_morph_texture_stride (geometry), ==, 1);
+  gthree_geometry_remove_morph_attributes (geometry, "position");
+  gthree_geometry_ensure_morph_texture (geometry);
+  g_assert_null (gthree_geometry_get_morph_texture (geometry));
+  g_assert_cmpint (gthree_geometry_get_morph_target_count (geometry), ==, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_renderer_unrealize (other);
+  g_object_unref (other);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -809,6 +879,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/texture/versions", Fixture, NULL, setup, texture_versions, teardown);
 
   g_test_add ("/resources/geometry/wireframe-versions", Fixture, NULL, setup, wireframe_versions, teardown);
+
+  g_test_add ("/resources/geometry/morph-versions", Fixture, NULL, setup, morph_versions, teardown);
 
   return g_test_run ();
 }
