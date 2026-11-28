@@ -61,6 +61,7 @@ gthree_sources = [
     'gthreeprogram.c',
     'gthreeraycaster.c',
     'gthreerenderer.c',
+    'gthreeglstate.c',
     'gthreerendertarget.c',
     'gthreerawtexture.c',
     'gthreeresource.c',

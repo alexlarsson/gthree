@@ -2,6 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreerenderer.h"
+#include "gthreeglstateprivate.h"
 #include "gthreeobjectprivate.h"
 #include "gthreemesh.h"
 #include "gthreeskinnedmesh.h"
@@ -124,6 +125,7 @@ typedef enum {
 typedef struct {
   GList *current_stack;
   RendererState state;
+  GthreeGLState gl_state;
 
   int width;
   int height;
@@ -166,31 +168,10 @@ typedef struct {
 
   GList *shadows;
 
-  gboolean old_flip_sided;
-  gboolean old_double_sided;
-  gboolean old_depth_test;
-  gboolean old_depth_write;
-  float old_line_width;
-  gboolean old_polygon_offset;
-  float old_polygon_offset_factor;
-  float old_polygon_offset_units;
-  GthreeBlendMode old_blending;
-  guint old_blend_equation;
-  guint old_blend_src;
-  guint old_blend_dst;
   guint old_num_global_clipping_planes;
-  graphene_vec4_t old_clear_color;
-  GthreeColorSpace old_clear_color_space;
   GthreeRenderTarget *current_render_target;
   int current_active_cube_face;
   int current_active_mipmap_level;
-  GthreeProgram *current_program;
-  GthreeMaterial *current_material;
-  GthreeCamera *current_camera;
-  graphene_rect_t current_viewport; // Either ->viewport, or from the render target
-  graphene_rect_t current_scissor;
-  gboolean current_scissor_test;   // -1 = not yet set
-  guint current_framebuffer;
   GArray *clipping_state;
   gboolean clipping_state_is_global;
   GArray *global_clipping_state;
@@ -214,7 +195,6 @@ typedef struct {
 
   GHashTable *vao_cache; /* VaoKey -> VaoEntry */
   GHashTable *vao_geometries; /* set of GthreeGeometry* with weak refs */
-  guint bound_vao;
 
   GthreeTexture *dfg_lut_texture;
 
@@ -241,7 +221,6 @@ typedef struct {
 
 } GthreeRendererPrivate;
 
-static void gthree_set_default_gl_state (GthreeRenderer *renderer);
 
 static GQuark q_position;
 static GQuark q_color;
@@ -273,12 +252,6 @@ static void clear (gboolean color, gboolean depth, gboolean stencil);
 static void set_clear_color (GthreeRenderer *renderer,
                              const graphene_vec3_t *color,
                              float alpha);
-static void set_depth_write (GthreeRenderer *renderer,
-                             gboolean depth_write);
-static void set_scissor_rect (GthreeRenderer *renderer,
-                               const graphene_rect_t *rect);
-static void set_scissor_test (GthreeRenderer *renderer,
-                               gboolean scissor_test);
 
 static void render_item (GthreeRenderer *renderer,
                          GthreeCamera *camera,
@@ -418,7 +391,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->clipping_state = g_array_new (FALSE, FALSE, sizeof (float));
   priv->global_clipping_state = g_array_new (FALSE, FALSE, sizeof (float));
 
-  priv->current_framebuffer = 0;
+  priv->gl_state.framebuffer = 0;
 
   priv->light_setup.directional = g_ptr_array_new ();
   priv->light_setup.directional_shadow_map = g_ptr_array_new ();
@@ -438,19 +411,13 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->current_render_list = gthree_render_list_new ();
   priv->render_list_pool = g_ptr_array_new ();
 
-  priv->old_blending = -1;
-  priv->old_blend_equation = -1;
-  priv->old_blend_src = -1;
-  priv->old_blend_dst = -1;
-  priv->old_depth_write = -1;
-  priv->old_depth_test = -1;
-  priv->current_scissor_test = -1;
 
-  gthree_set_default_gl_state (renderer);
+  gthree_gl_state_init (&priv->gl_state);
+  gthree_gl_state_set_viewport (&priv->gl_state, &priv->gl_state.viewport, priv->pixel_ratio);
 
   priv->vao_cache = g_hash_table_new (vao_key_hash, vao_key_equal);
   priv->vao_geometries = g_hash_table_new (g_direct_hash, g_direct_equal);
-  priv->bound_vao = 0;
+  priv->gl_state.vao = 0;
 
   priv->pmrem_cache = g_hash_table_new_full (g_direct_hash, g_direct_equal,
                                               NULL, pmrem_cache_entry_free);
@@ -499,11 +466,7 @@ static inline void
 unbind_vao (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  if (priv->bound_vao != 0)
-    {
-      glBindVertexArray (0);
-      priv->bound_vao = 0;
-    }
+  gthree_gl_state_bind_vertex_array (&priv->gl_state, 0);
 }
 
 static void
@@ -533,8 +496,8 @@ vao_cache_remove_for_object (gpointer data,
           (gpointer) entry->key.object == where_the_object_was)
         {
           gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_VERTEX_ARRAY, entry->vao);
-          if (priv->bound_vao == entry->vao)
-            priv->bound_vao = 0;
+          if (priv->gl_state.vao == entry->vao)
+            priv->gl_state.vao = 0;
           vao_entry_free (entry);
           g_hash_table_iter_remove (&iter);
         }
@@ -562,7 +525,7 @@ vao_cache_unrealize (GthreeRenderer *renderer)
     g_object_weak_unref (G_OBJECT (key), vao_cache_remove_for_object, renderer);
   g_hash_table_remove_all (priv->vao_geometries);
 
-  priv->bound_vao = 0;
+  priv->gl_state.vao = 0;
 }
 
 static void
@@ -811,10 +774,8 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   gthree_renderer_push_current (renderer);
   priv->state = RENDERER_UNREALIZING;
 
-  glUseProgram (0);
-  priv->current_program = NULL;
-  glBindFramebuffer (GL_FRAMEBUFFER, 0);
-  priv->current_framebuffer = 0;
+  gthree_gl_state_use_program (&priv->gl_state, NULL);
+  gthree_gl_state_bind_framebuffer (&priv->gl_state, 0);
   unbind_vao (renderer);
   vao_cache_unrealize (renderer);
 
@@ -836,8 +797,8 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   g_clear_pointer (&priv->material_cache, gthree_material_cache_free);
   gthree_program_cache_free (priv->program_cache);
   priv->program_cache = NULL;
-  priv->current_material = NULL;
-  priv->current_camera = NULL;
+  priv->gl_state.material = NULL;
+  priv->gl_state.camera = NULL;
 
   while (priv->realized_resources->len > 0)
     {
@@ -905,12 +866,7 @@ gthree_renderer_set_viewport (GthreeRenderer *renderer,
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   graphene_rect_init (&priv->viewport, x, y, width, height);
-  graphene_rect_init_from_rect (&priv->current_viewport, &priv->viewport);
-
-  glViewport (graphene_rect_get_x (&priv->current_viewport) * priv->pixel_ratio,
-              graphene_rect_get_y (&priv->current_viewport) * priv->pixel_ratio,
-              graphene_rect_get_width (&priv->current_viewport) * priv->pixel_ratio,
-              graphene_rect_get_height (&priv->current_viewport) * priv->pixel_ratio);
+  gthree_gl_state_set_viewport (&priv->gl_state, &priv->viewport, priv->pixel_ratio);
 }
 
 void
@@ -1318,6 +1274,7 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
   gboolean is_cube;
   int framebuffer;
   int pixel_ratio;
+  graphene_rect_t viewport;
 
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
@@ -1349,39 +1306,35 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
           framebuffer = gthree_render_target_get_gl_framebuffer (render_target, renderer);
         }
 
-      graphene_rect_init_from_rect (&priv->current_viewport,
+      graphene_rect_init_from_rect (&viewport,
                                     gthree_render_target_get_viewport (render_target));
 
       pixel_ratio = 1;
     }
   else
     {
-      graphene_rect_init_from_rect (&priv->current_viewport,
+      graphene_rect_init_from_rect (&viewport,
                                     &priv->viewport);
       pixel_ratio = priv->pixel_ratio;
     }
 
   /* We always set the framebuffer, because something other than the renderer may have changed it
      inbetween. For instance, a gthree_render_target_download() will do so */
-  glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
-  priv->current_framebuffer = framebuffer;
+  gthree_gl_state_bind_framebuffer (&priv->gl_state, framebuffer);
 
-  glViewport (graphene_rect_get_x (&priv->current_viewport) * pixel_ratio,
-              graphene_rect_get_y (&priv->current_viewport) * pixel_ratio,
-              graphene_rect_get_width (&priv->current_viewport) * pixel_ratio,
-              graphene_rect_get_height (&priv->current_viewport) * pixel_ratio);
+  gthree_gl_state_set_viewport (&priv->gl_state, &viewport, pixel_ratio);
 
   if (render_target)
     {
       const graphene_rect_t *scissor = gthree_render_target_get_scissor (render_target);
       gboolean scissor_test = gthree_render_target_get_scissor_test (render_target);
       if (scissor_test)
-        set_scissor_rect (renderer, scissor);
-      set_scissor_test (renderer, scissor_test);
+        gthree_gl_state_set_scissor_rect (&priv->gl_state, scissor);
+      gthree_gl_state_set_scissor_test (&priv->gl_state, scissor_test);
     }
   else
     {
-      set_scissor_test (renderer, FALSE);
+      gthree_gl_state_set_scissor_test (&priv->gl_state, FALSE);
     }
 
   if (is_cube)
@@ -1397,41 +1350,6 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
 }
 
 
-static void
-gthree_set_default_gl_state (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  glClearColor (0, 0, 0, 1);
-  graphene_vec4_init (&priv->old_clear_color, 0, 0, 0, 1);
-  glClearDepthf (1);
-  glClearStencil (0);
-
-  GLint scissor_box[4];
-  glGetIntegerv (GL_SCISSOR_BOX, scissor_box);
-  graphene_rect_init (&priv->current_scissor,
-                      scissor_box[0], scissor_box[1],
-                      scissor_box[2], scissor_box[3]);
-
-  if (epoxy_is_desktop_gl ())
-    glEnable (GL_VERTEX_PROGRAM_POINT_SIZE);
-
-  glEnable (GL_DEPTH_TEST);
-  glDepthFunc (GL_LEQUAL);
-
-  glFrontFace (GL_CCW);
-  glCullFace (GL_BACK);
-  glEnable (GL_CULL_FACE);
-
-  glEnable (GL_BLEND);
-  glBlendEquation (GL_FUNC_ADD);
-  glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-  glViewport (graphene_rect_get_x (&priv->current_viewport) * priv->pixel_ratio,
-              graphene_rect_get_y (&priv->current_viewport) * priv->pixel_ratio,
-              graphene_rect_get_width (&priv->current_viewport) * priv->pixel_ratio,
-              graphene_rect_get_height (&priv->current_viewport) * priv->pixel_ratio);
-};
 
 static void
 mark_render_target_changed (GthreeRenderer *renderer, gboolean color, gboolean depth)
@@ -1467,7 +1385,7 @@ gthree_renderer_clear (GthreeRenderer *renderer,
     set_clear_color (renderer, &priv->clear_color, priv->clear_alpha);
 
   if (depth)
-    set_depth_write (renderer, TRUE);
+    gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
 
   clear (color, depth, stencil);
   mark_render_target_changed (renderer, color, depth || stencil);
@@ -1478,11 +1396,12 @@ gthree_renderer_clear (GthreeRenderer *renderer,
 void
 gthree_renderer_clear_depth (GthreeRenderer *renderer)
 {
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   gthree_renderer_push_current (renderer);
 
-  set_depth_write (renderer, TRUE);
+  gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
 
   clear (FALSE, TRUE, FALSE);
   mark_render_target_changed (renderer, FALSE, TRUE);
@@ -1508,253 +1427,11 @@ gthree_renderer_clear_color (GthreeRenderer *renderer)
 }
 
 static void
-set_material_faces (GthreeRenderer *renderer,
-                    GthreeMaterial *material)
+set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float alpha)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GthreeSide side = gthree_material_get_side (material);
-  gboolean double_sided = side == GTHREE_SIDE_DOUBLE;
-  gboolean flip_sided = side == GTHREE_SIDE_BACK;
-
-  if (priv->old_double_sided != double_sided )
-    {
-      if (double_sided)
-        glDisable (GL_CULL_FACE);
-      else
-        glEnable (GL_CULL_FACE);
-
-      priv->old_double_sided = double_sided;
-    }
-
-  if (priv->old_flip_sided != flip_sided ) {
-    if (flip_sided)
-      glFrontFace (GL_CW);
-    else
-      glFrontFace (GL_CCW);
-
-    priv->old_flip_sided = flip_sided;
-  }
-}
-
-static void
-set_scissor_rect (GthreeRenderer        *renderer,
-                  const graphene_rect_t *rect)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (!graphene_rect_equal (rect, &priv->current_scissor))
-    {
-      glScissor (graphene_rect_get_x (rect),
-                 graphene_rect_get_y (rect),
-                 graphene_rect_get_width (rect),
-                 graphene_rect_get_height (rect));
-      priv->current_scissor = *rect;
-    }
-}
-
-static void
-set_scissor_test (GthreeRenderer *renderer,
-                  gboolean        scissor_test)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->current_scissor_test != scissor_test)
-    {
-      if (scissor_test)
-        glEnable (GL_SCISSOR_TEST);
-      else
-        glDisable (GL_SCISSOR_TEST);
-
-      priv->current_scissor_test = scissor_test;
-    }
-}
-
-static void
-set_depth_test (GthreeRenderer *renderer,
-                gboolean depth_test)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->old_depth_test != depth_test)
-    {
-      if (depth_test)
-        glEnable (GL_DEPTH_TEST);
-      else
-        glDisable (GL_DEPTH_TEST);
-
-      priv->old_depth_test = depth_test;
-    }
-}
-
-static void
-set_depth_write (GthreeRenderer *renderer,
-                 gboolean depth_write)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->old_depth_write != depth_write)
-    {
-      glDepthMask (depth_write);
-      priv->old_depth_write = depth_write;
-    }
-}
-
-static void
-set_line_width (GthreeRenderer *renderer,
-                float line_width)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->old_line_width != line_width)
-    {
-      if (epoxy_is_desktop_gl () || line_width == 1.0f)
-        glLineWidth (line_width);
-      priv->old_line_width = line_width;
-    }
-}
-
-static void
-set_polygon_offset (GthreeRenderer *renderer,
-                    gboolean polygon_offset,
-                    float factor, float units)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->old_polygon_offset != polygon_offset)
-    {
-      if (polygon_offset)
-        glEnable (GL_POLYGON_OFFSET_FILL);
-      else
-        glDisable (GL_POLYGON_OFFSET_FILL);
-
-      priv->old_polygon_offset = polygon_offset;
-    }
-
-  if (polygon_offset && (priv->old_polygon_offset_factor != factor || priv->old_polygon_offset_units != units ))
-    {
-      glPolygonOffset (factor, units);
-      priv->old_polygon_offset_factor = factor;
-      priv->old_polygon_offset_units = units;
-    }
-}
-
-static float
-linear_to_srgb (float c)
-{
-  if (c <= 0.0031308f)
-    return c * 12.92f;
-  else
-    return 1.055f * powf (c, 1.0f / 2.4f) - 0.055f;
-}
-
-static void
-linear_to_colorspace (graphene_vec4_t *color, GthreeColorSpace color_space)
-{
-  if (color_space == GTHREE_COLOR_SPACE_SRGB)
-    graphene_vec4_init (color,
-                        linear_to_srgb (graphene_vec4_get_x (color)),
-                        linear_to_srgb (graphene_vec4_get_y (color)),
-                        linear_to_srgb (graphene_vec4_get_z (color)),
-                        graphene_vec4_get_w (color));
-}
-
-static void
-set_clear_color (GthreeRenderer *renderer,
-                 const graphene_vec3_t *color,
-                 float alpha)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GthreeColorSpace color_space = gthree_renderer_get_output_color_space (renderer);
-  graphene_vec4_t c4;
-
-  graphene_vec4_init_from_vec3 (&c4, color, alpha);
-  if (!graphene_vec4_equal (&c4, &priv->old_clear_color) ||
-      color_space != priv->old_clear_color_space)
-    {
-      graphene_vec4_t converted = c4;
-      linear_to_colorspace (&converted, color_space);
-      glClearColor (graphene_vec4_get_x (&converted),
-                    graphene_vec4_get_y (&converted),
-                    graphene_vec4_get_z (&converted),
-                    graphene_vec4_get_w (&converted));
-      priv->old_clear_color = c4;
-      priv->old_clear_color_space = color_space;
-    }
-}
-
-static void
-set_blending (GthreeRenderer *renderer,
-              GthreeBlendMode blending,
-              guint blend_equation,
-              guint blend_src,
-              guint blend_dst)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (blending != priv->old_blending)
-    {
-      switch (blending)
-        {
-        default:
-        case GTHREE_BLEND_NO:
-          glDisable (GL_BLEND);
-          break;
-
-        case GTHREE_BLEND_NORMAL:
-          glEnable (GL_BLEND);
-          glBlendEquationSeparate (GL_FUNC_ADD, GL_FUNC_ADD);
-          glBlendFuncSeparate (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-          break;
-
-        case GTHREE_BLEND_ADDITIVE:
-          glEnable (GL_BLEND);
-          glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_SRC_ALPHA, GL_ONE);
-          break;
-
-        case GTHREE_BLEND_SUBTRACTIVE:
-          // TODO: Find blendFuncSeparate() combination
-          glEnable (GL_BLEND);
-          glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
-          break;
-
-        case GTHREE_BLEND_MULTIPLY:
-          // TODO: Find blendFuncSeparate() combination
-          glEnable (GL_BLEND);
-          glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_ZERO, GL_SRC_COLOR);
-          break;
-
-        case GTHREE_BLEND_CUSTOM:
-          glEnable (GL_BLEND);
-          break;
-        }
-      priv->old_blending = blending;
-    }
-
-  if (blending == GTHREE_BLEND_CUSTOM)
-    {
-      if (blend_equation != priv->old_blend_equation)
-        {
-          glBlendEquation (blend_equation);
-          priv->old_blend_equation = blend_equation;
-        }
-
-      if (blend_src != priv->old_blend_src || blend_dst != priv->old_blend_dst)
-        {
-          glBlendFunc (blend_src, blend_dst);
-
-          priv->old_blend_src = blend_src;
-          priv->old_blend_dst = blend_dst;
-        }
-    }
-  else
-    {
-      priv->old_blend_equation = -1;
-      priv->old_blend_src = -1;
-      priv->old_blend_dst = -1;
-    }
+  gthree_gl_state_set_clear_color (&priv->gl_state, color, alpha,
+                                   gthree_renderer_get_output_color_space (renderer));
 }
 
 static void
@@ -2563,8 +2240,8 @@ render_shadow_map (GthreeRenderer *renderer,
   current_active_mipmap_level = priv->current_active_mipmap_level;
 
   // Set GL state for depth map.
-  set_blending (renderer, GTHREE_BLEND_NO, 0, 0, 0);
-  set_depth_test (renderer, TRUE);
+  gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
+  gthree_gl_state_set_depth_test (&priv->gl_state, TRUE);
 
   set_clear_color (renderer, graphene_vec3_init (&c, 1, 1, 1), 1);
 
@@ -2733,10 +2410,13 @@ render_shadow_map (GthreeRenderer *renderer,
 
               graphene_vec4_t *vpDimensions = &cube2DViewPorts[face];
 
-              glViewport (graphene_vec4_get_x (vpDimensions),
-                          graphene_vec4_get_y (vpDimensions),
-                          graphene_vec4_get_z (vpDimensions),
-                          graphene_vec4_get_w (vpDimensions));
+              graphene_rect_t viewport;
+              graphene_rect_init (&viewport,
+                                   graphene_vec4_get_x (vpDimensions),
+                                   graphene_vec4_get_y (vpDimensions),
+                                   graphene_vec4_get_z (vpDimensions),
+                                   graphene_vec4_get_w (vpDimensions));
+              gthree_gl_state_set_viewport (&priv->gl_state, &viewport, 1);
             }
 
           // update camera matrices and frustum
@@ -2806,7 +2486,7 @@ refresh_uniforms_fog (GthreeRenderer *renderer,
       const graphene_vec3_t *color = gthree_fog_get_color (fog);
       graphene_vec4_t c4;
       graphene_vec4_init_from_vec3 (&c4, color, 1.0f);
-      linear_to_colorspace (&c4, gthree_renderer_get_output_color_space (renderer));
+      gthree_color_to_colorspace (&c4, gthree_renderer_get_output_color_space (renderer));
       graphene_vec3_t converted;
       graphene_vec3_init (&converted,
                           graphene_vec4_get_x (&c4),
@@ -2905,10 +2585,10 @@ set_program (GthreeRenderer *renderer,
 
   if (priv->clipping_enabled)
     {
-      if (priv->local_clipping_enabled || camera != priv->current_camera)
+      if (priv->local_clipping_enabled || camera != priv->gl_state.camera)
         {
           gboolean use_cache =
-            camera == priv->current_camera && priv->current_material == material;
+            camera == priv->gl_state.camera && priv->gl_state.material == material;
 
           clipping_set_state (renderer, camera, material, use_cache);
         }
@@ -2922,23 +2602,22 @@ set_program (GthreeRenderer *renderer,
   program = material_properties->program;
   m_uniforms = material_properties->uniforms;
 
-  if (program != priv->current_program )
+  if (program != priv->gl_state.program )
     {
-      gthree_program_use (program);
-      priv->current_program = program;
+      gthree_gl_state_use_program (&priv->gl_state, program);
 
       refreshProgram = TRUE;
       refreshMaterial = TRUE;
       refreshLights = TRUE;
     }
 
-  if (material != priv->current_material)
+  if (material != priv->gl_state.material)
     {
-      priv->current_material = material;
+      priv->gl_state.material = material;
       refreshMaterial = TRUE;
     }
 
-  if (refreshProgram || camera != priv->current_camera)
+  if (refreshProgram || camera != priv->gl_state.camera)
     {
       const graphene_matrix_t *projection_matrix = gthree_camera_get_projection_matrix (camera);
       float projection_matrixv[16];
@@ -2952,9 +2631,9 @@ set_program (GthreeRenderer *renderer,
         glUniform1f (uniform_locations.logDepthBufFC, 2.0 / ( Math.log( camera.far + 1.0 ) / Math.LN2 ));
 
 #endif
-      if (camera != priv->current_camera)
+      if (camera != priv->gl_state.camera)
         {
-          priv->current_camera = camera;
+          priv->gl_state.camera = camera;
 
           // lighting uniforms depend on the camera so enforce an update
           // now, in case this material supports lights - or later, when
@@ -3321,11 +3000,7 @@ setup_vertex_attributes (GthreeRenderer *renderer,
         gthree_material_load_default_attribute (material, location, GPOINTER_TO_INT (name_ptr));
     }
 
-  if (priv->bound_vao != entry->vao)
-    {
-      glBindVertexArray (entry->vao);
-      priv->bound_vao = entry->vao;
-    }
+  gthree_gl_state_bind_vertex_array (&priv->gl_state, entry->vao);
 
   if (entry->index_allocation != index_allocation ||
       !vertex_bindings_equal (entry->bindings, entry->pending_bindings))
@@ -3443,6 +3118,7 @@ render_item (GthreeRenderer *renderer,
              GthreeRenderListItem *item,
              gboolean use_blending)
 {
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeGeometry *geometry = item->geometry;
   GthreeGeometryGroup *group = item->group;
   GthreeObject *object = item->object;
@@ -3471,17 +3147,17 @@ render_item (GthreeRenderer *renderer,
     {
       guint equation, src_factor, dst_factor;
       GthreeBlendMode mode = gthree_material_get_blend_mode (material, &equation, &src_factor, &dst_factor);
-      set_blending (renderer, mode, equation, src_factor, dst_factor);
+      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor);
     }
-  set_depth_test (renderer, gthree_material_get_depth_test (material));
-  set_depth_write (renderer, gthree_material_get_depth_write (material));
+  gthree_gl_state_set_depth_test (&priv->gl_state, gthree_material_get_depth_test (material));
+  gthree_gl_state_set_depth_write (&priv->gl_state, gthree_material_get_depth_write (material));
   {
     gboolean polygon_offset;
     float factor, units;
     polygon_offset = gthree_material_get_polygon_offset (material, &factor, &units);
-    set_polygon_offset (renderer, polygon_offset, factor, units);
+    gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
   }
-  set_material_faces (renderer, material);
+  gthree_gl_state_set_side (&priv->gl_state, gthree_material_get_side (material));
 
   if (GTHREE_IS_MESH (object) &&
       gthree_mesh_has_morph_targets (GTHREE_MESH (object)) &&
@@ -3537,7 +3213,7 @@ render_item (GthreeRenderer *renderer,
       if (wireframe)
         {
           // wireframe
-          set_line_width (renderer, gthree_mesh_material_get_wireframe_line_width (GTHREE_MESH_MATERIAL (material)));
+          gthree_gl_state_set_line_width (&priv->gl_state, gthree_mesh_material_get_wireframe_line_width (GTHREE_MESH_MATERIAL (material)));
           draw_mode = GL_LINES;
         }
       else
@@ -3562,7 +3238,7 @@ render_item (GthreeRenderer *renderer,
       float width = 1.0;
       if (GTHREE_IS_LINE_BASIC_MATERIAL (material))
         width = gthree_line_basic_material_get_line_width (GTHREE_LINE_BASIC_MATERIAL (material));
-      set_line_width (renderer, width);
+      gthree_gl_state_set_line_width (&priv->gl_state, width);
       if (GTHREE_IS_LINE_SEGMENTS (object))
         draw_mode = GL_LINES;
       else
@@ -3624,8 +3300,8 @@ render_transmission_pass (GthreeRenderer *renderer,
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  int vp_width = (int)graphene_rect_get_width (&priv->current_viewport);
-  int vp_height = (int)graphene_rect_get_height (&priv->current_viewport);
+  int vp_width = (int)graphene_rect_get_width (&priv->gl_state.viewport);
+  int vp_height = (int)graphene_rect_get_height (&priv->gl_state.viewport);
 
   if (priv->transmission_render_target == NULL ||
       gthree_render_target_get_width (priv->transmission_render_target) != vp_width ||
@@ -3763,7 +3439,7 @@ gthree_renderer_render_background (GthreeRenderer *renderer,
     {
       set_clear_color (renderer, clear_color, clear_alpha);
       if (priv->auto_clear_depth)
-        set_depth_write (renderer, TRUE);
+        gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
       clear (priv->auto_clear_color, priv->auto_clear_depth, priv->auto_clear_stencil);
     }
 
@@ -3913,15 +3589,11 @@ get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex,
   gthree_texture_bind (cube_tex, renderer, 0, GL_TEXTURE_CUBE_MAP);
   int cube_size = get_cube_texture_size (cube_tex);
 
-  GthreeProgram *saved_program = priv->current_program;
+  GthreeProgram *saved_program = priv->gl_state.program;
   guint saved_texture_units = priv->used_texture_units;
   GthreeTexture *cubeuv = gthree_pmrem_generator_from_cubemap (priv->pmrem_generator,
                                                                 cube_tex, cube_size);
-  if (saved_program)
-    gthree_program_use (saved_program);
-  else
-    glUseProgram (0);
-  priv->current_program = saved_program;
+  gthree_gl_state_use_program (&priv->gl_state, saved_program);
   priv->used_texture_units = saved_texture_units;
 
   if (entry)
@@ -4009,7 +3681,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   /* The GtkGLArea code can change the GL_DEPTH_TEST state, so read current state back here */
-  priv->old_depth_test = glIsEnabled (GL_DEPTH_TEST) == GL_TRUE;
+  priv->gl_state.depth_test = glIsEnabled (GL_DEPTH_TEST) == GL_TRUE;
 
   /* GTK4 may use a different FBO each frame, so update the window framebuffer.
      Only do this when not rendering to a render target, otherwise we'd
@@ -4038,16 +3710,16 @@ gthree_renderer_render (GthreeRenderer *renderer,
   GthreeTexture *saved_scene_env_pmrem = priv->scene_environment_pmrem;
   float saved_scene_env_intensity = priv->scene_environment_intensity;
   gboolean saved_clipping_enabled = priv->clipping_enabled;
-  GthreeMaterial *saved_current_material = priv->current_material;
-  GthreeCamera *saved_current_camera = priv->current_camera;
+  GthreeMaterial *saved_current_material = priv->gl_state.material;
+  GthreeCamera *saved_current_camera = priv->gl_state.camera;
 
   /* Initialise fresh per-render state */
   /* priv->lights/shadows already NULL from g_steal_pointer */
   priv->scene_environment = gthree_scene_get_environment (scene);
   priv->scene_environment_intensity = gthree_scene_get_environment_intensity (scene);
   priv->scene_environment_pmrem = NULL; /* computed lazily during rendering */
-  priv->current_material = NULL;
-  priv->current_camera = NULL;
+  priv->gl_state.material = NULL;
+  priv->gl_state.camera = NULL;
 
   /* update scene graph */
 
@@ -4123,12 +3795,12 @@ gthree_renderer_render (GthreeRenderer *renderer,
       guint equation, src_factor, dst_factor;
       GthreeBlendMode mode = gthree_material_get_blend_mode (override_material, &equation, &src_factor, &dst_factor);
 
-      set_blending (renderer, mode, equation, src_factor, dst_factor);
+      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor);
 
-      set_depth_test (renderer, gthree_material_get_depth_test (override_material));
-      set_depth_write (renderer, gthree_material_get_depth_write (override_material));
+      gthree_gl_state_set_depth_test (&priv->gl_state, gthree_material_get_depth_test (override_material));
+      gthree_gl_state_set_depth_write (&priv->gl_state, gthree_material_get_depth_write (override_material));
       polygon_offset = gthree_material_get_polygon_offset (override_material, &factor, &units);
-      set_polygon_offset (renderer, polygon_offset, factor, units);
+      gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
 
       render_objects (renderer, scene, priv->current_render_list->background, camera, fog, TRUE, override_material );
       render_objects (renderer, scene, priv->current_render_list->opaque, camera, fog, TRUE, override_material );
@@ -4136,7 +3808,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
     }
   else
     {
-      set_blending (renderer, GTHREE_BLEND_NO, 0, 0, 0);
+      gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
 
       render_objects (renderer, scene, priv->current_render_list->background, camera, fog, FALSE, NULL);
 
@@ -4175,8 +3847,8 @@ gthree_renderer_render (GthreeRenderer *renderer,
   priv->scene_environment_pmrem = saved_scene_env_pmrem;
   priv->scene_environment_intensity = saved_scene_env_intensity;
   priv->clipping_enabled = saved_clipping_enabled;
-  priv->current_material = saved_current_material;
-  priv->current_camera = saved_current_camera;
+  priv->gl_state.material = saved_current_material;
+  priv->gl_state.camera = saved_current_camera;
 
   priv->render_nesting_depth--;
 
