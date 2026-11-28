@@ -1175,8 +1175,8 @@ static void
 gthree_program_cache_remove (GthreeProgramCache *cache, GthreeProgram *program)
 {
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
-  g_hash_table_remove (cache->hash, gthree_program_get_instance_private (program));
   priv->cache = NULL;
+  g_hash_table_remove (cache->hash, gthree_program_get_instance_private (program));
 }
 
 /**
@@ -1197,8 +1197,10 @@ gthree_program_cache_get (GthreeProgramCache *cache, GthreeShader *shader, Gthre
   memcpy (&key.params, parameters, sizeof (GthreeProgramParameters));
 
   program = g_hash_table_lookup (cache->hash, &key);
-  if (program)
+  if (program && gthree_resource_is_realized_for (GTHREE_RESOURCE (program), renderer))
     return program;
+  if (program)
+    gthree_program_cache_remove (cache, program);
 
   program = gthree_program_new (shader, parameters, renderer);
   priv = gthree_program_get_instance_private (program);

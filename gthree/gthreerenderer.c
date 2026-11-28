@@ -1632,6 +1632,7 @@ init_material (GthreeRenderer *renderer,
   parameters.fog_exp = fog != NULL && gthree_fog_get_style (fog) == GTHREE_FOG_STYLE_EXP2;
 
   if (material_properties->program != NULL &&
+      gthree_resource_is_realized_for (GTHREE_RESOURCE (material_properties->program), renderer) &&
       material_properties->material_version == gthree_material_get_version (material) &&
       material_properties->shader_version == gthree_shader_get_version (shader) &&
       material_properties->fog == fog &&
@@ -1655,6 +1656,12 @@ init_material (GthreeRenderer *renderer,
       else
         m_uniforms = gthree_uniforms_clone (source_uniforms);
       g_hash_table_insert (material_properties->program_uniforms, g_object_ref (program), m_uniforms);
+      GHashTableIter iter;
+      gpointer key;
+      g_hash_table_iter_init (&iter, material_properties->program_uniforms);
+      while (g_hash_table_iter_next (&iter, &key, NULL))
+        if (!gthree_resource_is_realized_for (GTHREE_RESOURCE (key), renderer))
+          g_hash_table_iter_remove (&iter);
     }
   material_properties->uniforms = m_uniforms;
 
@@ -2550,6 +2557,7 @@ set_program (GthreeRenderer *renderer,
   refreshMaterial = init_material (renderer, material, fog, object, geometry, material_properties);
 
   program = material_properties->program;
+  gthree_resource_set_used (GTHREE_RESOURCE (program), TRUE);
   m_uniforms = material_properties->uniforms;
 
   if (program != priv->gl_state.program )

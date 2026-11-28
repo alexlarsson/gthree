@@ -994,6 +994,15 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), FALSE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_false (properties->parameters.instancing_morph);
+  GthreeProgram *unrealized = properties->program;
+  gthree_resource_unrealize (GTHREE_RESOURCE (unrealized), fixture->renderer);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (properties->program != unrealized);
+  g_assert_true (gthree_resource_is_realized_for (GTHREE_RESOURCE (properties->program), fixture->renderer));
+  gthree_resource_set_used (GTHREE_RESOURCE (properties->program), FALSE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (gthree_resource_get_used (GTHREE_RESOURCE (properties->program)));
+
 
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   g_object_unref (camera);
