@@ -1,0 +1,173 @@
+<?xml version="1.0"?>
+<!DOCTYPE refentry PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                          "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+
+<refentry id="chap-renderer-state">
+  <refmeta>
+    <refentrytitle>Renderer state</refentrytitle>
+    <manvolnum>3</manvolnum>
+    <refmiscinfo>Gthree</refmiscinfo>
+  </refmeta>
+  <refnamediv>
+    <refname>Renderer state</refname>
+    <refpurpose>Material bindings, persistent GL state and render-call state</refpurpose>
+  </refnamediv>
+
+  <refsect1 id="renderer-state-ownership">
+    <title>Ownership domains</title>
+    <para>
+      Renderer configuration, GL state, material bindings and render-call data
+      have separate owners. The context and shutdown requirements remain those
+      in <link linkend="resources-renderer-contract">the renderer contract</link>.
+      These internal structures do not make a context current or change that
+      contract.
+    </para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead><row><entry>Owner</entry><entry>Data</entry><entry>Lifetime</entry></row></thead>
+        <tbody>
+          <row><entry>Material and shader</entry>
+            <entry>Properties, shader source/defines and application uniform values</entry>
+            <entry>Ordinary object references; shareable between renderers</entry></row>
+          <row><entry>Renderer material cache</entry>
+            <entry>Selected parameters, program variants, upload locations and renderer uniform overrides</entry>
+            <entry>Until material destruction, layout invalidation or renderer shutdown</entry></row>
+          <row><entry>GL state</entry>
+            <entry>Known bindings, rasterization state and uniform-upload cache markers</entry>
+            <entry>One renderer's active GL lifetime</entry></row>
+          <row><entry>Render state</entry>
+            <entry>Frustum, projection, clipping, lights, render lists, environment and transmission data</entry>
+            <entry>One render call; storage reused at the same nesting depth</entry></row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+  </refsect1>
+
+  <refsect1 id="renderer-state-materials">
+    <title>Materials and uniform bindings</title>
+    <para>
+      <filename>gthreematerialproperties.c</filename> implements a renderer-owned
+      cache with weak material keys. Rendering does not attach a renderer's
+      program or uniform locations to the material. Destroying a material removes
+      its cache entry, and shutdown removes weak callbacks before freeing the
+      cache. Keeping a material alive does not keep a renderer alive.
+    </para>
+    <para>
+      Each entry retains uniform bindings for every selected program variant.
+      Alternating ordinary and instanced objects can reuse their existing slots
+      and locations. Program references keep cache keys valid, while resource
+      unrealization still releases the GL handles. Selecting an unrealized
+      program creates a replacement and discards obsolete bindings. Material and
+      shader revisions plus the complete program parameters determine whether
+      selection needs updating; see <link linkend="versioning-programs">program
+      versioning</link>.
+    </para>
+    <para>
+      Built-in material uniforms are local to the renderer and program. Material
+      setters populate those uniforms, including texture choices, fog and light
+      values. Another renderer can use the same material without overwriting its
+      upload locations or derived values.
+    </para>
+    <para>
+      A #GthreeShaderMaterial keeps application uniforms in its source shader.
+      Its renderer bindings form an overlay: each slot has a program-local
+      location, and reads application values directly unless a renderer setter
+      supplies an override. Arrays and nested structures are read without copying
+      their values on each draw. Clipping, lighting and other renderer-generated
+      uniforms use local overrides and do not modify the source table.
+    </para>
+    <para>
+      Application scalar, texture and array setters remain live. In-place edits
+      to a retained uniform array are visible at the next upload. The explicit
+      needs-update flag still suppresses uploads when requested. Structural
+      changes to uniform tables or nested arrays invalidate binding layouts;
+      ordinary value changes retain them. Locations are resolved for new bindings,
+      using the program's cached lookups, rather than queried each draw.
+    </para>
+    <para>
+      The public shader location-update and uniform-load functions remain
+      available for manual rendering. Normal renderer operation binds its own
+      slots and leaves application uniform locations untouched.
+    </para>
+  </refsect1>
+
+  <refsect1 id="renderer-state-gl">
+    <title>Persistent GL state</title>
+    <para>
+      <filename>gthreeglstate.c</filename> and its private header hold known GL
+      state and cached setters: program, framebuffer, VAO, viewport, scissor,
+      blending, depth, culling, line width, polygon offset and clear color.
+      The renderer chooses desired values; this module applies them and records
+      what is known. It has no scene traversal or material-variant policy.
+    </para>
+    <para>
+      GL state describes the actual context after a nested render. Returning from
+      a call does not restore it by copying an earlier cache structure. Subsequent
+      setters apply the caller's desired state, and material/camera upload markers
+      are invalidated at call boundaries so outer uniforms are refreshed even
+      when a nested call used the same program. PMREM explicitly rebinds the
+      caller's program when returning into an upload already in progress.
+    </para>
+    <para>
+      The existing GTK boundary handling remains explicit: rendering accounts
+      for GTK's depth-test changes and default framebuffer, and target binding
+      reapplies framebuffer and viewport state. The separation adds no GL state
+      readbacks. GL state is not a general snapshot/restore API for arbitrary
+      external GL code.
+    </para>
+  </refsect1>
+
+  <refsect1 id="renderer-state-calls">
+    <title>One state per active render call</title>
+    <para>
+      <filename>gthreerenderstate.c</filename> owns reusable storage indexed by
+      render-call depth. Entering render selects and initializes that depth's
+      state. Leaving render restores the previous state pointer. Frustum and
+      projection matrices, projected clipping planes and counts, render lists,
+      collected lights/shadows, environment references and the texture-unit
+      allocator therefore remain independent during recursion.
+    </para>
+    <para>
+      Every call performs its own light setup, including nested renders. Light
+      objects produce camera-dependent values, which the call snapshots into
+      reusable uniform storage. An inner render with the same lights and a
+      different camera cannot change the outer call's values. Shadow texture
+      references and environment/PMREM references are held for the call. Each
+      depth also owns its reusable transmission target, so nested transmission
+      work cannot replace the outer call's target.
+    </para>
+    <para>
+      Arrays and binding records retain their capacity between calls; there is
+      no copy of the whole GL state or the outer light setup on entry. Additional
+      storage is allocated when a new nesting depth or larger input is first
+      encountered. Shutdown releases every depth's storage and targets before
+      ending the renderer's GL lifetime.
+    </para>
+    <para>
+      A before-render callback may render another view. If it changes the selected
+      render target, face/mip, or renderer configuration, it must restore those
+      application-visible choices before continuing the outer draw. Scene graphs,
+      material definitions and camera objects are ordinary application objects;
+      render-call isolation does not copy them.
+    </para>
+  </refsect1>
+
+  <refsect1 id="renderer-state-maintenance">
+    <title>Extending the renderer</title>
+    <para>
+      Add driver binding/rasterization caches to GL state. Add camera- or
+      scene-derived working data to render state. Keep material definitions on
+      materials and renderer/program-specific binding data in the material cache.
+      New renderer-generated uniforms should be written through the local slots;
+      new application uniforms should remain source data. Preserve the terminal
+      renderer lifecycle when adding either cache ownership or reusable targets.
+    </para>
+    <para>
+      The resource tests cover two independent contexts sharing a material,
+      live and nested shader uniforms, variant binding reuse, program
+      unrealization, and three recursive renders with shared lights and different
+      cameras. The recursive test compares outer pixels, light directions and
+      clipping coefficients against a non-recursive render.
+    </para>
+  </refsect1>
+</refentry>

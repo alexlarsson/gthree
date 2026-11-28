@@ -1,6 +1,8 @@
 private_headers = [
   'gthreeobjectprivate.h',
   'gthreeprivate.h',
+  'gthreeglstateprivate.h',
+  'gthreerenderstateprivate.h',
   'gthreepropertybindingprivate.h',
   'gthreepropertymixerprivate.h',
 ]
@@ -13,11 +15,13 @@ content_files = [
   'overview.xml',
   'resources.xml',
   'versioning.xml',
+  'renderer-state.xml',
 ]
 
 expand_content_files = [
   'resources.xml',
   'versioning.xml',
+  'renderer-state.xml',
 ]
 
 graphene_prefix = dependency('graphene-1.0').get_pkgconfig_variable('prefix')

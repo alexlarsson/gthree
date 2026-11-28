@@ -206,10 +206,11 @@ gthree_geometry_invalidate_bounds (geometry);
     <title>Materials and program keys</title>
     <para>
       gthree_material_set_needs_update() advances the material revision. Material
-      properties keep one active wiring record, identified by renderer and
-      material revision. This is a cache of uniform locations and program wiring,
-      not an independent copy of the material for every renderer. Switching
-      renderers revalidates it before using borrowed program pointers.
+      properties are stored in the renderer's material cache, with independent
+      uniform bindings for each program variant. Materials keep their definition
+      and revision, while source shader uniforms remain application data. See
+      <link linkend="renderer-state-materials">material and uniform ownership</link>
+      for binding lifetime and live uniform inputs.
     </para>
     <para>
       A valid material revision alone cannot select a program. Every draw builds
@@ -218,7 +219,9 @@ gthree_geometry_invalidate_bounds (geometry);
       color/morph inputs, vertex alpha/tangents, morph count/stride, lighting,
       clipping, fog, output color space and tone mapping. Unchanged parameters
       retain the current wiring without a program-cache lookup. A different
-      variant looks up or compiles its program and updates uniform locations.
+      variant looks up or compiles its program and selects its retained uniform
+      bindings. Locations are resolved when bindings are first created or their
+      source layout changes.
     </para>
     <para>
       Program-cache keys contain the complete parameter value and immutable

@@ -23,6 +23,7 @@
     <xi:include href="overview.xml" />
     <xi:include href="resources.xml" />
     <xi:include href="versioning.xml" />
+    <xi:include href="renderer-state.xml" />
 
     <chapter>
       <title>Object hierarchy</title>
