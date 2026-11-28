@@ -187,7 +187,10 @@ gthree_attribute_array_unref (GthreeAttributeArray *array)
   array->ref_count--;
 
   if (array->ref_count == 0)
-    g_free (array);
+    {
+      g_clear_pointer (&array->realize_data, g_array_unref);
+      g_free (array);
+    }
 }
 
 GthreeAttributeType
