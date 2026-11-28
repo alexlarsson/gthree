@@ -9,8 +9,38 @@
 #include "gthreerawtexture.h"
 
 typedef struct {
+  GthreeAttributeArray *array;
+  guint64 version;
+  int count;
+} AttributeDependency;
+
+static void
+attribute_dependency_clear (AttributeDependency *dependency)
+{
+  g_clear_pointer (&dependency->array, gthree_attribute_array_unref);
+}
+
+static gboolean
+attribute_dependency_matches (AttributeDependency *dependency, GthreeAttribute *attribute)
+{
+  return dependency->array == gthree_attribute_get_array (attribute) &&
+    dependency->version == gthree_attribute_get_version (attribute) &&
+    dependency->count == gthree_attribute_get_count (attribute);
+}
+
+static void
+attribute_dependency_set (AttributeDependency *dependency, GthreeAttribute *attribute)
+{
+  attribute_dependency_clear (dependency);
+  dependency->array = gthree_attribute_array_ref (gthree_attribute_get_array (attribute));
+  dependency->version = gthree_attribute_get_version (attribute);
+  dependency->count = gthree_attribute_get_count (attribute);
+}
+
+typedef struct {
   GthreeAttribute *index;
   GthreeAttribute *wireframe_index;
+  AttributeDependency wireframe_dependency;
   GHashTable *attributes; // intern string to GthreeAttribute
   GArray *groups;
 
@@ -63,6 +93,7 @@ gthree_geometry_finalize (GObject *obj)
 
   g_clear_object (&priv->index);
   g_clear_object (&priv->wireframe_index);
+  attribute_dependency_clear (&priv->wireframe_dependency);
   g_hash_table_unref (priv->attributes);
   if (priv->morph_attributes)
     g_hash_table_unref (priv->morph_attributes);
@@ -176,34 +207,36 @@ GthreeAttribute *
 gthree_geometry_get_wireframe_index (GthreeGeometry *geometry)
 {
   GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
-  int i;
+  GthreeAttribute *position = gthree_geometry_get_position (geometry);
+  int count = priv->index ? gthree_attribute_get_count (priv->index) :
+    (position ? gthree_attribute_get_count (position) : 0);
+
+  if (priv->wireframe_index &&
+      ((priv->index && !attribute_dependency_matches (&priv->wireframe_dependency, priv->index)) ||
+       (!priv->index && priv->wireframe_dependency.count != count)))
+    g_clear_object (&priv->wireframe_index);
 
   if (priv->wireframe_index == NULL)
     {
-      if (priv->index != NULL)
+      int triangles = count / 3;
+      priv->wireframe_index = gthree_attribute_new ("wireframeIndex", GTHREE_ATTRIBUTE_TYPE_UINT32,
+                                                   triangles * 6, 1, FALSE);
+      for (int i = 0; i < triangles; i++)
         {
-          int orig_count = gthree_attribute_get_count (priv->index);
-          priv->wireframe_index = gthree_attribute_new ("wireframeIndex",
-                                                        GTHREE_ATTRIBUTE_TYPE_UINT32,
-                                                        orig_count * 2, 1, FALSE);
-          for (i = 0; i < orig_count; i += 3)
-            {
-              int a = gthree_attribute_get_uint (priv->index, i + 0);
-              int b = gthree_attribute_get_uint (priv->index, i + 1);
-              int c = gthree_attribute_get_uint (priv->index, i + 2);
-
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 0, a);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 1, b);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 2, b);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 3, c);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 4, c);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 5, a);
-            }
+          guint a = priv->index ? gthree_attribute_get_uint (priv->index, i * 3) : i * 3;
+          guint b = priv->index ? gthree_attribute_get_uint (priv->index, i * 3 + 1) : i * 3 + 1;
+          guint c = priv->index ? gthree_attribute_get_uint (priv->index, i * 3 + 2) : i * 3 + 2;
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6, a);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 1, b);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 2, b);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 3, c);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 4, c);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 5, a);
         }
+      if (priv->index)
+        attribute_dependency_set (&priv->wireframe_dependency, priv->index);
       else
-        {
-          g_error ("TODO: Implement wgthree_geometry_get_wireframe_index for non-indexed geometries");
-        }
+        priv->wireframe_dependency.count = count;
     }
 
   return priv->wireframe_index;
@@ -215,11 +248,11 @@ gthree_geometry_set_index (GthreeGeometry  *geometry,
 {
   GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
 
-  g_object_ref (index);
-
-  g_clear_object (&priv->index);
-  g_clear_object (&priv->wireframe_index);
-  priv->index = index;
+  if (g_set_object (&priv->index, index))
+    {
+      g_clear_object (&priv->wireframe_index);
+      attribute_dependency_clear (&priv->wireframe_dependency);
+    }
 }
 
 /**

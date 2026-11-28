@@ -751,6 +751,38 @@ texture_versions (Fixture *fixture, gconstpointer data)
   g_object_unref (other);
 }
 
+static void
+wireframe_versions (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) index = gthree_attribute_new ("index", GTHREE_ATTRIBUTE_TYPE_UINT32, 3, 1, FALSE);
+  g_autoptr(GthreeAttribute) position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 6, 3, FALSE);
+  GthreeAttribute *wireframe;
+  GthreeAttributeArray *replacement;
+
+  gthree_geometry_set_index (geometry, index);
+  gthree_attribute_set_uint (index, 0, 0);
+  gthree_attribute_set_uint (index, 1, 1);
+  gthree_attribute_set_uint (index, 2, 2);
+  wireframe = gthree_geometry_get_wireframe_index (geometry);
+  g_assert_cmpuint (gthree_attribute_get_uint (wireframe, 1), ==, 1);
+  gthree_attribute_set_uint (index, 1, 3);
+  gthree_attribute_set_needs_update (index);
+  wireframe = gthree_geometry_get_wireframe_index (geometry);
+  g_assert_cmpuint (gthree_attribute_get_uint (wireframe, 1), ==, 3);
+  replacement = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_UINT32, 3, 1);
+  gthree_attribute_array_peek_uint32 (replacement)[1] = 4;
+  gthree_attribute_set_array (index, replacement);
+  gthree_attribute_array_unref (replacement);
+  wireframe = gthree_geometry_get_wireframe_index (geometry);
+  g_assert_cmpuint (gthree_attribute_get_uint (wireframe, 1), ==, 4);
+  gthree_geometry_set_index (geometry, NULL);
+  gthree_geometry_add_attribute (geometry, "position", position);
+  wireframe = gthree_geometry_get_wireframe_index (geometry);
+  g_assert_cmpint (gthree_attribute_get_count (wireframe), ==, 12);
+  g_assert_cmpuint (gthree_attribute_get_uint (wireframe, 11), ==, 3);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -775,6 +807,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/render-target/versions", Fixture, NULL, setup, render_target_versions, teardown);
 
   g_test_add ("/resources/texture/versions", Fixture, NULL, setup, texture_versions, teardown);
+
+  g_test_add ("/resources/geometry/wireframe-versions", Fixture, NULL, setup, wireframe_versions, teardown);
 
   return g_test_run ();
 }
