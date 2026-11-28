@@ -309,6 +309,72 @@ vao_shutdown (Fixture *fixture, gconstpointer data)
   g_object_unref (camera);
 }
 
+static void
+resource_unrealize_idempotent (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeTexture) texture = NULL;
+  GLuint first, second;
+
+  if (fixture->renderer == NULL)
+    return;
+
+  texture = gthree_texture_new_empty (1, 1, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
+  gthree_texture_bind (texture, fixture->renderer, 0, GL_TEXTURE_2D);
+  first = gthree_texture_get_gl_texture (texture, fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
+  g_assert_false (gthree_resource_is_realized_for (GTHREE_RESOURCE (texture), fixture->renderer));
+  g_assert_true (glIsTexture (first));
+  gthree_texture_bind (texture, fixture->renderer, 0, GL_TEXTURE_2D);
+  second = gthree_texture_get_gl_texture (texture, fixture->renderer);
+  g_assert_cmpuint (first, !=, second);
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (glIsTexture (first));
+  g_assert_false (glIsTexture (second));
+}
+
+static void
+shared_attribute_realizations (Fixture *fixture, gconstpointer data)
+{
+  GthreeAttributeArray *array;
+  GthreeAttribute *position, *normal;
+  GthreeRenderer *other;
+  GLuint buffer, other_buffer;
+
+  if (fixture->renderer == NULL)
+    return;
+
+  array = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 6);
+  position = gthree_attribute_new_with_array_interleaved ("position", array, FALSE, 3, 0, 3);
+  normal = gthree_attribute_new_with_array_interleaved ("normal", array, FALSE, 3, 3, 3);
+  other = gthree_renderer_new ();
+  gthree_attribute_update (position, fixture->renderer, GL_ARRAY_BUFFER);
+  gthree_attribute_update (normal, fixture->renderer, GL_ARRAY_BUFFER);
+  gthree_attribute_update (position, other, GL_ARRAY_BUFFER);
+  gthree_attribute_update (normal, other, GL_ARRAY_BUFFER);
+  buffer = gthree_attribute_get_gl_buffer (position, fixture->renderer);
+  other_buffer = gthree_attribute_get_gl_buffer (position, other);
+  g_assert_cmpuint (buffer, ==, gthree_attribute_get_gl_buffer (normal, fixture->renderer));
+  g_assert_cmpuint (buffer, !=, other_buffer);
+
+  gthree_renderer_push_current (fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (position), fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (position), fixture->renderer);
+  gthree_renderer_pop_current (fixture->renderer);
+  g_assert_true (glIsBuffer (buffer));
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (glIsBuffer (buffer));
+  g_assert_true (glIsBuffer (other_buffer));
+  gthree_renderer_unrealize (other);
+  g_assert_false (glIsBuffer (other_buffer));
+  eglMakeCurrent (fixture->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+  g_object_unref (other);
+  g_object_unref (position);
+  g_object_unref (normal);
+  gthree_attribute_array_unref (array);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -322,6 +388,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/dfg/shutdown", Fixture, NULL, setup, dfg_texture_shutdown, teardown);
   g_test_add ("/resources/vao/renderer-first", Fixture, NULL, setup, vao_shutdown, teardown);
   g_test_add ("/resources/vao/geometry-first", Fixture, GINT_TO_POINTER (1), setup, vao_shutdown, teardown);
+  g_test_add ("/resources/unrealize/idempotent", Fixture, NULL, setup, resource_unrealize_idempotent, teardown);
+  g_test_add ("/resources/attributes/shared-realizations", Fixture, NULL, setup, shared_attribute_realizations, teardown);
 
   return g_test_run ();
 }

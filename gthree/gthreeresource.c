@@ -192,6 +192,12 @@ gthree_resource_get_dirty_for (GthreeResource  *resource,
 }
 
 
+/**
+ * gthree_resource_unrealize:
+ *
+ * Releases the realization for @renderer, deferring GL deletion if its
+ * context is not current. Does nothing if the resource is already unrealized.
+ */
 void
 gthree_resource_unrealize (GthreeResource *resource,
                            GthreeRenderer *renderer)
@@ -199,12 +205,15 @@ gthree_resource_unrealize (GthreeResource *resource,
   GthreeResourceClass *class = GTHREE_RESOURCE_GET_CLASS(resource);
   GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
 
+  if (data == NULL || data->realized_for == NULL)
+    return;
+
   class->unrealize (resource, renderer);
 
-  gthree_renderer_mark_unrealized (renderer, resource);
+  data->realized_for = NULL;
+  data->dirty = FALSE;
 
-  if (data)
-    data->realized_for = NULL;
+  gthree_renderer_mark_unrealized (renderer, resource);
 }
 
 gboolean
