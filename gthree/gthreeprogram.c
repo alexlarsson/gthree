@@ -27,7 +27,7 @@ struct _GthreeProgramCache
 
 static void gthree_program_cache_remove (GthreeProgramCache *cache, GthreeProgram *program);
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeProgram, gthree_program, G_TYPE_OBJECT);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeProgram, gthree_program, GTHREE_TYPE_RESOURCE);
 
 const char *
 precision_to_string (GthreePrecision prec)
@@ -967,6 +967,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
   glDeleteShader (glFragmentShader);
 
   priv->gl_program = gl_program;
+  gthree_resource_set_realized_for (GTHREE_RESOURCE (program), renderer);
 
   return program;
 }
@@ -978,19 +979,27 @@ gthree_program_init (GthreeProgram *program)
 }
 
 static void
-gthree_program_finalize (GObject *obj)
+gthree_program_unrealize (GthreeResource *resource,
+                          GthreeRenderer *renderer)
 {
-  GthreeProgram *program = GTHREE_PROGRAM (obj);
+  GthreeProgram *program = GTHREE_PROGRAM (resource);
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
 
   if (priv->gl_program)
     {
-      glDeleteProgram (priv->gl_program);
+      gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_PROGRAM, priv->gl_program);
       priv->gl_program = 0;
     }
 
-  g_hash_table_destroy (priv->uniform_locations);
-  g_hash_table_destroy (priv->attribute_locations);
+  g_clear_pointer (&priv->uniform_locations, g_hash_table_unref);
+  g_clear_pointer (&priv->attribute_locations, g_hash_table_unref);
+}
+
+static void
+gthree_program_finalize (GObject *obj)
+{
+  GthreeProgram *program = GTHREE_PROGRAM (obj);
+  GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
 
   if (priv->cache)
     gthree_program_cache_remove (priv->cache, program);
@@ -1004,12 +1013,15 @@ static void
 gthree_program_class_init (GthreeProgramClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_program_finalize;
+  GTHREE_RESOURCE_CLASS (klass)->unrealize = gthree_program_unrealize;
 }
 
 void
 gthree_program_use (GthreeProgram *program)
 {
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
+
+  g_return_if_fail (priv->gl_program != 0);
 
   glUseProgram (priv->gl_program);
 }
@@ -1020,6 +1032,8 @@ gthree_program_lookup_uniform_location (GthreeProgram *program,
 {
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
   gpointer location;
+
+  g_return_val_if_fail (priv->gl_program != 0, -1);
 
   if (priv->uniform_locations == NULL)
     get_uniform_locations (program);
@@ -1044,6 +1058,10 @@ gthree_program_lookup_attribute_location (GthreeProgram *program,
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
   gpointer location;
 
+  g_return_val_if_fail (priv->gl_program != 0, -1);
+
+  gthree_program_get_attribute_locations (program);
+
   if (g_hash_table_lookup_extended (priv->attribute_locations,
                                     GINT_TO_POINTER (attribute), NULL, &location))
     return GPOINTER_TO_INT (location);
@@ -1067,6 +1085,8 @@ GHashTable *
 gthree_program_get_attribute_locations (GthreeProgram *program)
 {
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
+
+  g_return_val_if_fail (priv->gl_program != 0, NULL);
 
   if (priv->attribute_locations == NULL)
     {
@@ -1141,7 +1161,8 @@ gthree_program_cache_new (void)
 
   cache = g_new0 (GthreeProgramCache, 1);
 
-  cache->hash = g_hash_table_new ((GHashFunc)gthree_program_priv_hash, (GEqualFunc)gthree_program_priv_equal);
+  cache->hash = g_hash_table_new_full ((GHashFunc)gthree_program_priv_hash, (GEqualFunc)gthree_program_priv_equal,
+                                      NULL, g_object_unref);
 
   return cache;
 }

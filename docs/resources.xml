@@ -147,13 +147,15 @@
         be harmless and require no GL work.
       </para>
       <para>
-        At present, programs and the DFG lookup texture do not yet satisfy
-        this shutdown contract: programs are outside the resource registry,
-        their cache does not release its references, and the DFG texture is
-        deleted during renderer finalization. The vertex-array cache already
-        has explicit renderer-unrealize cleanup. The lifecycle changes
-        accompanying this documentation close these gaps and enforce the
-        terminal renderer state.
+        Programs are resources specific to their creating renderer. Their
+        caches own references, but external references do not prevent renderer
+        shutdown from releasing their GL allocations. An unrealized program
+        cannot be used again; create a new program instead.
+      </para>
+      <para>
+        At present, the DFG lookup texture is still deleted during renderer
+        finalization. The remaining lifecycle changes move this allocation
+        into resource tracking and enforce the terminal renderer state.
       </para>
     </refsect2>
   </refsect1>

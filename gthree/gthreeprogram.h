@@ -6,6 +6,7 @@
 #include <gthree/gthreetypes.h>
 #include <gthree/gthreeenums.h>
 #include <gthree/gthreeshader.h>
+#include <gthree/gthreeresource.h>
 
 G_BEGIN_DECLS
 
@@ -17,11 +18,11 @@ G_BEGIN_DECLS
                                                              GTHREE_TYPE_PROGRAM))
 
 struct _GthreeProgram {
-  GObject parent;
+  GthreeResource parent;
 };
 
 typedef struct {
-  GObjectClass parent_class;
+  GthreeResourceClass parent_class;
 
 } GthreeProgramClass;
 

@@ -417,6 +417,7 @@ typedef enum {
   GTHREE_RESOURCE_KIND_FRAMEBUFFER,
   GTHREE_RESOURCE_KIND_RENDERBUFFER,
   GTHREE_RESOURCE_KIND_VERTEX_ARRAY,
+  GTHREE_RESOURCE_KIND_PROGRAM,
 } GthreeResourceKind;
 
 void gthree_renderer_lazy_delete (GthreeRenderer *renderer,

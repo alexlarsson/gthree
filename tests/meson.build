@@ -11,6 +11,14 @@ test_sources = [
 
 test_c_args = ['-DSRCDIR="@0@"'.format(meson.current_source_dir())]
 
+resource_tests = executable('gthree-resource-tests',
+  'test-resources.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+test('resources', resource_tests)
+
 if get_option('gtk4')
   executable('gthree-visual-tests',
     test_sources,

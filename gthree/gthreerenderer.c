@@ -703,6 +703,9 @@ do_delete (GthreeResourceKind kind,
     case GTHREE_RESOURCE_KIND_VERTEX_ARRAY:
       glDeleteVertexArrays (1, &id);
       break;
+    case GTHREE_RESOURCE_KIND_PROGRAM:
+      glDeleteProgram (id);
+      break;
     }
 }
 
