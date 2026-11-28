@@ -966,6 +966,7 @@ program_variants (Fixture *fixture, gconstpointer data)
   color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE);
   gthree_geometry_add_attribute (geometry, "color", color);
   gthree_geometry_add_morph_attribute (geometry, "color", color);
+  gthree_geometry_add_morph_attribute (geometry, "color", color);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_true (properties->parameters.morph_colors);
   g_assert_false (properties->parameters.vertex_alphas);
@@ -975,6 +976,18 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_object_set_visible (GTHREE_OBJECT (instanced), TRUE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_true (properties->parameters.instancing_morph);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph);
+  gthree_geometry_add_morph_attribute (geometry, "color", color);
+  gthree_mesh_update_morph_targets (mesh);
+  gthree_mesh_update_morph_targets (GTHREE_MESH (instanced));
+  gthree_instanced_mesh_set_morph_at (instanced, 0, mesh);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_cmpint (properties->parameters.morph_targets_count, ==, 3);
+  guint morph_handle = gthree_raw_texture_realize (gthree_instanced_mesh_get_morph_texture (instanced), fixture->renderer);
+  GLint morph_width;
+  glBindTexture (GL_TEXTURE_2D, morph_handle);
+  glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &morph_width);
+  g_assert_cmpint (morph_width, ==, 4);
   gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), FALSE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_false (properties->parameters.instancing_morph);

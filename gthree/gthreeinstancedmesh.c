@@ -220,11 +220,24 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh,
 
   int len = influences->len + 1;
 
-  if (priv->morph_texture_data == NULL)
+  if (priv->morph_texture_width != len)
     {
+      float *resized = g_new0 (float, len * priv->allocated_count);
+      for (int i = 0; i < priv->allocated_count; i++)
+        {
+          float sum = 0;
+          for (int j = 1; j < MIN (len, priv->morph_texture_width); j++)
+            {
+              float value = priv->morph_texture_data[i * priv->morph_texture_width + j];
+              resized[i * len + j] = value;
+              sum += value;
+            }
+          resized[i * len] = MAX (0, 1 - sum);
+        }
+      g_free (priv->morph_texture_data);
+      priv->morph_texture_data = resized;
       priv->morph_texture_width = len;
       priv->morph_texture_height = priv->allocated_count;
-      priv->morph_texture_data = g_new0 (float, len * priv->allocated_count);
     }
 
   float morph_influences_sum = 0;
