@@ -142,6 +142,7 @@ gthree_resource_set_realized_for (GthreeResource *resource,
   GthreeResourceRealizeData *data;
 
   g_assert (renderer != NULL);
+  g_assert (gthree_renderer_is_active (renderer));
 
   data = gthree_resource_get_data_for (resource, renderer);
 

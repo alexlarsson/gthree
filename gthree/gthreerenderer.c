@@ -104,8 +104,15 @@ struct _GthreeRenderList {
   GArray *background;
 };
 
+typedef enum {
+  RENDERER_ACTIVE,
+  RENDERER_UNREALIZING,
+  RENDERER_UNREALIZED,
+} RendererState;
+
 typedef struct {
   GList *current_stack;
+  RendererState state;
 
   int width;
   int height;
@@ -305,6 +312,8 @@ gthree_renderer_push_current (GthreeRenderer *renderer)
   GthreeRenderer *current = g_private_get (&thread_current_renderer);
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
+  g_assert (priv->state == RENDERER_ACTIVE);
+
   priv->current_stack = g_list_prepend (priv->current_stack, current);
 
   g_private_replace (&thread_current_renderer, renderer);
@@ -332,6 +341,15 @@ gthree_renderer_get_current (void)
   return current;
 }
 
+/**
+ * gthree_renderer_new:
+ *
+ * Creates a renderer for the current GL context and bound default framebuffer.
+ * The caller must keep that context current for GL-facing operations and call
+ * gthree_renderer_unrealize() before destroying the context.
+ *
+ * Returns: (transfer full): a new renderer
+ */
 GthreeRenderer *
 gthree_renderer_new ()
 {
@@ -536,30 +554,18 @@ gthree_renderer_finalize (GObject *obj)
   GthreeRenderer *renderer = GTHREE_RENDERER (obj);
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
+  g_assert (priv->state == RENDERER_UNREALIZED);
+  g_assert (priv->current_stack == NULL);
   g_assert (priv->realized_resources->len == 0);
+  g_assert (priv->lazy_deletes == NULL || priv->lazy_deletes->len == 0);
   g_assert (g_hash_table_size (priv->vao_cache) == 0);
   g_assert (g_hash_table_size (priv->vao_geometries) == 0);
   g_assert (g_hash_table_size (priv->pmrem_cache) == 0);
-
-  /* TODO: Drop these, should not be needed, and if they are, move that to unrealize */
-  gthree_renderer_push_current (renderer);
 
   g_hash_table_unref (priv->vao_cache);
   g_hash_table_unref (priv->vao_geometries);
 
   g_hash_table_unref (priv->pmrem_cache);
-  g_clear_object (&priv->pmrem_generator);
-
-  g_clear_object (&priv->current_render_target);
-  g_clear_object (&priv->transmission_render_target);
-
-  if (priv->shadowmap_depth_materials)
-    g_ptr_array_unref (priv->shadowmap_depth_materials);
-  if (priv->shadowmap_distance_materials)
-    g_ptr_array_unref (priv->shadowmap_distance_materials);
-
-  gthree_program_cache_free (priv->program_cache);
-
   g_array_free (priv->clipping_planes, TRUE);
   g_array_free (priv->clipping_state, TRUE);
   g_array_free (priv->global_clipping_state, TRUE);
@@ -585,16 +591,8 @@ gthree_renderer_finalize (GObject *obj)
     gthree_render_list_free (g_ptr_array_index (priv->render_list_pool, i));
   g_ptr_array_free (priv->render_list_pool, FALSE);
 
-  g_clear_object (&priv->bg_box_mesh);
-  g_clear_object (&priv->bg_plane_mesh);
-  g_clear_object (&priv->current_bg_texture);
-
-  g_clear_object (&priv->dfg_lut_texture);
-
   if (priv->lazy_deletes)
     g_array_unref (priv->lazy_deletes);
-
-  gthree_renderer_pop_current (renderer);
 
   release_resource_id (priv->resource_id);
   g_ptr_array_unref (priv->realized_resources);
@@ -653,11 +651,21 @@ gthree_renderer_get_resource_id (GthreeRenderer *renderer)
   return priv->resource_id;
 }
 
+gboolean
+gthree_renderer_is_active (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  return priv->state == RENDERER_ACTIVE;
+}
+
 void
 gthree_renderer_mark_realized (GthreeRenderer *renderer,
                                GthreeResource *resource)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  g_assert (priv->state == RENDERER_ACTIVE);
 
   /* TEST */ g_assert (!g_ptr_array_find (priv->realized_resources, resource, NULL));
 
@@ -720,6 +728,8 @@ gthree_renderer_flush_deletes (GthreeRenderer *renderer)
   GArray *array = priv->lazy_deletes;
   int i;
 
+  g_assert (gthree_renderer_get_current () == renderer);
+
   if (array == NULL)
     return;
 
@@ -739,6 +749,8 @@ gthree_renderer_lazy_delete (GthreeRenderer *renderer,
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
+  g_assert (priv->state != RENDERER_UNREALIZED);
+
   if (gthree_renderer_get_current () == renderer)
     do_delete (kind, id);
   else
@@ -752,13 +764,31 @@ gthree_renderer_lazy_delete (GthreeRenderer *renderer,
     }
 }
 
+/**
+ * gthree_renderer_unrealize:
+ *
+ * Releases all GL allocations and pending deletions with the renderer's context
+ * current. This permanently ends its GL lifetime. Remaining object references
+ * can be released without a current context. Repeated calls do nothing.
+ */
 void
 gthree_renderer_unrealize (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  gthree_renderer_push_current (renderer);
+  if (priv->state != RENDERER_ACTIVE)
+    return;
 
+  g_return_if_fail (priv->render_nesting_depth == 0);
+  g_return_if_fail (priv->current_stack == NULL);
+
+  gthree_renderer_push_current (renderer);
+  priv->state = RENDERER_UNREALIZING;
+
+  glUseProgram (0);
+  priv->current_program = NULL;
+  glBindFramebuffer (GL_FRAMEBUFFER, 0);
+  priv->current_framebuffer = 0;
   unbind_vao (renderer);
   vao_cache_unrealize (renderer);
 
@@ -768,6 +798,19 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   if (priv->pmrem_generator)
     gthree_pmrem_generator_unrealize (priv->pmrem_generator);
   g_clear_object (&priv->pmrem_generator);
+
+  g_clear_object (&priv->current_render_target);
+  g_clear_object (&priv->transmission_render_target);
+  g_clear_object (&priv->bg_box_mesh);
+  g_clear_object (&priv->bg_plane_mesh);
+  g_clear_object (&priv->current_bg_texture);
+  g_clear_object (&priv->dfg_lut_texture);
+  g_clear_pointer (&priv->shadowmap_depth_materials, g_ptr_array_unref);
+  g_clear_pointer (&priv->shadowmap_distance_materials, g_ptr_array_unref);
+  gthree_program_cache_free (priv->program_cache);
+  priv->program_cache = NULL;
+  priv->current_material = NULL;
+  priv->current_camera = NULL;
 
   while (priv->realized_resources->len > 0)
     {
@@ -779,9 +822,8 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
 
   gthree_renderer_flush_deletes (renderer);
 
-  /* TODO: Move pure render unrealize here from finalize */
-
   gthree_renderer_pop_current (renderer);
+  priv->state = RENDERER_UNREALIZED;
 }
 
 void
@@ -800,7 +842,13 @@ void
 gthree_renderer_unrealize_unused (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  g_autoptr(GPtrArray) copy = g_ptr_array_copy (priv->realized_resources, NULL, NULL);
+  g_autoptr(GPtrArray) copy = NULL;
+
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
+  copy = g_ptr_array_new_with_free_func (g_object_unref);
+  for (int i = 0; i < priv->realized_resources->len; i++)
+    g_ptr_array_add (copy, g_object_ref (g_ptr_array_index (priv->realized_resources, i)));
 
   gthree_renderer_push_current (renderer);
 
@@ -827,6 +875,8 @@ gthree_renderer_set_viewport (GthreeRenderer *renderer,
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   graphene_rect_init (&priv->viewport, x, y, width, height);
   graphene_rect_init_from_rect (&priv->current_viewport, &priv->viewport);
 
@@ -843,6 +893,8 @@ gthree_renderer_set_size (GthreeRenderer *renderer,
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   priv->width = width;
   priv->height = height;
 
@@ -854,6 +906,8 @@ gthree_renderer_set_pixel_ratio (GthreeRenderer     *renderer,
                                  int                 pixel_ratio)
 {
  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  g_return_if_fail (gthree_renderer_is_active (renderer));
 
   priv->pixel_ratio = pixel_ratio;
 
@@ -1238,6 +1292,8 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
   int framebuffer;
   int pixel_ratio;
 
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   gthree_renderer_push_current (renderer);
 
   if (render_target)
@@ -1358,6 +1414,8 @@ gthree_renderer_clear (GthreeRenderer *renderer,
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   gthree_renderer_push_current (renderer);
 
   if (color)
@@ -1374,6 +1432,8 @@ gthree_renderer_clear (GthreeRenderer *renderer,
 void
 gthree_renderer_clear_depth (GthreeRenderer *renderer)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   gthree_renderer_push_current (renderer);
 
   set_depth_write (renderer, TRUE);
@@ -1387,6 +1447,8 @@ void
 gthree_renderer_clear_color (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  g_return_if_fail (gthree_renderer_is_active (renderer));
 
   gthree_renderer_push_current (renderer);
 
@@ -3980,6 +4042,8 @@ gthree_renderer_render (GthreeRenderer *renderer,
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeMaterial *override_material;
   GthreeFog *fog;
+
+  g_return_if_fail (gthree_renderer_is_active (renderer));
 
   /* The GtkGLArea code can change the GL_DEPTH_TEST state, so read current state back here */
   priv->old_depth_test = glIsEnabled (GL_DEPTH_TEST) == GL_TRUE;

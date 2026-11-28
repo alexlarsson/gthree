@@ -853,6 +853,8 @@ gthree_texture_real_unrealize (GthreeResource *resource,
 void
 gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (!data->gl_texture)
@@ -874,6 +876,8 @@ gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer)
 void
 gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer, guint gl_texture)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (data->gl_texture && data->gl_texture != gl_texture)
@@ -897,6 +901,8 @@ gthree_texture_set_from_dmabuf (GthreeTexture  *texture,
                                 uint32_t        stride,
                                 GError        **error)
 {
+  g_return_val_if_fail (gthree_renderer_is_active (renderer), FALSE);
+
   if (!epoxy_has_egl ())
     {
       g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
@@ -982,6 +988,8 @@ gthree_texture_set_from_dmabuf (GthreeTexture  *texture,
 void
 gthree_texture_bind (GthreeTexture *texture, GthreeRenderer *renderer, int slot, int target)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (!data->gl_texture)
@@ -1126,6 +1134,8 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
 void
 gthree_texture_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureClass *class = GTHREE_TEXTURE_GET_CLASS(texture);
 
   class->load (texture, renderer, slot);

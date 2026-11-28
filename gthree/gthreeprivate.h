@@ -205,6 +205,7 @@ void gthree_render_list_push (GthreeRenderList *list,
 void gthree_render_list_sort (GthreeRenderList *list);
 
 guint32 gthree_renderer_get_resource_id (GthreeRenderer *renderer);
+gboolean gthree_renderer_is_active (GthreeRenderer *renderer);
 void gthree_renderer_mark_realized (GthreeRenderer *renderer,
                                     GthreeResource *resource);
 void gthree_renderer_mark_unrealized (GthreeRenderer *renderer,

@@ -1708,6 +1708,8 @@ gthree_attribute_array_update (GthreeAttributeArray *array,
 void
 gthree_attribute_update (GthreeAttribute *attribute, GthreeRenderer *renderer, gint buffer_type)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeAttributeArray *array = attribute->array;
   GthreeAttributeArrayRealizeData *array_data = gthree_attribute_array_get_realize_data_at (array, gthree_renderer_get_resource_id (renderer));
   gboolean allocate = FALSE;

@@ -160,6 +160,8 @@ void
 gthree_uniforms_load (GthreeUniforms *uniforms,
                       GthreeRenderer *renderer)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
   GHashTableIter iter;
   GthreeUniform *uniform;
@@ -859,6 +861,8 @@ void
 gthree_uniform_load (GthreeUniform *uniform,
                      GthreeRenderer *renderer)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   if (uniform->location == -1)
     return;
 

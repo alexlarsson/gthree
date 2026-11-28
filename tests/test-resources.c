@@ -375,6 +375,75 @@ shared_attribute_realizations (Fixture *fixture, gconstpointer data)
   gthree_attribute_array_unref (array);
 }
 
+static void
+renderer_context_lifetime (Fixture *fixture, gconstpointer data)
+{
+  GthreeProgram *program;
+  GthreeTexture *texture;
+  GthreeAttribute *attribute;
+  GthreeRenderTarget *target;
+  GthreeScene *scene;
+  GthreeCamera *camera;
+  GthreeShader *shader;
+  GthreeProgramParameters parameters = {0};
+  GLuint handle;
+  GLint current;
+  guint8 pixels[4];
+
+  if (fixture->renderer == NULL)
+    return;
+
+  program = create_program (fixture, NULL);
+  handle = program_handle (program);
+  gthree_program_use (program);
+  texture = gthree_texture_new_empty (1, 1, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_texture_bind (texture, fixture->renderer, 0, GL_TEXTURE_2D);
+  attribute = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 3, FALSE);
+  gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
+  target = gthree_render_target_new (1, 1);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (gthree_renderer_is_active (fixture->renderer));
+  g_assert_false (glIsProgram (handle));
+  glGetIntegerv (GL_CURRENT_PROGRAM, &current);
+  g_assert_cmpint (current, ==, 0);
+  g_assert_null (gthree_renderer_get_render_target (fixture->renderer));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  eglMakeCurrent (fixture->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+  eglDestroySurface (fixture->display, fixture->surface);
+  eglDestroyContext (fixture->display, fixture->context);
+  fixture->surface = EGL_NO_SURFACE;
+  fixture->context = EGL_NO_CONTEXT;
+  gthree_renderer_unrealize (fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (program), fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
+
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  shader = gthree_clone_shader_from_library ("basic");
+  g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*gthree_renderer_is_active*");
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*gthree_renderer_is_active*");
+  gthree_texture_load (texture, fixture->renderer, 0);
+  g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*gthree_renderer_is_active*");
+  gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
+  g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*gthree_renderer_is_active*");
+  g_assert_null (gthree_program_new (shader, &parameters, fixture->renderer));
+  g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*gthree_renderer_is_active*");
+  gthree_render_target_download (target, fixture->renderer, pixels, 4, FALSE);
+  g_test_assert_expected_messages ();
+
+  g_object_unref (shader);
+  g_object_unref (scene);
+  g_object_unref (camera);
+  g_clear_object (&fixture->renderer);
+  g_object_unref (program);
+  g_object_unref (texture);
+  g_object_unref (attribute);
+  g_object_unref (target);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -390,6 +459,7 @@ main (int argc, char **argv)
   g_test_add ("/resources/vao/geometry-first", Fixture, GINT_TO_POINTER (1), setup, vao_shutdown, teardown);
   g_test_add ("/resources/unrealize/idempotent", Fixture, NULL, setup, resource_unrealize_idempotent, teardown);
   g_test_add ("/resources/attributes/shared-realizations", Fixture, NULL, setup, shared_attribute_realizations, teardown);
+  g_test_add ("/resources/renderer/context-lifetime", Fixture, NULL, setup, renderer_context_lifetime, teardown);
 
   return g_test_run ();
 }

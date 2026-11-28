@@ -549,6 +549,8 @@ void
 gthree_render_target_update_mipmap (GthreeRenderTarget *target,
                                     GthreeRenderer *renderer)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
   if (texture_needs_generate_mipmaps (priv->texture))
     {
@@ -563,6 +565,8 @@ void
 gthree_render_target_realize (GthreeRenderTarget *target,
                               GthreeRenderer *renderer)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
   GthreeRenderTargetRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
   GthreeTexture *texture;
@@ -664,6 +668,8 @@ gthree_render_target_download_area (GthreeRenderTarget *target,
                                     gsize       stride,
                                     gboolean    flip_y)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
 
   gthree_texture_bind (priv->texture, renderer, 0, GL_TEXTURE_2D);

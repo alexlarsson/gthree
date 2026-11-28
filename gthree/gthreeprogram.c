@@ -380,6 +380,8 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
   GLuint glVertexShader, glFragmentShader;
   GLint status;
 
+  g_return_val_if_fail (gthree_renderer_is_active (renderer), NULL);
+
   program = g_object_new (gthree_program_get_type (),
                           NULL);
   priv = gthree_program_get_instance_private (program);
@@ -1186,6 +1188,8 @@ gthree_program_cache_get (GthreeProgramCache *cache, GthreeShader *shader, Gthre
   GthreeProgramPrivate *priv;
   GthreeProgramPrivate key = {NULL};
   GthreeProgram *program;
+
+  g_return_val_if_fail (gthree_renderer_is_active (renderer), NULL);
 
   key.shader = shader;
   memcpy (&key.params, parameters, sizeof (GthreeProgramParameters));

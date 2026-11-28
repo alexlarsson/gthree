@@ -5,9 +5,13 @@
 <refentry id="chap-resources">
   <refmeta>
     <refentrytitle>Resources</refentrytitle>
-    <refmiscinfo>Gthree</refmiscinfo>
     <manvolnum>3</manvolnum>
+    <refmiscinfo>Gthree</refmiscinfo>
   </refmeta>
+  <refnamediv>
+    <refname>Resources</refname>
+    <refpurpose>Renderer, widget and GL allocation lifetimes</refpurpose>
+  </refnamediv>
 
   <refsect1 id="resources">
     <title>Resources and renderer lifetime</title>
@@ -53,6 +57,13 @@
           widget alive.
         </para></listitem>
       </orderedlist>
+      <para>
+        Shutdown must run outside an active rendering or resource-operation
+        call. It rejects reentrant shutdown while a rendering scope is active.
+        Once shut down, GL-facing operations are rejected using the renderer's
+        ordinary lifecycle state. Repeating shutdown does nothing and does not
+        require a current context.
+      </para>
       <para>
         Gthree records the current renderer during operations whose caller
         guarantees currentness. This is CPU bookkeeping, not a context switch
