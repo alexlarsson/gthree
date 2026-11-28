@@ -444,6 +444,34 @@ renderer_context_lifetime (Fixture *fixture, gconstpointer data)
   g_object_unref (target);
 }
 
+static void
+renderer_resource_id_reuse (Fixture *fixture, gconstpointer data)
+{
+  GthreeRenderer *first, *second;
+  guint32 first_id, second_id;
+
+  if (fixture->renderer == NULL)
+    return;
+
+  first = gthree_renderer_new ();
+  second = gthree_renderer_new ();
+  first_id = gthree_renderer_get_resource_id (first);
+  second_id = gthree_renderer_get_resource_id (second);
+  gthree_renderer_unrealize (first);
+  gthree_renderer_unrealize (second);
+  g_object_unref (first);
+  g_object_unref (second);
+
+  first = gthree_renderer_new ();
+  second = gthree_renderer_new ();
+  g_assert_cmpuint (gthree_renderer_get_resource_id (first), ==, first_id);
+  g_assert_cmpuint (gthree_renderer_get_resource_id (second), ==, second_id);
+  gthree_renderer_unrealize (first);
+  gthree_renderer_unrealize (second);
+  g_object_unref (first);
+  g_object_unref (second);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -460,6 +488,7 @@ main (int argc, char **argv)
   g_test_add ("/resources/unrealize/idempotent", Fixture, NULL, setup, resource_unrealize_idempotent, teardown);
   g_test_add ("/resources/attributes/shared-realizations", Fixture, NULL, setup, shared_attribute_realizations, teardown);
   g_test_add ("/resources/renderer/context-lifetime", Fixture, NULL, setup, renderer_context_lifetime, teardown);
+  g_test_add ("/resources/renderer/resource-id-reuse", Fixture, NULL, setup, renderer_resource_id_reuse, teardown);
 
   return g_test_run ();
 }

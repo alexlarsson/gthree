@@ -375,8 +375,6 @@ gthree_renderer_init (GthreeRenderer *renderer)
       priv->resource_id = next_unused_resource_id++;
     }
 
-  free_resource_ids = g_array_new (FALSE, FALSE, sizeof (guint32));
-
   priv->realized_resources = g_ptr_array_new ();
 
   gthree_renderer_push_current (renderer);
