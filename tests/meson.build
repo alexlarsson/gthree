@@ -29,6 +29,18 @@ foreach suite : ['uniforms', 'resource-lifetimes', 'render-services', 'renderer-
   test(suite, regression_tests, protocol: 'tap')
 endforeach
 
+gl_api_tests = executable('gthree-gl-api-tests',
+  'test-gl-api.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('gl-api-' + api, gl_api_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
 test('visual-runner', find_program('python3'), args: files('test-visual-runner.py'))
 
 if get_option('gtk4')

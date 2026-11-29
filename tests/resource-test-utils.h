@@ -19,15 +19,18 @@ setup (Fixture *fixture, gconstpointer data)
   PFNEGLGETPLATFORMDISPLAYEXTPROC get_platform_display;
   EGLConfig config;
   EGLint count;
+  gboolean use_gles = g_strcmp0 (g_getenv ("GTHREE_TEST_GL_API"), "gles") == 0;
   const EGLint config_attributes[] = {
     EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
-    EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
+    EGL_RENDERABLE_TYPE, use_gles ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_BIT,
     EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
     EGL_NONE
   };
   const EGLint surface_attributes[] = {
     EGL_WIDTH, 64, EGL_HEIGHT, 64, EGL_NONE
   };
+
+  const EGLint context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
 
   fixture->display = EGL_NO_DISPLAY;
   fixture->context = EGL_NO_CONTEXT;
@@ -43,11 +46,11 @@ setup (Fixture *fixture, gconstpointer data)
   fixture->display = get_platform_display (EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, NULL);
   if (fixture->display == EGL_NO_DISPLAY ||
       !eglInitialize (fixture->display, NULL, NULL) ||
-      !eglBindAPI (EGL_OPENGL_API) ||
+      !eglBindAPI (use_gles ? EGL_OPENGL_ES_API : EGL_OPENGL_API) ||
       !eglChooseConfig (fixture->display, config_attributes, &config, 1, &count) || count == 0)
     goto unavailable;
 
-  fixture->context = eglCreateContext (fixture->display, config, EGL_NO_CONTEXT, NULL);
+  fixture->context = eglCreateContext (fixture->display, config, EGL_NO_CONTEXT, use_gles ? context_attributes : NULL);
   fixture->surface = eglCreatePbufferSurface (fixture->display, config, surface_attributes);
   if (fixture->context == EGL_NO_CONTEXT || fixture->surface == EGL_NO_SURFACE ||
       !eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context))
@@ -58,8 +61,8 @@ setup (Fixture *fixture, gconstpointer data)
 
 unavailable:
   if (g_getenv ("GTHREE_TEST_REQUIRE_GL"))
-    g_error ("Surfaceless EGL with desktop OpenGL is required but unavailable");
-  g_test_skip ("Surfaceless EGL with desktop OpenGL is unavailable");
+    g_error ("Surfaceless EGL with %s is required but unavailable", use_gles ? "GLES 3" : "desktop OpenGL");
+  g_test_skip (use_gles ? "Surfaceless EGL with GLES 3 is unavailable" : "Surfaceless EGL with desktop OpenGL is unavailable");
 }
 
 static void

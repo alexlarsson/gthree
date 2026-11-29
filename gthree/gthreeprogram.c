@@ -39,6 +39,26 @@ precision_to_string (GthreePrecision prec)
   return "highp";
 }
 
+static void
+generate_precision (GString *out, GthreePrecision precision, gboolean is_gles)
+{
+  const char *qualifier = precision_to_string (precision);
+  const char *samplers[] = {
+    "sampler2D", "samplerCube", "sampler3D", "sampler2DArray",
+    "sampler2DShadow", "samplerCubeShadow", "sampler2DArrayShadow",
+    "isampler2D", "isampler3D", "isamplerCube", "isampler2DArray",
+    "usampler2D", "usampler3D", "usamplerCube", "usampler2DArray"
+  };
+
+  g_string_append_printf (out, "precision %s float;\nprecision %s int;\n", qualifier, qualifier);
+  if (is_gles)
+    for (guint i = 0; i < G_N_ELEMENTS (samplers); i++)
+      g_string_append_printf (out, "precision %s %s;\n", qualifier, samplers[i]);
+  g_string_append_printf (out, "#define %s_PRECISION\n",
+                          precision == GTHREE_PRECISION_HIGH ? "HIGH" :
+                          precision == GTHREE_PRECISION_MEDIUM ? "MEDIUM" : "LOW");
+}
+
 static const char *
 get_vertex_type_name (int type)
 {
@@ -447,8 +467,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       if (is_gles)
         {
           g_string_append (vertex, "#version 300 es\n");
-          g_string_append_printf (vertex, "precision %s float;\n", precision_to_string (parameters->precision));
-          g_string_append_printf (vertex, "precision %s int;\n", precision_to_string (parameters->precision));
+          generate_precision (vertex, parameters->precision, is_gles);
           g_string_append (vertex, "#define attribute in\n");
           g_string_append (vertex, "#define varying out\n");
           g_string_append (vertex, "#define texture2D texture\n");
@@ -457,8 +476,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       else
         {
           g_string_append (vertex, parameters->instancing_morph ? "#version 140\n" : "#version 130\n");
-          g_string_append_printf (vertex, "precision %s float;\n", precision_to_string (parameters->precision));
-          g_string_append_printf (vertex, "precision %s int;\n", precision_to_string (parameters->precision));
+          generate_precision (vertex, parameters->precision, is_gles);
         }
 
       if (shader_name)
@@ -707,8 +725,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       if (is_gles)
         {
           g_string_append (fragment, "#version 300 es\n");
-          g_string_append_printf (fragment, "precision %s float;\n", precision_to_string (parameters->precision));
-          g_string_append_printf (fragment, "precision %s int;\n", precision_to_string (parameters->precision));
+          generate_precision (fragment, parameters->precision, is_gles);
           g_string_append (fragment, "#define varying in\n");
           g_string_append (fragment, "#define texture2D texture\n");
           g_string_append (fragment, "#define textureCube texture\n");
@@ -721,8 +738,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       else
         {
           g_string_append (fragment, parameters->instancing_morph ? "#version 140\n" : "#version 130\n");
-          g_string_append_printf (fragment, "precision %s float;\n", precision_to_string (parameters->precision));
-          g_string_append_printf (fragment, "precision %s int;\n", precision_to_string (parameters->precision));
+          generate_precision (fragment, parameters->precision, is_gles);
           g_string_append (fragment, "#define texture2DLodEXT textureLod\n");
           g_string_append (fragment, "#define textureCubeLodEXT textureLod\n");
           g_string_append (fragment, "#define gl_FragDepthEXT gl_FragDepth\n");
