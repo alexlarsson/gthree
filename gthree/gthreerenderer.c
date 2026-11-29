@@ -2088,6 +2088,8 @@ render_transmission_pass (GthreeRenderer *renderer,
     }
 
   GthreeRenderTarget *saved_target = priv->current_render_target;
+  int saved_face = priv->current_active_cube_face;
+  int saved_mip = priv->current_active_mipmap_level;
   if (saved_target)
     g_object_ref (saved_target);
 
@@ -2099,7 +2101,7 @@ render_transmission_pass (GthreeRenderer *renderer,
 
   gthree_render_target_update_mipmap (priv->render_state->transmission_render_target, renderer);
 
-  gthree_renderer_set_render_target (renderer, saved_target, 0, 0);
+  gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_mip);
   g_clear_object (&saved_target);
 
   render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog, TRUE, NULL);

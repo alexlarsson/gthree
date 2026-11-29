@@ -157,6 +157,45 @@ nested_background (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+transmission_target (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  int mip = GPOINTER_TO_INT (data);
+  GLint face, level;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = new_transmission_scene (&camera);
+  target = gthree_render_target_new_cube (32);
+  GthreeTexture *texture = gthree_render_target_get_texture (target);
+  gthree_texture_set_generate_mipmaps (texture, TRUE);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  for (int i = 0; i < 6; i++)
+    {
+      gthree_renderer_set_render_target (fixture->renderer, target, i, 0);
+      gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+    }
+  gthree_render_target_update_mipmap (target, fixture->renderer);
+  gthree_texture_set_generate_mipmaps (texture, FALSE);
+  gthree_renderer_set_render_target (fixture->renderer, target, 4, mip);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
+  g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
+  g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, mip);
+  glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
+  glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
+  g_assert_cmphex (face, ==, GL_TEXTURE_CUBE_MAP_POSITIVE_Z);
+  g_assert_cmpint (level, ==, mip);
+  g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -164,5 +203,7 @@ main (int argc, char **argv)
   g_test_add ("/renderer-state/nested-blending", Fixture, NULL, setup, nested_blending, teardown);
   g_test_add ("/renderer-state/nested-background-2d", Fixture, GINT_TO_POINTER (FALSE), setup, nested_background, teardown);
   g_test_add ("/renderer-state/nested-background-cube", Fixture, GINT_TO_POINTER (TRUE), setup, nested_background, teardown);
+  g_test_add ("/renderer-state/transmission-face", Fixture, GINT_TO_POINTER (0), setup, transmission_target, teardown);
+  g_test_add ("/renderer-state/transmission-mip", Fixture, GINT_TO_POINTER (1), setup, transmission_target, teardown);
   return g_test_run ();
 }
