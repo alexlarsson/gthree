@@ -43,6 +43,85 @@
     </informaltable>
   </refsect1>
 
+  <refsect1 id="renderer-state-services">
+    <title>Renderer services</title>
+    <para>
+      The renderer coordinates traversal, pass order, program selection, uniform
+      uploads and draws. Independent services own the following implementation
+      details. Their boundaries follow the corresponding three.js WebGL modules;
+      the environment service groups PMREM and DFG lookup data. These are private
+      C structures and functions, without new public objects or virtual dispatch
+      around ordinary draws.
+    </para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead><row><entry>Implementation</entry><entry>Responsibility</entry><entry>Owner</entry></row></thead>
+        <tbody>
+          <row><entry><filename>gthreecapabilities.c</filename></entry>
+            <entry>Context limits and supported texture capabilities, queried at initialization</entry>
+            <entry>Renderer</entry></row>
+          <row><entry><filename>gthreebindingstates.c</filename></entry>
+            <entry>VAOs and complete vertex/index binding descriptors</entry>
+            <entry>Renderer</entry></row>
+          <row><entry><filename>gthreerenderlist.c</filename></entry>
+            <entry>Reusable item storage, opaque/transmissive/transparent/background buckets and sorting</entry>
+            <entry>Render state at each nesting depth</entry></row>
+          <row><entry><filename>gthreeclipping.c</filename></entry>
+            <entry>Camera-space plane projection and global/local material clipping state</entry>
+            <entry>Render state at each nesting depth</entry></row>
+          <row><entry><filename>gthreelights.c</filename></entry>
+            <entry>Light setup, reusable camera-dependent snapshots and uniform assignment</entry>
+            <entry>Render state at each nesting depth</entry></row>
+          <row><entry><filename>gthreeenvironment.c</filename></entry>
+            <entry>PMREM eligibility, dependency tracking, generation/cache and DFG texture</entry>
+            <entry>Renderer; selected environment references belong to the render call</entry></row>
+          <row><entry><filename>gthreebackground.c</filename></entry>
+            <entry>Clear-color selection and cached cube/plane background meshes</entry>
+            <entry>Renderer</entry></row>
+          <row><entry><filename>gthreeshadowmap.c</filename></entry>
+            <entry>Shadow cameras/passes, atlas viewports and depth/distance material variants</entry>
+            <entry>Renderer; shadow map targets belong to light shadows</entry></row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>
+      Services receive their dependencies explicitly. Binding, environment,
+      background and shadow services borrow the renderer and relevant services;
+      none retains the renderer or reads its private structure. Backgrounds add
+      items to a supplied render list, leaving clear policy in the renderer.
+      Shadow rendering receives the collected lights and saved target/face/mip,
+      and calls the renderer's ordinary draw path through a private callback.
+      Clipping and lighting work on the selected call's storage.
+    </para>
+    <para>
+      All services use the same persistent GL-state cache. PMREM restores the
+      caller's program after nested generation, and shadow passes restore the
+      supplied render target. Services rely on the existing current-context
+      boundary and do not discover or switch contexts. Capability queries happen
+      during renderer initialization; extraction adds no per-draw GL state
+      queries.
+    </para>
+    <para>
+      Renderer unrealization unbinds the program/framebuffer and destroys binding
+      states first, removing their weak callbacks before cached meshes, materials
+      or programs can disappear. It then releases environment generation/cache,
+      background meshes, shadow material variants, every render-call state and
+      material/program caches. The resource registry releases remaining GL
+      allocations and pending deletions before shutdown completes. Services do
+      not create a second GL resource lifetime or bypass the allocation/version
+      rules in <link linkend="chap-versioning">resource versioning</link>.
+    </para>
+    <para>
+      VAO cache keys borrow geometry, program and instanced-object identities.
+      Weak callbacks discard entries when any key object dies; buffer allocation
+      identities and binding descriptors detect reallocation and layout changes
+      while those objects remain alive. PMREM cache entries are invalidated when
+      their source texture is unrealized. Shutdown clears the environment service
+      pointer before releasing its contents so resource callbacks cannot reenter
+      a cache being destroyed.
+    </para>
+  </refsect1>
+
   <refsect1 id="renderer-state-materials">
     <title>Materials and uniform bindings</title>
     <para>
@@ -167,7 +246,10 @@
       live and nested shader uniforms, variant binding reuse, program
       unrealization, and three recursive renders with shared lights and different
       cameras. The recursive test compares outer pixels, light directions and
-      clipping coefficients against a non-recursive render.
+      clipping coefficients against a non-recursive render. Background shutdown
+      tests check texture and VAO cleanup. Directional and point shadow tests
+      check target ownership, framebuffer deletion and restoration of the caller's
+      cube face.
     </para>
   </refsect1>
 </refentry>
