@@ -3,6 +3,7 @@
 
 #include "gthreerenderer.h"
 #include "gthreeglstateprivate.h"
+#include "gthreecapabilitiesprivate.h"
 #include "gthreebindingstatesprivate.h"
 #include "gthreerenderstateprivate.h"
 #include "gthreerenderlistprivate.h"
@@ -54,6 +55,7 @@ typedef struct {
   GList *current_stack;
   RendererState state;
   GthreeGLState gl_state;
+  GthreeCapabilities capabilities;
 
   int width;
   int height;
@@ -96,14 +98,7 @@ typedef struct {
   GPtrArray *render_states;
   int render_nesting_depth;
 
-  int max_textures;
-  int max_vertex_textures;
-  int max_texture_size;
-  int max_cubemap_size;
-  float max_anisotropy;
 
-  gboolean supports_vertex_textures;
-  gboolean supports_bone_textures;
 
   GthreeBindingStates *bindings;
 
@@ -299,22 +294,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->environment = gthree_environment_new (renderer, &priv->gl_state);
   priv->background = gthree_background_new (renderer, priv->bindings);
 
-  // GPU capabilities
-  glGetIntegerv (GL_MAX_TEXTURE_IMAGE_UNITS, &priv->max_textures);
-  glGetIntegerv (GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS, &priv->max_vertex_textures);
-  glGetIntegerv (GL_MAX_TEXTURE_SIZE, &priv->max_texture_size);
-  glGetIntegerv (GL_MAX_CUBE_MAP_TEXTURE_SIZE, &priv->max_cubemap_size);
-
-  priv->max_anisotropy = 0.0f;
-  if (epoxy_has_gl_extension("GL_EXT_texture_filter_anisotropic"))
-    glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &priv->max_anisotropy);
-
-  priv->supports_vertex_textures = priv->max_vertex_textures > 0;
-  priv->supports_bone_textures =
-    priv->supports_vertex_textures &&
-    epoxy_has_gl_extension("GL_ARB_texture_float");
-
-  //priv->compressed_texture_formats = _glExtensionCompressedTextureS3TC ? glGetParameter( _gl.COMPRESSED_TEXTURE_FORMATS ) : [];
+  gthree_capabilities_init (&priv->capabilities);
 
   gthree_renderer_pop_current (renderer);
 }
@@ -1306,7 +1286,7 @@ init_material (GthreeRenderer *renderer,
     }
 
   parameters.precision = GTHREE_PRECISION_HIGH;
-  parameters.supports_vertex_textures = priv->supports_vertex_textures;
+  parameters.supports_vertex_textures = priv->capabilities.supports_vertex_textures;
   parameters.output_color_space = gthree_renderer_get_output_color_space (renderer);
 
   gthree_material_set_params (material, &parameters);
@@ -1785,8 +1765,8 @@ render_shadow_map (GthreeRenderer *renderer,
 
       GthreeCamera *shadow_camera = gthree_light_shadow_get_camera (shadow);
 
-      int shadow_map_width = MIN (gthree_light_shadow_get_map_width (shadow), priv->max_texture_size);
-      int shadow_map_height = MIN (gthree_light_shadow_get_map_height (shadow), priv->max_texture_size);
+      int shadow_map_width = MIN (gthree_light_shadow_get_map_width (shadow), priv->capabilities.max_texture_size);
+      int shadow_map_height = MIN (gthree_light_shadow_get_map_height (shadow), priv->capabilities.max_texture_size);
 
       push_debug_group ("shadow maps light %p", light);
 
@@ -2882,8 +2862,8 @@ gthree_renderer_allocate_texture_unit (GthreeRenderer *renderer)
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   guint texture_unit = priv->render_state->used_texture_units;
 
-  if (texture_unit >= priv->max_textures )
-    g_warning ("Trying to use %dtexture units while this GPU supports only %d",  texture_unit,priv->max_textures);
+  if (texture_unit >= priv->capabilities.max_textures )
+    g_warning ("Trying to use %dtexture units while this GPU supports only %d",  texture_unit,priv->capabilities.max_textures);
 
   priv->render_state->used_texture_units += 1;
 

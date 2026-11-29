@@ -62,6 +62,7 @@ gthree_sources = [
     'gthreeraycaster.c',
     'gthreerenderer.c',
     'gthreeglstate.c',
+    'gthreecapabilities.c',
     'gthreebindingstates.c',
     'gthreerenderstate.c',
     'gthreerenderlist.c',
