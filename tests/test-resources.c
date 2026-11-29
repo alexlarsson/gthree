@@ -693,7 +693,7 @@ texture_versions (Fixture *fixture, gconstpointer data)
 }
 
 static void
-wireframe_versions (Fixture *fixture, gconstpointer data)
+wireframe_versions (void)
 {
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
   g_autoptr(GthreeAttribute) index = gthree_attribute_new ("index", GTHREE_ATTRIBUTE_TYPE_UINT32, 3, 1, FALSE);
@@ -1374,7 +1374,7 @@ main (int argc, char **argv)
 
   g_test_add ("/resources/texture/versions", Fixture, NULL, setup, texture_versions, teardown);
 
-  g_test_add ("/resources/geometry/wireframe-versions", Fixture, NULL, setup, wireframe_versions, teardown);
+  g_test_add_func ("/resources/geometry/wireframe-versions", wireframe_versions);
 
   g_test_add ("/resources/geometry/morph-versions", Fixture, NULL, setup, morph_versions, teardown);
 

@@ -57,6 +57,8 @@ setup (Fixture *fixture, gconstpointer data)
   return;
 
 unavailable:
+  if (g_getenv ("GTHREE_TEST_REQUIRE_GL"))
+    g_error ("Surfaceless EGL with desktop OpenGL is required but unavailable");
   g_test_skip ("Surfaceless EGL with desktop OpenGL is unavailable");
 }
 

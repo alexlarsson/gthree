@@ -17,7 +17,7 @@ resource_tests = executable('gthree-resource-tests',
   c_args: ['-DGTHREE_COMPILATION'],
   install: false,
 )
-test('resources', resource_tests)
+test('resources', resource_tests, protocol: 'tap')
 
 foreach suite : ['uniforms', 'resource-lifetimes', 'render-services', 'renderer-state']
   regression_tests = executable('gthree-' + suite + '-tests',
@@ -26,7 +26,7 @@ foreach suite : ['uniforms', 'resource-lifetimes', 'render-services', 'renderer-
     c_args: ['-DGTHREE_COMPILATION'],
     install: false,
   )
-  test(suite, regression_tests)
+  test(suite, regression_tests, protocol: 'tap')
 endforeach
 
 test('visual-runner', find_program('python3'), args: files('test-visual-runner.py'))
@@ -38,7 +38,7 @@ if get_option('gtk4')
     c_args: ['-DGTHREE_COMPILATION', '-DUSE_GTK4'],
     install: false,
   )
-  test('area-gtk4', area_tests_gtk4)
+  test('area-gtk4', area_tests_gtk4, protocol: 'tap')
 
   visual_tests = executable('gthree-visual-tests',
     test_sources,
@@ -78,7 +78,7 @@ if get_option('gtk3')
     c_args: ['-DGTHREE_COMPILATION', '-DUSE_GTK3'],
     install: false,
   )
-  test('area-gtk3', area_tests_gtk3)
+  test('area-gtk3', area_tests_gtk3, protocol: 'tap')
 
   executable('gthree-visual-tests-gtk3',
     test_sources,
