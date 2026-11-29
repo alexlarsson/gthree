@@ -40,7 +40,7 @@ if get_option('gtk4')
   )
   test('area-gtk4', area_tests_gtk4)
 
-  executable('gthree-visual-tests',
+  visual_tests = executable('gthree-visual-tests',
     test_sources,
     dependencies: [libgthree_dep, gtk4_dep, epoxy_dep, libm],
     link_with: [libgthree, libgthree_gtk4],
@@ -55,14 +55,17 @@ if get_option('gtk4')
   )
 
   run_target('visual-test',
+    depends: visual_tests,
     command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh'],
   )
 
   run_target('visual-test-update-ref',
+    depends: visual_tests,
     command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh', '--update-ref'],
   )
 
   run_target('visual-test-threejs',
+    depends: visual_tests,
     command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh',
               '--ref-dir', meson.current_source_dir() / 'reference-three.js'],
   )
