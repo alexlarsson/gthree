@@ -247,6 +247,7 @@ depth_texture_sampling (Fixture *fixture, gconstpointer data)
 static void
 physical_environment_pixels (Fixture *fixture, gconstpointer data)
 {
+  const int size = 33;
   g_autoptr(GthreeCubeTexture) environment = NULL;
   g_autoptr(GthreeMeshPhysicalMaterial) material = NULL;
   g_autoptr(GthreeGeometry) geometry = NULL;
@@ -288,25 +289,32 @@ physical_environment_pixels (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
-  target = gthree_render_target_new (32, 32);
+  target = gthree_render_target_new (size, size);
   gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  gthree_renderer_set_clear_alpha (fixture->renderer, 0);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
   for (int variant = 0; variant < 4; variant++)
     for (guint r = 0; r < G_N_ELEMENTS (roughness); r++)
       {
-        float pixels[12 * 12 * 4];
+        float pixels[size * size * 4];
+        int covered = 0;
         gthree_mesh_physical_material_set_clearcoat (material, variant & 2 ? 1 : 0);
         gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (material), variant & 1);
         gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material), roughness[r]);
         gthree_renderer_render (fixture->renderer, scene, camera);
-        glReadPixels (10, 10, 12, 12, GL_RGBA, GL_FLOAT, pixels);
+        glReadPixels (0, 0, size, size, GL_RGBA, GL_FLOAT, pixels);
         g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
-        for (int i = 0; i < 12 * 12; i++)
-          for (int c = 0; c < 3; c++)
+        for (int i = 0; i < size * size; i++)
+          if (pixels[4 * i + 3] > 0.5)
             {
-              g_assert_true (isfinite (pixels[4 * i + c]));
-              g_assert_cmpfloat (pixels[4 * i + c], >, 1);
+              covered++;
+              for (int c = 0; c < 3; c++)
+                {
+                  g_assert_true (isfinite (pixels[4 * i + c]));
+                  g_assert_cmpfloat (pixels[4 * i + c], >, 1);
+                }
             }
+        g_assert_cmpint (covered, >, 200);
       }
 }
 
