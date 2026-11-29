@@ -193,6 +193,33 @@ sprite_center (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+depth_texture_sampling (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeTexture) depth = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+
+  if (!fixture->renderer)
+    return;
+
+  target = gthree_render_target_new (8, 8);
+  depth = gthree_texture_new_empty (0, 0, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_texture_set_min_filter (depth, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_mag_filter (depth, GTHREE_FILTER_LINEAR);
+  gthree_render_target_set_depth_texture (target, depth);
+  gthree_render_target_set_stencil_buffer (target, FALSE);
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0);
+  gthree_texture_load (depth, fixture->renderer, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+
 int
 main (int argc, char **argv)
 {
@@ -210,5 +237,6 @@ main (int argc, char **argv)
     }
   g_test_add ("/gl-api/sky-cube-faces", Fixture, NULL, setup, sky_cube_faces, teardown);
   g_test_add ("/gl-api/sprite-center", Fixture, NULL, setup, sprite_center, teardown);
+  g_test_add ("/gl-api/depth-texture-sampling", Fixture, NULL, setup, depth_texture_sampling, teardown);
   return g_test_run ();
 }

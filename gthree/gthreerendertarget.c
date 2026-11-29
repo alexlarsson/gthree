@@ -354,6 +354,8 @@ gthree_render_target_set_depth_texture (GthreeRenderTarget *target,
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
 
+  if (texture)
+    gthree_texture_set_generate_mipmaps (texture, FALSE);
   if (g_set_object (&priv->depth_texture, texture))
     priv->configuration_version++;
 }
