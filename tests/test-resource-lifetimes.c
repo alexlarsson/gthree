@@ -235,6 +235,75 @@ surviving_resource_id_reuse (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+cross_context_deletion (Fixture *fixture, gconstpointer data)
+{
+  EGLConfig config;
+  EGLint count;
+  const EGLint attributes[] = {
+    EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
+    EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE
+  };
+  const EGLint surface_attributes[] = { EGL_WIDTH, 8, EGL_HEIGHT, 8, EGL_NONE };
+  EGLContext context;
+  EGLSurface surface;
+  GthreeRenderer *other;
+  GthreeTexture *texture;
+  GthreeRawTexture *raw;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  guint handles[2][2];
+  const float value[4] = { 1, 0, 0, 1 };
+  gboolean marked = GPOINTER_TO_INT (data);
+
+  if (!fixture->renderer)
+    return;
+
+  texture = gthree_texture_new_empty (1, 1, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  raw = gthree_raw_texture_new_2d (1, 1, GL_RGBA32F, GL_RGBA, value);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  handles[0][0] = gthree_texture_get_gl_texture (texture, fixture->renderer);
+  handles[0][1] = gthree_raw_texture_realize (raw, fixture->renderer);
+  g_assert_true (eglChooseConfig (fixture->display, attributes, &config, 1, &count));
+  g_assert_cmpint (count, ==, 1);
+  context = eglCreateContext (fixture->display, config, EGL_NO_CONTEXT, NULL);
+  surface = eglCreatePbufferSurface (fixture->display, config, surface_attributes);
+  g_assert_true (context != EGL_NO_CONTEXT && surface != EGL_NO_SURFACE);
+  g_assert_true (eglMakeCurrent (fixture->display, surface, surface, context));
+  other = gthree_renderer_new ();
+  gthree_texture_bind (texture, other, 0, GL_TEXTURE_2D);
+  handles[1][0] = gthree_texture_get_gl_texture (texture, other);
+  handles[1][1] = gthree_raw_texture_realize (raw, other);
+  if (marked)
+    gthree_renderer_push_current (other);
+  g_object_unref (texture);
+  g_object_unref (raw);
+  if (marked)
+    gthree_renderer_pop_current (other);
+  for (int i = 0; i < 2; i++)
+    g_assert_cmpint (glIsTexture (handles[1][i]), ==, !marked);
+
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_renderer_render (other, scene, camera);
+  for (int i = 0; i < 2; i++)
+    g_assert_false (glIsTexture (handles[1][i]));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  for (int i = 0; i < 2; i++)
+    g_assert_true (glIsTexture (handles[0][i]));
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  for (int i = 0; i < 2; i++)
+    g_assert_false (glIsTexture (handles[0][i]));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  g_assert_true (eglMakeCurrent (fixture->display, surface, surface, context));
+  gthree_renderer_unrealize (other);
+  g_object_unref (other);
+  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  eglDestroySurface (fixture->display, surface);
+  eglDestroyContext (fixture->display, context);
+}
 
 int
 main (int argc, char **argv)
@@ -246,5 +315,7 @@ main (int argc, char **argv)
   g_test_add ("/resource-lifetimes/pmrem/restore-cube-face", Fixture, NULL, setup, pmrem_restore_state, teardown);
   g_test_add ("/resource-lifetimes/pmrem/restore-cube-mip", Fixture, GINT_TO_POINTER (1), setup, pmrem_restore_state, teardown);
   g_test_add ("/resource-lifetimes/surviving-id-reuse", Fixture, NULL, setup, surviving_resource_id_reuse, teardown);
+  g_test_add ("/resource-lifetimes/cross-context-deferred", Fixture, GINT_TO_POINTER (FALSE), setup, cross_context_deletion, teardown);
+  g_test_add ("/resource-lifetimes/cross-context-current", Fixture, GINT_TO_POINTER (TRUE), setup, cross_context_deletion, teardown);
   return g_test_run ();
 }
