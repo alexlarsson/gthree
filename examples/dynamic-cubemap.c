@@ -43,7 +43,7 @@ init_scene (void)
   gthree_mesh_standard_material_set_roughness (sphere_material, 0.05);
   gthree_mesh_standard_material_set_metalness (sphere_material, 1.0);
 
-  geometry = gthree_geometry_new_icosahedron (15, 8);
+  geometry = gthree_geometry_new_icosahedron (15, 4);
   sphere = gthree_mesh_new (geometry, GTHREE_MATERIAL (sphere_material));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (sphere));
 
@@ -121,7 +121,10 @@ render_area (GtkGLArea    *gl_area,
 {
   GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (gl_area));
 
+  gboolean sphere_visible = gthree_object_get_visible (GTHREE_OBJECT (sphere));
+  gthree_object_set_visible (GTHREE_OBJECT (sphere), FALSE);
   gthree_cube_camera_update (cube_camera, renderer, scene);
+  gthree_object_set_visible (GTHREE_OBJECT (sphere), sphere_visible);
 
   gthree_renderer_set_render_target (renderer, NULL, 0, 0);
   gthree_renderer_render (renderer, scene, GTHREE_CAMERA (camera));
