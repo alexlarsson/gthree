@@ -261,9 +261,28 @@
       resource, uniform, binding, renderer-state and GTK lifecycle tests.
       GTest suites use TAP so skipped GL coverage is visible. Set
       <envar>GTHREE_TEST_REQUIRE_GL</envar> to <literal>1</literal> when a usable
-      desktop GL context is required, such as in CI. A missing context then
+      GL context is required, such as in CI. A missing context then
       fails rather than skipping the GL cases. GTK tests additionally need a
       display, for example through <command>xvfb-run -a</command>.
+    </para>
+    <para>
+      The <literal>gl-api-gl</literal> and <literal>gl-api-gles</literal> suites
+      explicitly create desktop GL and GLES 3 contexts. They compile morph,
+      instanced morph, skinning, shadow and normal-map variants, and check sampled
+      RGB/RGBA textures in linear and sRGB encodings, including mipmapped cubemaps.
+      Pixel tests also cover all six sky capture faces, sprite centers, depth
+      comparison samplers and finite HDR physical-material highlights. GTK
+      lifecycle tests check GL errors, offscreen target restoration before the
+      first draw, and rendered pixels across realization cycles.
+    </para>
+    <para>
+      Run the visual suite with GTK's default GL selection as well as desktop GL
+      when both are available. GTK4 may select GLES while GTK3 selects desktop GL;
+      forcing desktop GL in every run misses GLES shader precision and texture
+      format restrictions. Shader-only tests cannot detect incomplete textures
+      that sample black. The visual driver draws the current frame before
+      capture and rejects GL errors at entry, after rendering and after readback.
+      Test-only error queries do not add readbacks to normal library rendering.
     </para>
     <para>
       The visual targets rebuild their executable before running. Each run uses
@@ -281,7 +300,8 @@
       backend, scale and reference set for every revision, and compare the new
       captures directly with earlier captures to distinguish existing reference
       mismatches from regressions. A successful render alone does not establish
-      an image match.
+      an image match. The current reference set uses a scale factor of two;
+      use <envar>GDK_SCALE=2</envar> when comparing against it under Xvfb.
     </para>
   </refsect1>
 
