@@ -216,6 +216,62 @@ texture_array_upload (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+single_texture_upload (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeUniforms) uniforms = NULL;
+  g_autoptr(GthreeShader) shader = NULL;
+  g_autoptr(GthreeShaderMaterial) material = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GPtrArray) textures = g_ptr_array_new_with_free_func (g_object_unref);
+  GthreeUniformsDefinition definition = { "source", GTHREE_UNIFORM_TYPE_TEXTURE, NULL };
+  const guint8 pixels[][4] = { { 255, 0, 0, 255 }, { 0, 255, 0, 255 }, { 0, 0, 255, 255 } };
+  const int indices[] = { 0, 2, -1, 0 };
+  const guint8 expected[][4] = { { 255, 0, 0, 255 }, { 0, 0, 255, 255 },
+                                { 0, 0, 0, 255 }, { 255, 0, 0, 255 } };
+
+  if (!fixture->renderer)
+    return;
+
+  for (guint i = 0; i < G_N_ELEMENTS (pixels); i++)
+    {
+      GthreeTexture *texture = gthree_texture_new_from_memory (pixels[i], 1, 1, 4,
+                                                               GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+      gthree_texture_set_generate_mipmaps (texture, FALSE);
+      gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
+      gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
+      g_ptr_array_add (textures, texture);
+    }
+  uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  shader = gthree_shader_new (NULL, uniforms, NULL,
+                              "uniform sampler2D source; void main() {"
+                              "gl_FragColor = texture2D(source, vec2(0.0)); }");
+  material = gthree_shader_material_new (shader);
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+
+  for (guint i = 0; i < G_N_ELEMENTS (indices); i++)
+    {
+      GthreeTexture *texture = indices[i] < 0 ? NULL : g_ptr_array_index (textures, indices[i]);
+      guint8 actual[4];
+      gthree_uniforms_set_texture (uniforms, "source", texture);
+      gthree_renderer_render (fixture->renderer, scene, camera);
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+      g_assert_cmpmem (actual, sizeof actual, expected[i], sizeof expected[i]);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -223,5 +279,6 @@ main (int argc, char **argv)
   g_test_add ("/uniforms/copy-value-layout", Fixture, GINT_TO_POINTER (FALSE), setup, nested_copy_layout, teardown);
   g_test_add ("/uniforms/copy-values-layout", Fixture, GINT_TO_POINTER (TRUE), setup, nested_copy_layout, teardown);
   g_test_add ("/uniforms/texture-array-upload", Fixture, NULL, setup, texture_array_upload, teardown);
+  g_test_add ("/uniforms/single-texture-upload", Fixture, NULL, setup, single_texture_upload, teardown);
   return g_test_run ();
 }

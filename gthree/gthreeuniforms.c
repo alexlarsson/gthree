@@ -921,6 +921,19 @@ gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer)
 }
 
 static void
+load_uniform_texture (GthreeTexture *texture, GthreeRenderer *renderer, int unit)
+{
+  if (texture)
+    gthree_texture_load (texture, renderer, unit);
+  else
+    {
+      glActiveTexture (GL_TEXTURE0 + unit);
+      glBindTexture (GL_TEXTURE_2D, 0);
+      glBindTexture (GL_TEXTURE_CUBE_MAP, 0);
+    }
+}
+
+static void
 uniform_load_value (GthreeUniform *binding, GthreeUniform *uniform, GthreeRenderer *renderer)
 {
   g_return_if_fail (gthree_renderer_is_active (renderer));
@@ -983,13 +996,11 @@ uniform_load_value (GthreeUniform *binding, GthreeUniform *uniform, GthreeRender
         glUniform3iv (location, uniform->value.array->len, &g_array_index (uniform->value.array, int, 0));
       break;
     case GTHREE_UNIFORM_TYPE_TEXTURE:
-      if (uniform->value.texture)
-        {
-          int unit = gthree_renderer_allocate_texture_unit (renderer);
-          gthree_texture_load (uniform->value.texture, renderer, unit);
-          glUniform1i(location, unit);
-        }
-
+      {
+        int unit = gthree_renderer_allocate_texture_unit (renderer);
+        load_uniform_texture (uniform->value.texture, renderer, unit);
+        glUniform1i (location, unit);
+      }
       break;
     case GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY:
       uniform = binding;
@@ -1012,14 +1023,7 @@ uniform_load_value (GthreeUniform *binding, GthreeUniform *uniform, GthreeRender
             {
               GthreeTexture *texture = g_ptr_array_index (uniform->value.ptr_array, i);
               units[i] = gthree_renderer_allocate_texture_unit (renderer);
-              if (texture)
-                gthree_texture_load (texture, renderer, units[i]);
-              else
-                {
-                  glActiveTexture (GL_TEXTURE0 + units[i]);
-                  glBindTexture (GL_TEXTURE_2D, 0);
-                  glBindTexture (GL_TEXTURE_CUBE_MAP, 0);
-                }
+              load_uniform_texture (texture, renderer, units[i]);
             }
           glUniform1iv (location, len, units);
         }
