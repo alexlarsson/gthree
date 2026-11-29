@@ -116,11 +116,80 @@ unsupported_shadow_casters (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+grouped_material_pixels (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) red = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) blue = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  graphene_vec3_t color;
+  guint8 pixel[4];
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (32, 32);
+  geometry = gthree_geometry_new_plane (2, 2, 2, 1);
+  gthree_geometry_clear_groups (geometry);
+  gthree_geometry_add_group (geometry, 0, 6, 0);
+  gthree_geometry_add_group (geometry, 6, 6, 1);
+  red = gthree_mesh_basic_material_new ();
+  blue = gthree_mesh_basic_material_new ();
+  gthree_mesh_basic_material_set_color (red, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_mesh_basic_material_set_color (blue, graphene_vec3_init (&color, 0, 0, 1));
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (red));
+  gthree_mesh_add_material (mesh, GTHREE_MATERIAL (blue));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  assert_pixel (8, 16, 255, 0, 0);
+  assert_pixel (24, 16, 0, 0, 255);
+
+  gthree_geometry_clear_groups (geometry);
+  gthree_geometry_add_group (geometry, 0, 6, 1);
+  gthree_geometry_add_group (geometry, 6, 6, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  assert_pixel (8, 16, 0, 0, 255);
+  assert_pixel (24, 16, 255, 0, 0);
+
+  gthree_material_set_is_transparent (GTHREE_MATERIAL (red), TRUE);
+  gthree_material_set_is_transparent (GTHREE_MATERIAL (blue), TRUE);
+  gthree_material_set_depth_write (GTHREE_MATERIAL (red), FALSE);
+  gthree_material_set_depth_write (GTHREE_MATERIAL (blue), FALSE);
+  gthree_material_set_opacity (GTHREE_MATERIAL (red), 0.5);
+  gthree_material_set_opacity (GTHREE_MATERIAL (blue), 0.5);
+  gthree_geometry_clear_groups (geometry);
+  gthree_geometry_add_group (geometry, 0, 12, 0);
+  gthree_geometry_add_group (geometry, 0, 12, 1);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (ABS (pixel[0] - 64), <=, 1);
+  g_assert_cmpint (pixel[1], ==, 0);
+  g_assert_cmpint (ABS (pixel[2] - 128), <=, 1);
+  gthree_geometry_clear_groups (geometry);
+  gthree_geometry_add_group (geometry, 0, 12, 1);
+  gthree_geometry_add_group (geometry, 0, 12, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (ABS (pixel[0] - 128), <=, 1);
+  g_assert_cmpint (pixel[1], ==, 0);
+  g_assert_cmpint (ABS (pixel[2] - 64), <=, 1);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/render-services/background/pixels", Fixture, NULL, setup, background_pixels, teardown);
   g_test_add ("/render-services/shadows/unsupported-casters", Fixture, NULL, setup, unsupported_shadow_casters, teardown);
+  g_test_add ("/render-services/materials/groups", Fixture, NULL, setup, grouped_material_pixels, teardown);
   return g_test_run ();
 }
