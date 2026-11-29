@@ -3,6 +3,7 @@
 
 #include "gthreerenderer.h"
 #include "gthreeglstateprivate.h"
+#include "gthreebindingstatesprivate.h"
 #include "gthreerenderstateprivate.h"
 #include "gthreerenderlistprivate.h"
 #include "gthreeobjectprivate.h"
@@ -55,48 +56,6 @@ static graphene_vec3_t cube_ups[6];
 
 /* We keep track of the current renderer, as a proxy for the per-renderer gl context being active */
 static GPrivate thread_current_renderer = G_PRIVATE_INIT (NULL);
-
-typedef struct {
-  GthreeGeometry *geometry; /* non-owning */
-  GthreeProgram *program;   /* non-owning */
-  GthreeObject *object;     /* non-owning, non-NULL for instanced meshes */
-  gboolean wireframe;
-} VaoKey;
-
-typedef struct {
-  int location;
-  guint buffer;
-  guint64 allocation_id;
-  int size;
-  int stride;
-  int offset;
-  int type;
-  gboolean normalized;
-  guint divisor;
-} VertexBinding;
-
-typedef struct {
-  VaoKey key;
-  guint vao;
-  GArray *bindings;
-  GArray *pending_bindings;
-  guint64 index_allocation;
-} VaoEntry;
-
-static guint
-vao_key_hash (gconstpointer v)
-{
-  const VaoKey *key = v;
-  return g_direct_hash (key->geometry) ^ g_direct_hash (key->program) ^ g_direct_hash (key->object) ^ key->wireframe;
-}
-
-static gboolean
-vao_key_equal (gconstpointer v1, gconstpointer v2)
-{
-  const VaoKey *a = v1, *b = v2;
-  return a->geometry == b->geometry && a->program == b->program && a->object == b->object && a->wireframe == b->wireframe;
-}
-
 
 typedef enum {
   RENDERER_ACTIVE,
@@ -159,8 +118,7 @@ typedef struct {
   gboolean supports_vertex_textures;
   gboolean supports_bone_textures;
 
-  GHashTable *vao_cache; /* VaoKey -> VaoEntry */
-  GHashTable *vao_geometries; /* set of GthreeGeometry* with weak refs */
+  GthreeBindingStates *bindings;
 
   GthreeTexture *dfg_lut_texture;
 
@@ -361,9 +319,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
   gthree_gl_state_init (&priv->gl_state);
   gthree_gl_state_set_viewport (&priv->gl_state, &priv->gl_state.viewport, priv->pixel_ratio);
 
-  priv->vao_cache = g_hash_table_new (vao_key_hash, vao_key_equal);
-  priv->vao_geometries = g_hash_table_new (g_direct_hash, g_direct_equal);
-  priv->gl_state.vao = 0;
+  priv->bindings = gthree_binding_states_new (renderer, &priv->gl_state);
 
   priv->pmrem_cache = g_hash_table_new_full (g_direct_hash, g_direct_equal,
                                               NULL, pmrem_cache_entry_free);
@@ -403,77 +359,6 @@ release_resource_id (guint32 resource_id)
   g_array_insert_val (free_resource_ids, i, resource_id);
 }
 
-/* GL_ELEMENT_ARRAY_BUFFER is part of VAO state, so any glBindBuffer
-   call for it while a VAO is bound will modify that VAO. This must be
-   called before any code path that uploads index buffer data (i.e.
-   gthree_geometry_update / gthree_attribute_update with
-   GL_ELEMENT_ARRAY_BUFFER) outside of VAO setup. */
-static inline void
-unbind_vao (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  gthree_gl_state_bind_vertex_array (&priv->gl_state, 0);
-}
-
-static void
-vao_entry_free (VaoEntry *entry)
-{
-  g_array_unref (entry->bindings);
-  g_array_unref (entry->pending_bindings);
-  g_free (entry);
-}
-
-static void
-vao_cache_remove_for_object (gpointer data,
-                             GObject *where_the_object_was)
-{
-  GthreeRenderer *renderer = data;
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GHashTableIter iter;
-  gpointer value;
-
-  g_hash_table_remove (priv->vao_geometries, where_the_object_was);
-
-  g_hash_table_iter_init (&iter, priv->vao_cache);
-  while (g_hash_table_iter_next (&iter, NULL, &value))
-    {
-      VaoEntry *entry = value;
-      if ((gpointer) entry->key.geometry == where_the_object_was ||
-          (gpointer) entry->key.object == where_the_object_was)
-        {
-          gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_VERTEX_ARRAY, entry->vao);
-          if (priv->gl_state.vao == entry->vao)
-            priv->gl_state.vao = 0;
-          vao_entry_free (entry);
-          g_hash_table_iter_remove (&iter);
-        }
-    }
-}
-
-static void
-vao_cache_unrealize (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GHashTableIter iter;
-  gpointer key, value;
-
-  g_hash_table_iter_init (&iter, priv->vao_cache);
-  while (g_hash_table_iter_next (&iter, NULL, &value))
-    {
-      VaoEntry *entry = value;
-      glDeleteVertexArrays (1, &entry->vao);
-      vao_entry_free (entry);
-    }
-  g_hash_table_remove_all (priv->vao_cache);
-
-  g_hash_table_iter_init (&iter, priv->vao_geometries);
-  while (g_hash_table_iter_next (&iter, &key, NULL))
-    g_object_weak_unref (G_OBJECT (key), vao_cache_remove_for_object, renderer);
-  g_hash_table_remove_all (priv->vao_geometries);
-
-  priv->gl_state.vao = 0;
-}
-
 static void
 gthree_renderer_finalize (GObject *obj)
 {
@@ -484,12 +369,9 @@ gthree_renderer_finalize (GObject *obj)
   g_assert (priv->current_stack == NULL);
   g_assert (priv->realized_resources->len == 0);
   g_assert (priv->lazy_deletes == NULL || priv->lazy_deletes->len == 0);
-  g_assert (g_hash_table_size (priv->vao_cache) == 0);
-  g_assert (g_hash_table_size (priv->vao_geometries) == 0);
+  g_assert (priv->bindings == NULL);
   g_assert (g_hash_table_size (priv->pmrem_cache) == 0);
 
-  g_hash_table_unref (priv->vao_cache);
-  g_hash_table_unref (priv->vao_geometries);
 
   g_hash_table_unref (priv->pmrem_cache);
   g_array_free (priv->clipping_planes, TRUE);
@@ -698,8 +580,7 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
 
   gthree_gl_state_use_program (&priv->gl_state, NULL);
   gthree_gl_state_bind_framebuffer (&priv->gl_state, 0);
-  unbind_vao (renderer);
-  vao_cache_unrealize (renderer);
+  g_clear_pointer (&priv->bindings, gthree_binding_states_free);
 
   /* Clear PMREM cache before unrealizing resources — the cached CubeUV textures
      are realized resources and will be unrealized+finalized when we drop our ref */
@@ -2082,6 +1963,7 @@ shadow_map_render_object (GthreeRenderer *renderer,
                           const graphene_vec3_t *_lightPositionWorld,
                           gboolean is_point_light)
 {
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeObject *child;
   GthreeObjectIter iter;
 
@@ -2099,7 +1981,7 @@ shadow_map_render_object (GthreeRenderer *renderer,
           gboolean uses_groups = FALSE;
 
           gthree_object_update_matrix_view (object, gthree_camera_get_world_inverse_matrix (shadow_camera));
-          unbind_vao (renderer);
+          gthree_binding_states_reset (priv->bindings);
           gthree_object_update (object, renderer);
 
           // TODO: Abstract this out into vfuncs
@@ -2839,136 +2721,6 @@ set_program (GthreeRenderer *renderer,
 }
 
 static void
-append_vertex_bindings (GArray *bindings, GthreeAttribute *attribute,
-                        GthreeRenderer *renderer, int location, gboolean instanced)
-{
-  int size = gthree_attribute_get_item_size (attribute);
-  int bytes = gthree_attribute_get_gl_bytes_per_element (attribute);
-  int columns = instanced ? (size + 3) / 4 : 1;
-
-  for (int i = 0; i < columns; i++)
-    {
-      VertexBinding binding = {0};
-      binding.location = location + i;
-      binding.buffer = gthree_attribute_get_gl_buffer (attribute, renderer);
-      binding.allocation_id = gthree_attribute_get_buffer_allocation (attribute, renderer);
-      binding.size = instanced ? MIN (4, size - i * 4) : size;
-      binding.stride = gthree_attribute_get_stride (attribute) * bytes;
-      binding.offset = (gthree_attribute_get_item_offset (attribute) + i * 4) * bytes;
-      binding.type = gthree_attribute_get_gl_type (attribute);
-      binding.normalized = gthree_attribute_get_normalized (attribute);
-      binding.divisor = instanced ? 1 : 0;
-      g_array_append_val (bindings, binding);
-    }
-}
-
-static gboolean
-vertex_bindings_equal (GArray *a, GArray *b)
-{
-  if (a->len != b->len)
-    return FALSE;
-
-  for (guint i = 0; i < a->len; i++)
-    {
-      VertexBinding *x = &g_array_index (a, VertexBinding, i);
-      VertexBinding *y = &g_array_index (b, VertexBinding, i);
-      if (x->location != y->location || x->allocation_id != y->allocation_id ||
-          x->size != y->size || x->stride != y->stride || x->offset != y->offset ||
-          x->type != y->type || x->normalized != y->normalized || x->divisor != y->divisor)
-        return FALSE;
-    }
-
-  return TRUE;
-}
-
-static void
-setup_vertex_attributes (GthreeRenderer *renderer,
-                         GthreeMaterial *material,
-                         GthreeProgram *program,
-                         GthreeGeometry *geometry,
-                         GthreeObject *object,
-                         gboolean wireframe,
-                         GthreeAttribute *index)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  gboolean instanced = GTHREE_IS_INSTANCED_MESH (object);
-  VaoKey key = { geometry, program, instanced ? object : NULL, wireframe };
-  VaoEntry *entry = g_hash_table_lookup (priv->vao_cache, &key);
-  GHashTable *attributes = gthree_program_get_attribute_locations (program);
-  GHashTableIter iter;
-  gpointer name_ptr, location_ptr;
-  guint64 index_allocation = index ? gthree_attribute_get_buffer_allocation (index, renderer) : 0;
-
-  if (entry == NULL)
-    {
-      entry = g_new0 (VaoEntry, 1);
-      entry->key = key;
-      entry->bindings = g_array_new (FALSE, FALSE, sizeof (VertexBinding));
-      entry->pending_bindings = g_array_new (FALSE, FALSE, sizeof (VertexBinding));
-      glGenVertexArrays (1, &entry->vao);
-      g_hash_table_insert (priv->vao_cache, &entry->key, entry);
-      if (g_hash_table_add (priv->vao_geometries, geometry))
-        g_object_weak_ref (G_OBJECT (geometry), vao_cache_remove_for_object, renderer);
-      if (instanced && g_hash_table_add (priv->vao_geometries, object))
-        g_object_weak_ref (G_OBJECT (object), vao_cache_remove_for_object, renderer);
-    }
-
-  g_array_set_size (entry->pending_bindings, 0);
-  g_hash_table_iter_init (&iter, attributes);
-  while (g_hash_table_iter_next (&iter, &name_ptr, &location_ptr))
-    {
-      const char *name = g_quark_to_string (GPOINTER_TO_INT (name_ptr));
-      int location = GPOINTER_TO_INT (location_ptr);
-      GthreeAttribute *attribute = gthree_geometry_get_attribute (geometry, name);
-      gboolean instance_attribute = FALSE;
-
-      if (location < 0)
-        continue;
-      if (attribute == NULL && instanced)
-        {
-          if (strcmp (name, "instanceMatrix") == 0)
-            attribute = gthree_instanced_mesh_get_instance_matrix (GTHREE_INSTANCED_MESH (object));
-          else if (strcmp (name, "instanceColor") == 0)
-            attribute = gthree_instanced_mesh_get_instance_color (GTHREE_INSTANCED_MESH (object));
-          instance_attribute = attribute != NULL;
-        }
-      if (attribute)
-        append_vertex_bindings (entry->pending_bindings, attribute, renderer, location, instance_attribute);
-      else
-        gthree_material_load_default_attribute (material, location, GPOINTER_TO_INT (name_ptr));
-    }
-
-  gthree_gl_state_bind_vertex_array (&priv->gl_state, entry->vao);
-
-  if (entry->index_allocation != index_allocation ||
-      !vertex_bindings_equal (entry->bindings, entry->pending_bindings))
-    {
-      GArray *old = entry->bindings;
-      for (guint i = 0; i < old->len; i++)
-        {
-          VertexBinding *binding = &g_array_index (old, VertexBinding, i);
-          glDisableVertexAttribArray (binding->location);
-          glVertexAttribDivisor (binding->location, 0);
-        }
-      entry->bindings = entry->pending_bindings;
-      entry->pending_bindings = old;
-      for (guint i = 0; i < entry->bindings->len; i++)
-        {
-          VertexBinding *binding = &g_array_index (entry->bindings, VertexBinding, i);
-          glBindBuffer (GL_ARRAY_BUFFER, binding->buffer);
-          glEnableVertexAttribArray (binding->location);
-          glVertexAttribPointer (binding->location, binding->size, binding->type,
-                                 binding->normalized, binding->stride, GINT_TO_POINTER (binding->offset));
-          glVertexAttribDivisor (binding->location, binding->divisor);
-        }
-      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, index ? gthree_attribute_get_gl_buffer (index, renderer) : 0);
-      entry->index_allocation = index_allocation;
-    }
-
-
-}
-
-static void
 update_morphtargets (GthreeRenderer *renderer,
                      GthreeObject *object,
                      GthreeMesh *mesh,
@@ -3112,12 +2864,12 @@ render_item (GthreeRenderer *renderer,
     {
       index = gthree_geometry_get_wireframe_index (geometry);
 
-      unbind_vao (renderer);
+      gthree_binding_states_reset (priv->bindings);
       gthree_attribute_update (index, renderer, GL_ELEMENT_ARRAY_BUFFER);
       range_factor = 2;
     }
 
-  setup_vertex_attributes (renderer, material, program, geometry, object, wireframe, index);
+  gthree_binding_states_setup (priv->bindings, material, program, geometry, object, wireframe, index);
 
   data_count = -1;
 
@@ -3475,7 +3227,7 @@ gthree_renderer_render_background (GthreeRenderer *renderer,
 
   if (bg_mesh != NULL)
     {
-      unbind_vao (renderer);
+      gthree_binding_states_reset (priv->bindings);
       gthree_object_update (GTHREE_OBJECT (bg_mesh), renderer);
 
       priv->render_state->render_list->use_background = TRUE;
@@ -3661,7 +3413,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
   /* Flush lazily deleted resources to avoid leaking until widget unrealize */
   gthree_renderer_flush_deletes (renderer);
 
-  unbind_vao (renderer);
+  gthree_binding_states_reset (priv->bindings);
 
   project_object (renderer, scene, GTHREE_OBJECT (scene), camera, 0);
 
@@ -3754,5 +3506,3 @@ gthree_renderer_allocate_texture_unit (GthreeRenderer *renderer)
 
   return texture_unit;
 }
-
-
