@@ -631,6 +631,9 @@ gthree_uniform_copy_value (GthreeUniform *uniform, GthreeUniform *source)
         g_clear_pointer (&uniform->value.ptr_array, g_ptr_array_unref);
       break;
     case GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY:
+      if ((uniform->value.ptr_array ? uniform->value.ptr_array->len : 0) !=
+          (source->value.ptr_array ? source->value.ptr_array->len : 0))
+        uniform->layout_version = ++next_uniforms_version;
       if (source->value.ptr_array)
         {
           if (!uniform->value.ptr_array)
