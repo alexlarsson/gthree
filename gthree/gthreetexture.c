@@ -1403,3 +1403,11 @@ gthree_texture_get_gl_texture (GthreeTexture *texture,
 
   return data->gl_texture;
 }
+
+gboolean
+gthree_texture_is_cube_mapping (GthreeTexture *texture)
+{
+  GthreeMapping mapping = gthree_texture_get_mapping (texture);
+  return mapping == GTHREE_MAPPING_CUBE_REFLECTION ||
+         mapping == GTHREE_MAPPING_CUBE_REFRACTION;
+}

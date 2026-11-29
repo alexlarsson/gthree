@@ -466,6 +466,7 @@ void     gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRe
 gboolean gthree_texture_get_pmrem_ready (GthreeTexture *texture, GthreeRenderer *renderer);
 guint64  gthree_texture_get_image_version (GthreeTexture *texture, GthreeRenderer *renderer);
 guint64  gthree_texture_get_shader_version (GthreeTexture *texture);
+gboolean gthree_texture_is_cube_mapping (GthreeTexture *texture);
 void     gthree_texture_mark_image_changed (GthreeTexture *texture, GthreeRenderer *renderer);
 void     gthree_texture_mark_uploaded (GthreeTexture *texture, GthreeRenderer *renderer);
 void     gthree_texture_set_dimensions (GthreeTexture *texture, int width, int height);

@@ -34,22 +34,8 @@
 #include "gthreemeshphysicalmaterial.h"
 #include "gthreemeshlambertmaterial.h"
 #include "gthreemeshphongmaterial.h"
-#include "gthreepmremgeneratorprivate.h"
+#include "gthreeenvironmentprivate.h"
 #include "gthreerendertarget.h"
-
-typedef struct {
-  GthreeTexture *pmrem_texture; /* owned */
-  guint64 source_image_version;
-  guint64 source_allocation;
-} PmremCacheEntry;
-
-static void
-pmrem_cache_entry_free (gpointer data)
-{
-  PmremCacheEntry *entry = data;
-  g_object_unref (entry->pmrem_texture);
-  g_free (entry);
-}
 
 static graphene_vec3_t cube_directions[6];
 static graphene_vec3_t cube_ups[6];
@@ -120,11 +106,7 @@ typedef struct {
 
   GthreeBindingStates *bindings;
 
-  GthreeTexture *dfg_lut_texture;
-
-  /* PMREM auto-conversion cache */
-  GthreePMREMGenerator *pmrem_generator;
-  GHashTable *pmrem_cache; /* GthreeTexture* (cube) -> PmremCacheEntry*, owns values */
+  GthreeEnvironment *environment;
 
 
 
@@ -316,8 +298,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
 
   priv->bindings = gthree_binding_states_new (renderer, &priv->gl_state);
 
-  priv->pmrem_cache = g_hash_table_new_full (g_direct_hash, g_direct_equal,
-                                              NULL, pmrem_cache_entry_free);
+  priv->environment = gthree_environment_new (renderer, &priv->gl_state);
 
   // GPU capabilities
   glGetIntegerv (GL_MAX_TEXTURE_IMAGE_UNITS, &priv->max_textures);
@@ -365,10 +346,9 @@ gthree_renderer_finalize (GObject *obj)
   g_assert (priv->realized_resources->len == 0);
   g_assert (priv->lazy_deletes == NULL || priv->lazy_deletes->len == 0);
   g_assert (priv->bindings == NULL);
-  g_assert (g_hash_table_size (priv->pmrem_cache) == 0);
+  g_assert (priv->environment == NULL);
 
 
-  g_hash_table_unref (priv->pmrem_cache);
   g_array_free (priv->clipping_planes, TRUE);
   if (priv->lazy_deletes)
     g_array_unref (priv->lazy_deletes);
@@ -466,10 +446,8 @@ gthree_renderer_mark_unrealized (GthreeRenderer *renderer,
 
   /* TEST */ g_assert (!g_ptr_array_find (priv->realized_resources, resource, NULL));
 
-  /* If a cube texture used as PMREM source is being unrealized,
-     evict its cached CubeUV texture (which will be unrealized separately) */
-  if (GTHREE_IS_TEXTURE (resource))
-    g_hash_table_remove (priv->pmrem_cache, resource);
+  if (priv->environment && GTHREE_IS_TEXTURE (resource))
+    gthree_environment_forget_texture (priv->environment, GTHREE_TEXTURE (resource));
 }
 
 static void
@@ -572,18 +550,12 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   gthree_gl_state_bind_framebuffer (&priv->gl_state, 0);
   g_clear_pointer (&priv->bindings, gthree_binding_states_free);
 
-  /* Clear PMREM cache before unrealizing resources — the cached CubeUV textures
-     are realized resources and will be unrealized+finalized when we drop our ref */
-  g_hash_table_remove_all (priv->pmrem_cache);
-  if (priv->pmrem_generator)
-    gthree_pmrem_generator_unrealize (priv->pmrem_generator);
-  g_clear_object (&priv->pmrem_generator);
+  g_clear_pointer (&priv->environment, gthree_environment_free);
 
   g_clear_object (&priv->current_render_target);
   g_clear_object (&priv->bg_box_mesh);
   g_clear_object (&priv->bg_plane_mesh);
   g_clear_object (&priv->current_bg_texture);
-  g_clear_object (&priv->dfg_lut_texture);
   g_clear_pointer (&priv->shadowmap_depth_materials, g_ptr_array_unref);
   g_clear_pointer (&priv->shadowmap_distance_materials, g_ptr_array_unref);
   g_clear_pointer (&priv->render_states, g_ptr_array_unref);
@@ -1297,8 +1269,6 @@ project_object (GthreeRenderer *renderer,
 static GthreeTexture *material_get_pmrem_env_map (GthreeMaterial *material);
 static gboolean material_uses_env_map (GthreeMaterial *material);
 static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
-static GthreeTexture *get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex, gboolean *was_regenerated);
-static gboolean should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer);
 
 GthreeMaterialProperties *
 gthree_renderer_get_material_properties (GthreeRenderer *renderer, GthreeMaterial *material)
@@ -1369,7 +1339,7 @@ init_material (GthreeRenderer *renderer,
       parameters.env_map_mode != GTHREE_MAPPING_CUBE_UV_REFLECTION)
     {
       GthreeTexture *env_tex = material_get_pmrem_env_map (material);
-      if (env_tex && get_or_create_pmrem (renderer, env_tex, NULL))
+      if (env_tex && gthree_environment_get_pmrem (priv->environment, env_tex, NULL))
         parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
       else if (!env_tex && !material_uses_env_map (material) &&
                get_scene_environment_pmrem (renderer))
@@ -1383,7 +1353,7 @@ init_material (GthreeRenderer *renderer,
       /* If material has a cube env map, look up its PMREM version for meta */
       if (env_tex)
         {
-          GthreeTexture *pmrem = get_or_create_pmrem (renderer, env_tex, NULL);
+          GthreeTexture *pmrem = gthree_environment_get_pmrem (priv->environment, env_tex, NULL);
           if (pmrem)
             env_tex = pmrem;
         }
@@ -2039,60 +2009,6 @@ refresh_uniforms_fog (GthreeRenderer *renderer,
 }
 
 
-static const guint16 dfg_lut_data[512] = {
-  0x30b5, 0x3ad1, 0x314c, 0x3a4d, 0x33d2, 0x391c, 0x35ef, 0x3828, 0x37f3, 0x36a6, 0x38d1, 0x3539, 0x3979, 0x3410, 0x39f8, 0x3252,
-  0x3a53, 0x30f0, 0x3a94, 0x2fc9, 0x3abf, 0x2e35, 0x3ada, 0x2d05, 0x3ae8, 0x2c1f, 0x3aed, 0x2ae0, 0x3aea, 0x29d1, 0x3ae1, 0x28ff,
-  0x3638, 0x38e4, 0x364a, 0x38ce, 0x3699, 0x385e, 0x374e, 0x372c, 0x3839, 0x35a4, 0x38dc, 0x3462, 0x396e, 0x32c4, 0x39de, 0x3134,
-  0x3a2b, 0x3003, 0x3a59, 0x2e3a, 0x3a6d, 0x2ce1, 0x3a6e, 0x2bba, 0x3a5f, 0x2a33, 0x3a49, 0x290a, 0x3a2d, 0x2826, 0x3a0a, 0x26e8,
-  0x3894, 0x36d7, 0x3897, 0x36c9, 0x38a3, 0x3675, 0x38bc, 0x35ac, 0x38ee, 0x349c, 0x393e, 0x3332, 0x3997, 0x3186, 0x39e2, 0x3038,
-  0x3a13, 0x2e75, 0x3a29, 0x2cf5, 0x3a2d, 0x2bac, 0x3a21, 0x29ff, 0x3a04, 0x28bc, 0x39dc, 0x2790, 0x39ad, 0x261a, 0x3978, 0x24fa,
-  0x39ac, 0x34a8, 0x39ac, 0x34a3, 0x39ae, 0x3480, 0x39ae, 0x3423, 0x39b1, 0x330e, 0x39c2, 0x31a9, 0x39e0, 0x3063, 0x39fc, 0x2eb5,
-  0x3a0c, 0x2d1d, 0x3a14, 0x2bcf, 0x3a07, 0x29ff, 0x39e9, 0x28a3, 0x39be, 0x273c, 0x3989, 0x25b3, 0x394a, 0x2488, 0x3907, 0x2345,
-  0x3a77, 0x3223, 0x3a76, 0x321f, 0x3a73, 0x3204, 0x3a6a, 0x31b3, 0x3a58, 0x3114, 0x3a45, 0x303b, 0x3a34, 0x2eb6, 0x3a26, 0x2d31,
-  0x3a1e, 0x2bef, 0x3a0b, 0x2a0d, 0x39ec, 0x28a1, 0x39c0, 0x271b, 0x3987, 0x2580, 0x3944, 0x2449, 0x38fa, 0x22bd, 0x38ac, 0x2155,
-  0x3b07, 0x2fca, 0x3b06, 0x2fca, 0x3b00, 0x2fb8, 0x3af4, 0x2f7c, 0x3adb, 0x2eea, 0x3ab4, 0x2e00, 0x3a85, 0x2cec, 0x3a5e, 0x2bc5,
-  0x3a36, 0x2a00, 0x3a0d, 0x2899, 0x39dc, 0x2707, 0x39a0, 0x2562, 0x395a, 0x2424, 0x390b, 0x2268, 0x38b7, 0x20fd, 0x385f, 0x1fd1,
-  0x3b69, 0x2cb9, 0x3b68, 0x2cbb, 0x3b62, 0x2cbb, 0x3b56, 0x2cae, 0x3b3b, 0x2c78, 0x3b0d, 0x2c0a, 0x3acf, 0x2ae3, 0x3a92, 0x2998,
-  0x3a54, 0x2867, 0x3a17, 0x26d0, 0x39d3, 0x253c, 0x3989, 0x2402, 0x3935, 0x2226, 0x38dc, 0x20bd, 0x387d, 0x1f54, 0x381d, 0x1db3,
-  0x3ba9, 0x296b, 0x3ba8, 0x296f, 0x3ba3, 0x297b, 0x3b98, 0x2987, 0x3b7f, 0x2976, 0x3b4e, 0x2927, 0x3b0e, 0x2895, 0x3ac2, 0x27b7,
-  0x3a73, 0x263b, 0x3a23, 0x24e7, 0x39d0, 0x239b, 0x3976, 0x21d9, 0x3917, 0x207e, 0x38b2, 0x1ee7, 0x384b, 0x1d53, 0x37c7, 0x1c1e,
-  0x3bd2, 0x25cb, 0x3bd1, 0x25d3, 0x3bcd, 0x25f0, 0x3bc2, 0x261f, 0x3bad, 0x2645, 0x3b7d, 0x262d, 0x3b3e, 0x25c4, 0x3aec, 0x250f,
-  0x3a93, 0x243a, 0x3a32, 0x22ce, 0x39d0, 0x215b, 0x3969, 0x202a, 0x38fe, 0x1e6e, 0x388f, 0x1cf1, 0x381f, 0x1b9b, 0x3762, 0x19dd,
-  0x3be9, 0x21ab, 0x3be9, 0x21b7, 0x3be5, 0x21e5, 0x3bdd, 0x2241, 0x3bc9, 0x22a7, 0x3ba0, 0x22ec, 0x3b62, 0x22cd, 0x3b0f, 0x2247,
-  0x3aae, 0x2175, 0x3a44, 0x2088, 0x39d4, 0x1f49, 0x3960, 0x1dbe, 0x38e9, 0x1c77, 0x3870, 0x1ae8, 0x37f1, 0x1953, 0x3708, 0x181b,
-  0x3bf6, 0x1cea, 0x3bf6, 0x1cfb, 0x3bf3, 0x1d38, 0x3bec, 0x1dbd, 0x3bda, 0x1e7c, 0x3bb7, 0x1f25, 0x3b7d, 0x1f79, 0x3b2c, 0x1f4c,
-  0x3ac6, 0x1ea6, 0x3a55, 0x1dbb, 0x39da, 0x1cbd, 0x395a, 0x1b9d, 0x38d8, 0x1a00, 0x3855, 0x18ac, 0x37ab, 0x173c, 0x36b7, 0x1598,
-  0x3bfc, 0x1736, 0x3bfc, 0x1759, 0x3bf9, 0x17e7, 0x3bf4, 0x1896, 0x3be4, 0x1997, 0x3bc6, 0x1aa8, 0x3b91, 0x1b84, 0x3b43, 0x1bd2,
-  0x3ade, 0x1b8a, 0x3a65, 0x1acd, 0x39e2, 0x19d3, 0x3957, 0x18cd, 0x38ca, 0x17b3, 0x383e, 0x1613, 0x376d, 0x14bf, 0x366f, 0x135e,
-  0x3bff, 0x101b, 0x3bff, 0x1039, 0x3bfc, 0x10c8, 0x3bf9, 0x1226, 0x3bea, 0x1428, 0x3bcf, 0x1584, 0x3b9f, 0x16c5, 0x3b54, 0x179a,
-  0x3af0, 0x17ce, 0x3a76, 0x1771, 0x39ea, 0x16a4, 0x3956, 0x15a7, 0x38bf, 0x14a7, 0x3829, 0x1379, 0x3735, 0x11ea, 0x362d, 0x10a1,
-  0x3c00, 0x061b, 0x3c00, 0x066a, 0x3bfe, 0x081c, 0x3bfa, 0x0a4c, 0x3bed, 0x0d16, 0x3bd5, 0x0fb3, 0x3ba9, 0x114d, 0x3b63, 0x127c,
-  0x3b01, 0x132f, 0x3a85, 0x1344, 0x39f4, 0x12d2, 0x3957, 0x120d, 0x38b5, 0x1122, 0x3817, 0x103c, 0x3703, 0x0ed3, 0x35f0, 0x0d6d,
-  0x3c00, 0x007a, 0x3c00, 0x0089, 0x3bfe, 0x011d, 0x3bfb, 0x027c, 0x3bf0, 0x04fa, 0x3bda, 0x0881, 0x3bb1, 0x0acd, 0x3b6f, 0x0c97,
-  0x3b10, 0x0d7b, 0x3a93, 0x0df1, 0x39fe, 0x0def, 0x3959, 0x0d8a, 0x38af, 0x0ce9, 0x3808, 0x0c31, 0x36d5, 0x0af0, 0x35b9, 0x09a3,
-  0x3c00, 0x0000, 0x3c00, 0x0001, 0x3bff, 0x0015, 0x3bfb, 0x0059, 0x3bf2, 0x00fd, 0x3bdd, 0x01df, 0x3bb7, 0x031c, 0x3b79, 0x047c,
-  0x3b1d, 0x05d4, 0x3aa0, 0x06d5, 0x3a08, 0x075a, 0x395d, 0x075e, 0x38aa, 0x06f7, 0x37f4, 0x0648, 0x36ac, 0x0576, 0x3586, 0x049f,
-};
-
-static void
-ensure_dfg_lut (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->dfg_lut_texture != NULL)
-    return;
-
-  priv->dfg_lut_texture = gthree_texture_new_from_memory ((const guchar *)dfg_lut_data,
-                                                         16, 16, 16 * 2 * sizeof (guint16),
-                                                         GTHREE_MEMORY_FORMAT_R16G16_FLOAT,
-                                                         0, NULL, NULL);
-  gthree_texture_set_generate_mipmaps (priv->dfg_lut_texture, FALSE);
-  gthree_texture_set_min_filter (priv->dfg_lut_texture, GTHREE_FILTER_LINEAR);
-  gthree_texture_set_mag_filter (priv->dfg_lut_texture, GTHREE_FILTER_LINEAR);
-  gthree_texture_set_wrap_s (priv->dfg_lut_texture, GTHREE_WRAPPING_CLAMP);
-  gthree_texture_set_wrap_t (priv->dfg_lut_texture, GTHREE_WRAPPING_CLAMP);
-}
-
 static GthreeProgram *
 set_program (GthreeRenderer *renderer,
              GthreeCamera *camera,
@@ -2326,7 +2242,7 @@ set_program (GthreeRenderer *renderer,
             {
               if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
                 {
-                  GthreeTexture *pmrem = get_or_create_pmrem (renderer, mat_env, NULL);
+                  GthreeTexture *pmrem = gthree_environment_get_pmrem (priv->environment, mat_env, NULL);
                   if (pmrem)
                     {
                       GthreeUniform *uni;
@@ -2413,9 +2329,9 @@ set_program (GthreeRenderer *renderer,
                                                                  g_quark_from_static_string ("dfgLUT"));
     if (dfg_location >= 0)
       {
-        ensure_dfg_lut (renderer);
+        GthreeTexture *dfg_lut = gthree_environment_get_dfg_lut (priv->environment);
         guint unit = gthree_renderer_allocate_texture_unit (renderer);
-        gthree_texture_load (priv->dfg_lut_texture, renderer, unit);
+        gthree_texture_load (dfg_lut, renderer, unit);
         glUniform1i (dfg_location, unit);
       }
   }
@@ -2795,14 +2711,6 @@ before_render_bg_cube (GthreeObject                *object,
   gthree_object_set_world_matrix (object, &m);
 }
 
-static gboolean
-texture_is_cube_mapping (GthreeTexture *texture)
-{
-  GthreeMapping mapping = gthree_texture_get_mapping (texture);
-  return mapping == GTHREE_MAPPING_CUBE_REFLECTION ||
-         mapping == GTHREE_MAPPING_CUBE_REFRACTION;
-}
-
 static void
 gthree_renderer_render_background (GthreeRenderer *renderer,
                                    GthreeScene    *scene)
@@ -2837,7 +2745,7 @@ gthree_renderer_render_background (GthreeRenderer *renderer,
       clear (priv->auto_clear_color, priv->auto_clear_depth, priv->auto_clear_stencil);
     }
 
-  if (bg_texture && texture_is_cube_mapping (bg_texture))
+  if (bg_texture && gthree_texture_is_cube_mapping (bg_texture))
     {
       if (priv->bg_box_mesh == NULL)
         {
@@ -2941,88 +2849,6 @@ gthree_renderer_render_background (GthreeRenderer *renderer,
 }
 
 
-static int
-get_cube_texture_size (GthreeTexture *texture)
-{
-  if (GTHREE_IS_CUBE_TEXTURE (texture))
-    return gthree_cube_texture_get_size (GTHREE_CUBE_TEXTURE (texture));
-
-  return gthree_texture_get_width (texture);
-}
-
-/* Returns the cached PMREM texture if up-to-date, or generates a new one.
-   Sets *was_regenerated to TRUE if a new PMREM was generated (caller may
-   need to invalidate materials). */
-static GthreeTexture *
-get_or_create_pmrem (GthreeRenderer *renderer, GthreeTexture *cube_tex,
-                     gboolean *was_regenerated)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  if (!should_pmrem_convert (cube_tex, renderer))
-    return NULL;
-
-  PmremCacheEntry *entry = g_hash_table_lookup (priv->pmrem_cache, cube_tex);
-  if (gthree_texture_get_pmrem_update_in_progress (cube_tex, renderer))
-    return entry ? entry->pmrem_texture : NULL;
-
-  gthree_texture_load (cube_tex, renderer, 0);
-  guint64 current_version = gthree_texture_get_image_version (cube_tex, renderer);
-  guint64 allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (cube_tex), renderer);
-
-  if (entry && entry->source_image_version == current_version && entry->source_allocation == allocation)
-    {
-      if (was_regenerated)
-        *was_regenerated = FALSE;
-      return entry->pmrem_texture;
-    }
-
-  if (!priv->pmrem_generator)
-    priv->pmrem_generator = gthree_pmrem_generator_new (renderer);
-
-  /* PMREM generation samples the source as a cube map. */
-  gthree_texture_bind (cube_tex, renderer, 0, GL_TEXTURE_CUBE_MAP);
-  int cube_size = get_cube_texture_size (cube_tex);
-
-  GthreeProgram *saved_program = priv->gl_state.program;
-  GthreeTexture *cubeuv = gthree_pmrem_generator_from_cubemap (priv->pmrem_generator,
-                                                                cube_tex, cube_size);
-  gthree_gl_state_use_program (&priv->gl_state, saved_program);
-
-  if (entry)
-    {
-      g_object_unref (entry->pmrem_texture);
-      entry->pmrem_texture = cubeuv;
-      entry->source_image_version = current_version;
-      entry->source_allocation = allocation;
-    }
-  else
-    {
-      entry = g_new (PmremCacheEntry, 1);
-      entry->pmrem_texture = cubeuv;
-      entry->source_image_version = current_version;
-      entry->source_allocation = allocation;
-      g_hash_table_insert (priv->pmrem_cache, cube_tex, entry);
-    }
-
-  if (was_regenerated)
-    *was_regenerated = TRUE;
-
-  return cubeuv;
-}
-
-static gboolean
-should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer)
-{
-  if (!texture_is_cube_mapping (texture))
-    return FALSE;
-
-  /* GthreeCubeTexture (file-based) is always eligible */
-  if (GTHREE_IS_CUBE_TEXTURE (texture))
-    return TRUE;
-
-  return gthree_texture_get_pmrem_ready (texture, renderer);
-}
-
 /* Returns the material's env map if it should be PMREM-converted.
    Lambert/phong only get PMREM for the scene environment (IBL irradiance),
    not for per-material env maps (which use direct cube reflection). */
@@ -3051,12 +2877,12 @@ get_scene_environment_pmrem (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
-  if (priv->render_state->scene_environment == NULL || !should_pmrem_convert (priv->render_state->scene_environment, renderer))
+  if (priv->render_state->scene_environment == NULL)
     return NULL;
 
   if (priv->render_state->scene_environment_pmrem == NULL)
     g_set_object (&priv->render_state->scene_environment_pmrem,
-                  get_or_create_pmrem (renderer, priv->render_state->scene_environment, NULL));
+                  gthree_environment_get_pmrem (priv->environment, priv->render_state->scene_environment, NULL));
 
   return priv->render_state->scene_environment_pmrem;
 }
