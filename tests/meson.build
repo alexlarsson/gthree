@@ -29,6 +29,8 @@ foreach suite : ['uniforms', 'resource-lifetimes', 'render-services']
   test(suite, regression_tests)
 endforeach
 
+test('visual-runner', find_program('python3'), args: files('test-visual-runner.py'))
+
 if get_option('gtk4')
   area_tests_gtk4 = executable('gthree-area-tests-gtk4',
     'test-area.c',
