@@ -147,6 +147,7 @@ typedef struct {
   int frame_count;
   gboolean done;
   gboolean rendered;
+  gboolean failed;
   gboolean saved;
   guint timeout_id;
   gboolean interactive;
@@ -161,6 +162,13 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
 {
   RenderData *data = user_data;
   GthreeArea *area = GTHREE_AREA (gl_area);
+  GLenum gl_error = glGetError ();
+  if (gl_error != GL_NO_ERROR)
+    {
+      g_warning ("GL error entering render callback: 0x%x", gl_error);
+      data->failed = data->done = TRUE;
+      return TRUE;
+    }
 
   if (!data->renderer_configured && data->renderer_setup)
     {
@@ -171,12 +179,21 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
   if (data->pre_render)
     data->pre_render (gthree_area_get_renderer (area));
 
+  gthree_renderer_render (gthree_area_get_renderer (area), data->scene, data->camera);
+  gl_error = glGetError ();
+  if (gl_error != GL_NO_ERROR)
+    {
+      g_warning ("GL error after rendering: 0x%x", gl_error);
+      data->failed = data->done = TRUE;
+      return TRUE;
+    }
+
   data->frame_count++;
 
   if (data->frame_count < 5)
     {
       gtk_widget_queue_draw (GTK_WIDGET (area));
-      return FALSE;
+      return TRUE;
     }
 
   data->rendered = TRUE;
@@ -196,6 +213,15 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
         {
           guchar *pixels = g_malloc (width * height * 4);
           glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+
+          gl_error = glGetError ();
+          if (gl_error != GL_NO_ERROR)
+            {
+              g_warning ("GL error reading capture: 0x%x", gl_error);
+              g_free (pixels);
+              data->failed = data->done = TRUE;
+              return TRUE;
+            }
 
           guchar *flipped = g_malloc (width * height * 4);
           for (int y = 0; y < height; y++)
@@ -223,7 +249,7 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
   if (!data->interactive)
     data->done = TRUE;
 
-  return FALSE;
+  return TRUE;
 }
 
 static gboolean
@@ -267,6 +293,8 @@ run_test (TestCase *test, const char *output_file, gboolean interactive, int tim
       return 1;
     }
 
+  data.scene = scene;
+  data.camera = camera;
   data.renderer_setup = test->renderer_setup;
   data.pre_render = test->pre_render;
 
@@ -326,7 +354,7 @@ run_test (TestCase *test, const char *output_file, gboolean interactive, int tim
   g_object_unref (scene);
   g_object_unref (camera);
 
-  return data.rendered && (!output_file || data.saved) ? 0 : 1;
+  return !data.failed && data.rendered && (!output_file || data.saved) ? 0 : 1;
 }
 
 extern void register_basic_tests (void);
