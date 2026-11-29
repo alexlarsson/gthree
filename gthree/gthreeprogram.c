@@ -339,7 +339,7 @@ get_tone_mapping_function (int tone_mapping)
     {
     case 1: return "LinearToneMapping";
     case 2: return "ReinhardToneMapping";
-    case 3: return "OptimizedCineonToneMapping";
+    case 3: return "CineonToneMapping";
     case 4: return "ACESFilmicToneMapping";
     case 5: return "AgXToneMapping";
     case 6: return "NeutralToneMapping";
