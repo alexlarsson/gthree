@@ -355,7 +355,14 @@ gthree_render_target_set_depth_texture (GthreeRenderTarget *target,
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
 
   if (texture)
-    gthree_texture_set_generate_mipmaps (texture, FALSE);
+    {
+      GthreeFilter filter = gthree_texture_get_min_filter (texture);
+      if (filter == GTHREE_FILTER_NEAREST_MIPMAP_NEAREST || filter == GTHREE_FILTER_NEAREST_MIPMAP_LINEAR)
+        gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
+      else if (filter == GTHREE_FILTER_LINEAR_MIPMAP_NEAREST || filter == GTHREE_FILTER_LINEAR_MIPMAP_LINEAR)
+        gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR);
+      gthree_texture_set_generate_mipmaps (texture, FALSE);
+    }
   if (g_set_object (&priv->depth_texture, texture))
     priv->configuration_version++;
 }
