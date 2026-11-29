@@ -307,7 +307,8 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   gthree_render_target_set_stencil_buffer (pingpong_target, FALSE);
 
   /* Save renderer state */
-  GthreeRenderTarget *old_target    = gthree_renderer_get_render_target (renderer);
+  g_autoptr(GthreeRenderTarget) old_target = NULL;
+  g_set_object (&old_target, gthree_renderer_get_render_target (renderer));
   gboolean            old_autoclear = gthree_renderer_get_autoclear (renderer);
   gthree_renderer_set_autoclear (renderer, FALSE);
 
