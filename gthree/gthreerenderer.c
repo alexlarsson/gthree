@@ -35,6 +35,7 @@
 #include "gthreeshadowmapprivate.h"
 #include "gthreedebugprivate.h"
 #include "gthreerendertarget.h"
+#include "gthreeshadercache.h"
 
 /* We keep track of the current renderer, as a proxy for the per-renderer gl context being active */
 static GPrivate thread_current_renderer = G_PRIVATE_INIT (NULL);
@@ -73,6 +74,7 @@ typedef struct {
   graphene_rect_t viewport;
 
   GthreeProgramCache *program_cache;
+  GthreeShaderCache *shader_cache;
   GthreeMaterialCache *material_cache;
 
   GthreeRenderTarget *current_render_target;
@@ -113,6 +115,14 @@ static GQuark q_bindMatrixInverse;
 
 static GArray *free_resource_ids;
 static guint32 next_unused_resource_id = 0;
+
+enum {
+  PROP_0,
+  PROP_SHADER_CACHE,
+  N_PROPS
+};
+
+static GParamSpec *obj_props[N_PROPS];
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderer, gthree_renderer, G_TYPE_OBJECT);
 
@@ -180,6 +190,77 @@ gthree_renderer_new ()
 {
   return g_object_new (gthree_renderer_get_type (),
                        NULL);
+}
+
+/**
+ * gthree_renderer_new_with_shader_cache:
+ * @cache: (nullable): a cache for the current context's GL share group
+ *
+ * Creates a renderer with the same context requirements as gthree_renderer_new().
+ * A %NULL cache creates a private cache. The renderer retains @cache and holds
+ * it realized until gthree_renderer_unrealize(). Linked programs remain private.
+ *
+ * Returns: (transfer full): a new renderer
+ */
+GthreeRenderer *
+gthree_renderer_new_with_shader_cache (GthreeShaderCache *cache)
+{
+  g_return_val_if_fail (cache == NULL || GTHREE_IS_SHADER_CACHE (cache), NULL);
+  return g_object_new (GTHREE_TYPE_RENDERER, "shader-cache", cache, NULL);
+}
+
+/**
+ * gthree_renderer_get_shader_cache:
+ * @renderer: a renderer
+ *
+ * Returns: (transfer none): the renderer's compiled-shader cache
+ */
+GthreeShaderCache *
+gthree_renderer_get_shader_cache (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->shader_cache;
+}
+
+static void
+gthree_renderer_set_property (GObject *object, guint prop_id,
+                              const GValue *value, GParamSpec *pspec)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (GTHREE_RENDERER (object));
+  switch (prop_id)
+    {
+    case PROP_SHADER_CACHE:
+      g_set_object (&priv->shader_cache, g_value_get_object (value));
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
+    }
+}
+
+static void
+gthree_renderer_get_property (GObject *object, guint prop_id,
+                              GValue *value, GParamSpec *pspec)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (GTHREE_RENDERER (object));
+  switch (prop_id)
+    {
+    case PROP_SHADER_CACHE:
+      g_value_set_object (value, priv->shader_cache);
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
+    }
+}
+
+static void
+gthree_renderer_constructed (GObject *object)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (GTHREE_RENDERER (object));
+
+  G_OBJECT_CLASS (gthree_renderer_parent_class)->constructed (object);
+  if (priv->shader_cache == NULL)
+    priv->shader_cache = gthree_shader_cache_new ();
+  gthree_shader_cache_ref_realized (priv->shader_cache);
 }
 
 static void
@@ -279,6 +360,7 @@ gthree_renderer_finalize (GObject *obj)
 
   release_resource_id (priv->resource_id);
   g_ptr_array_unref (priv->realized_resources);
+  g_clear_object (&priv->shader_cache);
 
   G_OBJECT_CLASS (gthree_renderer_parent_class)->finalize (obj);
 }
@@ -287,6 +369,15 @@ static void
 gthree_renderer_class_init (GthreeRendererClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_renderer_finalize;
+  G_OBJECT_CLASS (klass)->constructed = gthree_renderer_constructed;
+  G_OBJECT_CLASS (klass)->set_property = gthree_renderer_set_property;
+  G_OBJECT_CLASS (klass)->get_property = gthree_renderer_get_property;
+
+  obj_props[PROP_SHADER_CACHE] =
+    g_param_spec_object ("shader-cache", "Shader cache", "Compiled shaders for the GL share group",
+                         GTHREE_TYPE_SHADER_CACHE,
+                         G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
+  g_object_class_install_properties (G_OBJECT_CLASS (klass), N_PROPS, obj_props);
 
 #define INIT_QUARK(name) q_##name = g_quark_from_static_string (#name)
   INIT_QUARK(position);
@@ -481,6 +572,8 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
     }
 
   gthree_renderer_flush_deletes (renderer);
+
+  gthree_shader_cache_unref_realized (priv->shader_cache);
 
   gthree_renderer_pop_current (renderer);
   priv->state = RENDERER_UNREALIZED;

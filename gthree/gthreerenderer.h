@@ -32,6 +32,10 @@ typedef struct {
 GTHREE_API
 GthreeRenderer *gthree_renderer_new ();
 GTHREE_API
+GthreeRenderer *gthree_renderer_new_with_shader_cache (GthreeShaderCache *cache);
+GTHREE_API
+GthreeShaderCache *gthree_renderer_get_shader_cache (GthreeRenderer *renderer);
+GTHREE_API
 GType gthree_renderer_get_type (void) G_GNUC_CONST;
 
 GTHREE_API

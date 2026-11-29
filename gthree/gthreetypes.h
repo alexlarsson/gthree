@@ -9,6 +9,7 @@ typedef struct _GthreeSkeleton GthreeSkeleton;
 typedef struct _GthreePerspectiveCamera GthreePerspectiveCamera;
 typedef struct _GthreeOrthographicCamera GthreeOrthographicCamera;
 typedef struct _GthreeRenderer GthreeRenderer;
+typedef struct _GthreeShaderCache GthreeShaderCache;
 typedef struct _GthreeMaterial GthreeMaterial;
 typedef struct _GthreeSpriteMaterial GthreeSpriteMaterial;
 typedef struct _GthreePointsMaterial GthreePointsMaterial;

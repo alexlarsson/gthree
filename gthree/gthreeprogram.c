@@ -2,7 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreeprogram.h"
-#include "gthreeprogramprivate.h"
+#include "gthreeshadercacheprivate.h"
 #include "gthreeuniforms.h"
 #include "gthreeshader.h"
 #include "gthreerenderer.h"
@@ -57,50 +57,6 @@ generate_precision (GString *out, GthreePrecision precision, gboolean is_gles)
   g_string_append_printf (out, "#define %s_PRECISION\n",
                           precision == GTHREE_PRECISION_HIGH ? "HIGH" :
                           precision == GTHREE_PRECISION_MEDIUM ? "MEDIUM" : "LOW");
-}
-
-static const char *
-get_vertex_type_name (int type)
-{
-  switch (type)
-    {
-    case GL_VERTEX_SHADER:
-      return "vertex";
-    case GL_GEOMETRY_SHADER:
-      return "geometry";
-    case GL_FRAGMENT_SHADER:
-      return "fragment";
-    }
-  return "unknown";
-}
-
-GLuint
-gthree_create_shader (int type, const char *code)
-{
-  GLuint shader = glCreateShader (type);
-  GLint status;
-
-  glShaderSource (shader, 1, &code, NULL);
-  glCompileShader (shader);
-
-  glGetShaderiv(shader, GL_COMPILE_STATUS, &status);
-  if (status == GL_FALSE)
-    {
-      GLint log_len;
-      char *buffer;
-
-      glGetShaderiv (shader, GL_INFO_LOG_LENGTH, &log_len);
-
-      buffer = g_malloc (log_len + 1);
-
-      glGetShaderInfoLog (shader, log_len, NULL, buffer);
-
-      g_warning ("Compile failure in %s shader:\n%s\n", get_vertex_type_name (type), buffer);
-
-      g_free (buffer);
-    }
-
-  return shader;
 }
 
 static void
@@ -945,8 +901,9 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
                fragment_expanded);
     }
 
-  glVertexShader = gthree_create_shader (GL_VERTEX_SHADER, vertex_expanded);
-  glFragmentShader = gthree_create_shader (GL_FRAGMENT_SHADER, fragment_expanded);
+  GthreeShaderCache *shader_cache = gthree_renderer_get_shader_cache (renderer);
+  glVertexShader = gthree_shader_cache_get_shader (shader_cache, GL_VERTEX_SHADER, vertex_expanded);
+  glFragmentShader = gthree_shader_cache_get_shader (shader_cache, GL_FRAGMENT_SHADER, fragment_expanded);
 
   g_string_free (vertex, TRUE);
   g_string_free (fragment, TRUE);
@@ -980,11 +937,6 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       g_warning ("Linker failure: %s\n", buffer);
       g_free (buffer);
     }
-
-  // clean up
-
-  glDeleteShader (glVertexShader);
-  glDeleteShader (glFragmentShader);
 
   priv->gl_program = gl_program;
   gthree_resource_set_realized_for (GTHREE_RESOURCE (program), renderer);

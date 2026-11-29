@@ -55,6 +55,18 @@ endforeach
 
 test('visual-runner', find_program('python3'), args: files('test-visual-runner.py'))
 
+shader_cache_tests = executable('gthree-shader-cache-tests',
+  'test-shader-cache.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('shader-cache-' + api, shader_cache_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
 if get_option('gtk4')
   area_tests_gtk4 = executable('gthree-area-tests-gtk4',
     'test-area.c',
