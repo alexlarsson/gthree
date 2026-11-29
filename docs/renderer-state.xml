@@ -95,9 +95,10 @@
     </para>
     <para>
       All services use the same persistent GL-state cache. PMREM restores the
-      caller's program after nested generation, and shadow passes restore the
-      supplied render target. Services rely on the existing current-context
-      boundary and do not discover or switch contexts. Capability queries happen
+      caller's program after nested generation. PMREM also retains the caller's
+      target and restores its face/mip, clear color/alpha and autoclear setting.
+      Shadow and transmission passes restore the target's selected face/mip.
+      Services rely on the existing current-context boundary and do not discover or switch contexts. Capability queries happen
       during renderer initialization; extraction adds no per-draw GL state
       queries.
     </para>
@@ -106,9 +107,8 @@
       states first, removing their weak callbacks before cached meshes, materials
       or programs can disappear. It then releases environment generation/cache,
       shadow material variants, every render-call state including its background
-      meshes, and
-      material/program caches. The resource registry releases remaining GL
-      allocations and pending deletions before shutdown completes. Services do
+      meshes, and material/program caches. The resource registry releases
+      remaining GL allocations and pending deletions before shutdown completes. Services do
       not create a second GL resource lifetime or bypass the allocation/version
       rules in <link linkend="chap-versioning">resource versioning</link>.
     </para>
@@ -158,10 +158,10 @@
     </para>
     <para>
       Application scalar, texture and array setters remain live. In-place edits
-      to a retained uniform array are visible at the next upload. The explicit
-      needs-update flag still suppresses uploads when requested. Structural
-      changes to uniform tables or nested arrays invalidate binding layouts;
-      ordinary value changes retain them. Locations are resolved for new bindings,
+      to retained numeric array values are visible at the next upload. The
+      explicit needs-update flag still suppresses uploads when requested. Structural
+      changes through uniform-table and nested-array setters or copy operations
+      invalidate binding layouts; ordinary value changes retain them. Locations are resolved for new bindings,
       using the program's cached lookups, rather than queried each draw.
     </para>
     <para>
@@ -215,8 +215,7 @@
       references and environment/PMREM references are held for the call. Each
       depth owns its background meshes and uniforms as well as its reusable
       transmission target, so inner backgrounds cannot change an outer pass and
-      nested transmission
-      work cannot replace the outer call's target.
+      nested transmission work cannot replace the outer call's target.
     </para>
     <para>
       Arrays and binding records retain their capacity between calls; there is
@@ -255,4 +254,35 @@
       cube face.
     </para>
   </refsect1>
+  <refsect1 id="renderer-state-testing">
+    <title>Checking renderer changes</title>
+    <para>
+      Run <command>meson test -C build --print-errorlogs</command> for CPU,
+      resource, uniform, binding, renderer-state and GTK lifecycle tests.
+      GTest suites use TAP so skipped GL coverage is visible. Set
+      <envar>GTHREE_TEST_REQUIRE_GL</envar> to <literal>1</literal> when a usable
+      desktop GL context is required, such as in CI. A missing context then
+      fails rather than skipping the GL cases. GTK tests additionally need a
+      display, for example through <command>xvfb-run -a</command>.
+    </para>
+    <para>
+      The visual targets rebuild their executable before running. Each run uses
+      a fresh output directory, retains diagnostic logs, rejects failed renders
+      and missing images, and exits unsuccessfully on image differences. The
+      fuzzy comparison allows ten differing pixels at five percent color fuzz;
+      it reads the first absolute-error field from ImageMagick's metric.
+      Reference updates require all renders and comparisons to complete before
+      copying any changed images. Commit reference changes separately.
+    </para>
+    <para>
+      To compare revisions, build them separately and use
+      <filename>tests/run-tests.sh</filename> with <option>--test-bin</option>,
+      <option>--ref-dir</option> and <option>--output-dir</option>. Use the same GL
+      backend, scale and reference set for every revision, and compare the new
+      captures directly with earlier captures to distinguish existing reference
+      mismatches from regressions. A successful render alone does not establish
+      an image match.
+    </para>
+  </refsect1>
+
 </refentry>
