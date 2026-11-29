@@ -921,6 +921,20 @@ gthree_renderer_get_render_target (GthreeRenderer *renderer)
   return priv->current_render_target;
 }
 
+int
+gthree_renderer_get_active_cube_face (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->current_active_cube_face;
+}
+
+int
+gthree_renderer_get_active_mipmap_level (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->current_active_mipmap_level;
+}
+
 GthreeColorSpace
 gthree_renderer_get_output_color_space (GthreeRenderer *renderer)
 {

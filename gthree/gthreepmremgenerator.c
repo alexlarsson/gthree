@@ -309,6 +309,10 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   /* Save renderer state */
   g_autoptr(GthreeRenderTarget) old_target = NULL;
   g_set_object (&old_target, gthree_renderer_get_render_target (renderer));
+  int old_cube_face = gthree_renderer_get_active_cube_face (renderer);
+  int old_mipmap_level = gthree_renderer_get_active_mipmap_level (renderer);
+  graphene_vec3_t old_clear_color = *gthree_renderer_get_clear_color (renderer);
+  float old_clear_alpha = gthree_renderer_get_clear_alpha (renderer);
   gboolean            old_autoclear = gthree_renderer_get_autoclear (renderer);
   gthree_renderer_set_autoclear (renderer, FALSE);
 
@@ -398,7 +402,9 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
     }
 
   /* Restore renderer state */
-  gthree_renderer_set_render_target (renderer, old_target, 0, 0);
+  gthree_renderer_set_render_target (renderer, old_target, old_cube_face, old_mipmap_level);
+  gthree_renderer_set_clear_color (renderer, &old_clear_color);
+  gthree_renderer_set_clear_alpha (renderer, old_clear_alpha);
   gthree_renderer_set_autoclear (renderer, old_autoclear);
 
   /* Build output texture.

@@ -123,6 +123,64 @@ pmrem_target_ownership (Fixture *fixture, gconstpointer data)
   g_assert_true (finalized);
 }
 
+static void
+pmrem_restore_state (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  graphene_vec3_t green;
+  guint8 pixel[4];
+  GLint face, level;
+  int mipmap_level = GPOINTER_TO_INT (data);
+
+  if (!fixture->renderer)
+    return;
+
+  create_pmrem_scene (&scene, &camera);
+  target = gthree_render_target_new_cube (32);
+  gthree_render_target_set_depth_buffer (target, FALSE);
+  gthree_render_target_set_stencil_buffer (target, FALSE);
+  if (mipmap_level)
+    {
+      GthreeTexture *texture = gthree_render_target_get_texture (target);
+      gthree_texture_set_generate_mipmaps (texture, TRUE);
+      gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+      gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+      gthree_render_target_update_mipmap (target, fixture->renderer);
+      gthree_texture_set_generate_mipmaps (texture, FALSE);
+    }
+  gthree_render_target_set_viewport (target, 0, 0, 32 >> mipmap_level, 32 >> mipmap_level);
+  gthree_renderer_set_render_target (fixture->renderer, target, 4, mipmap_level);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&green, 0, 1, 0));
+  gthree_renderer_set_clear_alpha (fixture->renderer, 0.25);
+  gthree_renderer_set_autoclear (fixture->renderer, FALSE);
+  gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+  for (int i = 0; i < 2; i++)
+    {
+      gthree_renderer_render (fixture->renderer, scene, camera);
+      g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
+      g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
+      g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, mipmap_level);
+      glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                            GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
+      glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                            GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
+      g_assert_cmphex (face, ==, GL_TEXTURE_CUBE_MAP_POSITIVE_Z);
+      g_assert_cmpint (level, ==, mipmap_level);
+      g_assert_true (graphene_vec3_equal (gthree_renderer_get_clear_color (fixture->renderer), &green));
+      g_assert_cmpfloat (gthree_renderer_get_clear_alpha (fixture->renderer), ==, 0.25);
+      g_assert_false (gthree_renderer_get_autoclear (fixture->renderer));
+      gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+      glReadPixels (0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpuint (pixel[0], ==, 0);
+      g_assert_cmpuint (pixel[1], ==, 255);
+      g_assert_cmpuint (pixel[2], ==, 0);
+      g_assert_cmpuint (pixel[3], ==, 64);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -130,5 +188,7 @@ main (int argc, char **argv)
   g_test_add_func ("/resource-lifetimes/attributes/detach-reattach", attribute_detach_reattach);
   g_test_add ("/resource-lifetimes/attributes/detach-realized", Fixture, NULL, setup, attribute_detach_realized, teardown);
   g_test_add ("/resource-lifetimes/pmrem/target-ownership", Fixture, NULL, setup, pmrem_target_ownership, teardown);
+  g_test_add ("/resource-lifetimes/pmrem/restore-cube-face", Fixture, NULL, setup, pmrem_restore_state, teardown);
+  g_test_add ("/resource-lifetimes/pmrem/restore-cube-mip", Fixture, GINT_TO_POINTER (1), setup, pmrem_restore_state, teardown);
   return g_test_run ();
 }
