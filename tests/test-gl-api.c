@@ -119,6 +119,42 @@ texture_pixels (Fixture *fixture, gconstpointer data)
   g_object_unref (uniforms);
 }
 
+static void
+sky_cube_faces (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeSky) sky = NULL;
+  g_autoptr(GthreeCubeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  graphene_vec3_t sun;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  sky = gthree_sky_new ();
+  gthree_sky_set_turbidity (sky, 0);
+  gthree_sky_set_rayleigh (sky, 3);
+  gthree_sky_set_mie_directional_g (sky, 0.7);
+  gthree_sky_set_cloud_coverage (sky, 0);
+  gthree_sky_set_sun_position (sky, graphene_vec3_init (&sun, -0.8, 0.19, 0.56));
+  gthree_object_set_scale_uniform (GTHREE_OBJECT (sky), 450000);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (sky));
+  target = gthree_render_target_new_cube (16);
+  camera = gthree_cube_camera_new (1, 500000, target);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  for (int face = 0; face < 6; face++)
+    {
+      guint8 pixel[4];
+      gthree_renderer_set_render_target (fixture->renderer, target, face, 0);
+      glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_test_message ("face %d: %u %u %u", face, pixel[0], pixel[1], pixel[2]);
+      g_assert_cmpint (pixel[0] + pixel[1] + pixel[2], >, 0);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -134,5 +170,6 @@ main (int argc, char **argv)
       g_autofree char *path = g_strdup_printf ("/gl-api/textures/%s-%s-%s", i & 1 ? "cube" : "2d", i & 2 ? "srgb" : "linear", i & 4 ? "rgba" : "rgb");
       g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, texture_pixels, teardown);
     }
+  g_test_add ("/gl-api/sky-cube-faces", Fixture, NULL, setup, sky_cube_faces, teardown);
   return g_test_run ();
 }

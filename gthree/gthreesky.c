@@ -1,4 +1,5 @@
 #include <graphene-gobject.h>
+#include <epoxy/gl.h>
 
 #include "gthreesky.h"
 #include "gthreeshadermaterial.h"
@@ -214,92 +215,25 @@ gthree_sky_set_direct_uniforms (GthreeObject   *object,
 {
   GthreeSky *sky = GTHREE_SKY (object);
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
-  GthreeUniforms *uniforms = gthree_shader_get_uniforms (priv->shader);
-  GthreeUniform *uni;
+  const struct { const char *name; float value; } uniforms[] = {
+    { "turbidity", priv->turbidity },
+    { "rayleigh", priv->rayleigh },
+    { "mieCoefficient", priv->mie_coefficient },
+    { "mieDirectionalG", priv->mie_directional_g },
+    { "cloudScale", priv->cloud_scale },
+    { "cloudSpeed", priv->cloud_speed },
+    { "cloudCoverage", priv->cloud_coverage },
+    { "cloudDensity", priv->cloud_density },
+    { "cloudElevation", priv->cloud_elevation },
+    { "time", priv->time }
+  };
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "turbidity");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->turbidity);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "rayleigh");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->rayleigh);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "mieCoefficient");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->mie_coefficient);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "mieDirectionalG");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->mie_directional_g);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "sunPosition");
-  if (uni)
-    {
-      gthree_uniform_set_vec3 (uni, &priv->sun_position);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "up");
-  if (uni)
-    {
-      gthree_uniform_set_vec3 (uni, &priv->up);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "cloudScale");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->cloud_scale);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "cloudSpeed");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->cloud_speed);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "cloudCoverage");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->cloud_coverage);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "cloudDensity");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->cloud_density);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "cloudElevation");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->cloud_elevation);
-      gthree_uniform_load (uni, renderer);
-    }
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "time");
-  if (uni)
-    {
-      gthree_uniform_set_float (uni, priv->time);
-      gthree_uniform_load (uni, renderer);
-    }
+  for (guint i = 0; i < G_N_ELEMENTS (uniforms); i++)
+    glUniform1f (gthree_program_lookup_uniform_location_from_string (program, uniforms[i].name), uniforms[i].value);
+  glUniform3f (gthree_program_lookup_uniform_location_from_string (program, "sunPosition"),
+               graphene_vec3_get_x (&priv->sun_position), graphene_vec3_get_y (&priv->sun_position), graphene_vec3_get_z (&priv->sun_position));
+  glUniform3f (gthree_program_lookup_uniform_location_from_string (program, "up"),
+               graphene_vec3_get_x (&priv->up), graphene_vec3_get_y (&priv->up), graphene_vec3_get_z (&priv->up));
 
   GTHREE_OBJECT_CLASS (gthree_sky_parent_class)->set_direct_uniforms (object, program, renderer);
 }
