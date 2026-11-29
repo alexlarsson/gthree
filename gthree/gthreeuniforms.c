@@ -1011,13 +1011,17 @@ uniform_load_value (GthreeUniform *binding, GthreeUniform *uniform, GthreeRender
           for (i = 0; i < len; i++)
             {
               GthreeTexture *texture = g_ptr_array_index (uniform->value.ptr_array, i);
+              units[i] = gthree_renderer_allocate_texture_unit (renderer);
               if (texture)
+                gthree_texture_load (texture, renderer, units[i]);
+              else
                 {
-                  units[i] = gthree_renderer_allocate_texture_unit (renderer);
-                  gthree_texture_load (texture, renderer, units[i]);
-                  glUniform1iv (location, len, units);
+                  glActiveTexture (GL_TEXTURE0 + units[i]);
+                  glBindTexture (GL_TEXTURE_2D, 0);
+                  glBindTexture (GL_TEXTURE_CUBE_MAP, 0);
                 }
             }
+          glUniform1iv (location, len, units);
         }
 
       break;
