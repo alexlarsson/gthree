@@ -527,6 +527,7 @@ static const char *sprite_uniform_libs[] = { "sprite", "fog", NULL };
 
 static const char *background_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition background_uniforms[] = {
+  {"backgroundIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1},
   {"uvTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3},
   {"t2D", GTHREE_UNIFORM_TYPE_TEXTURE, NULL},
 };
