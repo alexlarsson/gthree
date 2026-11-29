@@ -1196,6 +1196,21 @@ gthree_swizzle_bgra_to_rgba (guchar *dst, const guchar *src, guint width, guint 
     }
 }
 
+void
+gthree_expand_rgb_to_rgba (guchar *dst, const guchar *src, guint width, guint height, gsize stride, gboolean flip_y)
+{
+  for (guint y = 0; y < height; y++)
+    {
+      const guchar *row = src + (flip_y ? height - 1 - y : y) * stride;
+      guchar *out = dst + y * width * 4;
+      for (guint x = 0; x < width; x++)
+        {
+          memcpy (out + x * 4, row + x * 3, 3);
+          out[x * 4 + 3] = 255;
+        }
+    }
+}
+
 static void
 gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot)
 {
@@ -1213,6 +1228,9 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
       const guchar *data;
       guchar *tmp = NULL;
       gboolean needs_swizzle;
+      gboolean expand_rgb = !epoxy_is_desktop_gl () &&
+        priv->encoding == GTHREE_ENCODING_FORMAT_SRGB &&
+        priv->memory_format == GTHREE_MEMORY_FORMAT_R8G8B8;
       int bpp;
 
       gthree_memory_format_to_gl (priv->memory_format, &gl_info);
@@ -1220,6 +1238,12 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
       gl_internal_format = gl_info.gl_internal_format;
       if (priv->encoding == GTHREE_ENCODING_FORMAT_SRGB && gl_info.gl_internal_format_srgb)
         gl_internal_format = gl_info.gl_internal_format_srgb;
+
+      if (expand_rgb)
+        {
+          gl_internal_format = GL_SRGB8_ALPHA8;
+          gl_info.gl_format = GL_RGBA;
+        }
 
       glPixelStorei (GL_UNPACK_ALIGNMENT, priv->unpack_alignment);
 
@@ -1234,10 +1258,14 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
       gboolean needs_flip = (priv->flags & GTHREE_TEXTURE_DATA_FLIP_Y) &&
                              (priv->flags & GTHREE_TEXTURE_DATA_KEEP_LIVE);
 
-      if (needs_swizzle)
+      if (needs_swizzle || expand_rgb)
         {
           tmp = g_malloc (priv->width * priv->height * 4);
-          gthree_swizzle_bgra_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+          if (expand_rgb)
+            gthree_expand_rgb_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+          else
+            gthree_swizzle_bgra_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+          glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
           data = tmp;
           if (priv->stride != (gsize)(priv->width * bpp))
             glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);

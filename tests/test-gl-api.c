@@ -1,4 +1,5 @@
 #include "resource-test-utils.h"
+#include <math.h>
 
 static void
 shader_variant (Fixture *fixture, gconstpointer data)
@@ -55,6 +56,69 @@ shader_variant (Fixture *fixture, gconstpointer data)
   g_object_unref (shader);
 }
 
+static void
+texture_pixels (Fixture *fixture, gconstpointer data)
+{
+  gboolean cube = GPOINTER_TO_INT (data) & 1;
+  gboolean srgb = GPOINTER_TO_INT (data) & 2;
+  gboolean rgba = GPOINTER_TO_INT (data) & 4;
+  int channels = rgba ? 4 : 3;
+  guint8 pixels[4 * 4 * 4];
+  GthreeUniformsDefinition definition = { "source", GTHREE_UNIFORM_TYPE_TEXTURE, NULL };
+  GthreeUniforms *uniforms;
+  g_autoptr(GthreeTexture) texture = NULL;
+  g_autoptr(GthreeShader) shader = NULL;
+  g_autoptr(GthreeShaderMaterial) material = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  guint8 actual[4];
+  const guint8 color[4] = { 128, 64, 32, 255 };
+
+  if (!fixture->renderer)
+    return;
+
+  for (int i = 0; i < 16; i++)
+    memcpy (pixels + i * channels, color, channels);
+  g_autoptr(GBytes) bytes = g_bytes_new (pixels, 16 * channels);
+  GthreeMemoryFormat format = rgba ? GTHREE_MEMORY_FORMAT_R8G8B8A8 : GTHREE_MEMORY_FORMAT_R8G8B8;
+  if (cube)
+    {
+      GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
+      texture = GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 4, 4 * channels, format));
+    }
+  else
+    texture = gthree_texture_new_from_bytes (bytes, 4, 4, 4 * channels, format, 0);
+  gthree_texture_set_encoding (texture, srgb ? GTHREE_ENCODING_FORMAT_SRGB : GTHREE_ENCODING_FORMAT_LINEAR);
+  uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  gthree_uniforms_set_texture (uniforms, "source", texture);
+  shader = gthree_shader_new (NULL, uniforms, NULL,
+                              cube ? "uniform samplerCube source; void main() { gl_FragColor = textureCube(source, vec3(1.0, 0.0, 0.0)); }" :
+                                     "uniform sampler2D source; void main() { gl_FragColor = texture2D(source, vec2(0.5)); }");
+  material = gthree_shader_material_new (shader);
+  geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  for (int i = 0; i < 3; i++)
+    {
+      float c = color[i] / 255.f;
+      int expected = srgb ? roundf (255 * (c <= 0.04045f ? c / 12.92f : powf ((c + 0.055f) / 1.055f, 2.4f))) : color[i];
+      g_assert_cmpint (actual[i], >=, expected - 1);
+      g_assert_cmpint (actual[i], <=, expected + 1);
+    }
+  g_object_unref (uniforms);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -64,6 +128,11 @@ main (int argc, char **argv)
     {
       g_autofree char *path = g_strdup_printf ("/gl-api/shaders/%s", variants[i]);
       g_test_add (path, Fixture, variants[i], setup, shader_variant, teardown);
+    }
+  for (int i = 0; i < 8; i++)
+    {
+      g_autofree char *path = g_strdup_printf ("/gl-api/textures/%s-%s-%s", i & 1 ? "cube" : "2d", i & 2 ? "srgb" : "linear", i & 4 ? "rgba" : "rgb");
+      g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, texture_pixels, teardown);
     }
   return g_test_run ();
 }
