@@ -219,6 +219,71 @@ depth_texture_sampling (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+physical_environment_pixels (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeCubeTexture) environment = NULL;
+  g_autoptr(GthreeMeshPhysicalMaterial) material = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeDirectionalLight) light = NULL;
+  GBytes *faces[6];
+  const float roughness[] = { 0, 0.01, 0.1, 0.5, 1 };
+  graphene_vec3_t white;
+
+  if (!fixture->renderer)
+    return;
+
+  for (int face = 0; face < 6; face++)
+    {
+      guint16 pixels[16 * 16 * 4];
+      /* Half floats: RGB = 100, alpha = 1. */
+      for (int i = 0; i < 16 * 16; i++)
+        {
+          pixels[4 * i] = pixels[4 * i + 1] = pixels[4 * i + 2] = 0x5640;
+          pixels[4 * i + 3] = 0x3c00;
+        }
+      faces[face] = g_bytes_new (pixels, sizeof pixels);
+    }
+  environment = gthree_cube_texture_new_from_bytes (faces, 16, 16 * 8, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  for (int face = 0; face < 6; face++)
+    g_bytes_unref (faces[face]);
+  scene = gthree_scene_new ();
+  gthree_scene_set_environment (scene, GTHREE_TEXTURE (environment));
+  material = gthree_mesh_physical_material_new ();
+  gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (material), graphene_vec3_init (&white, 1, 1, 1));
+  light = gthree_directional_light_new (&white, 100);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 3);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  geometry = gthree_geometry_new_sphere (1, 64, 32);
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (32, 32);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  for (int variant = 0; variant < 4; variant++)
+    for (guint r = 0; r < G_N_ELEMENTS (roughness); r++)
+      {
+        float pixels[12 * 12 * 4];
+        gthree_mesh_physical_material_set_clearcoat (material, variant & 2 ? 1 : 0);
+        gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (material), variant & 1);
+        gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material), roughness[r]);
+        gthree_renderer_render (fixture->renderer, scene, camera);
+        glReadPixels (10, 10, 12, 12, GL_RGBA, GL_FLOAT, pixels);
+        g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+        for (int i = 0; i < 12 * 12; i++)
+          for (int c = 0; c < 3; c++)
+            {
+              g_assert_true (isfinite (pixels[4 * i + c]));
+              g_assert_cmpfloat (pixels[4 * i + c], >, 1);
+            }
+      }
+}
 
 int
 main (int argc, char **argv)
@@ -238,5 +303,6 @@ main (int argc, char **argv)
   g_test_add ("/gl-api/sky-cube-faces", Fixture, NULL, setup, sky_cube_faces, teardown);
   g_test_add ("/gl-api/sprite-center", Fixture, NULL, setup, sprite_center, teardown);
   g_test_add ("/gl-api/depth-texture-sampling", Fixture, NULL, setup, depth_texture_sampling, teardown);
+  g_test_add ("/gl-api/physical-environment", Fixture, NULL, setup, physical_environment_pixels, teardown);
   return g_test_run ();
 }
