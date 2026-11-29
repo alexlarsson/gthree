@@ -19,6 +19,16 @@ resource_tests = executable('gthree-resource-tests',
 )
 test('resources', resource_tests)
 
+foreach suite : ['resource-lifetimes']
+  regression_tests = executable('gthree-' + suite + '-tests',
+    'test-' + suite + '.c',
+    dependencies: [libgthree_dep, epoxy_dep, libm],
+    c_args: ['-DGTHREE_COMPILATION'],
+    install: false,
+  )
+  test(suite, regression_tests)
+endforeach
+
 if get_option('gtk4')
   area_tests_gtk4 = executable('gthree-area-tests-gtk4',
     'test-area.c',

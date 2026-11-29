@@ -947,6 +947,7 @@ struct _GthreeAttribute {
   int item_size;    /* typically same as array->stride, but not of interleaved */
   int item_offset;  /* typically 0, but not if interleaved or stacked */
   int count;        /* May be smaller than the entire array if stacking */
+  gboolean follows_array_count;
   gboolean normalized;
 };
 
@@ -988,6 +989,7 @@ gthree_attribute_new_with_array_interleaved (const char *name,
   attr->item_size = item_size;
   attr->item_offset = item_offset;
   attr->count = count;
+  attr->follows_array_count = item_offset == 0 && count == array->count;
 
   return attr;
 }
@@ -1199,7 +1201,7 @@ gthree_attribute_set_array (GthreeAttribute      *attribute,
 
   if (array)
     {
-      if (attribute->item_offset == 0 && attribute->array && count == attribute->array->count)
+      if (attribute->follows_array_count)
         count = array->count;
       g_return_if_fail (count == 0 ||
                        (gsize)(count - 1) * array->stride + attribute->item_offset + attribute->item_size <=
@@ -1212,7 +1214,7 @@ gthree_attribute_set_array (GthreeAttribute      *attribute,
   if (attribute->array)
     gthree_attribute_array_unref (attribute->array);
   attribute->array = array;
-  attribute->count = array ? count : 0;
+  attribute->count = count;
 }
 
 int
