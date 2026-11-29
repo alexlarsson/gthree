@@ -222,6 +222,51 @@ transmission_override (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+try_shutdown_during_render (GthreeObject *object, GthreeScene *scene, GthreeCamera *camera)
+{
+  GthreeRenderer *renderer = g_object_get_data (G_OBJECT (object), "renderer");
+  g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*render_nesting_depth == 0*");
+  gthree_renderer_unrealize (renderer);
+  g_test_assert_expected_messages ();
+  g_assert_true (gthree_renderer_is_active (renderer));
+}
+
+static void
+reentrant_shutdown (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) material = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  guint8 actual[4];
+  const guint8 white[4] = { 255, 255, 255, 255 };
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  material = gthree_mesh_basic_material_new ();
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_object_set_data (G_OBJECT (mesh), "renderer", fixture->renderer);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), try_shutdown_during_render);
+  target = gthree_render_target_new (16, 16);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, sizeof actual, white, sizeof white);
+  g_assert_true (gthree_renderer_is_active (fixture->renderer));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (gthree_renderer_is_active (fixture->renderer));
+}
+
 int
 main (int argc, char **argv)
 {
@@ -232,5 +277,6 @@ main (int argc, char **argv)
   g_test_add ("/renderer-state/transmission-face", Fixture, GINT_TO_POINTER (0), setup, transmission_target, teardown);
   g_test_add ("/renderer-state/transmission-mip", Fixture, GINT_TO_POINTER (1), setup, transmission_target, teardown);
   g_test_add ("/renderer-state/transmission-override", Fixture, NULL, setup, transmission_override, teardown);
+  g_test_add ("/renderer-state/reentrant-shutdown", Fixture, NULL, setup, reentrant_shutdown, teardown);
   return g_test_run ();
 }
