@@ -19,7 +19,7 @@ resource_tests = executable('gthree-resource-tests',
 )
 test('resources', resource_tests)
 
-foreach suite : ['uniforms', 'resource-lifetimes', 'render-services']
+foreach suite : ['uniforms', 'resource-lifetimes', 'render-services', 'renderer-state']
   regression_tests = executable('gthree-' + suite + '-tests',
     'test-' + suite + '.c',
     dependencies: [libgthree_dep, epoxy_dep, libm],

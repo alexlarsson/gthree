@@ -1922,6 +1922,8 @@ render_item (GthreeRenderer *renderer,
       GthreeBlendMode mode = gthree_material_get_blend_mode (material, &equation, &src_factor, &dst_factor);
       gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor);
     }
+  else
+    gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
   gthree_gl_state_set_depth_test (&priv->gl_state, gthree_material_get_depth_test (material));
   gthree_gl_state_set_depth_write (&priv->gl_state, gthree_material_get_depth_write (material));
   {
