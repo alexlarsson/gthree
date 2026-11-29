@@ -1303,6 +1303,59 @@ nested_render_state (Fixture *fixture, gconstpointer data)
   g_object_unref (mesh);
 }
 
+static void
+background_service_shutdown (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  GthreeCamera *camera;
+  GthreeTexture *textures[2];
+  GBytes *faces[6];
+  guint8 pixels[] = { 64, 128, 192, 255 };
+  gboolean finalized[2] = { FALSE, FALSE };
+  GLint handles[2], program, location, unit, vao;
+
+  if (!fixture->renderer)
+    return;
+
+  textures[0] = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  for (int i = 0; i < 6; i++)
+    faces[i] = g_bytes_new_static (pixels, sizeof pixels);
+  textures[1] = GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
+  for (int i = 0; i < 6; i++)
+    g_bytes_unref (faces[i]);
+  scene = gthree_scene_new ();
+  target = gthree_render_target_new (8, 8);
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  for (int i = 0; i < 2; i++)
+    {
+      g_object_weak_ref (G_OBJECT (textures[i]), object_finalized, &finalized[i]);
+      gthree_scene_set_background_texture (scene, textures[i]);
+      gthree_renderer_render (fixture->renderer, scene, camera);
+      glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+      location = glGetUniformLocation (program, i == 0 ? "t2D" : "tCube");
+      g_assert_cmpint (location, >=, 0);
+      glGetUniformiv (program, location, &unit);
+      glActiveTexture (GL_TEXTURE0 + unit);
+      glGetIntegerv (i == 0 ? GL_TEXTURE_BINDING_2D : GL_TEXTURE_BINDING_CUBE_MAP, &handles[i]);
+      g_assert_true (glIsTexture (handles[i]));
+      g_object_unref (textures[i]);
+    }
+  gthree_scene_set_background_texture (scene, NULL);
+  glGetIntegerv (GL_VERTEX_ARRAY_BINDING, &vao);
+  g_assert_false (finalized[0]);
+  g_assert_false (finalized[1]);
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_true (finalized[0]);
+  g_assert_true (finalized[1]);
+  g_assert_false (glIsTexture (handles[0]));
+  g_assert_false (glIsTexture (handles[1]));
+  g_assert_false (glIsVertexArray (vao));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_object_unref (camera);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1339,6 +1392,8 @@ main (int argc, char **argv)
   g_test_add ("/resources/material/renderer-isolation", Fixture, NULL, setup, material_renderer_isolation, teardown);
 
   g_test_add ("/resources/renderer/nested-state", Fixture, NULL, setup, nested_render_state, teardown);
+
+  g_test_add ("/resources/background/shutdown", Fixture, NULL, setup, background_service_shutdown, teardown);
 
   return g_test_run ();
 }

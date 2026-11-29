@@ -35,6 +35,7 @@
 #include "gthreemeshlambertmaterial.h"
 #include "gthreemeshphongmaterial.h"
 #include "gthreeenvironmentprivate.h"
+#include "gthreebackgroundprivate.h"
 #include "gthreerendertarget.h"
 
 static graphene_vec3_t cube_directions[6];
@@ -110,10 +111,7 @@ typedef struct {
 
 
 
-  /* Background */
-  GthreeMesh *bg_box_mesh;
-  GthreeMesh *bg_plane_mesh;
-  GthreeTexture *current_bg_texture;
+  GthreeBackground *background;
 
   /* Resources */
   guint32 resource_id; /* Unique id for alive renderer, as small as possible to use as offset */
@@ -299,6 +297,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->bindings = gthree_binding_states_new (renderer, &priv->gl_state);
 
   priv->environment = gthree_environment_new (renderer, &priv->gl_state);
+  priv->background = gthree_background_new (renderer, priv->bindings);
 
   // GPU capabilities
   glGetIntegerv (GL_MAX_TEXTURE_IMAGE_UNITS, &priv->max_textures);
@@ -553,9 +552,7 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   g_clear_pointer (&priv->environment, gthree_environment_free);
 
   g_clear_object (&priv->current_render_target);
-  g_clear_object (&priv->bg_box_mesh);
-  g_clear_object (&priv->bg_plane_mesh);
-  g_clear_object (&priv->current_bg_texture);
+  g_clear_pointer (&priv->background, gthree_background_free);
   g_clear_pointer (&priv->shadowmap_depth_materials, g_ptr_array_unref);
   g_clear_pointer (&priv->shadowmap_distance_materials, g_ptr_array_unref);
   g_clear_pointer (&priv->render_states, g_ptr_array_unref);
@@ -2692,162 +2689,20 @@ clear (gboolean color, gboolean depth, gboolean stencil)
 }
 
 static void
-before_render_bg_cube (GthreeObject                *object,
-                       GthreeScene                 *scene,
-                       GthreeCamera                *camera)
-{
-  const graphene_matrix_t *camera_world_matrix;
-  graphene_matrix_t m;
-  graphene_point3d_t camera_offset;
-
-  camera_world_matrix = gthree_object_get_world_matrix (GTHREE_OBJECT (camera));
-
-  camera_offset.x = graphene_matrix_get_x_translation (camera_world_matrix);
-  camera_offset.y = graphene_matrix_get_y_translation (camera_world_matrix);
-  camera_offset.z = graphene_matrix_get_z_translation (camera_world_matrix);
-
-  graphene_matrix_init_translate (&m, &camera_offset);
-
-  gthree_object_set_world_matrix (object, &m);
-}
-
-static void
-gthree_renderer_render_background (GthreeRenderer *renderer,
-                                   GthreeScene    *scene)
+gthree_renderer_render_background (GthreeRenderer *renderer, GthreeScene *scene)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  const graphene_vec3_t *bg_color = gthree_scene_get_background_color (scene);
-  GthreeTexture *bg_texture = gthree_scene_get_background_texture (scene);
-  gboolean force_clear = FALSE;
-  GthreeMesh *bg_mesh = NULL;
-  const graphene_vec3_t *clear_color = NULL;
-  float clear_alpha;
+  GthreeBackgroundClear background = gthree_background_get_clear (scene, &priv->clear_color, priv->clear_alpha);
 
-  if (bg_color == NULL)
+  if (priv->auto_clear || background.force_clear)
     {
-      clear_color = &priv->clear_color;
-    }
-  else
-    {
-      clear_color = bg_color;
-      force_clear = TRUE;
-    }
-
-  clear_alpha = gthree_scene_get_background_alpha (scene);
-  if (clear_alpha < 0)
-    clear_alpha = priv->clear_alpha;
-
-  if (priv->auto_clear || force_clear)
-    {
-      set_clear_color (renderer, clear_color, clear_alpha);
+      set_clear_color (renderer, &background.color, background.alpha);
       if (priv->auto_clear_depth)
         gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
       clear (priv->auto_clear_color, priv->auto_clear_depth, priv->auto_clear_stencil);
     }
-
-  if (bg_texture && gthree_texture_is_cube_mapping (bg_texture))
-    {
-      if (priv->bg_box_mesh == NULL)
-        {
-          GthreeGeometry *geometry;
-          GthreeShaderMaterial *shader_material;
-          GthreeShader *shader;
-          GthreeMesh *box_mesh;
-
-          shader = gthree_clone_shader_from_library ("cube");
-          g_assert (shader != NULL);
-
-          shader_material = gthree_shader_material_new (shader);
-          gthree_material_set_depth_test (GTHREE_MATERIAL (shader_material), FALSE);
-          gthree_material_set_depth_write (GTHREE_MATERIAL (shader_material), FALSE);
-          gthree_material_set_side (GTHREE_MATERIAL (shader_material), GTHREE_SIDE_BACK);
-          gthree_material_set_fog (GTHREE_MATERIAL (shader_material), FALSE);
-
-          geometry = gthree_geometry_new_box (10, 10, 10, 1, 1, 1);
-
-          box_mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (shader_material));
-
-          gthree_object_set_matrix_auto_update (GTHREE_OBJECT (box_mesh), FALSE);
-          gthree_object_set_before_render_callback (GTHREE_OBJECT (box_mesh), before_render_bg_cube);
-
-          priv->bg_box_mesh = box_mesh;
-        }
-
-      if (priv->current_bg_texture != bg_texture)
-        {
-          GthreeMaterial *material = gthree_mesh_get_material (priv->bg_box_mesh, 0);
-          GthreeShader *shader = gthree_material_get_shader (material);
-          GthreeUniforms *uniforms = gthree_shader_get_uniforms (shader);
-          GthreeUniform *uni = gthree_uniforms_lookup_from_string (uniforms, "tCube");
-          g_assert (uni != NULL);
-
-          gthree_uniform_set_texture (uni, bg_texture);
-          g_clear_object (&priv->current_bg_texture);
-          priv->current_bg_texture = g_object_ref (bg_texture);
-
-          gthree_material_set_needs_update (material);
-        }
-
-      bg_mesh = priv->bg_box_mesh;
-    }
-  else if (bg_texture && GTHREE_IS_TEXTURE (bg_texture))
-    {
-      if (priv->bg_plane_mesh == NULL)
-        {
-          GthreeGeometry *geometry;
-          GthreeShaderMaterial *shader_material;
-          GthreeShader *shader;
-          GthreeMesh *plane_mesh;
-
-          shader = gthree_clone_shader_from_library ("background");
-          g_assert (shader != NULL);
-
-          shader_material = gthree_shader_material_new (shader);
-          gthree_material_set_depth_test (GTHREE_MATERIAL (shader_material), FALSE);
-          gthree_material_set_depth_write (GTHREE_MATERIAL (shader_material), FALSE);
-          gthree_material_set_side (GTHREE_MATERIAL (shader_material), GTHREE_SIDE_FRONT);
-          gthree_material_set_fog (GTHREE_MATERIAL (shader_material), FALSE);
-
-          geometry = NULL;
-          geometry = gthree_geometry_new_plane (2, 2, 1, 1);
-
-          plane_mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (shader_material));
-
-          priv->bg_plane_mesh = plane_mesh;
-        }
-
-      if (priv->current_bg_texture != bg_texture)
-        {
-          GthreeMaterial *material = gthree_mesh_get_material (priv->bg_plane_mesh, 0);
-          GthreeShader *shader = gthree_material_get_shader (material);
-          GthreeUniforms *uniforms = gthree_shader_get_uniforms (shader);
-          GthreeUniform *uni = gthree_uniforms_lookup_from_string (uniforms, "t2D");
-          g_assert (uni != NULL);
-
-          gthree_uniform_set_texture (uni, bg_texture);
-          g_clear_object (&priv->current_bg_texture);
-          priv->current_bg_texture = g_object_ref (bg_texture);
-
-          /* TODO: Handle uvTransform for texture */
-
-          gthree_material_set_needs_update (material);
-        }
-
-      bg_mesh = priv->bg_plane_mesh;
-    }
-
-  if (bg_mesh != NULL)
-    {
-      gthree_binding_states_reset (priv->bindings);
-      gthree_object_update (GTHREE_OBJECT (bg_mesh), renderer);
-
-      priv->render_state->render_list->use_background = TRUE;
-      priv->render_state->render_list->current_z = 0;
-      gthree_object_fill_render_list (GTHREE_OBJECT (bg_mesh), priv->render_state->render_list);
-      priv->render_state->render_list->use_background = FALSE;
-    }
+  gthree_background_update (priv->background, scene, priv->render_state->render_list);
 }
-
 
 /* Returns the material's env map if it should be PMREM-converted.
    Lambert/phong only get PMREM for the scene environment (IBL irradiance),

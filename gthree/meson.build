@@ -68,6 +68,7 @@ gthree_sources = [
     'gthreeclipping.c',
     'gthreelights.c',
     'gthreeenvironment.c',
+    'gthreebackground.c',
     'gthreerendertarget.c',
     'gthreerawtexture.c',
     'gthreeresource.c',
