@@ -34,16 +34,28 @@ shutil.copyfile(os.environ['RUNNER_SOURCE'], output / 'one.png')
 ''')
         self.binary.chmod(0o755)
 
-    def run_runner(self, mode='success', update=False, env=None):
-        command = ['bash', str(Path(__file__).with_name('run-tests.sh')),
-                   '--test-bin', str(self.binary), '--ref-dir', str(self.refs),
-                   '--output-dir', str(self.root / 'output')]
+    def run_runner(self, mode='success', update=False, env=None, script=None, default_ref=False):
+        command = ['bash', str(script or Path(__file__).with_name('run-tests.sh')),
+                   '--test-bin', str(self.binary), '--output-dir', str(self.root / 'output')]
+        if not default_ref:
+            command.extend(['--ref-dir', str(self.refs)])
         if update:
             command.append('--update-ref')
         result = subprocess.run(command, capture_output=True, text=True,
                                 env=dict(os.environ, RUNNER_MODE=mode,
                                          RUNNER_SOURCE=str(self.source), **(env or {})))
         return result
+
+    def test_default_reference_paths(self):
+        project = self.root / 'project'
+        refs = project / 'tests' / 'reference'
+        refs.mkdir(parents=True)
+        (refs / 'one.png').write_bytes(self.black)
+        for directory in [project / 'tests', project / 'build' / 'tests']:
+            directory.mkdir(parents=True, exist_ok=True)
+            script = directory / 'run-tests.sh'
+            shutil.copyfile(Path(__file__).with_name('run-tests.sh'), script)
+            self.assertEqual(self.run_runner(script=script, default_ref=True).returncode, 0)
 
     def test_matching_images(self):
         self.assertEqual(self.run_runner().returncode, 0)

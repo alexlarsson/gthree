@@ -4,6 +4,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TEST_BIN="$SCRIPT_DIR/gthree-visual-tests"
 REF_DIR="$SCRIPT_DIR/../../tests/reference"
+if [ ! -d "$REF_DIR" ]; then
+    REF_DIR="$(dirname "$SCRIPT_DIR")/tests/reference"
+fi
 OUT_DIR="$SCRIPT_DIR/test-output"
 MODE=compare
 
