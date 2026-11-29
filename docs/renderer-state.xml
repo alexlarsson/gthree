@@ -77,7 +77,7 @@
             <entry>Renderer; selected environment references belong to the render call</entry></row>
           <row><entry><filename>gthreebackground.c</filename></entry>
             <entry>Clear-color selection and cached cube/plane background meshes</entry>
-            <entry>Renderer</entry></row>
+            <entry>Render state at each nesting depth</entry></row>
           <row><entry><filename>gthreeshadowmap.c</filename></entry>
             <entry>Shadow cameras/passes, atlas viewports and depth/distance material variants</entry>
             <entry>Renderer; shadow map targets belong to light shadows</entry></row>
@@ -105,7 +105,8 @@
       Renderer unrealization unbinds the program/framebuffer and destroys binding
       states first, removing their weak callbacks before cached meshes, materials
       or programs can disappear. It then releases environment generation/cache,
-      background meshes, shadow material variants, every render-call state and
+      shadow material variants, every render-call state including its background
+      meshes, and
       material/program caches. The resource registry releases remaining GL
       allocations and pending deletions before shutdown completes. Services do
       not create a second GL resource lifetime or bypass the allocation/version
@@ -212,7 +213,9 @@
       reusable uniform storage. An inner render with the same lights and a
       different camera cannot change the outer call's values. Shadow texture
       references and environment/PMREM references are held for the call. Each
-      depth also owns its reusable transmission target, so nested transmission
+      depth owns its background meshes and uniforms as well as its reusable
+      transmission target, so inner backgrounds cannot change an outer pass and
+      nested transmission
       work cannot replace the outer call's target.
     </para>
     <para>

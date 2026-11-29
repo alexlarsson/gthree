@@ -75,10 +75,94 @@ nested_blending (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static GthreeScene *
+new_transmission_scene (GthreeCamera **camera)
+{
+  GthreeScene *scene = gthree_scene_new ();
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMeshPhysicalMaterial) material = gthree_mesh_physical_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  graphene_vec3_t white;
+  graphene_vec3_init (&white, 1, 1, 1);
+  g_autoptr(GthreeAmbientLight) ambient = gthree_ambient_light_new (&white);
+  gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (material), &white);
+  gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material), 0);
+  gthree_mesh_physical_material_set_transmission (material, 1);
+  gthree_mesh_physical_material_set_ior (material, 1);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3);
+  return scene;
+}
+
+static GthreeTexture *
+solid_background (const guint8 color[4], gboolean cube)
+{
+  g_autoptr(GBytes) bytes = g_bytes_new (color, 4);
+  if (cube)
+    {
+      GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
+      return GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
+    }
+  return gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+}
+
+static void
+nested_background (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeScene) outer = NULL;
+  g_autoptr(GthreeScene) inner = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) material = NULL;
+  g_autoptr(GthreeMesh) trigger = NULL;
+  g_autoptr(GthreeTexture) red = NULL;
+  g_autoptr(GthreeTexture) blue = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeRenderTarget) nested_target = NULL;
+  const guint8 red_pixel[4] = { 255, 0, 0, 255 };
+  const guint8 blue_pixel[4] = { 0, 0, 255, 255 };
+  guint8 expected[4], actual[4];
+
+  if (!fixture->renderer)
+    return;
+
+  outer = new_transmission_scene (&camera);
+  inner = gthree_scene_new ();
+  red = solid_background (red_pixel, GPOINTER_TO_INT (data));
+  blue = solid_background (blue_pixel, GPOINTER_TO_INT (data));
+  gthree_scene_set_background_texture (outer, red);
+  gthree_scene_set_background_texture (inner, blue);
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  material = gthree_mesh_basic_material_new ();
+  trigger = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (trigger), 100, 0, 0);
+  gthree_object_set_is_frustum_culled (GTHREE_OBJECT (trigger), FALSE);
+  gthree_object_add_child (GTHREE_OBJECT (outer), GTHREE_OBJECT (trigger));
+  target = gthree_render_target_new (32, 32);
+  nested_target = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, outer, camera);
+  glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, expected);
+  g_assert_cmpmem (expected, sizeof expected, red_pixel, sizeof red_pixel);
+
+  NestedRender nested = { fixture->renderer, inner, camera, nested_target, 0 };
+  g_object_set_data (G_OBJECT (trigger), "nested-render", &nested);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (trigger), render_nested);
+  gthree_renderer_render (fixture->renderer, outer, camera);
+  glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpuint (nested.calls, ==, 2);
+  g_assert_cmpmem (actual, sizeof actual, expected, sizeof expected);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/renderer-state/nested-blending", Fixture, NULL, setup, nested_blending, teardown);
+  g_test_add ("/renderer-state/nested-background-2d", Fixture, GINT_TO_POINTER (FALSE), setup, nested_background, teardown);
+  g_test_add ("/renderer-state/nested-background-cube", Fixture, GINT_TO_POINTER (TRUE), setup, nested_background, teardown);
   return g_test_run ();
 }

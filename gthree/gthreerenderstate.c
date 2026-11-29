@@ -2,13 +2,14 @@
 #include "gthreescene.h"
 
 GthreeRenderState *
-gthree_render_state_new (void)
+gthree_render_state_new (GthreeRenderer *renderer, GthreeBindingStates *bindings)
 {
   GthreeRenderState *state = g_new0 (GthreeRenderState, 1);
   gthree_clipping_init (&state->clipping);
   gthree_lights_init (&state->lighting);
 
   state->render_list = gthree_render_list_new ();
+  state->background = gthree_background_new (renderer, bindings);
   return state;
 }
 
@@ -41,5 +42,6 @@ gthree_render_state_free (GthreeRenderState *state)
   gthree_lights_clear (&state->lighting);
   g_clear_object (&state->transmission_render_target);
   gthree_render_list_free (state->render_list);
+  gthree_background_free (state->background);
   g_free (state);
 }

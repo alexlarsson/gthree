@@ -4,6 +4,7 @@
 #include "gthreeprivate.h"
 #include "gthreeclippingprivate.h"
 #include "gthreelightsprivate.h"
+#include "gthreebackgroundprivate.h"
 
 typedef struct {
   graphene_frustum_t frustum;
@@ -14,13 +15,14 @@ typedef struct {
   GList *lights;
   GList *shadows;
   GthreeRenderList *render_list;
+  GthreeBackground *background;
   GthreeTexture *scene_environment;
   GthreeTexture *scene_environment_pmrem;
   float scene_environment_intensity;
   GthreeRenderTarget *transmission_render_target;
 } GthreeRenderState;
 
-GthreeRenderState *gthree_render_state_new (void);
+GthreeRenderState *gthree_render_state_new (GthreeRenderer *renderer, GthreeBindingStates *bindings);
 void gthree_render_state_free (GthreeRenderState *state);
 void gthree_render_state_begin (GthreeRenderState *state, GthreeScene *scene);
 void gthree_render_state_end (GthreeRenderState *state);

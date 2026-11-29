@@ -87,8 +87,6 @@ typedef struct {
 
   GthreeEnvironment *environment;
 
-  GthreeBackground *background;
-
   /* Resources */
   guint32 resource_id; /* Unique id for alive renderer, as small as possible to use as offset */
   GPtrArray *realized_resources;
@@ -229,17 +227,16 @@ gthree_renderer_init (GthreeRenderer *renderer)
 
   priv->gl_state.framebuffer = 0;
 
-  priv->render_states = g_ptr_array_new_with_free_func ((GDestroyNotify) gthree_render_state_free);
-  priv->render_state = gthree_render_state_new ();
-  g_ptr_array_add (priv->render_states, priv->render_state);
-
   gthree_gl_state_init (&priv->gl_state);
   gthree_gl_state_set_viewport (&priv->gl_state, &priv->gl_state.viewport, priv->pixel_ratio);
 
   priv->bindings = gthree_binding_states_new (renderer, &priv->gl_state);
 
+  priv->render_states = g_ptr_array_new_with_free_func ((GDestroyNotify) gthree_render_state_free);
+  priv->render_state = gthree_render_state_new (renderer, priv->bindings);
+  g_ptr_array_add (priv->render_states, priv->render_state);
+
   priv->environment = gthree_environment_new (renderer, &priv->gl_state);
-  priv->background = gthree_background_new (renderer, priv->bindings);
 
   gthree_capabilities_init (&priv->capabilities);
   gthree_shadow_map_init (&priv->shadow_map, renderer, &priv->gl_state, priv->bindings,
@@ -466,7 +463,6 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
   g_clear_pointer (&priv->environment, gthree_environment_free);
 
   g_clear_object (&priv->current_render_target);
-  g_clear_pointer (&priv->background, gthree_background_free);
   gthree_shadow_map_clear (&priv->shadow_map);
   g_clear_pointer (&priv->render_states, g_ptr_array_unref);
   priv->render_state = NULL;
@@ -2170,7 +2166,7 @@ gthree_renderer_render_background (GthreeRenderer *renderer, GthreeScene *scene)
         gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
       clear (priv->auto_clear_color, priv->auto_clear_depth, priv->auto_clear_stencil);
     }
-  gthree_background_update (priv->background, scene, priv->render_state->render_list);
+  gthree_background_update (priv->render_state->background, scene, priv->render_state->render_list);
 }
 
 /* Returns the material's env map if it should be PMREM-converted.
@@ -2237,7 +2233,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
 
   GthreeRenderState *previous_state = priv->render_state;
   if (priv->render_nesting_depth == priv->render_states->len)
-    g_ptr_array_add (priv->render_states, gthree_render_state_new ());
+    g_ptr_array_add (priv->render_states, gthree_render_state_new (renderer, priv->bindings));
   priv->render_state = g_ptr_array_index (priv->render_states, priv->render_nesting_depth++);
   gthree_render_state_begin (priv->render_state, scene);
   priv->gl_state.material = NULL;
