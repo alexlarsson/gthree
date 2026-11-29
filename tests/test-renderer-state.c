@@ -196,6 +196,32 @@ transmission_target (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+transmission_override (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) material = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  graphene_vec3_t red;
+  guint8 actual[4];
+  const guint8 expected[4] = { 255, 0, 0, 255 };
+
+  if (!fixture->renderer)
+    return;
+
+  scene = new_transmission_scene (&camera);
+  material = gthree_mesh_basic_material_new ();
+  gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&red, 1, 0, 0));
+  gthree_scene_set_override_material (scene, GTHREE_MATERIAL (material));
+  target = gthree_render_target_new (32, 32);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, sizeof actual, expected, sizeof expected);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -205,5 +231,6 @@ main (int argc, char **argv)
   g_test_add ("/renderer-state/nested-background-cube", Fixture, GINT_TO_POINTER (TRUE), setup, nested_background, teardown);
   g_test_add ("/renderer-state/transmission-face", Fixture, GINT_TO_POINTER (0), setup, transmission_target, teardown);
   g_test_add ("/renderer-state/transmission-mip", Fixture, GINT_TO_POINTER (1), setup, transmission_target, teardown);
+  g_test_add ("/renderer-state/transmission-override", Fixture, NULL, setup, transmission_override, teardown);
   return g_test_run ();
 }

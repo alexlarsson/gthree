@@ -2305,6 +2305,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
 
       render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, TRUE, override_material );
       render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, TRUE, override_material );
+      render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog, TRUE, override_material );
       render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog, TRUE, override_material );
     }
   else
