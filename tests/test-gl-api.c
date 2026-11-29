@@ -155,6 +155,44 @@ sky_cube_faces (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+sprite_center (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeSpriteMaterial) material = NULL;
+  g_autoptr(GthreeSprite) sprite = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  graphene_vec3_t red;
+  graphene_vec2_t center;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  material = gthree_sprite_material_new ();
+  gthree_sprite_material_set_color (material, graphene_vec3_init (&red, 1, 0, 0));
+  sprite = gthree_sprite_new (GTHREE_MATERIAL (material));
+  gthree_object_set_scale_uniform (GTHREE_OBJECT (sprite), 2);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (sprite));
+  camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 2, -2, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (32, 32);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  for (int i = 0; i < 2; i++)
+    {
+      guint8 pixel[4];
+      gthree_sprite_set_center (sprite, graphene_vec2_init (&center, i, i));
+      gthree_renderer_render (fixture->renderer, scene, camera);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+      int inside = i ? 8 : 24, outside = i ? 24 : 8;
+      glReadPixels (inside, inside, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (pixel[0], ==, 255);
+      glReadPixels (outside, outside, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (pixel[0], ==, 0);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -171,5 +209,6 @@ main (int argc, char **argv)
       g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, texture_pixels, teardown);
     }
   g_test_add ("/gl-api/sky-cube-faces", Fixture, NULL, setup, sky_cube_faces, teardown);
+  g_test_add ("/gl-api/sprite-center", Fixture, NULL, setup, sprite_center, teardown);
   return g_test_run ();
 }
