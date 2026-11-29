@@ -155,11 +155,6 @@ static GQuark q_projectionMatrix;
 static GQuark q_cameraPosition;
 static GQuark q_clippingPlanes;
 static GQuark q_toneMappingExposure;
-static GQuark q_ambientLightColor;
-static GQuark q_directionalLights;
-static GQuark q_hemisphereLights;
-static GQuark q_pointLights;
-static GQuark q_spotLights;
 static GQuark q_bindMatrix;
 static GQuark q_bindMatrixInverse;
 
@@ -403,11 +398,6 @@ gthree_renderer_class_init (GthreeRendererClass *klass)
   INIT_QUARK(cameraPosition);
   INIT_QUARK(clippingPlanes);
   INIT_QUARK(toneMappingExposure);
-  INIT_QUARK(ambientLightColor);
-  INIT_QUARK(directionalLights);
-  INIT_QUARK(hemisphereLights);
-  INIT_QUARK(pointLights);
-  INIT_QUARK(spotLights);
   INIT_QUARK(bindMatrix);
   INIT_QUARK(bindMatrixInverse);
 
@@ -1304,32 +1294,6 @@ project_object (GthreeRenderer *renderer,
     project_object (renderer, scene, child, camera, group_order);
 }
 
-static void
-material_apply_light_setup (GthreeUniforms *m_uniforms,
-                            GthreeLightSetup *light_setup,
-                            gboolean update_only)
-{
-  gthree_uniforms_set_vec3 (m_uniforms, "ambientLightColor", &light_setup->ambient);
-
-  gthree_uniforms_set_uarray (m_uniforms, "directionalLights", light_setup->directional, update_only);
-  gthree_uniforms_set_uarray (m_uniforms, "pointLights", light_setup->point, update_only);
-  gthree_uniforms_set_uarray (m_uniforms, "spotLights", light_setup->spot, update_only);
-  gthree_uniforms_set_uarray (m_uniforms, "hemisphereLights", light_setup->hemi, update_only);
-
-  gthree_uniforms_set_texture_array (m_uniforms, "directionalShadowMap", light_setup->directional_shadow_map);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "directionalShadowMatrix", light_setup->directional_shadow_map_matrix);
-  gthree_uniforms_set_uarray (m_uniforms, "directionalLightShadows", light_setup->directional_light_shadows, update_only);
-
-  gthree_uniforms_set_texture_array (m_uniforms, "spotShadowMap", light_setup->spot_shadow_map);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "spotShadowMatrix", light_setup->spot_shadow_map_matrix);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "spotLightMatrix", light_setup->spot_shadow_map_matrix);
-  gthree_uniforms_set_uarray (m_uniforms, "spotLightShadows", light_setup->spot_light_shadows, update_only);
-
-  gthree_uniforms_set_texture_array (m_uniforms, "pointShadowMap", light_setup->point_shadow_map);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "pointShadowMatrix", light_setup->point_shadow_map_matrix);
-  gthree_uniforms_set_uarray (m_uniforms, "pointLightShadows", light_setup->point_light_shadows, update_only);
-}
-
 static GthreeTexture *material_get_pmrem_env_map (GthreeMaterial *material);
 static gboolean material_uses_env_map (GthreeMaterial *material);
 static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
@@ -1443,13 +1407,13 @@ init_material (GthreeRenderer *renderer,
         }
     }
 
-  parameters.num_dir_lights = priv->render_state->light_setup.directional->len;
-  parameters.num_point_lights = priv->render_state->light_setup.point->len;
-  parameters.num_spot_lights = priv->render_state->light_setup.spot->len;
-  parameters.num_hemi_lights = priv->render_state->light_setup.hemi->len;
-  parameters.num_dir_light_shadows = priv->render_state->light_setup.directional_light_shadows->len;
-  parameters.num_point_light_shadows = priv->render_state->light_setup.point_light_shadows->len;
-  parameters.num_spot_light_shadows = priv->render_state->light_setup.spot_light_shadows->len;
+  parameters.num_dir_lights = priv->render_state->lighting.setup.directional->len;
+  parameters.num_point_lights = priv->render_state->lighting.setup.point->len;
+  parameters.num_spot_lights = priv->render_state->lighting.setup.spot->len;
+  parameters.num_hemi_lights = priv->render_state->lighting.setup.hemi->len;
+  parameters.num_dir_light_shadows = priv->render_state->lighting.setup.directional_light_shadows->len;
+  parameters.num_point_light_shadows = priv->render_state->lighting.setup.point_light_shadows->len;
+  parameters.num_spot_light_shadows = priv->render_state->lighting.setup.spot_light_shadows->len;
 
   parameters.skinning = GTHREE_IS_MESH_MATERIAL (material) && gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
   parameters.instancing = GTHREE_IS_INSTANCED_MESH (object);
@@ -1498,7 +1462,7 @@ init_material (GthreeRenderer *renderer,
       material_properties->material_version == gthree_material_get_version (material) &&
       material_properties->shader_version == gthree_shader_get_version (shader) &&
       material_properties->fog == fog &&
-      gthree_light_setup_hash_equal (&material_properties->light_hash, &priv->render_state->light_setup.hash) &&
+      gthree_light_setup_hash_equal (&material_properties->light_hash, &priv->render_state->lighting.setup.hash) &&
       memcmp (&material_properties->parameters, &parameters, sizeof parameters) == 0)
     return FALSE;
 
@@ -1528,7 +1492,7 @@ init_material (GthreeRenderer *renderer,
   material_properties->uniforms = m_uniforms;
 
   // store the light setup it was created for
-  material_properties->light_hash = priv->render_state->light_setup.hash;
+  material_properties->light_hash = priv->render_state->lighting.setup.hash;
 
   if (!GTHREE_IS_SHADER_MATERIAL (material)
 #ifdef TODO
@@ -1546,7 +1510,7 @@ init_material (GthreeRenderer *renderer,
 
   material_properties->fog = fog;
 
-  material_apply_light_setup (m_uniforms, &priv->render_state->light_setup, !new_bindings);
+  gthree_lights_apply_uniforms (&priv->render_state->lighting, m_uniforms, !new_bindings);
 
   if (new_bindings)
     gthree_uniforms_update_locations (m_uniforms, program);
@@ -1578,53 +1542,6 @@ print_matrix4 (float *s)
     }
 }
 #endif
-
-static void
-setup_lights (GthreeRenderer *renderer, GthreeCamera *camera)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GthreeLightSetup *setup = &priv->render_state->light_setup;
-  GList *l;
-
-  graphene_vec3_init (&setup->ambient, 0, 0, 0);
-
-  g_ptr_array_set_size (setup->directional, 0);
-  g_ptr_array_set_size (setup->directional_shadow_map, 0);
-  g_array_set_size (setup->directional_shadow_map_matrix, 0);
-  g_ptr_array_set_size (setup->directional_light_shadows, 0);
-  g_ptr_array_set_size (setup->point, 0);
-  g_ptr_array_set_size (setup->point_shadow_map, 0);
-  g_array_set_size (setup->point_shadow_map_matrix, 0);
-  g_ptr_array_set_size (setup->point_light_shadows, 0);
-  g_ptr_array_set_size (setup->spot, 0);
-  g_ptr_array_set_size (setup->spot_shadow_map, 0);
-  g_array_set_size (setup->spot_shadow_map_matrix, 0);
-  g_ptr_array_set_size (setup->spot_light_shadows, 0);
-  g_ptr_array_set_size (setup->hemi, 0);
-
-  for (l = priv->render_state->lights; l != NULL; l = l->next)
-    {
-      GthreeLight *light = l->data;
-      if (gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
-        gthree_light_setup (light, camera, setup);
-    }
-
-  for (l = priv->render_state->lights; l != NULL; l = l->next)
-    {
-      GthreeLight *light = l->data;
-      if (!gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
-        gthree_light_setup (light, camera, setup);
-    }
-
-  setup->hash.num_directional = setup->directional->len;
-  setup->hash.num_point = setup->point->len;
-  setup->hash.num_spot = setup->spot->len;
-  setup->hash.num_hemi = setup->hemi->len;
-  setup->hash.num_shadow = setup->shadow->len;
-  setup->hash.num_dir_shadows = setup->directional_light_shadows->len;
-  setup->hash.num_spot_shadows = setup->spot_light_shadows->len;
-  setup->hash.num_point_shadows = setup->point_light_shadows->len;
-}
 
 #define SHADER_MAP_MORPHING_FLAG (1<<0)
 #define SHADER_MAP_SKINNING_FLAG (1<<1)
@@ -2082,34 +1999,6 @@ render_shadow_map (GthreeRenderer *renderer,
 }
 
 
-// If uniforms are marked as clean, they don't need to be loaded to the GPU.
-static void
-mark_uniforms_lights_needs_update (GthreeUniforms *uniforms, gboolean needs_update)
-{
-  GthreeUniform *uni;
-
-  uni = gthree_uniforms_lookup (uniforms, q_ambientLightColor);
-  if (uni)
-    gthree_uniform_set_needs_update (uni, needs_update);
-
-  uni = gthree_uniforms_lookup (uniforms, q_directionalLights);
-  if (uni)
-    gthree_uniform_set_needs_update (uni, needs_update);
-
-  uni = gthree_uniforms_lookup (uniforms, q_pointLights);
-  if (uni)
-    gthree_uniform_set_needs_update (uni, needs_update);
-
-  uni = gthree_uniforms_lookup (uniforms, q_hemisphereLights);
-  if (uni)
-    gthree_uniform_set_needs_update (uni, needs_update);
-
-  uni = gthree_uniforms_lookup (uniforms, q_spotLights);
-  if (uni)
-    gthree_uniform_set_needs_update (uni, needs_update);
-
-}
-
 static void
 refresh_uniforms_fog (GthreeRenderer *renderer,
                       GthreeUniforms *uniforms,
@@ -2230,7 +2119,7 @@ set_program (GthreeRenderer *renderer,
 
   priv->render_state->used_texture_units = 0;
 
-  priv->render_state->light_setup.hash.obj_receive_shadow = gthree_object_get_receive_shadow (object) && priv->shadowmap_enabled;
+  priv->render_state->lighting.setup.hash.obj_receive_shadow = gthree_object_get_receive_shadow (object) && priv->shadowmap_enabled;
   refreshMaterial = init_material (renderer, material, fog, object, geometry, material_properties);
 
   program = material_properties->program;
@@ -2387,14 +2276,14 @@ set_program (GthreeRenderer *renderer,
       refreshLights = TRUE;
       if (gthree_material_needs_lights (material))
         {
-          mark_uniforms_lights_needs_update (m_uniforms, refreshLights);
+          gthree_lights_mark_uniforms (m_uniforms, refreshLights);
           if (refreshLights)
             {
               /* We marked the uniforms so they are uploaded, but we also need to sync
                * the actual values from the light uniforms into the material uniforms
                * (these are not the same because the location differs for each instance)
                */
-              material_apply_light_setup (m_uniforms, &priv->render_state->light_setup, TRUE);
+              gthree_lights_apply_uniforms (&priv->render_state->lighting, m_uniforms, TRUE);
             }
         }
 
@@ -3237,8 +3126,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
   if (priv->render_state->clipping.enabled)
     gthree_clipping_set_shadows (&priv->render_state->clipping, TRUE);
   render_shadow_map (renderer, scene, camera);
-  setup_lights (renderer, camera);
-  gthree_render_state_snapshot_lights (priv->render_state);
+  gthree_lights_setup (&priv->render_state->lighting, priv->render_state->lights, camera);
   if (priv->render_state->clipping.enabled)
     gthree_clipping_set_shadows (&priv->render_state->clipping, FALSE);
 

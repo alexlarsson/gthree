@@ -3,13 +3,14 @@
 
 #include "gthreeprivate.h"
 #include "gthreeclippingprivate.h"
+#include "gthreelightsprivate.h"
 
 typedef struct {
   graphene_frustum_t frustum;
   GthreeClipping clipping;
   graphene_matrix_t proj_screen_matrix;
   guint used_texture_units;
-  GthreeLightSetup light_setup;
+  GthreeLights lighting;
   GList *lights;
   GList *shadows;
   GthreeRenderList *render_list;
@@ -17,14 +18,11 @@ typedef struct {
   GthreeTexture *scene_environment_pmrem;
   float scene_environment_intensity;
   GthreeRenderTarget *transmission_render_target;
-  GPtrArray *light_uniforms[4];
-  GPtrArray *shadow_textures;
 } GthreeRenderState;
 
 GthreeRenderState *gthree_render_state_new (void);
 void gthree_render_state_free (GthreeRenderState *state);
 void gthree_render_state_begin (GthreeRenderState *state, GthreeScene *scene);
 void gthree_render_state_end (GthreeRenderState *state);
-void gthree_render_state_snapshot_lights (GthreeRenderState *state);
 
 #endif
