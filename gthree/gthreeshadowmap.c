@@ -258,7 +258,7 @@ shadow_map_render_object (GthreeShadowMap *shadows,
                 }
 #endif
             }
-          else if (gthree_material_get_is_visible (material))
+          else if (geometry && material && gthree_material_get_is_visible (material))
             {
               GthreeMaterial *depthMaterial = get_depth_material (shadows, object, geometry, material, is_point_light, _lightPositionWorld,
                                                                 gthree_camera_get_near (shadow_camera), gthree_camera_get_far (shadow_camera));

@@ -51,10 +51,76 @@ background_pixels (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+unsupported_shadow_casters (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) material = NULL;
+  g_autoptr(GthreeLineBasicMaterial) line_material = NULL;
+  g_autoptr(GthreePointsMaterial) point_material = NULL;
+  g_autoptr(GthreeLineSegments) line = NULL;
+  g_autoptr(GthreePoints) points = NULL;
+  g_autoptr(GthreeDirectionalLight) light = NULL;
+  GthreeObject *parents[2];
+  GthreeLightShadow *shadow;
+  guint8 pixels[32 * 32 * 4];
+  graphene_vec3_t white;
+  gboolean written = FALSE;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 4);
+  target = gthree_render_target_new (32, 32);
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  material = gthree_mesh_basic_material_new ();
+  line_material = gthree_line_basic_material_new ();
+  point_material = gthree_points_material_new ();
+  line = gthree_line_segments_new (geometry, GTHREE_MATERIAL (line_material));
+  points = gthree_points_new (geometry, GTHREE_MATERIAL (point_material));
+  parents[0] = GTHREE_OBJECT (line);
+  parents[1] = GTHREE_OBJECT (points);
+  for (int i = 0; i < 2; i++)
+    {
+      g_autoptr(GthreeMesh) child = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+      gthree_object_set_position_xyz (parents[i], i - 0.5, 0, 0);
+      gthree_object_set_cast_shadow (parents[i], TRUE);
+      gthree_object_set_is_frustum_culled (parents[i], FALSE);
+      gthree_object_set_cast_shadow (GTHREE_OBJECT (child), TRUE);
+      gthree_object_add_child (parents[i], GTHREE_OBJECT (child));
+      gthree_object_add_child (GTHREE_OBJECT (scene), parents[i]);
+    }
+  light = gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), 1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 4);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (light), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  shadow = gthree_light_get_shadow (GTHREE_LIGHT (light));
+  gthree_light_shadow_set_map_size (shadow, 32, 32);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
+  g_test_expect_message (NULL, G_LOG_LEVEL_WARNING, "Unsupported object type for shadows: GthreeLineSegments");
+  g_test_expect_message (NULL, G_LOG_LEVEL_WARNING, "Unsupported object type for shadows: GthreePoints");
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_test_assert_expected_messages ();
+  g_assert_nonnull (gthree_light_shadow_get_map (shadow));
+  gthree_renderer_set_render_target (fixture->renderer, gthree_light_shadow_get_map (shadow), 0, 0);
+  glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  for (guint i = 0; i < sizeof pixels; i++)
+    written |= pixels[i] != 255;
+  g_assert_true (written);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/render-services/background/pixels", Fixture, NULL, setup, background_pixels, teardown);
+  g_test_add ("/render-services/shadows/unsupported-casters", Fixture, NULL, setup, unsupported_shadow_casters, teardown);
   return g_test_run ();
 }
