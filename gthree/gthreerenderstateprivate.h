@@ -2,23 +2,16 @@
 #define __GTHREE_RENDER_STATE_PRIVATE_H__
 
 #include "gthreeprivate.h"
+#include "gthreeclippingprivate.h"
 
 typedef struct {
   graphene_frustum_t frustum;
+  GthreeClipping clipping;
   graphene_matrix_t proj_screen_matrix;
-  gboolean clipping_enabled;
   guint used_texture_units;
   GthreeLightSetup light_setup;
   GList *lights;
   GList *shadows;
-  guint num_global_clipping_planes;
-  GArray *clipping_state;
-  gboolean clipping_state_is_global;
-  GArray *global_clipping_state;
-  guint num_clipping_planes;
-  guint num_clipping_intersections;
-  guint local_clipping_enabled;
-  gboolean rendering_shadows;
   GthreeRenderList *render_list;
   GthreeTexture *scene_environment;
   GthreeTexture *scene_environment_pmrem;

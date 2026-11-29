@@ -5,8 +5,7 @@ GthreeRenderState *
 gthree_render_state_new (void)
 {
   GthreeRenderState *state = g_new0 (GthreeRenderState, 1);
-  state->clipping_state = g_array_new (FALSE, FALSE, sizeof (float));
-  state->global_clipping_state = g_array_new (FALSE, FALSE, sizeof (float));
+  gthree_clipping_init (&state->clipping);
   state->light_setup.directional = g_ptr_array_new ();
   state->light_setup.directional_shadow_map = g_ptr_array_new ();
   state->light_setup.directional_shadow_map_matrix = g_array_new (FALSE, FALSE, sizeof (graphene_matrix_t));
@@ -47,7 +46,6 @@ gthree_render_state_begin (GthreeRenderState *state, GthreeScene *scene)
   g_set_object (&state->scene_environment, gthree_scene_get_environment (scene));
   state->scene_environment_intensity = gthree_scene_get_environment_intensity (scene);
   state->used_texture_units = 0;
-  state->rendering_shadows = FALSE;
 }
 
 static void
@@ -88,8 +86,7 @@ void
 gthree_render_state_free (GthreeRenderState *state)
 {
   gthree_render_state_end (state);
-  g_array_free (state->clipping_state, TRUE);
-  g_array_free (state->global_clipping_state, TRUE);
+  gthree_clipping_clear (&state->clipping);
 
   g_ptr_array_free (state->light_setup.directional, TRUE);
   g_ptr_array_free (state->light_setup.directional_shadow_map, TRUE);

@@ -1482,8 +1482,8 @@ init_material (GthreeRenderer *renderer,
         ((morph_norm && morph_norm->len > 0) ? 2 : 1);
     }
 
-  parameters.num_clipping_planes = priv->render_state->num_clipping_planes;
-  parameters.num_clip_intersection = priv->render_state->num_clipping_intersections;
+  parameters.num_clipping_planes = priv->render_state->clipping.num_planes;
+  parameters.num_clip_intersection = priv->render_state->clipping.num_intersections;
 
   parameters.shadow_map_enabled = priv->shadowmap_enabled && gthree_object_get_receive_shadow (object) && priv->render_state->shadows != NULL;
   parameters.shadow_map_type = priv->shadowmap_type;
@@ -1624,189 +1624,6 @@ setup_lights (GthreeRenderer *renderer, GthreeCamera *camera)
   setup->hash.num_dir_shadows = setup->directional_light_shadows->len;
   setup->hash.num_spot_shadows = setup->spot_light_shadows->len;
   setup->hash.num_point_shadows = setup->point_light_shadows->len;
-}
-
-static void *
-project_planes (GthreeRenderer *renderer,
-                const graphene_plane_t *planes,
-                int n_planes,
-                GthreeCamera *camera,
-                int dst_offset,
-                gboolean skip_transform)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  guint flat_size = dst_offset + n_planes * 4;
-
-  g_array_set_size (priv->render_state->clipping_state, flat_size);
-
-  if (n_planes != 0)
-    {
-      graphene_matrix_t viewNormalMatrix;
-      float *dst_array;
-
-      dst_array = (float *)priv->render_state->clipping_state->data;
-
-      if (!skip_transform)
-        {
-          const graphene_matrix_t *viewMatrix = gthree_camera_get_world_inverse_matrix (camera);
-
-          /* Get normal matrix */
-          graphene_matrix_inverse (viewMatrix, &viewNormalMatrix);
-          graphene_matrix_transpose (&viewNormalMatrix, &viewNormalMatrix);
-
-          for (int i = 0, i4 = dst_offset; i != n_planes; i++, i4 += 4)
-            {
-              graphene_plane_t transformed_plane;
-              graphene_vec3_t normal;
-
-              graphene_plane_transform (&planes[i], viewMatrix, &viewNormalMatrix, &transformed_plane);
-              graphene_plane_get_normal (&transformed_plane, &normal);
-
-              dst_array[i4+0] = graphene_vec3_get_x (&normal);
-              dst_array[i4+1] = graphene_vec3_get_y (&normal);
-              dst_array[i4+2] = graphene_vec3_get_z (&normal);
-              dst_array[i4+3] = graphene_plane_get_constant (&transformed_plane);
-            }
-        }
-      else
-        {
-          for (int i = 0, i4 = dst_offset; i != n_planes; i++, i4 += 4)
-            {
-              graphene_vec3_t normal;
-              float constant;
-
-              graphene_plane_get_normal (&planes[i], &normal);
-              constant = graphene_plane_get_constant (&planes[i]);
-
-              dst_array[i4+0] = graphene_vec3_get_x (&normal);
-              dst_array[i4+1] = graphene_vec3_get_y (&normal);
-              dst_array[i4+2] = graphene_vec3_get_z (&normal);
-              dst_array[i4+3] = constant;
-            }
-        }
-    }
-
-  priv->render_state->num_clipping_planes = n_planes;
-
-  return NULL;
-}
-
-static gboolean
-clipping_init (GthreeRenderer *renderer,
-               GthreeCamera *camera)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  gboolean enabled;
-
-  enabled = priv->clipping_planes->len != 0 || priv->local_clipping_enabled;
-
-  project_planes (renderer,
-                  (const graphene_plane_t *)priv->clipping_planes->data,
-                  priv->clipping_planes->len,
-                  camera,
-                  0, FALSE);
-
-  priv->render_state->local_clipping_enabled = priv->local_clipping_enabled;
-  priv->render_state->num_global_clipping_planes = priv->render_state->num_clipping_planes;
-  priv->render_state->clipping_state_is_global = TRUE;
-  priv->render_state->num_clipping_intersections = 0;
-
-  /* Save global state */
-  g_array_set_size (priv->render_state->global_clipping_state, priv->render_state->clipping_state->len);
-  memcpy ((guchar *)priv->render_state->global_clipping_state->data, (guchar *)priv->render_state->clipping_state->data,
-          sizeof (float) * priv->render_state->clipping_state->len);
-
-  return enabled;
-}
-
-static void
-clipping_begin_shadows (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  priv->render_state->rendering_shadows = TRUE;
-  // TODO
-}
-
-static void
-clipping_end_shadows (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  priv->render_state->rendering_shadows = FALSE;
-  // TODO
-}
-
-static void
-clipping_reset_global_state (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->render_state->clipping_state_is_global)
-    return;
-
-  priv->render_state->clipping_state_is_global = TRUE;
-
-  g_array_set_size (priv->render_state->clipping_state, priv->render_state->global_clipping_state->len);
-  memcpy ((guchar *)priv->render_state->clipping_state->data, (guchar *)priv->render_state->global_clipping_state->data,
-          sizeof (float) * priv->render_state->global_clipping_state->len);
-
-  priv->render_state->num_clipping_planes = priv->render_state->num_global_clipping_planes;
-  priv->render_state->num_clipping_intersections = 0;
-}
-
-static void
-clipping_set_state (GthreeRenderer *renderer, GthreeCamera *camera, GthreeMaterial *material, gboolean use_cache)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GArray *material_planes = gthree_material_get_clipping_planes (material);
-  gboolean clip_shadows = FALSE; // gthree_material_get_clip_shadows (material);
-  int i;
-
-  if (!priv->render_state->local_clipping_enabled ||
-      material_planes == NULL || material_planes->len == 0 ||
-      (priv->render_state->rendering_shadows && !clip_shadows))
-    {
-      // there's no local clipping
-      if (priv->render_state->rendering_shadows)
-        {
-          // there's no global clipping
-          //TODO: projectPlanes( null );
-        }
-      else
-        {
-          clipping_reset_global_state (renderer);
-        }
-    }
-  else
-    {
-      int n_global = priv->render_state->rendering_shadows ? 0 : priv->render_state->num_global_clipping_planes;
-      int l_global = n_global * 4;
-
-      /* TODO: We're not using the caching of materials clipping planes from three.js */
-
-      project_planes (renderer,
-                      (const graphene_plane_t *)material_planes->data,
-                      material_planes->len,
-                      camera,
-                      l_global, FALSE);
-
-
-      /* Copy in global planes first */
-      if (n_global > 0)
-        {
-          float *src_array = (float *)priv->render_state->global_clipping_state->data;
-          float *dst_array = (float *)priv->render_state->clipping_state->data;
-
-          for (i = 0; i < l_global; i++)
-            dst_array[i] = src_array[i];
-
-          priv->render_state->num_clipping_planes += n_global;
-        }
-
-      priv->render_state->num_clipping_intersections = gthree_material_get_clip_intersection (material) ? material_planes->len :  0;
-      priv->render_state->clipping_state_is_global = FALSE;
-    }
 }
 
 #define SHADER_MAP_MORPHING_FLAG (1<<0)
@@ -2403,14 +2220,11 @@ set_program (GthreeRenderer *renderer,
   GthreeUniforms *m_uniforms;
   GthreeMaterialProperties *material_properties = gthree_renderer_get_material_properties (renderer, material);
 
-  if (priv->render_state->clipping_enabled)
+  if (priv->render_state->clipping.enabled)
     {
-      if (priv->render_state->local_clipping_enabled || camera != priv->gl_state.camera)
+      if (priv->render_state->clipping.local_enabled || camera != priv->gl_state.camera)
         {
-          gboolean use_cache =
-            camera == priv->gl_state.camera && priv->gl_state.material == material;
-
-          clipping_set_state (renderer, camera, material, use_cache);
+          gthree_clipping_set_material (&priv->render_state->clipping, camera, material);
         }
     }
 
@@ -2557,13 +2371,13 @@ set_program (GthreeRenderer *renderer,
       refreshLights = TRUE;
     }
 
-  if (priv->render_state->clipping_enabled)
+  if (priv->render_state->clipping.enabled)
     {
       // We always update the clipping planes because they changes outside of the material
       GthreeUniform *uni =  gthree_uniforms_lookup (m_uniforms, q_clippingPlanes);
       if (uni)
         {
-          gthree_uniform_set_float4_array (uni, priv->render_state->clipping_state);
+          gthree_uniform_set_float4_array (uni, priv->render_state->clipping.state);
           gthree_uniform_set_needs_update (uni, TRUE);
         }
     }
@@ -3408,7 +3222,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
   gthree_camera_get_proj_screen_matrix (camera, &priv->render_state->proj_screen_matrix);
   graphene_frustum_init_from_matrix (&priv->render_state->frustum, &priv->render_state->proj_screen_matrix);
 
-  priv->render_state->clipping_enabled = clipping_init (renderer, camera);
+  gthree_clipping_begin (&priv->render_state->clipping, priv->clipping_planes, priv->local_clipping_enabled, camera);
 
   /* Flush lazily deleted resources to avoid leaking until widget unrealize */
   gthree_renderer_flush_deletes (renderer);
@@ -3420,13 +3234,13 @@ gthree_renderer_render (GthreeRenderer *renderer,
   if (priv->sort_objects)
     gthree_render_list_sort (priv->render_state->render_list);
 
-  if (priv->render_state->clipping_enabled)
-    clipping_begin_shadows (renderer);
+  if (priv->render_state->clipping.enabled)
+    gthree_clipping_set_shadows (&priv->render_state->clipping, TRUE);
   render_shadow_map (renderer, scene, camera);
   setup_lights (renderer, camera);
   gthree_render_state_snapshot_lights (priv->render_state);
-  if (priv->render_state->clipping_enabled)
-    clipping_end_shadows (renderer);
+  if (priv->render_state->clipping.enabled)
+    gthree_clipping_set_shadows (&priv->render_state->clipping, FALSE);
 
   gthree_renderer_set_render_target (renderer, priv->current_render_target,
                                      priv->current_active_cube_face,

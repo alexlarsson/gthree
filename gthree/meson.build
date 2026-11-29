@@ -65,6 +65,7 @@ gthree_sources = [
     'gthreebindingstates.c',
     'gthreerenderstate.c',
     'gthreerenderlist.c',
+    'gthreeclipping.c',
     'gthreerendertarget.c',
     'gthreerawtexture.c',
     'gthreeresource.c',
