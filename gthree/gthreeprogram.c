@@ -779,8 +779,8 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
                                       "#define CUBEUV_TEXEL_WIDTH %s\n"
                                       "#define CUBEUV_TEXEL_HEIGHT %s\n"
                                       "#define CUBEUV_MAX_MIP %s\n",
-                                      g_ascii_formatd (buf1, sizeof(buf1), "%f", parameters->cubeuv_texel_width),
-                                      g_ascii_formatd (buf2, sizeof(buf2), "%f", parameters->cubeuv_texel_height),
+                                      g_ascii_formatd (buf1, sizeof(buf1), "%.9e", parameters->cubeuv_texel_width),
+                                      g_ascii_formatd (buf2, sizeof(buf2), "%.9e", parameters->cubeuv_texel_height),
                                       g_ascii_formatd (buf3, sizeof(buf3), "%f", parameters->cubeuv_max_mip));
             }
         }
