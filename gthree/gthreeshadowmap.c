@@ -392,6 +392,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
           g_object_unref (depth_tex);
 
           gthree_light_shadow_set_map (shadow, shadow_map);
+          g_object_unref (shadow_map);
 
           gthree_camera_update (shadow_camera);
         }

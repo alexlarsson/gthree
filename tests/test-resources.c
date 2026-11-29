@@ -1356,6 +1356,72 @@ background_service_shutdown (Fixture *fixture, gconstpointer data)
   g_object_unref (camera);
 }
 
+static void
+shadow_target_ownership (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeLight) light = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) material = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  GthreeLightShadow *shadow;
+  GthreeRenderTarget *map;
+  gboolean point = GPOINTER_TO_INT (data);
+  gboolean finalized = FALSE;
+  graphene_vec3_t white;
+  GLint framebuffer, face;
+  guint shadow_framebuffer;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 4);
+  graphene_vec3_init (&white, 1, 1, 1);
+  light = point ? GTHREE_LIGHT (gthree_point_light_new (&white, 1, 0))
+                : GTHREE_LIGHT (gthree_directional_light_new (&white, 1));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 2, 3, 4);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (light), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  shadow = gthree_light_get_shadow (light);
+  gthree_light_shadow_set_map_size (shadow, 16, 16);
+  geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  material = gthree_mesh_basic_material_new ();
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (mesh), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  target = gthree_render_target_new_cube (8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 4, 0);
+  gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
+  gthree_renderer_set_shadow_map_auto_update (fixture->renderer, FALSE);
+  gthree_renderer_set_shadow_map_needs_update (fixture->renderer, TRUE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_false (gthree_renderer_get_shadow_map_needs_update (fixture->renderer));
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
+  g_assert_cmpuint (framebuffer, ==, gthree_render_target_get_gl_framebuffer_for_face (target, fixture->renderer, 4));
+  glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
+  g_assert_cmphex (face, ==, GL_TEXTURE_CUBE_MAP_POSITIVE_Z);
+
+  map = gthree_light_shadow_get_map (shadow);
+  g_assert_nonnull (map);
+  g_assert_cmpint (gthree_render_target_get_width (map), ==, point ? 64 : 16);
+  g_assert_cmpint (gthree_render_target_get_height (map), ==, point ? 32 : 16);
+  shadow_framebuffer = gthree_render_target_get_gl_framebuffer (map, fixture->renderer);
+  g_assert_true (glIsFramebuffer (shadow_framebuffer));
+  g_object_weak_ref (G_OBJECT (map), object_finalized, &finalized);
+  gthree_renderer_push_current (fixture->renderer);
+  gthree_light_shadow_set_map (shadow, NULL);
+  g_assert_true (finalized);
+  gthree_renderer_pop_current (fixture->renderer);
+  g_assert_false (glIsFramebuffer (shadow_framebuffer));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1394,6 +1460,9 @@ main (int argc, char **argv)
   g_test_add ("/resources/renderer/nested-state", Fixture, NULL, setup, nested_render_state, teardown);
 
   g_test_add ("/resources/background/shutdown", Fixture, NULL, setup, background_service_shutdown, teardown);
+
+  g_test_add ("/resources/shadows/directional-target", Fixture, GINT_TO_POINTER (FALSE), setup, shadow_target_ownership, teardown);
+  g_test_add ("/resources/shadows/point-target", Fixture, GINT_TO_POINTER (TRUE), setup, shadow_target_ownership, teardown);
 
   return g_test_run ();
 }
