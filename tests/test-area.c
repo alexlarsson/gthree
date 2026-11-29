@@ -51,11 +51,29 @@ static gboolean
 capture_renderer (GtkGLArea *area, GdkGLContext *context, gpointer data)
 {
   GthreeRenderer **renderer = data;
+  GthreeArea *gthree_area = GTHREE_AREA (area);
+  GthreeRenderer *current = gthree_area_get_renderer (gthree_area);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  GLint window_fbo, restored_fbo, viewport[4];
+  guint8 pixel[4];
+
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &window_fbo);
+  gthree_renderer_set_render_target (current, target, 0, 0);
+  gthree_renderer_set_render_target (current, NULL, 0, 0);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &restored_fbo);
+  g_assert_cmpint (restored_fbo, ==, window_fbo);
+  gthree_renderer_render (current, gthree_area_get_scene (gthree_area),
+                           gthree_area_get_camera (gthree_area));
+  glGetIntegerv (GL_VIEWPORT, viewport);
+  glReadPixels (viewport[2] / 2, viewport[3] / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_assert_cmpint (pixel[0], ==, 255);
 
   if (*renderer == NULL)
-    *renderer = g_object_ref (gthree_area_get_renderer (GTHREE_AREA (area)));
+    *renderer = g_object_ref (current);
 
-  return FALSE;
+  return TRUE;
 }
 
 static void

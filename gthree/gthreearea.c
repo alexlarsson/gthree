@@ -3,6 +3,7 @@
 #include "gthreearea.h"
 #include "gthreerenderer.h"
 #include "gthreemarshalers.h"
+#include "gthreeprivate.h"
 
 typedef struct {
   GthreeRenderer *renderer;
@@ -108,6 +109,7 @@ gthree_area_real_resize (GtkGLArea *gl_area, int width, int height)
   scale = gtk_widget_get_scale_factor (GTK_WIDGET (gl_area));
   gthree_renderer_set_size (priv->renderer, width / scale, height / scale);
   gthree_renderer_set_pixel_ratio (priv->renderer, scale);
+  gthree_renderer_update_window_framebuffer (priv->renderer);
 }
 
 static void
@@ -177,8 +179,8 @@ gthree_area_realize (GtkWidget *widget)
   if (gtk_gl_area_get_error (glarea) != NULL)
     return;
 
-  // Ensure we have the right target framebuffer
-  gtk_gl_area_attach_buffers (glarea);
+  /* GTK attaches buffers after allocation; attaching at zero size fails on GLES. */
+  gtk_gl_area_make_current (glarea);
 
   if (gtk_gl_area_get_error (glarea) != NULL)
     return;

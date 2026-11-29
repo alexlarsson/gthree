@@ -2210,6 +2210,16 @@ get_scene_environment_pmrem (GthreeRenderer *renderer)
 }
 
 void
+gthree_renderer_update_window_framebuffer (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  GLint current_fbo;
+
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &current_fbo);
+  priv->window_framebuffer = current_fbo;
+}
+
+void
 gthree_renderer_render (GthreeRenderer *renderer,
                         GthreeScene    *scene,
                         GthreeCamera   *camera)
@@ -2227,11 +2237,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
      Only do this when not rendering to a render target, otherwise we'd
      overwrite the window FBO with the render target's FBO. */
   if (priv->current_render_target == NULL)
-    {
-      GLint current_fbo;
-      glGetIntegerv (GL_FRAMEBUFFER_BINDING, &current_fbo);
-      priv->window_framebuffer = current_fbo;
-    }
+    gthree_renderer_update_window_framebuffer (renderer);
 
   GthreeRenderState *previous_state = priv->render_state;
   if (priv->render_nesting_depth == priv->render_states->len)
