@@ -108,6 +108,7 @@ instanced_bindings (Fixture *fixture, gconstpointer data)
   gthree_instanced_mesh_set_color_at (second, 0, graphene_vec3_init (&color, 0, 0, 1));
   gthree_object_set_position_xyz (GTHREE_OBJECT (first), -0.5, 0, 0);
   gthree_object_set_position_xyz (GTHREE_OBJECT (second), 0.5, 0, 0);
+  gthree_object_set_render_order (GTHREE_OBJECT (second), 1);
   scene = gthree_scene_new ();
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (first));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (second));
