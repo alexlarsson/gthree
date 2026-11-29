@@ -35,7 +35,7 @@
 #include "gthreeshadowmapprivate.h"
 #include "gthreedebugprivate.h"
 #include "gthreerendertarget.h"
-#include "gthreeshadercache.h"
+#include "gthreeresourcegroup.h"
 
 /* We keep track of the current renderer, as a proxy for the per-renderer gl context being active */
 static GPrivate thread_current_renderer = G_PRIVATE_INIT (NULL);
@@ -74,7 +74,7 @@ typedef struct {
   graphene_rect_t viewport;
 
   GthreeProgramCache *program_cache;
-  GthreeShaderCache *shader_cache;
+  GthreeResourceGroup *resource_group;
   GthreeMaterialCache *material_cache;
 
   GthreeRenderTarget *current_render_target;
@@ -118,7 +118,7 @@ static guint32 next_unused_resource_id = 0;
 
 enum {
   PROP_0,
-  PROP_SHADER_CACHE,
+  PROP_RESOURCE_GROUP,
   N_PROPS
 };
 
@@ -193,33 +193,33 @@ gthree_renderer_new ()
 }
 
 /**
- * gthree_renderer_new_with_shader_cache:
- * @cache: (nullable): a cache for the current context's GL share group
+ * gthree_renderer_new_with_resource_group:
+ * @group: (nullable): resources for the current context's GL share group
  *
  * Creates a renderer with the same context requirements as gthree_renderer_new().
- * A %NULL cache creates a private cache. The renderer retains @cache and holds
+ * A %NULL group creates a private group. The renderer retains @group and holds
  * it realized until gthree_renderer_unrealize(). Linked programs remain private.
  *
  * Returns: (transfer full): a new renderer
  */
 GthreeRenderer *
-gthree_renderer_new_with_shader_cache (GthreeShaderCache *cache)
+gthree_renderer_new_with_resource_group (GthreeResourceGroup *group)
 {
-  g_return_val_if_fail (cache == NULL || GTHREE_IS_SHADER_CACHE (cache), NULL);
-  return g_object_new (GTHREE_TYPE_RENDERER, "shader-cache", cache, NULL);
+  g_return_val_if_fail (group == NULL || GTHREE_IS_RESOURCE_GROUP (group), NULL);
+  return g_object_new (GTHREE_TYPE_RENDERER, "resource-group", group, NULL);
 }
 
 /**
- * gthree_renderer_get_shader_cache:
+ * gthree_renderer_get_resource_group:
  * @renderer: a renderer
  *
- * Returns: (transfer none): the renderer's compiled-shader cache
+ * Returns: (transfer none): the renderer's shared GL resource group
  */
-GthreeShaderCache *
-gthree_renderer_get_shader_cache (GthreeRenderer *renderer)
+GthreeResourceGroup *
+gthree_renderer_get_resource_group (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  return priv->shader_cache;
+  return priv->resource_group;
 }
 
 static void
@@ -229,8 +229,8 @@ gthree_renderer_set_property (GObject *object, guint prop_id,
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (GTHREE_RENDERER (object));
   switch (prop_id)
     {
-    case PROP_SHADER_CACHE:
-      g_set_object (&priv->shader_cache, g_value_get_object (value));
+    case PROP_RESOURCE_GROUP:
+      g_set_object (&priv->resource_group, g_value_get_object (value));
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -244,8 +244,8 @@ gthree_renderer_get_property (GObject *object, guint prop_id,
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (GTHREE_RENDERER (object));
   switch (prop_id)
     {
-    case PROP_SHADER_CACHE:
-      g_value_set_object (value, priv->shader_cache);
+    case PROP_RESOURCE_GROUP:
+      g_value_set_object (value, priv->resource_group);
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -258,9 +258,9 @@ gthree_renderer_constructed (GObject *object)
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (GTHREE_RENDERER (object));
 
   G_OBJECT_CLASS (gthree_renderer_parent_class)->constructed (object);
-  if (priv->shader_cache == NULL)
-    priv->shader_cache = gthree_shader_cache_new ();
-  gthree_shader_cache_ref_realized (priv->shader_cache);
+  if (priv->resource_group == NULL)
+    priv->resource_group = gthree_resource_group_new ();
+  gthree_resource_group_ref_realized (priv->resource_group);
 }
 
 static void
@@ -360,7 +360,7 @@ gthree_renderer_finalize (GObject *obj)
 
   release_resource_id (priv->resource_id);
   g_ptr_array_unref (priv->realized_resources);
-  g_clear_object (&priv->shader_cache);
+  g_clear_object (&priv->resource_group);
 
   G_OBJECT_CLASS (gthree_renderer_parent_class)->finalize (obj);
 }
@@ -373,9 +373,9 @@ gthree_renderer_class_init (GthreeRendererClass *klass)
   G_OBJECT_CLASS (klass)->set_property = gthree_renderer_set_property;
   G_OBJECT_CLASS (klass)->get_property = gthree_renderer_get_property;
 
-  obj_props[PROP_SHADER_CACHE] =
-    g_param_spec_object ("shader-cache", "Shader cache", "Compiled shaders for the GL share group",
-                         GTHREE_TYPE_SHADER_CACHE,
+  obj_props[PROP_RESOURCE_GROUP] =
+    g_param_spec_object ("resource-group", "Resource group", "Shared resources for compatible GL contexts",
+                         GTHREE_TYPE_RESOURCE_GROUP,
                          G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
   g_object_class_install_properties (G_OBJECT_CLASS (klass), N_PROPS, obj_props);
 
@@ -573,7 +573,7 @@ gthree_renderer_unrealize (GthreeRenderer *renderer)
 
   gthree_renderer_flush_deletes (renderer);
 
-  gthree_shader_cache_unref_realized (priv->shader_cache);
+  gthree_resource_group_unref_realized (priv->resource_group);
 
   gthree_renderer_pop_current (renderer);
   priv->state = RENDERER_UNREALIZED;

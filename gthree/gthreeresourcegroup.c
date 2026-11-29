@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "gthreeshadercacheprivate.h"
+#include "gthreeresourcegroupprivate.h"
 
 typedef struct {
   GLenum type;
@@ -11,9 +11,9 @@ typedef struct {
 typedef struct {
   GHashTable *shaders;
   guint realize_count;
-} GthreeShaderCachePrivate;
+} GthreeResourceGroupPrivate;
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeShaderCache, gthree_shader_cache, G_TYPE_OBJECT)
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeResourceGroup, gthree_resource_group, G_TYPE_OBJECT)
 
 static guint
 shader_entry_hash (gconstpointer data)
@@ -38,90 +38,92 @@ shader_entry_free (ShaderEntry *entry)
 }
 
 static void
-gthree_shader_cache_init (GthreeShaderCache *cache)
+gthree_resource_group_init (GthreeResourceGroup *group)
 {
-  GthreeShaderCachePrivate *priv = gthree_shader_cache_get_instance_private (cache);
+  GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (group);
   priv->shaders = g_hash_table_new_full (shader_entry_hash, shader_entry_equal,
                                         (GDestroyNotify) shader_entry_free, NULL);
 }
 
 static void
-gthree_shader_cache_finalize (GObject *object)
+gthree_resource_group_finalize (GObject *object)
 {
-  GthreeShaderCachePrivate *priv = gthree_shader_cache_get_instance_private (GTHREE_SHADER_CACHE (object));
+  GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (GTHREE_RESOURCE_GROUP (object));
 
   g_assert (priv->realize_count == 0);
   g_assert (g_hash_table_size (priv->shaders) == 0);
   g_hash_table_unref (priv->shaders);
-  G_OBJECT_CLASS (gthree_shader_cache_parent_class)->finalize (object);
+  G_OBJECT_CLASS (gthree_resource_group_parent_class)->finalize (object);
 }
 
 static void
-gthree_shader_cache_class_init (GthreeShaderCacheClass *klass)
+gthree_resource_group_class_init (GthreeResourceGroupClass *klass)
 {
-  G_OBJECT_CLASS (klass)->finalize = gthree_shader_cache_finalize;
+  G_OBJECT_CLASS (klass)->finalize = gthree_resource_group_finalize;
 }
 
 /**
- * gthree_shader_cache_new:
+ * gthree_resource_group_new:
  *
- * Creates an empty compiled-shader cache without requiring a current context.
- * All users of a realized cache must use contexts in the same GL share group.
- * Access to the cache must be serialized with rendering.
+ * Creates a shared GL resource owner without requiring a current context.
+ * Currently, the group caches compiled shader stages. Linked programs, textures
+ * and buffers remain renderer-owned.
+ * All users of a realized group must use contexts in the same GL share group.
+ * Access to the group must be serialized with rendering.
  *
- * Returns: (transfer full): a new shader cache
+ * Returns: (transfer full): a new resource group
  */
-GthreeShaderCache *
-gthree_shader_cache_new (void)
+GthreeResourceGroup *
+gthree_resource_group_new (void)
 {
-  return g_object_new (GTHREE_TYPE_SHADER_CACHE, NULL);
+  return g_object_new (GTHREE_TYPE_RESOURCE_GROUP, NULL);
 }
 
 /**
- * gthree_shader_cache_ref_realized:
- * @cache: a shader cache
+ * gthree_resource_group_ref_realized:
+ * @group: a resource group
  *
  * Acquires a realization hold with a compatible GL context current. Shaders are
  * compiled on demand. A compatible context must remain alive until the hold is
  * released. Holds are independent of GObject references; the caller must also
- * keep @cache alive. Renderers acquire and release their own holds automatically.
+ * keep @group alive. Renderers acquire and release their own holds automatically.
  */
 void
-gthree_shader_cache_ref_realized (GthreeShaderCache *cache)
+gthree_resource_group_ref_realized (GthreeResourceGroup *group)
 {
-  GthreeShaderCachePrivate *priv;
-  g_return_if_fail (GTHREE_IS_SHADER_CACHE (cache));
-  priv = gthree_shader_cache_get_instance_private (cache);
+  GthreeResourceGroupPrivate *priv;
+  g_return_if_fail (GTHREE_IS_RESOURCE_GROUP (group));
+  priv = gthree_resource_group_get_instance_private (group);
   g_return_if_fail (priv->realize_count < G_MAXUINT);
   priv->realize_count++;
 }
 
 /**
- * gthree_shader_cache_unref_realized:
- * @cache: a shader cache
+ * gthree_resource_group_unref_realized:
+ * @group: a resource group
  *
  * Releases a realization hold with a compatible GL context current. The last
  * release deletes every cached shader. A later hold can reuse the CPU object
  * and will compile shaders afresh. This does not release a GObject reference.
  */
 void
-gthree_shader_cache_unref_realized (GthreeShaderCache *cache)
+gthree_resource_group_unref_realized (GthreeResourceGroup *group)
 {
-  GthreeShaderCachePrivate *priv;
-  g_return_if_fail (GTHREE_IS_SHADER_CACHE (cache));
-  priv = gthree_shader_cache_get_instance_private (cache);
+  GthreeResourceGroupPrivate *priv;
+  g_return_if_fail (GTHREE_IS_RESOURCE_GROUP (group));
+  priv = gthree_resource_group_get_instance_private (group);
   g_return_if_fail (priv->realize_count > 0);
   if (--priv->realize_count == 0)
     g_hash_table_remove_all (priv->shaders);
 }
 
 GLuint
-gthree_shader_cache_get_shader (GthreeShaderCache *cache, GLenum type, const char *source)
+gthree_resource_group_get_shader (GthreeResourceGroup *group, GLenum type, const char *source)
 {
-  GthreeShaderCachePrivate *priv = gthree_shader_cache_get_instance_private (cache);
+  GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (group);
   ShaderEntry key = { type, (char *) source, 0 };
   ShaderEntry *entry;
-  GLint compiled;
+  GLint compiled = GL_FALSE;
 
   g_return_val_if_fail (priv->realize_count > 0, 0);
   entry = g_hash_table_lookup (priv->shaders, &key);
@@ -137,7 +139,7 @@ gthree_shader_cache_get_shader (GthreeShaderCache *cache, GLenum type, const cha
   glGetShaderiv (entry->shader, GL_COMPILE_STATUS, &compiled);
   if (!compiled)
     {
-      GLint length;
+      GLint length = 0;
       glGetShaderiv (entry->shader, GL_INFO_LOG_LENGTH, &length);
       g_autofree char *log = g_malloc0 (length + 1);
       glGetShaderInfoLog (entry->shader, length, NULL, log);
@@ -149,8 +151,8 @@ gthree_shader_cache_get_shader (GthreeShaderCache *cache, GLenum type, const cha
 }
 
 gboolean
-gthree_shader_cache_is_realized (GthreeShaderCache *cache)
+gthree_resource_group_is_realized (GthreeResourceGroup *group)
 {
-  GthreeShaderCachePrivate *priv = gthree_shader_cache_get_instance_private (cache);
+  GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (group);
   return priv->realize_count != 0;
 }

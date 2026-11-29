@@ -2,7 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreeprogram.h"
-#include "gthreeshadercacheprivate.h"
+#include "gthreeresourcegroupprivate.h"
 #include "gthreeuniforms.h"
 #include "gthreeshader.h"
 #include "gthreerenderer.h"
@@ -901,9 +901,9 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
                fragment_expanded);
     }
 
-  GthreeShaderCache *shader_cache = gthree_renderer_get_shader_cache (renderer);
-  glVertexShader = gthree_shader_cache_get_shader (shader_cache, GL_VERTEX_SHADER, vertex_expanded);
-  glFragmentShader = gthree_shader_cache_get_shader (shader_cache, GL_FRAGMENT_SHADER, fragment_expanded);
+  GthreeResourceGroup *resource_group = gthree_renderer_get_resource_group (renderer);
+  glVertexShader = gthree_resource_group_get_shader (resource_group, GL_VERTEX_SHADER, vertex_expanded);
+  glFragmentShader = gthree_resource_group_get_shader (resource_group, GL_FRAGMENT_SHADER, fragment_expanded);
 
   g_string_free (vertex, TRUE);
   g_string_free (fragment, TRUE);

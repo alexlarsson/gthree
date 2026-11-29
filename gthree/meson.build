@@ -59,7 +59,7 @@ gthree_sources = [
     'gthreeprimitives.c',
     'gthreehelpers.c',
     'gthreeprogram.c',
-    'gthreeshadercache.c',
+    'gthreeresourcegroup.c',
     'gthreeraycaster.c',
     'gthreerenderer.c',
     'gthreeglstate.c',
@@ -156,7 +156,7 @@ gthree_headers = [
     'gthreeresource.h',
     'gthreescene.h',
     'gthreeshader.h',
-    'gthreeshadercache.h',
+    'gthreeresourcegroup.h',
     'gthreeshadermaterial.h',
     'gthreesprite.h',
     'gthreespritematerial.h',
@@ -184,7 +184,7 @@ gthree_headers = [
 
 gthree_private_headers = [
     'gthreepmremgeneratorprivate.h',
-    'gthreeshadercacheprivate.h',
+    'gthreeresourcegroupprivate.h',
     'gthreepropertymixerprivate.h',
     'gthreepropertybindingprivate.h',
     'gthreeobjectprivate.h',

@@ -55,14 +55,14 @@ endforeach
 
 test('visual-runner', find_program('python3'), args: files('test-visual-runner.py'))
 
-shader_cache_tests = executable('gthree-shader-cache-tests',
-  'test-shader-cache.c',
+resource_group_tests = executable('gthree-resource-group-tests',
+  'test-resource-group.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],
   c_args: ['-DGTHREE_COMPILATION'],
   install: false,
 )
 foreach api : ['gl', 'gles']
-  test('shader-cache-' + api, shader_cache_tests, protocol: 'tap',
+  test('resource-group-' + api, resource_group_tests, protocol: 'tap',
     env: ['GTHREE_TEST_GL_API=' + api],
   )
 endforeach
