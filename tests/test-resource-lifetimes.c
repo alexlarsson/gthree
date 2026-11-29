@@ -181,6 +181,61 @@ pmrem_restore_state (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+surviving_resource_id_reuse (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeAttribute) attribute = NULL;
+  g_autoptr(GthreeTexture) texture = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  guint8 pixels[4] = { 255, 0, 0, 255 }, actual[4];
+  float value;
+  guint32 id;
+  guint old_buffer, old_texture, old_framebuffer;
+
+  if (!fixture->renderer)
+    return;
+
+  attribute = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 1, FALSE);
+  texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  target = gthree_render_target_new (8, 8);
+  gthree_attribute_peek_float (attribute)[0] = 1;
+  gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  old_buffer = gthree_attribute_get_gl_buffer (attribute, fixture->renderer);
+  old_texture = gthree_texture_get_gl_texture (texture, fixture->renderer);
+  old_framebuffer = gthree_render_target_get_gl_framebuffer (target, fixture->renderer);
+  id = gthree_renderer_get_resource_id (fixture->renderer);
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (glIsBuffer (old_buffer));
+  g_assert_false (glIsTexture (old_texture));
+  g_assert_false (glIsFramebuffer (old_framebuffer));
+  g_clear_object (&fixture->renderer);
+
+  gthree_attribute_peek_float (attribute)[0] = 4;
+  gthree_attribute_set_needs_update (attribute);
+  pixels[0] = 0;
+  pixels[1] = 255;
+  gthree_texture_set_needs_update (texture);
+  fixture->renderer = gthree_renderer_new ();
+  g_assert_cmpuint (gthree_renderer_get_resource_id (fixture->renderer), ==, id);
+  gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
+  glBindBuffer (GL_ARRAY_BUFFER, gthree_attribute_get_gl_buffer (attribute, fixture->renderer));
+  glGetBufferSubData (GL_ARRAY_BUFFER, 0, sizeof value, &value);
+  g_assert_cmpfloat (value, ==, 4);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  glGetTexImage (GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, sizeof actual, pixels, sizeof pixels);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  graphene_vec3_t green;
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&green, 0, 1, 0));
+  gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+  glReadPixels (0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, sizeof actual, pixels, sizeof pixels);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+
 int
 main (int argc, char **argv)
 {
@@ -190,5 +245,6 @@ main (int argc, char **argv)
   g_test_add ("/resource-lifetimes/pmrem/target-ownership", Fixture, NULL, setup, pmrem_target_ownership, teardown);
   g_test_add ("/resource-lifetimes/pmrem/restore-cube-face", Fixture, NULL, setup, pmrem_restore_state, teardown);
   g_test_add ("/resource-lifetimes/pmrem/restore-cube-mip", Fixture, GINT_TO_POINTER (1), setup, pmrem_restore_state, teardown);
+  g_test_add ("/resource-lifetimes/surviving-id-reuse", Fixture, NULL, setup, surviving_resource_id_reuse, teardown);
   return g_test_run ();
 }
