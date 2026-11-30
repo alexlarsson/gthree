@@ -28,7 +28,6 @@ shader_variant (Fixture *fixture, gconstpointer data)
     return;
 
   parameters.precision = GTHREE_PRECISION_HIGH;
-  parameters.supports_vertex_textures = TRUE;
   if (g_str_equal (name, "morph") || g_str_equal (name, "instanced-morph"))
     {
       parameters.morph_targets = TRUE;
@@ -57,6 +56,8 @@ shader_variant (Fixture *fixture, gconstpointer data)
       parameters.map = TRUE;
       parameters.num_dir_lights = 1;
     }
+  else if (g_str_equal (name, "displacement"))
+    parameters.displacement_map = TRUE;
 
   shader = gthree_clone_shader_from_library (library);
   program = gthree_program_new (shader, &parameters, fixture->renderer);
@@ -381,7 +382,7 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
 int
 main (int argc, char **argv)
 {
-  const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow", "normal-map" };
+  const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow", "normal-map", "displacement" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
   for (guint i = 0; i < G_N_ELEMENTS (variants); i++)

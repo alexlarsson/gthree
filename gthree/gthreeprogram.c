@@ -434,8 +434,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       if (defines)
         generate_defines (vertex, defines);
 
-      if (parameters->supports_vertex_textures)
-        g_string_append (vertex, "#define VERTEX_TEXTURES\n");
+      g_string_append (vertex, "#define VERTEX_TEXTURES\n");
 
       if (parameters->use_fog && parameters->fog)
         g_string_append (vertex, "#define USE_FOG\n");
@@ -464,7 +463,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
         g_string_append (vertex, "#define USE_NORMALMAP_OBJECTSPACE\n");
       if (parameters->normal_map_tangent_space)
         g_string_append (vertex, "#define USE_NORMALMAP_TANGENTSPACE\n");
-      if (parameters->displacement_map && parameters->supports_vertex_textures)
+      if (parameters->displacement_map)
         g_string_append (vertex, "#define USE_DISPLACEMENTMAP\n");
       if (parameters->specular_map)
         g_string_append (vertex, "#define USE_SPECULARMAP\n");

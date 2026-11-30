@@ -58,7 +58,6 @@ struct _GthreeLightSetup
 
 struct  _GthreeProgramParameters {
   guint precision : 2; /* GthreePrecision */
-  guint supports_vertex_textures : 1;
   guint output_color_space : 3; /* GthreeColorSpace */
   guint map : 1;
   guint matcap : 1;
