@@ -645,10 +645,12 @@ gthree_renderer_get_viewport (GthreeRenderer *renderer)
 /**
  * gthree_renderer_set_viewport:
  * @renderer: an active renderer with its context current
- * @x: left coordinate in logical pixels
- * @y: bottom coordinate in logical pixels
- * @width: width in logical pixels
- * @height: height in logical pixels
+ * @x: left coordinate
+ * @y: bottom coordinate
+ * @width: viewport width
+ * @height: viewport height
+ *
+ * Uses logical pixels for the window and physical pixels for a render target.
  */
 void
 gthree_renderer_set_viewport (GthreeRenderer *renderer, float x, float y, float width, float height)
@@ -658,7 +660,8 @@ gthree_renderer_set_viewport (GthreeRenderer *renderer, float x, float y, float 
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   graphene_rect_init (&priv->viewport, x, y, width, height);
-  gthree_gl_state_set_viewport (&priv->gl_state, &priv->viewport, priv->pixel_ratio);
+  gthree_gl_state_set_viewport (&priv->gl_state, &priv->viewport,
+                               priv->current_render_target ? 1 : priv->pixel_ratio);
 }
 
 /**
@@ -681,7 +684,8 @@ gthree_renderer_set_scissor (GthreeRenderer *renderer, float x, float y, float w
   graphene_rect_t physical;
   g_return_if_fail (gthree_renderer_is_active (renderer));
   graphene_rect_init (&priv->scissor, x, y, width, height);
-  graphene_rect_scale (&priv->scissor, priv->pixel_ratio, priv->pixel_ratio, &physical);
+  int pixel_ratio = priv->current_render_target ? 1 : priv->pixel_ratio;
+  graphene_rect_scale (&priv->scissor, pixel_ratio, pixel_ratio, &physical);
   gthree_gl_state_set_scissor_rect (&priv->gl_state, &physical);
 }
 

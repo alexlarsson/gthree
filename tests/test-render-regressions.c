@@ -46,10 +46,39 @@ morph_alpha (Fixture *f, gconstpointer data)
     }
 }
 
+static void
+target_pixel_ratio (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 32);
+  gthree_renderer_set_pixel_ratio (fixture->renderer, 2);
+  for (int offscreen = 0; offscreen < 2; offscreen++)
+    {
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer,
+                                                        offscreen ? target : NULL, 0, 0, NULL));
+      gthree_renderer_set_viewport (fixture->renderer, 1, 2, 8, 8);
+      gthree_renderer_set_scissor (fixture->renderer, 1, 2, 8, 8);
+      GLint viewport[4], scissor[4];
+      glGetIntegerv (GL_VIEWPORT, viewport);
+      glGetIntegerv (GL_SCISSOR_BOX, scissor);
+      const GLint expected[] = { 1, 2, 8, 8 };
+      for (int i = 0; i < 4; i++)
+        {
+          g_assert_cmpint (viewport[i], ==, expected[i] * (offscreen ? 1 : 2));
+          g_assert_cmpint (scissor[i], ==, viewport[i]);
+        }
+    }
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
+  g_test_add ("/render-regressions/target-pixel-ratio", Fixture, NULL, setup, target_pixel_ratio,
+              teardown);
   return g_test_run ();
 }
