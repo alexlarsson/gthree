@@ -579,6 +579,14 @@ shader_variant (Fixture *fixture, gconstpointer data)
       parameters.map = TRUE;
       parameters.num_dir_lights = 1;
     }
+  else if (g_str_equal (name, "iridescence"))
+    {
+      library = "physical";
+      parameters.iridescence = TRUE;
+      parameters.env_map = TRUE;
+      parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
+      parameters.num_dir_lights = 1;
+    }
   else if (g_str_equal (name, "displacement"))
     parameters.displacement_map = TRUE;
 
@@ -918,7 +926,7 @@ int
 main (int argc, char **argv)
 {
   const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow",
-                             "point-shadow", "normal-map", "displacement" };
+                             "point-shadow", "normal-map", "displacement", "iridescence" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/readback-validation", Fixture, NULL, setup, readback_validation, teardown);
   g_test_add ("/gl-api/readback-cube-mips", Fixture, NULL, setup, readback_cube_mips, teardown);
