@@ -113,9 +113,6 @@ gthree_geometry_finalize (GObject *obj)
   g_clear_object (&priv->morph_texture);
   g_array_unref (priv->morph_dependencies);
 
-  if (geometry->influences)
-    g_array_unref (geometry->influences);
-
   G_OBJECT_CLASS (gthree_geometry_parent_class)->finalize (obj);
 }
 

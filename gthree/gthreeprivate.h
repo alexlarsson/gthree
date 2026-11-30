@@ -1,6 +1,8 @@
 #ifndef __GTHREE_PRIVATE_H__
 #define __GTHREE_PRIVATE_H__
 
+#include "gthreeprogramprivate.h"
+#include "gthreeresourceprivate.h"
 #include <gthree/gthreeobject.h>
 #include "gthreerawtexture.h"
 #include <gthree/gthreelight.h>
@@ -16,6 +18,28 @@
 #include <gthree/gthreedirectionallightshadow.h>
 #include <gthree/gthreespotlightshadow.h>
 #include <json-glib/json-glib.h>
+
+void gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
+                                                         GthreeProgram *program);
+GthreeShader *gthree_get_shader_from_library (const char *name);
+void gthree_uniforms_add (GthreeUniforms *uniforms, GthreeUniform *uniform);
+void gthree_uniforms_load (GthreeUniforms *uniforms, GthreeRenderer *renderer);
+void gthree_uniform_set_location (GthreeUniform *uniform, int location);
+void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
+GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
+
+GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
+void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
+void gthree_material_set_uniforms (GthreeMaterial *material,
+                                   GthreeUniforms *uniforms,
+                                   GthreeCamera *camera,
+                                   GthreeRenderer *renderer);
+void gthree_material_load_default_attribute (GthreeMaterial *material,
+                                             int attribute_location,
+                                             GQuark attribute);
+gboolean gthree_material_needs_view_matrix (GthreeMaterial *material);
+gboolean gthree_material_needs_camera_pos (GthreeMaterial *material);
+gboolean gthree_material_needs_lights (GthreeMaterial *material);
 
 //#define DEBUG_LABELS
 //#define DEBUG_GROUPS

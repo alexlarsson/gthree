@@ -31,6 +31,8 @@ GType gthree_shader_material_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
 GthreeShaderMaterial *gthree_shader_material_new (GthreeShader *shader);
+GTHREE_API
+GthreeShader *gthree_shader_material_get_shader (GthreeShaderMaterial *material);
 
 GTHREE_API
 GthreeShadingType gthree_shader_material_get_shading_type (GthreeShaderMaterial *shader);

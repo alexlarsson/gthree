@@ -1,7 +1,7 @@
 #include <math.h>
 #include <epoxy/gl.h>
 
-#include "gthreeprogram.h"
+#include "gthreeprogramprivate.h"
 #include "gthreeresourcegroupprivate.h"
 #include "gthreeuniforms.h"
 #include "gthreeshader.h"

@@ -24,7 +24,9 @@ typedef struct _GthreeMeshNormalMaterial GthreeMeshNormalMaterial;
 typedef struct _GthreeMeshDepthMaterial GthreeMeshDepthMaterial;
 typedef struct _GthreeMeshDistanceMaterial GthreeMeshDistanceMaterial;
 typedef struct _GthreeShaderMaterial GthreeShaderMaterial;
+#ifndef __GI_SCANNER__
 typedef struct _GthreeProgram GthreeProgram;
+#endif
 typedef struct _GthreeAmbientLight GthreeAmbientLight;
 typedef struct _GthreePointLight GthreePointLight;
 typedef struct _GthreeSpotLight GthreeSpotLight;

@@ -50,9 +50,7 @@ GTHREE_API
 const char *gthree_shader_get_vertex_shader_text (GthreeShader *shader);
 GTHREE_API
 const char *gthree_shader_get_fragment_shader_text (GthreeShader *shader);
-GTHREE_API
-void gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
-                                                         GthreeProgram *program);
+
 GTHREE_API
 gboolean gthree_shader_equal (GthreeShader *a, GthreeShader *b);
 GTHREE_API
@@ -62,8 +60,6 @@ void gthree_shader_set_name (GthreeShader *shader, const char *name);
 GTHREE_API
 const char *gthree_shader_get_name (GthreeShader *shader);
 
-GTHREE_API
-GthreeShader *gthree_get_shader_from_library (const char *name);
 GTHREE_API
 GthreeShader *gthree_clone_shader_from_library (const char *name);
 

@@ -69,18 +69,12 @@ GTHREE_API
 GthreeUniforms *gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len);
 
 GTHREE_API
-GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
-
-GTHREE_API
 GthreeUniforms *gthree_uniforms_clone (GthreeUniforms *uniforms);
 GTHREE_API
 void gthree_uniforms_merge (GthreeUniforms *uniforms, GthreeUniforms *source);
 GTHREE_API
 void gthree_uniforms_copy_values (GthreeUniforms *uniforms, GthreeUniforms *source);
-GTHREE_API
-void gthree_uniforms_add (GthreeUniforms *uniforms, GthreeUniform *uniform);
-GTHREE_API
-void gthree_uniforms_load (GthreeUniforms *uniforms, GthreeRenderer *renderer);
+
 GTHREE_API
 GthreeUniform *gthree_uniforms_lookup (GthreeUniforms *uniforms, GQuark name);
 GTHREE_API
@@ -117,8 +111,6 @@ void gthree_uniforms_set_uarray (GthreeUniforms *uniforms,
                                  GPtrArray *uarray,
                                  gboolean update_existing);
 
-GTHREE_API
-void gthree_uniform_set_location (GthreeUniform *uniform, int location);
 GTHREE_API
 void gthree_uniform_set_needs_update (GthreeUniform *uniform, gboolean needs_update);
 GTHREE_API
@@ -158,8 +150,6 @@ GTHREE_API
 const char *gthree_uniform_get_name (GthreeUniform *uniform);
 GTHREE_API
 GQuark gthree_uniform_get_qname (GthreeUniform *uniform);
-GTHREE_API
-void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
 
 G_END_DECLS
 

@@ -3,7 +3,7 @@
 
 #include "gthreeshader.h"
 #include "gthree-resources.h"
-#include "gthreeprogram.h"
+#include "gthreeprogramprivate.h"
 #include "gthreeprivate.h"
 
 typedef struct {
@@ -24,7 +24,12 @@ static void gthree_shader_init_hash (GthreeShader *shader);
 
 /**
  * gthree_shader_new:
- * @defines: (element-type utf8):
+ * @defines: (nullable) (element-type utf8): copied name/value pairs
+ * @uniforms: (nullable): application uniforms, retained by the shader
+ * @vertex_shader_text: (nullable): copied vertex source, or %NULL for the default
+ * @fragment_shader_text: (nullable): copied fragment source, or %NULL for the default
+ *
+ * Returns: (transfer full): a shader description
  */
 GthreeShader *
 gthree_shader_new (GPtrArray *defines,

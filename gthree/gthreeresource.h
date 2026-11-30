@@ -27,35 +27,24 @@ struct _GthreeResource {
 typedef struct {
   GObjectClass parent_class;
 
+  /*< private >*/
+#ifndef __GI_SCANNER__
   guint32 realize_data_size;
 
   void (*set_used) (GthreeResource *resource, gboolean used);
   void (*unrealize) (GthreeResource *resource, GthreeRenderer *renderer);
 
   gpointer padding[8];
+#endif
 } GthreeResourceClass;
-
-typedef struct {
-  GthreeRenderer *realized_for;
-  gboolean dirty;
-  guint64 allocation_id;
-} GthreeResourceRealizeData;
 
 GTHREE_API
 GType gthree_resource_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-void gthree_resource_set_realized_for (GthreeResource *resource, GthreeRenderer *renderer);
-GTHREE_API
-gpointer gthree_resource_get_data_for (GthreeResource *resource, GthreeRenderer *renderer);
-GTHREE_API
 gboolean gthree_resource_is_realized_for (GthreeResource *resource, GthreeRenderer *renderer);
 GTHREE_API
 void gthree_resource_unrealize (GthreeResource *resource, GthreeRenderer *renderer);
-GTHREE_API
-gboolean gthree_resource_get_used (GthreeResource *resource);
-GTHREE_API
-void gthree_resource_set_used (GthreeResource *resource, gboolean used);
 
 G_END_DECLS
 

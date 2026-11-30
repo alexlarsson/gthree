@@ -739,13 +739,6 @@ gthree_material_set_side
 gthree_material_get_side
 gthree_material_set_vertex_colors
 gthree_material_get_vertex_colors
-gthree_material_set_params
-gthree_material_set_uniforms
-gthree_material_load_default_attribute
-gthree_material_get_shader
-gthree_material_needs_camera_pos
-gthree_material_needs_lights
-gthree_material_needs_view_matrix
 <SUBSECTION Standard>
 GTHREE_MATERIAL
 GTHREE_MATERIAL_CLASS
@@ -1331,10 +1324,7 @@ gthree_render_target_get_type
 GthreeResource
 GthreeResourceClass
 <SUBSECTION>
-gthree_resource_set_used
-gthree_resource_get_used
 gthree_resource_is_realized
-gthree_resource_set_realized_for
 gthree_resource_unrealize
 <SUBSECTION>
 gthree_resources_flush_deletes
@@ -1385,11 +1375,8 @@ gthree_shader_get_defines
 gthree_shader_get_fragment_shader_text
 gthree_shader_get_vertex_shader_text
 gthree_shader_get_uniforms
-gthree_shader_update_uniform_locations_for_program
 <SUBSECTION>
 gthree_clone_shader_from_library
-gthree_get_shader_from_library
-gthree_get_uniforms_from_library
 gthree_convolution_shader_build_kernel
 <SUBSECTION Standard>
 GTHREE_SHADER
@@ -1591,7 +1578,6 @@ GthreeUniform
 GthreeUniformType
 GthreeUniformsDefinition
 <SUBSECTION>
-gthree_uniform_load
 gthree_uniform_copy_value
 gthree_uniform_get_qname
 gthree_uniform_get_name
@@ -1601,7 +1587,6 @@ gthree_uniform_set_float3_array
 gthree_uniform_set_float4_array
 gthree_uniform_set_float_array
 gthree_uniform_set_int
-gthree_uniform_set_location
 gthree_uniform_set_needs_update
 gthree_uniform_set_texture
 gthree_uniform_set_uarray
@@ -1612,11 +1597,9 @@ gthree_uniform_set_vec4
 <SUBSECTION>
 gthree_uniforms_new
 gthree_uniforms_new_from_definitions
-gthree_uniforms_add
 gthree_uniforms_clone
 gthree_uniforms_copy_values
 gthree_uniforms_get_all
-gthree_uniforms_load
 gthree_uniforms_lookup
 gthree_uniforms_lookup_from_string
 gthree_uniforms_merge

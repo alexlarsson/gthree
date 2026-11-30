@@ -2,7 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreeglstateprivate.h"
-#include "gthreeprogram.h"
+#include "gthreeprogramprivate.h"
 
 void
 gthree_gl_state_init (GthreeGLState *state)

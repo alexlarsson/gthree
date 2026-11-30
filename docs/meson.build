@@ -1,4 +1,6 @@
 private_headers = [
+  'gthreeprogramprivate.h',
+  'gthreeresourceprivate.h',
   'gthreeresourcegroupprivate.h',
   'gthreegtkresourcegroupprivate.h',
   'gthreeobjectprivate.h',

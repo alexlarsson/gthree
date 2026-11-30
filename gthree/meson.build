@@ -149,7 +149,6 @@ gthree_headers = [
     'gthreespotlightshadow.h',
     'gthreeprimitives.h',
     'gthreehelpers.h',
-    'gthreeprogram.h',
     'gthreeraycaster.h',
     'gthreerenderer.h',
     'gthreerendertarget.h',
@@ -183,6 +182,8 @@ gthree_headers = [
 ]
 
 gthree_private_headers = [
+    'gthreeprogramprivate.h',
+    'gthreeresourceprivate.h',
     'gthreepmremgeneratorprivate.h',
     'gthreeresourcegroupprivate.h',
     'gthreepropertymixerprivate.h',

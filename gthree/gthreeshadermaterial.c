@@ -45,6 +45,19 @@ gthree_shader_material_new (GthreeShader *shader)
   return g_object_new (gthree_shader_material_get_type (), "shader", shader, NULL);
 }
 
+/**
+ * gthree_shader_material_get_shader:
+ * @material: a shader material
+ *
+ * Returns: (transfer none): the application's source shader
+ */
+GthreeShader *
+gthree_shader_material_get_shader (GthreeShaderMaterial *material)
+{
+  GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (material);
+  return priv->shader;
+}
+
 static void
 gthree_shader_material_init (GthreeShaderMaterial *shader)
 {

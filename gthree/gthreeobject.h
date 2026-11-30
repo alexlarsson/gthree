@@ -33,6 +33,8 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeObject, g_object_unref)
 typedef struct {
   GObjectClass parent_class;
 
+  /*< private >*/
+#ifndef __GI_SCANNER__
   gboolean (*in_frustum) (GthreeObject *object, const graphene_frustum_t *frustum);
 
   void (*parent_set) (GthreeObject *object, GthreeObject *old_parent);
@@ -48,6 +50,7 @@ typedef struct {
   void (*raycast) (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersections);
 
   gpointer padding[8];
+#endif
 } GthreeObjectClass;
 
 GTHREE_API

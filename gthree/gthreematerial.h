@@ -7,10 +7,13 @@
 
 #include <gthree/gthreeobject.h>
 #include <gthree/gthreetypes.h>
-#include <gthree/gthreeprogram.h>
 #include <gthree/gthreeshader.h>
 
 G_BEGIN_DECLS
+
+#ifndef __GI_SCANNER__
+typedef struct _GthreeProgramParameters GthreeProgramParameters;
+#endif
 
 #define GTHREE_TYPE_MATERIAL (gthree_material_get_type ())
 #define GTHREE_MATERIAL(inst)                                                                      \
@@ -31,6 +34,8 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeMaterial, g_object_unref)
 typedef struct {
   GObjectClass parent_class;
 
+  /*< private >*/
+#ifndef __GI_SCANNER__
   GthreeShader *(*get_shader) (GthreeMaterial *material);
 
   void (*set_params) (GthreeMaterial *material, GthreeProgramParameters *params);
@@ -51,6 +56,7 @@ typedef struct {
   gboolean apply_common_uniforms;
 
   gpointer padding[8];
+#endif
 } GthreeMaterialClass;
 
 GTHREE_API
@@ -117,27 +123,10 @@ GTHREE_API
 void gthree_material_set_vertex_colors (GthreeMaterial *material, gboolean vertex_colors);
 GTHREE_API
 gboolean gthree_material_get_vertex_colors (GthreeMaterial *material);
-GTHREE_API
-GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
-GTHREE_API
-void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
-GTHREE_API
-void gthree_material_set_uniforms (GthreeMaterial *material,
-                                   GthreeUniforms *uniforms,
-                                   GthreeCamera *camera,
-                                   GthreeRenderer *renderer);
-GTHREE_API
-void gthree_material_load_default_attribute (GthreeMaterial *material,
-                                             int attribute_location,
-                                             GQuark attribute);
+
 GTHREE_API
 void gthree_material_set_needs_update (GthreeMaterial *material);
-GTHREE_API
-gboolean gthree_material_needs_camera_pos (GthreeMaterial *material);
-GTHREE_API
-gboolean gthree_material_needs_view_matrix (GthreeMaterial *material);
-GTHREE_API
-gboolean gthree_material_needs_lights (GthreeMaterial *material);
+
 GTHREE_API
 GArray *gthree_material_get_clipping_planes (GthreeMaterial *material);
 GTHREE_API
