@@ -799,8 +799,8 @@ gthree_render_target_bind (GthreeRenderTarget *target,
  * @level: allocated mip level
  * @area: (nullable): region in mip pixels, measured from the lower left; %NULL for the whole mip
  * @format: output format: R8G8B8A8 bytes or R32G32B32A32_FLOAT native floats
- * @data: (array length=size) (out caller-allocates): destination bytes
- * @size: destination capacity in bytes
+ * @data: (array length=size): caller-allocated writable destination bytes
+ * @size: (in): destination capacity in bytes
  * @stride: bytes per row, or zero for tightly packed rows
  * @flip_y: whether to return the top row first
  * @error: return location for a validation or GL failure

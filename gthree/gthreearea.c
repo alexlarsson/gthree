@@ -223,7 +223,7 @@ gthree_area_render (GtkGLArea *gl_area, GdkGLContext *context)
  * Returns: (transfer none) (nullable): the last rendering failure, valid until
  *   the next render or unrealize; cleared by a successful render
  */
-const GError *
+GError *
 gthree_area_get_render_error (GthreeArea *area)
 {
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);

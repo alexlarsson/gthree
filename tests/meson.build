@@ -154,3 +154,7 @@ if get_option('gtk3')
     install: false,
   )
 endif
+
+run_target('check-installed-api',
+  command: [find_program('python3'), files('check-installed-api.py'), meson.project_build_root()],
+)
