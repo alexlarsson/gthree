@@ -180,6 +180,7 @@ gthree_renderer_get_current (void)
  * gthree_renderer_new:
  *
  * Creates a renderer for the current GL context and bound default framebuffer.
+ * The context must support OpenGL 3.3 or OpenGL ES 3.0 or newer.
  * The caller must keep that context current for GL-facing operations and call
  * gthree_renderer_unrealize() before destroying the context.
  *
@@ -268,6 +269,9 @@ gthree_renderer_init (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GLint fbo_id = 0;
+
+  if (!gthree_capabilities_check_context ())
+    g_error (GTHREE_GL_REQUIREMENTS);
 
   if (free_resource_ids != NULL && free_resource_ids->len > 0)
     {

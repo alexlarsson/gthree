@@ -41,6 +41,17 @@ foreach api : ['gl', 'gles']
   )
 endforeach
 
+test('gl-api-gl33', gl_api_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gl',
+  'MESA_GL_VERSION_OVERRIDE=3.3FC',
+  'MESA_GLSL_VERSION_OVERRIDE=330',
+  'MESA_EXTENSION_OVERRIDE=-GL_ARB_ES2_compatibility',
+])
+test('gl-api-gles30', gl_api_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gles',
+  'MESA_GLES_VERSION_OVERRIDE=3.0',
+])
+
 pmrem_tests = executable('gthree-pmrem-tests',
   'test-pmrem.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],

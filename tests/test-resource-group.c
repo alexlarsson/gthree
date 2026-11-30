@@ -9,15 +9,19 @@ shared_context (Fixture *fixture)
   EGLint id, count;
   EGLConfig config;
   EGLint attributes[] = { EGL_CONFIG_ID, 0, EGL_NONE };
-  EGLint context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
   gboolean gles = g_strcmp0 (g_getenv ("GTHREE_TEST_GL_API"), "gles") == 0;
+  EGLint context_attributes[] = {
+    EGL_CONTEXT_MAJOR_VERSION, 3,
+    EGL_CONTEXT_MINOR_VERSION, gles ? 0 : 3,
+    EGL_NONE
+  };
 
   g_assert_true (eglQueryContext (fixture->display, fixture->context, EGL_CONFIG_ID, &id));
   attributes[1] = id;
   g_assert_true (eglChooseConfig (fixture->display, attributes, &config, 1, &count));
   g_assert_cmpint (count, ==, 1);
   EGLContext context = eglCreateContext (fixture->display, config, fixture->context,
-                                         gles ? context_attributes : NULL);
+                                         context_attributes);
   g_assert_true (context != EGL_NO_CONTEXT);
   return context;
 }

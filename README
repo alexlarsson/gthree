@@ -1,5 +1,9 @@
-Gthree is a port of three.js to GObject and Gtk3.
+Gthree is a port of three.js to GObject and GTK 3 and 4.
 The code is a partial copy of three.js, and the API
 is very similar, although it only supports OpenGL.
+
+Rendering requires OpenGL 3.3 (GLSL 3.30) or OpenGL ES 3.0
+(GLSL ES 3.00), or newer. These are runtime context requirements;
+the core library does not create or make a GL context current.
 
 For information about three.js, see: http://threejs.org

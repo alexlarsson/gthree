@@ -2,6 +2,19 @@
 #include <math.h>
 
 static void
+context_version (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  gboolean desktop = epoxy_is_desktop_gl ();
+  g_assert_cmpint (desktop, ==, g_strcmp0 (g_getenv ("GTHREE_TEST_GL_API"), "gles") != 0);
+  g_assert_cmpint (epoxy_gl_version (), >=, desktop ? 33 : 30);
+  g_test_message ("GL: %s; GLSL: %s", glGetString (GL_VERSION), glGetString (GL_SHADING_LANGUAGE_VERSION));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 shader_variant (Fixture *fixture, gconstpointer data)
 {
   const char *name = data;
@@ -370,6 +383,7 @@ main (int argc, char **argv)
 {
   const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow", "normal-map" };
   g_test_init (&argc, &argv, NULL);
+  g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
   for (guint i = 0; i < G_N_ELEMENTS (variants); i++)
     {
       g_autofree char *path = g_strdup_printf ("/gl-api/shaders/%s", variants[i]);

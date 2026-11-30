@@ -2,6 +2,12 @@
 
 #include "gthreecapabilitiesprivate.h"
 
+gboolean
+gthree_capabilities_check_context (void)
+{
+  return epoxy_gl_version () >= (epoxy_is_desktop_gl () ? 33 : 30);
+}
+
 void
 gthree_capabilities_init (GthreeCapabilities *capabilities)
 {

@@ -18,7 +18,10 @@ gthree_gl_state_init (GthreeGLState *state)
 
   glClearColor (0, 0, 0, 1);
   graphene_vec4_init (&state->clear_color, 0, 0, 0, 1);
-  glClearDepthf (1);
+  if (epoxy_is_desktop_gl ())
+    glClearDepth (1);
+  else
+    glClearDepthf (1);
   glClearStencil (0);
 
   GLint scissor_box[4];

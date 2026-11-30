@@ -27,6 +27,38 @@
       compatible contexts can reuse them while linking independent programs.
     </para>
 
+    <refsect2 id="resources-gl-requirements">
+      <title>GL requirements</title>
+      <para>
+        Rendering requires desktop OpenGL 3.3 with GLSL 3.30, or OpenGL ES 3.0
+        with GLSL ES 3.00, or newer. Generated desktop shaders use
+        <literal>#version 330 core</literal>; GLES shaders use
+        <literal>#version 300 es</literal>. Shader source supplied by applications
+        receives the same generated prefix, including compatibility definitions
+        for <literal>attribute</literal>, <literal>varying</literal>,
+        <literal>texture2D</literal>, <literal>textureCube</literal> and
+        <literal>gl_FragColor</literal>.
+      </para>
+      <para>
+        These minimums provide instanced vertex attributes, vertex texture
+        sampling, texture arrays, floating-point textures and vertex-array
+        objects without requiring extensions. They match the features used by
+        the renderer and keep the GLES baseline aligned with three.js's WebGL 2
+        renderer. They do not imply support for compute shaders, persistent
+        buffer mapping, direct state access, or optional texture formats and
+        filtering modes. Numeric resource limits remain context-dependent.
+      </para>
+      <para>
+        Creating a core renderer with an unsupported current context is a
+        programming error. #GthreeArea lets GTK select the GL API, then checks
+        the actual API and version before creating its renderer. GTK 4 areas
+        request at least version 3.0, which both APIs can satisfy; GTK 3 retains
+        GDK's API-dependent default request. An unsupported context is reported through
+        gtk_gl_area_get_error(). Applications providing their own contexts must
+        meet the same requirements.
+      </para>
+    </refsect2>
+
     <refsect2 id="resources-renderer-contract">
       <title>Using a renderer</title>
       <para>

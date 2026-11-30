@@ -5,6 +5,7 @@
 #include "gthreemarshalers.h"
 #include "gthreeprivate.h"
 #include "gthreegtkresourcegroupprivate.h"
+#include "gthreecapabilitiesprivate.h"
 
 typedef struct {
   GthreeRenderer *renderer;
@@ -167,6 +168,9 @@ gthree_area_class_init (GthreeAreaClass *klass)
 static void
 gthree_area_init (GthreeArea *area)
 {
+#if GTK_CHECK_VERSION (4, 0, 0)
+  gtk_gl_area_set_required_version (GTK_GL_AREA (area), 3, 0);
+#endif
 }
 
 static gboolean
@@ -201,6 +205,15 @@ gthree_area_realize (GtkWidget *widget)
 
   if (gtk_gl_area_get_error (glarea) != NULL)
     return;
+
+  if (!gthree_capabilities_check_context ())
+    {
+      GError *error = g_error_new_literal (GDK_GL_ERROR, GDK_GL_ERROR_NOT_AVAILABLE,
+                                           GTHREE_GL_REQUIREMENTS);
+      gtk_gl_area_set_error (glarea, error);
+      g_error_free (error);
+      return;
+    }
 
   GError *error = NULL;
   GthreeResourceGroup *cache = gthree_gtk_resource_group_for_context (

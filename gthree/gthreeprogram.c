@@ -420,20 +420,13 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
     {
       gboolean is_gles = !epoxy_is_desktop_gl ();
 
-      if (is_gles)
-        {
-          g_string_append (vertex, "#version 300 es\n");
-          generate_precision (vertex, parameters->precision, is_gles);
-          g_string_append (vertex, "#define attribute in\n");
-          g_string_append (vertex, "#define varying out\n");
-          g_string_append (vertex, "#define texture2D texture\n");
-          g_string_append (vertex, "#define textureCube texture\n");
-        }
-      else
-        {
-          g_string_append (vertex, parameters->instancing_morph ? "#version 140\n" : "#version 130\n");
-          generate_precision (vertex, parameters->precision, is_gles);
-        }
+      g_string_append (vertex, is_gles ? "#version 300 es\n" : "#version 330 core\n");
+      generate_precision (vertex, parameters->precision, is_gles);
+      g_string_append (vertex,
+                       "#define attribute in\n"
+                       "#define varying out\n"
+                       "#define texture2D texture\n"
+                       "#define textureCube texture\n");
 
       if (shader_name)
         g_string_append_printf (vertex, "#define SHADER_NAME %s\n", shader_name);
@@ -678,27 +671,17 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
 
       /* fragment shader prefix */
 
-      if (is_gles)
-        {
-          g_string_append (fragment, "#version 300 es\n");
-          generate_precision (fragment, parameters->precision, is_gles);
-          g_string_append (fragment, "#define varying in\n");
-          g_string_append (fragment, "#define texture2D texture\n");
-          g_string_append (fragment, "#define textureCube texture\n");
-          g_string_append (fragment, "#define texture2DLodEXT textureLod\n");
-          g_string_append (fragment, "#define textureCubeLodEXT textureLod\n");
-          g_string_append (fragment, "#define gl_FragColor pc_fragColor\n");
-          g_string_append (fragment, "#define gl_FragDepthEXT gl_FragDepth\n");
-          g_string_append (fragment, "out vec4 pc_fragColor;\n");
-        }
-      else
-        {
-          g_string_append (fragment, parameters->instancing_morph ? "#version 140\n" : "#version 130\n");
-          generate_precision (fragment, parameters->precision, is_gles);
-          g_string_append (fragment, "#define texture2DLodEXT textureLod\n");
-          g_string_append (fragment, "#define textureCubeLodEXT textureLod\n");
-          g_string_append (fragment, "#define gl_FragDepthEXT gl_FragDepth\n");
-        }
+      g_string_append (fragment, is_gles ? "#version 300 es\n" : "#version 330 core\n");
+      generate_precision (fragment, parameters->precision, is_gles);
+      g_string_append (fragment,
+                       "#define varying in\n"
+                       "#define texture2D texture\n"
+                       "#define textureCube texture\n"
+                       "#define texture2DLodEXT textureLod\n"
+                       "#define textureCubeLodEXT textureLod\n"
+                       "#define gl_FragColor pc_fragColor\n"
+                       "#define gl_FragDepthEXT gl_FragDepth\n"
+                       "out vec4 pc_fragColor;\n");
 
       if (shader_name)
         g_string_append_printf (fragment, "#define SHADER_NAME %s\n", shader_name);

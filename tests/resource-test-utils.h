@@ -30,7 +30,17 @@ setup (Fixture *fixture, gconstpointer data)
     EGL_WIDTH, 64, EGL_HEIGHT, 64, EGL_NONE
   };
 
-  const EGLint context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
+  const EGLint context_attributes[] = {
+    EGL_CONTEXT_MAJOR_VERSION, 3,
+    EGL_CONTEXT_MINOR_VERSION, 0,
+    EGL_NONE
+  };
+  const EGLint desktop_context_attributes[] = {
+    EGL_CONTEXT_MAJOR_VERSION, 3,
+    EGL_CONTEXT_MINOR_VERSION, 3,
+    EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
+    EGL_NONE
+  };
 
   fixture->display = EGL_NO_DISPLAY;
   fixture->context = EGL_NO_CONTEXT;
@@ -50,7 +60,8 @@ setup (Fixture *fixture, gconstpointer data)
       !eglChooseConfig (fixture->display, config_attributes, &config, 1, &count) || count == 0)
     goto unavailable;
 
-  fixture->context = eglCreateContext (fixture->display, config, EGL_NO_CONTEXT, use_gles ? context_attributes : NULL);
+  fixture->context = eglCreateContext (fixture->display, config, EGL_NO_CONTEXT,
+                                       use_gles ? context_attributes : desktop_context_attributes);
   fixture->surface = eglCreatePbufferSurface (fixture->display, config, surface_attributes);
   if (fixture->context == EGL_NO_CONTEXT || fixture->surface == EGL_NO_SURFACE ||
       !eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context))
