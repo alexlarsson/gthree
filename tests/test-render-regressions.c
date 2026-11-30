@@ -21,11 +21,17 @@ static void
 shader_pixel (Fixture *fixture,
               const char *fragment,
               const char *define,
+              GthreeTexture *lut,
               guint8 pixel[4])
 {
   const char *vertex =
       "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-  g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, NULL, vertex, fragment);
+  GthreeUniformsDefinition definitions[] = { { "testDFG", GTHREE_UNIFORM_TYPE_TEXTURE, NULL } };
+  g_autoptr(GthreeUniforms) uniforms = gthree_uniforms_new_from_definitions (definitions, 1);
+  gthree_uniforms_set_texture (uniforms, "testDFG", lut);
+  g_autofree char *source =
+      lut ? g_strconcat ("#define dfgLUT testDFG\n", fragment, NULL) : g_strdup (fragment);
+  g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, uniforms, vertex, source);
   if (define)
     gthree_shader_set_define (shader, define, "");
   g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
@@ -62,7 +68,7 @@ anisotropy_grazing (Fixture *fixture, gconstpointer data)
       "}";
   g_autofree char *fragment = shader_chunks (chunks, body);
   guint8 pixel[4];
-  shader_pixel (fixture, fragment, "USE_ANISOTROPY", pixel);
+  shader_pixel (fixture, fragment, "USE_ANISOTROPY", NULL, pixel);
   const guint8 expected[] = { 0, 255, 0, 255 };
   g_assert_cmpmem (pixel, sizeof pixel, expected, sizeof expected);
 }
@@ -202,6 +208,32 @@ back_face_normals (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+direct_multiscattering (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  const char *chunks[] = { "common", "bsdfs", "lights_physical_pars_fragment", NULL };
+  g_autofree char *fragment = shader_chunks (
+      chunks,
+      "void main() {\n"
+      "PhysicalMaterial m; m.specularColor = vec3(1.0); m.specularColorBlended = vec3(1.0);\n"
+      "m.specularF90 = 1.0; m.roughness = 1.0; m.diffuseContribution = vec3(0.0);\n"
+      "IncidentLight l = IncidentLight(vec3(1.0), vec3(0.0, 0.0, 1.0), true);\n"
+      "ReflectedLight r = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));\n"
+      "RE_Direct_Physical(l, vec3(0.0), l.direction, l.direction, l.direction, m, r);\n"
+      "gl_FragColor = vec4(r.directSpecular * PI, 1.0); }");
+  const guint8 lut_data[] = { 32, 32, 0, 255 };
+  g_autoptr(GBytes) bytes = g_bytes_new_static (lut_data, sizeof lut_data);
+  g_autoptr(GthreeTexture) lut =
+      gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+  guint8 pixel[4];
+  shader_pixel (fixture, fragment, NULL, lut, pixel);
+  for (int i = 0; i < 3; i++)
+    g_assert_cmpint (ABS (pixel[i] - 254), <=, 1);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -209,6 +241,8 @@ main (int argc, char **argv)
   g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
   g_test_add ("/render-regressions/anisotropy-grazing", Fixture, NULL, setup, anisotropy_grazing,
               teardown);
+  g_test_add ("/render-regressions/direct-multiscattering", Fixture, NULL, setup,
+              direct_multiscattering, teardown);
   g_test_add ("/render-regressions/back-face-tangents", Fixture, GINT_TO_POINTER (FALSE), setup,
               back_face_normals, teardown);
   g_test_add ("/render-regressions/back-face-flat-normals", Fixture, GINT_TO_POINTER (TRUE), setup,
