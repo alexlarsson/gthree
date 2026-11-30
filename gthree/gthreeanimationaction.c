@@ -752,6 +752,7 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action, float delta
         }
       else
         {
+          priv->loop_count = loop_count;
           priv->time = time;
         }
 

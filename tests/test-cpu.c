@@ -24,10 +24,39 @@ resized_normals (void)
     }
 }
 
+static void
+reverse_ping_pong (void)
+{
+  const float t[] = { 0, 1 };
+  const float v[] = { 0, 0, 0, 1, 0, 0 };
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GthreeAnimationClip) clip = gthree_animation_clip_new ("reverse", 1);
+  g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (t, 2, 1);
+  g_autoptr(GthreeAttributeArray) values = gthree_attribute_array_new_from_float (v, 2, 3);
+  g_autoptr(GthreeKeyframeTrack) track =
+      gthree_vector_keyframe_track_new (".position", times, values);
+  gthree_animation_clip_add_track (clip, track);
+  GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_set_loop_mode (action, GTHREE_LOOP_MODE_PINGPONG, -1);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 0.25);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (gthree_object_get_position (root)), 0.25,
+                                  0.00001);
+  gthree_animation_action_set_effective_time_scale (action, -1);
+  gthree_animation_mixer_update (mixer, 0.05);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (gthree_object_get_position (root)), 0.2,
+                                  0.00001);
+  gthree_animation_mixer_update (mixer, 0.3);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (gthree_object_get_position (root)), 0.1,
+                                  0.00001);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
+  g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   return g_test_run ();
 }
