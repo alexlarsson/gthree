@@ -78,6 +78,20 @@ capture_renderer (GtkGLArea *area, GdkGLContext *context, gpointer data)
 }
 
 static void
+renderer_notified (GObject *object, GParamSpec *pspec, gpointer data)
+{
+  guint *count = data;
+  GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (object));
+  GthreeRenderer *property = NULL;
+  g_object_get (object, "renderer", &property, NULL);
+  g_assert_true (property == renderer);
+  g_clear_object (&property);
+  if (renderer)
+    g_assert_true (gthree_renderer_is_active (renderer));
+  (*count)++;
+}
+
+static void
 area_realization_cycles (void)
 {
   g_autoptr(GthreeScene) scene = gthree_scene_new ();
@@ -88,12 +102,18 @@ area_realization_cycles (void)
   GtkWidget *window = create_window ();
   GtkWidget *area = gthree_area_new (scene, camera);
   GthreeRenderer *renderer = NULL;
+  guint renderer_notifications = 0;
+  GParamSpec *renderer_pspec = g_object_class_find_property (G_OBJECT_GET_CLASS (area), "renderer");
+  g_assert_true ((renderer_pspec->flags & G_PARAM_READABLE) != 0);
+  g_assert_false ((renderer_pspec->flags & G_PARAM_WRITABLE) != 0);
 
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   g_object_ref_sink (area);
   gtk_widget_set_size_request (area, 64, 64);
   g_signal_connect (area, "render", G_CALLBACK (capture_renderer), &renderer);
+  g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_notified),
+                    &renderer_notifications);
 
   for (int cycle = 0; cycle < 2; cycle++)
     {
@@ -115,9 +135,11 @@ area_realization_cycles (void)
         }
 
       g_assert_nonnull (renderer);
+      g_assert_cmpuint (renderer_notifications, ==, 2 * cycle + 1);
       g_assert_true (gthree_renderer_is_active (renderer));
       set_child (window, NULL);
       g_assert_null (gthree_area_get_renderer (GTHREE_AREA (area)));
+      g_assert_cmpuint (renderer_notifications, ==, 2 * cycle + 2);
       g_assert_false (gthree_renderer_is_active (renderer));
       gdk_gl_context_clear_current ();
       g_clear_object (&renderer);

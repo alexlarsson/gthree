@@ -145,7 +145,7 @@ gthree_area_class_init (GthreeAreaClass *klass)
 
   obj_props[PROP_RENDERER] =
       g_param_spec_object ("renderer", "Renderer", "Renderer", GTHREE_TYPE_RENDERER,
-                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_RESOURCE_GROUP] = g_param_spec_object (
       "resource-group", "Resource group", "Shared resources for compatible GL contexts",
@@ -212,6 +212,7 @@ gthree_area_realize (GtkWidget *widget)
       return;
     }
   priv->renderer = gthree_renderer_new_with_resource_group (cache);
+  g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RENDERER]);
   if (priv->resource_group == NULL)
     g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RESOURCE_GROUP]);
 }
@@ -228,6 +229,7 @@ gthree_area_unrealize (GtkWidget *widget)
       gtk_gl_area_make_current (glarea);
       gthree_renderer_unrealize (priv->renderer);
       g_clear_object (&priv->renderer);
+      g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RENDERER]);
       if (priv->resource_group == NULL)
         g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RESOURCE_GROUP]);
     }
@@ -244,8 +246,9 @@ gthree_area_new (GthreeScene *scene, GthreeCamera *camera)
 
 /**
  * gthree_area_get_renderer:
+ * @area: a GthreeArea
  *
- * Returns: (transfer none):
+ * Returns: (nullable) (transfer none): the renderer while realized, or %NULL
  */
 GthreeRenderer *
 gthree_area_get_renderer (GthreeArea *area)
