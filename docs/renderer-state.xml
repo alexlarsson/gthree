@@ -32,6 +32,9 @@
           <row><entry>Renderer material cache</entry>
             <entry>Selected parameters, program variants, upload locations and renderer uniform overrides</entry>
             <entry>Until material destruction, layout invalidation or renderer shutdown</entry></row>
+          <row><entry>Resource group</entry>
+            <entry>Compiled shader stages shared by compatible contexts</entry>
+            <entry>Until the last active renderer or explicit realization hold releases the group</entry></row>
           <row><entry>GL state</entry>
             <entry>Known bindings, rasterization state and uniform-upload cache markers</entry>
             <entry>One renderer's active GL lifetime</entry></row>
@@ -274,6 +277,16 @@
       comparison samplers and finite HDR physical-material highlights. GTK
       lifecycle tests check GL errors, offscreen target restoration before the
       first draw, and rendered pixels across realization cycles.
+    </para>
+    <para>
+      The <literal>resource-group-gl</literal> and
+      <literal>resource-group-gles</literal> suites check shared shader identities,
+      distinct linked programs and independent uniforms across sharing EGL
+      contexts. They also check private groups, complete source/stage cache keys,
+      explicit holds across renderer recreation, and final shader deletion.
+      GTK tests cover automatic sharing within and across windows, explicit
+      overrides, replacement of the original area contexts while a hold exists,
+      and rejection of a group active on an incompatible display.
     </para>
     <para>
       Run the visual suite with GTK's default GL selection as well as desktop GL

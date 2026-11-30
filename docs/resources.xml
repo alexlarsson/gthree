@@ -23,6 +23,8 @@
       realizations for each renderer, so the same scene can be used with
       several renderers without sharing their GL handles. Content updates and
       cache dependencies are described in <link linkend="chap-versioning">Versioning</link>.
+      Compiled shader stages have a separate owner, #GthreeResourceGroup, so
+      compatible contexts can reuse them while linking independent programs.
     </para>
 
     <refsect2 id="resources-renderer-contract">
@@ -114,6 +116,103 @@
       </para>
     </refsect2>
 
+    <refsect2 id="resources-groups">
+      <title>Shared resource groups</title>
+      <para>
+        #GthreeResourceGroup owns GL allocations shared by compatible contexts.
+        It currently caches compiled vertex and fragment shaders, keyed by shader
+        stage and the complete expanded GLSL source, including generated defines.
+        Linked programs and their uniform values remain renderer-local. Textures,
+        buffers, framebuffer objects and vertex arrays retain their existing
+        renderer ownership. Creating a group does not create a context or arrange
+        native context sharing.
+      </para>
+      <para>
+        gthree_resource_group_new() is CPU-only. Ordinary GObject references keep
+        the group object alive. A separate realization count controls its GL
+        allocations: active renderers contribute one hold each, and applications
+        may add balanced gthree_resource_group_ref_realized() and
+        gthree_resource_group_unref_realized() holds. These calls require a
+        compatible context current and do not change the GObject reference count.
+        All access must be serialized with rendering. Gthree trusts the caller's
+        context guarantee and does not query the driver to establish membership.
+      </para>
+      <para>
+        Shader compilation is lazy. Shaders remain cached while any realization
+        hold exists, including when unused linked programs are discarded. Renderer
+        shutdown deletes its programs and other allocations before releasing its
+        group hold. The last hold releases every cached shader with a compatible
+        context current. A later hold can reuse the CPU group object and compile
+        shaders again. Group finalization requires no remaining holds or GL
+        allocations and performs no GL operations.
+      </para>
+      <para>
+        gthree_renderer_new() creates a private group.
+        gthree_renderer_new_with_resource_group() accepts an explicit group and
+        retains both an ordinary reference and an automatic realization hold.
+        The construct-only <literal>resource-group</literal> property selects the
+        same owner. gthree_renderer_get_resource_group() returns a borrowed
+        reference, which remains available after renderer unrealization until
+        the renderer is freed.
+      </para>
+      <para>
+        An explicit hold can preserve compiled shaders while renderers are
+        replaced. The application must retain both the group and at least one
+        compatible native context throughout the hold. The group does not retain
+        contexts or make them current. For standalone renderers, with the same
+        compatible context current throughout, an application's scene and camera
+        can be rendered by successive renderers as follows:
+      </para>
+      <programlisting>GthreeResourceGroup *group = gthree_resource_group_new ();
+gthree_resource_group_ref_realized (group);
+
+for (int i = 0; i &lt; 2; i++)
+  {
+    GthreeRenderer *renderer = gthree_renderer_new_with_resource_group (group);
+    gthree_renderer_render (renderer, scene, camera);
+    gthree_renderer_unrealize (renderer);
+    g_object_unref (renderer);
+  }
+
+gthree_resource_group_unref_realized (group);
+g_object_unref (group);</programlisting>
+      <para>
+        The second renderer links its own programs using the retained shader
+        stages. Releasing the final hold must precede loss of the last usable
+        compatible context. Holding only a GObject reference preserves neither
+        compiled shaders nor a native context.
+      </para>
+      <para>
+        #GthreeArea selects a group automatically after its context is realized.
+        GTK3 uses the shared paint-context root, normally shared within one native
+        window. GTK4 uses the display and compatible context properties, checking
+        gdk_gl_context_is_shared() against a live representative when available.
+        Compatible areas across GTK4 windows can therefore share compiled stages.
+        GTK lookup records use weak context references and retain only CPU group
+        references; they do not keep widget contexts alive. Automatic selection
+        does not itself add a realization hold beyond the renderer's hold.
+      </para>
+      <para>
+        gthree_area_set_resource_group() overrides selection while the area is
+        unrealized; %NULL restores automatic selection. The area retains an
+        explicit group across realization cycles. gthree_area_get_resource_group()
+        returns the explicit group, or the automatic group while realized, or
+        %NULL before automatic selection. These methods back the
+        <literal>resource-group</literal> property. A group already realized for
+        incompatible GTK contexts causes area realization to fail; inspect
+        gtk_gl_area_get_error(). A group with no realization holds can be assigned
+        to a new share group because all its GL allocations have been released.
+      </para>
+      <para>
+        To hold an area's automatic group across replacement, retain the group
+        returned by its getter and acquire an explicit realization hold while its
+        context is current. Keep a compatible context alive independently of the
+        area, then release the hold with that context current after replacement
+        work is complete. Applications must still let the area shut down its own
+        renderer during widget unrealization.
+      </para>
+    </refsect2>
+
     <refsect2 id="resources-realization">
       <title>Realization and deferred deletion</title>
       <para>
@@ -150,12 +249,13 @@
       <title>Internal allocation ownership</title>
       <para>
         Every persistent GL allocation must have an explicit path to renderer
-        shutdown, either through a registered resource or a renderer-owned
-        cache. Programs must release their handles even if application
+        shutdown or the final realization release of its resource group, through
+        a registered resource or an owning cache. Programs must release their handles even if application
         references retain their objects. Renderer-owned lookup textures and
         vertex-array caches must also be released before shutdown returns.
-        Temporary shader handles are marked for deletion after linking, and
-        temporary EGL images are destroyed after texture import.
+        Compiled shader handles belong to the group's internal shader cache;
+        their deletion is independent of any one renderer's lifetime. Temporary
+        EGL images are destroyed after texture import.
       </para>
       <para>
         Finalizers release ordinary data; they must not assume a context is
