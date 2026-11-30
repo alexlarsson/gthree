@@ -139,16 +139,12 @@ gthree_attribute_new_from_uint16
 gthree_attribute_new_from_uint32
 gthree_attribute_new_with_array
 gthree_attribute_new_with_array_interleaved
-gthree_attribute_parse_json
 gthree_attribute_copy
 gthree_attribute_copy_at
 gthree_attribute_get_array
 gthree_attribute_get_attribute_type
 gthree_attribute_get_count
 gthree_attribute_get_dynamic
-gthree_attribute_get_gl_buffer
-gthree_attribute_get_gl_bytes_per_element
-gthree_attribute_get_gl_type
 gthree_attribute_get_item_offset
 gthree_attribute_get_item_size
 gthree_attribute_get_matrix
@@ -185,8 +181,6 @@ gthree_attribute_set_array
 gthree_attribute_set_dynamic
 gthree_attribute_set_needs_update
 gthree_attribute_set_point3d
-gthree_attribute_set_rgb
-gthree_attribute_set_rgba
 gthree_attribute_set_uint
 gthree_attribute_set_uint16
 gthree_attribute_set_uint32
@@ -205,6 +199,11 @@ gthree_attribute_update
 gthree_attribute_type_length
 <SUBSECTION>
 gthree_attribute_array_new
+GTHREE_TYPE_ATTRIBUTE_ARRAY
+gthree_attribute_array_get_type
+gthree_attribute_array_set_dynamic
+gthree_attribute_array_get_dynamic
+gthree_attribute_array_set_needs_update_range
 gthree_attribute_array_new_from_float
 gthree_attribute_array_new_from_uint16
 gthree_attribute_array_new_from_uint32
@@ -249,8 +248,6 @@ gthree_attribute_array_ref
 gthree_attribute_array_reshape
 gthree_attribute_array_set_elements_from_float
 gthree_attribute_array_set_point3d
-gthree_attribute_array_set_rgb
-gthree_attribute_array_set_rgba
 gthree_attribute_array_set_uint
 gthree_attribute_array_set_uint16
 gthree_attribute_array_set_uint32
@@ -367,8 +364,7 @@ gthree_color_keyframe_track_get_type
 GthreeCubeTexture
 GthreeCubeTextureClass
 <SUBSECTION>
-gthree_cube_texture_new
-gthree_cube_texture_new_from_array
+gthree_cube_texture_new_from_bytes
 <SUBSECTION Standard>
 GTHREE_CUBE_TEXTURE
 GTHREE_IS_CUBE_TEXTURE
@@ -501,7 +497,6 @@ gthree_geometry_get_wireframe_index
 gthree_geometry_invalidate_bounds
 gthree_geometry_compute_vertex_normals
 gthree_geometry_normalize_normals
-gthree_geometry_parse_json
 <SUBSECTION Standard>
 GTHREE_GEOMETRY
 GTHREE_IS_GEOMETRY
@@ -730,7 +725,6 @@ gthree_material_get_is_transparent
 gthree_material_set_is_visible
 gthree_material_get_is_visible
 gthree_material_set_needs_update
-gthree_material_get_needs_update
 gthree_material_set_opacity
 gthree_material_get_opacity
 gthree_material_set_polygon_offset
@@ -948,6 +942,7 @@ gthree_number_keyframe_track_get_type
 <FILE>gthreeobject</FILE>
 GthreeObject
 GthreeObjectClass
+GthreeBeforeRenderCallback
 GthreeObjectIter
 GthreeBeforeRenderCallback
 GthreeTraverseCallback
@@ -1174,30 +1169,7 @@ GTHREE_TYPE_POINT_LIGHT
 gthree_point_light_get_type
 </SECTION>
 
-<SECTION>
-<FILE>gthreeprogram</FILE>
-GthreeProgram
-GthreeProgramClass
-GthreeProgramCache
-GthreeProgramParameters
-<SUBSECTION>
-gthree_program_new
-gthree_program_use
-gthree_program_get_attribute_locations
-gthree_program_lookup_attribute_location
-gthree_program_lookup_attribute_location_from_string
-gthree_program_lookup_uniform_location
-gthree_program_lookup_uniform_location_from_string
-<SUBSECTION>
-gthree_program_cache_new
-gthree_program_cache_free
-gthree_program_cache_get
-<SUBSECTION Standard>
-GTHREE_PROGRAM
-GTHREE_IS_PROGRAM
-GTHREE_TYPE_PROGRAM
-gthree_program_get_type
-</SECTION>
+
 
 <SECTION>
 <FILE>gthreequaternioninterpolant</FILE>
@@ -1233,6 +1205,20 @@ GthreeRenderer
 GthreeRendererClass
 <SUBSECTION>
 gthree_renderer_new
+GthreeRendererError
+GTHREE_RENDERER_ERROR
+gthree_renderer_error_quark
+gthree_renderer_compile
+gthree_renderer_unrealize
+gthree_renderer_reset_state
+gthree_renderer_get_active_cube_face
+gthree_renderer_get_active_mipmap_level
+gthree_renderer_get_viewport
+gthree_renderer_set_viewport
+gthree_renderer_get_scissor
+gthree_renderer_set_scissor
+gthree_renderer_get_scissor_test
+gthree_renderer_set_scissor_test
 gthree_renderer_new_with_resource_group
 gthree_renderer_get_resource_group
 gthree_renderer_render
@@ -1254,7 +1240,6 @@ gthree_renderer_get_clipping_plane
 gthree_renderer_set_clipping_planes
 gthree_renderer_get_clipping_planes
 gthree_renderer_get_n_clipping_planes
-gthree_renderer_add_clipping_plane
 gthree_renderer_remove_clipping_plane
 gthree_renderer_remove_all_clipping_planes
 gthree_renderer_get_drawing_buffer_height
@@ -1295,11 +1280,9 @@ GthreeRenderTarget
 GthreeRenderTargetClass
 <SUBSECTION>
 gthree_render_target_new
-gthree_render_target_new_full
 gthree_render_target_clone
 gthree_render_target_get_texture
-gthree_render_target_download
-gthree_render_target_download_area
+gthree_render_target_read_pixels
 gthree_render_target_set_depth_buffer
 gthree_render_target_get_depth_buffer
 gthree_render_target_set_depth_texture
@@ -1324,13 +1307,9 @@ gthree_render_target_get_type
 GthreeResource
 GthreeResourceClass
 <SUBSECTION>
-gthree_resource_is_realized
 gthree_resource_unrealize
+gthree_resource_is_realized_for
 <SUBSECTION>
-gthree_resources_flush_deletes
-gthree_resources_unrealize_all_for
-gthree_resources_unrealize_unused_for
-gthree_resources_set_all_unused_for
 <SUBSECTION Standard>
 GTHREE_RESOURCE
 GTHREE_RESOURCE_CLASS
@@ -1372,6 +1351,9 @@ gthree_shader_set_name
 gthree_shader_get_name
 gthree_shader_set_defines
 gthree_shader_get_defines
+gthree_shader_set_define
+gthree_shader_get_define
+gthree_shader_remove_define
 gthree_shader_get_fragment_shader_text
 gthree_shader_get_vertex_shader_text
 gthree_shader_get_uniforms
@@ -1392,6 +1374,7 @@ GthreeShaderMaterialClass
 GthreeShadingType
 <SUBSECTION>
 gthree_shader_material_new
+gthree_shader_material_get_shader
 gthree_shader_material_set_shading_type
 gthree_shader_material_get_shading_type
 gthree_shader_material_set_use_lights
@@ -1503,29 +1486,22 @@ gthree_sprite_material_get_type
 <FILE>gthreetexture</FILE>
 GthreeTexture
 GthreeTextureClass
-GthreeDataType
+GthreeMemoryFormat
 GthreeEncodingFormat
 GthreeFilter
 GthreeMapping
-GthreeTextureFormat
 GthreeWrapping
 <SUBSECTION>
-gthree_texture_new
+gthree_texture_new_empty
+gthree_texture_take_gl_texture
+gthree_texture_notify_gl_changed
 gthree_texture_new_from_surface
-gthree_texture_get_pixbuf
-gthree_texture_get_surface
 gthree_texture_get_gl_texture
 gthree_texture_copy_settings
 gthree_texture_set_anisotropy
 gthree_texture_get_anisotropy
-gthree_texture_set_data_type
-gthree_texture_get_data_type
 gthree_texture_set_encoding
 gthree_texture_get_encoding
-gthree_texture_set_flip_y
-gthree_texture_get_flip_y
-gthree_texture_set_format
-gthree_texture_get_format
 gthree_texture_set_generate_mipmaps
 gthree_texture_get_generate_mipmaps
 gthree_texture_set_mag_filter
@@ -1537,7 +1513,6 @@ gthree_texture_get_min_filter
 gthree_texture_set_name
 gthree_texture_get_name
 gthree_texture_set_needs_update
-gthree_texture_get_needs_update
 gthree_texture_set_offset
 gthree_texture_get_offset
 gthree_texture_set_repeat
@@ -1581,7 +1556,6 @@ GthreeUniformsDefinition
 gthree_uniform_copy_value
 gthree_uniform_get_qname
 gthree_uniform_get_name
-gthree_uniform_set_color
 gthree_uniform_set_float
 gthree_uniform_set_float3_array
 gthree_uniform_set_float4_array
@@ -1603,7 +1577,6 @@ gthree_uniforms_get_all
 gthree_uniforms_lookup
 gthree_uniforms_lookup_from_string
 gthree_uniforms_merge
-gthree_uniforms_set_color
 gthree_uniforms_set_float
 gthree_uniforms_set_float3_array
 gthree_uniforms_set_float_array

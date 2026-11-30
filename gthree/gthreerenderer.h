@@ -23,6 +23,18 @@ struct _GthreeRenderer {
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeRenderer, g_object_unref)
 
+/**
+ * GthreeRendererError:
+ * @GTHREE_RENDERER_ERROR_CONTEXT: unsupported current context
+ * @GTHREE_RENDERER_ERROR_SHADER: shader preprocessing or compilation failed
+ * @GTHREE_RENDERER_ERROR_LINK: program linking failed
+ * @GTHREE_RENDERER_ERROR_FRAMEBUFFER: invalid or incomplete target
+ * @GTHREE_RENDERER_ERROR_READBACK: invalid or unsupported pixel download
+ * @GTHREE_RENDERER_ERROR_INACTIVE: renderer has been unrealized
+ * @GTHREE_RENDERER_ERROR_ALLOCATION: GL object or storage allocation failed
+ *
+ * Failures reported by checked renderer operations.
+ */
 typedef enum {
   GTHREE_RENDERER_ERROR_CONTEXT,
   GTHREE_RENDERER_ERROR_SHADER,

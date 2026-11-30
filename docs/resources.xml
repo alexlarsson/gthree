@@ -147,7 +147,9 @@
         or a query of GL state. Code called during rendering must preserve
         this guarantee. The renderer also caches GL state, so applications
         must not change bindings or raster state behind its back while relying
-        on those caches. Context sharing does not make two contexts
+        on those caches. After external GL work, call
+        gthree_renderer_reset_state() to establish the documented boundary.
+        Context sharing does not make two contexts
         interchangeable, particularly for framebuffer and vertex-array objects.
       </para>
       <para>
@@ -157,11 +159,11 @@
         for the explicit shutdown contract.
       </para>
       <para>
-        gthree_render_target_download() and gthree_render_target_download_area()
-        read an already-realized 2D target as RGBA bytes, independently of the
-        current draw target. They preserve the read and draw framebuffer bindings
-        and do not reattach textures to the caller's framebuffer. Readback uses
-        the core read-framebuffer API available on both supported GL APIs.
+        gthree_render_target_read_pixels() reads an already-realized target face
+        and mip into a checked caller buffer, independently of the selected draw
+        target. It preserves framebuffer attachments and read/draw bindings, plus
+        pixel-pack state. See <link linkend="api-readback">checked readback</link>
+        for formats, regions, padding and error handling.
       </para>
     </refsect2>
 
@@ -249,8 +251,9 @@ gthree_resource_group_ref_realized (group);
 
 for (int i = 0; i &lt; 2; i++)
   {
-    GthreeRenderer *renderer = gthree_renderer_new_with_resource_group (group);
-    gthree_renderer_render (renderer, scene, camera);
+    GthreeRenderer *renderer = gthree_renderer_new_with_resource_group (group, NULL);
+    g_assert (renderer != NULL);
+    gthree_renderer_render (renderer, scene, camera, NULL);
     gthree_renderer_unrealize (renderer);
     g_object_unref (renderer);
   }

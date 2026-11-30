@@ -228,8 +228,12 @@ gthree_geometry_invalidate_bounds (geometry);
       copies of shader source and defines. They do not retain mutable uniform
       values as part of the key. gthree_shader_set_defines() copies the supplied
       defines and advances the shader revision; editing the caller's array after
-      passing it to the setter has no effect. Use the setter to publish define
-      changes. Returning to a previous definition can reuse its cached program.
+      passing it to the setter has no effect. gthree_shader_set_define() and
+      gthree_shader_remove_define() publish individual changes; getters borrow
+      read-only values. Returning to a previous definition can reuse its cached
+      program. Failed deterministic variants retain a CPU-only diagnostic key,
+      without an invalid GL program; compile/link errors propagate through the
+      checked rendering API. Allocation failures are retried.
     </para>
   </refsect1>
 
