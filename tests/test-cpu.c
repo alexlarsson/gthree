@@ -10,7 +10,7 @@ resized_normals (void)
   for (guint i = 0; i < G_N_ELEMENTS (counts); i++)
     {
       g_autoptr(GthreeAttribute) position =
-          gthree_attribute_new_from_float ("position", vertices, counts[i], 3);
+                    gthree_attribute_new_from_float ("position", vertices, counts[i], 3);
       gthree_geometry_add_attribute (geometry, "position", position);
       gthree_geometry_compute_vertex_normals (geometry);
       GthreeAttribute *normal = gthree_geometry_get_normal (geometry);
@@ -35,7 +35,7 @@ reverse_ping_pong (void)
   g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (t, 2, 1);
   g_autoptr(GthreeAttributeArray) values = gthree_attribute_array_new_from_float (v, 2, 3);
   g_autoptr(GthreeKeyframeTrack) track =
-      gthree_vector_keyframe_track_new (".position", times, values);
+                gthree_vector_keyframe_track_new (".position", times, values);
   gthree_animation_clip_add_track (clip, track);
   GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
   gthree_animation_action_set_loop_mode (action, GTHREE_LOOP_MODE_PINGPONG, -1);
@@ -85,14 +85,13 @@ skinned_morph_targets (void)
   const float positions[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
   g_autoptr(GthreeAttribute) position =
-      gthree_attribute_new_from_float ("position", positions, 3, 3);
-  g_autoptr(GthreeAttribute) morph =
-      gthree_attribute_new_from_float ("target", positions, 3, 3);
+                gthree_attribute_new_from_float ("position", positions, 3, 3);
+  g_autoptr(GthreeAttribute) morph = gthree_attribute_new_from_float ("target", positions, 3, 3);
   g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
   gthree_geometry_add_attribute (geometry, "position", position);
   gthree_geometry_add_morph_attribute (geometry, "position", morph);
   g_autoptr(GthreeSkinnedMesh) mesh =
-      gthree_skinned_mesh_new (geometry, GTHREE_MATERIAL (material));
+                gthree_skinned_mesh_new (geometry, GTHREE_MATERIAL (material));
   g_assert_true (gthree_mesh_has_morph_targets (GTHREE_MESH (mesh)));
   GArray *influences = gthree_mesh_get_morph_targets (GTHREE_MESH (mesh));
   g_assert_cmpuint (influences->len, ==, 1);
@@ -105,7 +104,7 @@ instance_colors (void)
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
   g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
   g_autoptr(GthreeInstancedMesh) mesh =
-      gthree_instanced_mesh_new (geometry, GTHREE_MATERIAL (material), 2);
+                gthree_instanced_mesh_new (geometry, GTHREE_MATERIAL (material), 2);
   graphene_vec3_t color, expected;
   graphene_vec3_init (&expected, 1, 1, 1);
   gthree_instanced_mesh_get_color_at (mesh, 0, &color);

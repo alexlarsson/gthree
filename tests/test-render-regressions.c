@@ -6,8 +6,7 @@ shader_chunks (const char *const *names, const char *body)
   GString *source = g_string_new (NULL);
   for (int i = 0; names[i]; i++)
     {
-      g_autofree char *path =
-          g_strdup_printf ("/org/gnome/gthree/shader_chunks/%s.glsl", names[i]);
+      g_autofree char *path = g_strdup_printf ("/org/gnome/gthree/shader_chunks/%s.glsl", names[i]);
       g_autoptr(GBytes) bytes = g_resources_lookup_data (path, 0, NULL);
       g_assert_nonnull (bytes);
       g_string_append_len (source, g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes));
@@ -39,7 +38,7 @@ shader_pixel (Fixture *fixture,
   g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
   g_autoptr(GthreeScene) scene = gthree_scene_new ();
   g_autoptr(GthreeCamera) camera =
-      GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
   g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
   g_autoptr(GError) error = NULL;
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
@@ -154,34 +153,34 @@ back_face_normals (Fixture *fixture, gconstpointer data)
 
   gboolean flat = GPOINTER_TO_INT (data);
   const char *vertex_chunks[] = { "normal_pars_vertex", NULL };
-  const char *fragment_chunks[] = { "common", "normal_pars_fragment", "normalmap_pars_fragment", NULL };
-  g_autofree char *vertex = shader_chunks (
-      vertex_chunks,
-      "varying vec3 vViewPosition; varying vec2 vNormalMapUv;\n"
-      "void main() {\n"
-      "#include <beginnormal_vertex>\n"
-      "#include <defaultnormal_vertex>\n"
-      "#include <normal_vertex>\n"
-      "vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);\n"
-      "vViewPosition = -mvPosition.xyz; vNormalMapUv = uv;\n"
-      "gl_Position = projectionMatrix * mvPosition; }");
-  g_autofree char *fragment = shader_chunks (
-      fragment_chunks,
-      "varying vec3 vViewPosition; varying vec2 vNormalMapUv;\n"
-      "void main() {\n"
-      "#include <normal_fragment_begin>\n"
-      "vec3 mapped = normalize(tbn * vec3(0.6, 0.8, 1.0));\n"
-      "gl_FragColor = vec4(mapped * 0.5 + 0.5, 1.0); }");
+  const char *fragment_chunks[] = { "common", "normal_pars_fragment", "normalmap_pars_fragment",
+                                    NULL };
+  g_autofree char *vertex =
+      shader_chunks (vertex_chunks, "varying vec3 vViewPosition; varying vec2 vNormalMapUv;\n"
+                                    "void main() {\n"
+                                    "#include <beginnormal_vertex>\n"
+                                    "#include <defaultnormal_vertex>\n"
+                                    "#include <normal_vertex>\n"
+                                    "vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);\n"
+                                    "vViewPosition = -mvPosition.xyz; vNormalMapUv = uv;\n"
+                                    "gl_Position = projectionMatrix * mvPosition; }");
+  g_autofree char *fragment =
+      shader_chunks (fragment_chunks, "varying vec3 vViewPosition; varying vec2 vNormalMapUv;\n"
+                                      "void main() {\n"
+                                      "#include <normal_fragment_begin>\n"
+                                      "vec3 mapped = normalize(tbn * vec3(0.6, 0.8, 1.0));\n"
+                                      "gl_FragColor = vec4(mapped * 0.5 + 0.5, 1.0); }");
   g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, NULL, vertex, fragment);
   gthree_shader_set_define (shader, "USE_NORMALMAP", "");
   gthree_shader_set_define (shader, "USE_NORMALMAP_TANGENTSPACE", "");
   gthree_shader_set_define (shader, flat ? "FLAT_SHADED" : "USE_TANGENT", "");
   g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
-  gthree_material_set_side (GTHREE_MATERIAL (material), flat ? GTHREE_SIDE_DOUBLE : GTHREE_SIDE_BACK);
+  gthree_material_set_side (GTHREE_MATERIAL (material),
+                            flat ? GTHREE_SIDE_DOUBLE : GTHREE_SIDE_BACK);
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
   g_autoptr(GthreeAttribute) tangent =
-      gthree_attribute_new ("tangent", GTHREE_ATTRIBUTE_TYPE_FLOAT,
-                            gthree_geometry_get_position_count (geometry), 4, FALSE);
+                gthree_attribute_new ("tangent", GTHREE_ATTRIBUTE_TYPE_FLOAT,
+                                      gthree_geometry_get_position_count (geometry), 4, FALSE);
   for (int i = 0; i < gthree_attribute_get_count (tangent); i++)
     gthree_attribute_set_xyzw (tangent, i, 1, 0, 0, 1);
   gthree_geometry_add_attribute (geometry, "tangent", tangent);
@@ -191,7 +190,7 @@ back_face_normals (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeScene) scene = gthree_scene_new ();
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   g_autoptr(GthreeCamera) camera =
-      GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
   g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
   g_autoptr(GError) error = NULL;
@@ -227,7 +226,7 @@ direct_multiscattering (Fixture *fixture, gconstpointer data)
   const guint8 lut_data[] = { 32, 32, 0, 255 };
   g_autoptr(GBytes) bytes = g_bytes_new_static (lut_data, sizeof lut_data);
   g_autoptr(GthreeTexture) lut =
-      gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+                gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
   guint8 pixel[4];
   shader_pixel (fixture, fragment, NULL, lut, pixel);
   for (int i = 0; i < 3; i++)
@@ -256,7 +255,7 @@ diffuse_energy (Fixture *fixture, gconstpointer data)
   const guint8 lut_data[] = { 128, 127, 0, 255 };
   g_autoptr(GBytes) bytes = g_bytes_new_static (lut_data, sizeof lut_data);
   g_autoptr(GthreeTexture) lut =
-      gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+                gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
   guint8 pixel[4];
   shader_pixel (fixture, fragment, "USE_SHEEN", lut, pixel);
   const guint8 expected[] = { 0, 255, 0, 255 };
@@ -271,7 +270,7 @@ wireframe_bump_map (Fixture *fixture, gconstpointer data)
 
   g_autoptr(GthreeScene) scene = gthree_scene_new ();
   g_autoptr(GthreeCamera) camera =
-      GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (1.5, 1.5, 2, 2);
   g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
@@ -280,13 +279,13 @@ wireframe_bump_map (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   graphene_vec3_t white;
   g_autoptr(GthreeDirectionalLight) light =
-      gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), 1);
+                gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), 1);
   gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 2);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
   const guint8 heights[] = { 0, 255, 255, 0 };
   g_autoptr(GBytes) bytes = g_bytes_new_static (heights, sizeof heights);
   g_autoptr(GthreeTexture) bump =
-      gthree_texture_new_from_bytes (bytes, 2, 2, 2, GTHREE_MEMORY_FORMAT_R8, 0);
+                gthree_texture_new_from_bytes (bytes, 2, 2, 2, GTHREE_MEMORY_FORMAT_R8, 0);
   g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 32);
   g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   guint8 expected[32 * 32 * 4], actual[sizeof expected];

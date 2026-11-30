@@ -661,7 +661,7 @@ gthree_renderer_set_viewport (GthreeRenderer *renderer, float x, float y, float 
 
   graphene_rect_init (&priv->viewport, x, y, width, height);
   gthree_gl_state_set_viewport (&priv->gl_state, &priv->viewport,
-                               priv->current_render_target ? 1 : priv->pixel_ratio);
+                                priv->current_render_target ? 1 : priv->pixel_ratio);
 }
 
 /**

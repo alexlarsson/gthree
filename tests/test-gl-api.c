@@ -925,8 +925,9 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
 int
 main (int argc, char **argv)
 {
-  const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow",
-                             "point-shadow", "normal-map", "displacement", "iridescence" };
+  const char *variants[] = { "basic",      "morph",        "instanced-morph",
+                             "skinning",   "shadow",       "point-shadow",
+                             "normal-map", "displacement", "iridescence" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/readback-validation", Fixture, NULL, setup, readback_validation, teardown);
   g_test_add ("/gl-api/readback-cube-mips", Fixture, NULL, setup, readback_cube_mips, teardown);

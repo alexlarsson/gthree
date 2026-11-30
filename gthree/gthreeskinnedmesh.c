@@ -37,7 +37,7 @@ gthree_skinned_mesh_new (GthreeGeometry *geometry, GthreeMaterial *material)
     g_ptr_array_add (materials, g_object_ref (material));
 
   GthreeSkinnedMesh *mesh = g_object_new (gthree_skinned_mesh_get_type (), "geometry", geometry,
-                                         "materials", materials, NULL);
+                                          "materials", materials, NULL);
   gthree_mesh_update_morph_targets (GTHREE_MESH (mesh));
   return mesh;
 }

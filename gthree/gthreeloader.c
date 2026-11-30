@@ -2482,7 +2482,8 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
             {
               GthreeObject *mesh_object = priv->node_infos[target_node_index].mesh_object;
               g_autoptr(GList) meshes =
-                  mesh_object ? gthree_object_find_by_type (mesh_object, GTHREE_TYPE_MESH) : NULL;
+                            mesh_object ? gthree_object_find_by_type (mesh_object, GTHREE_TYPE_MESH)
+                                        : NULL;
               for (GList *l = meshes; l != NULL; l = l->next)
                 {
                   GthreeMesh *mesh = l->data;
