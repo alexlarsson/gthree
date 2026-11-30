@@ -18,6 +18,13 @@ public_api_tests = executable('gthree-public-api-tests',
 )
 test('public-api', public_api_tests, protocol: 'tap')
 
+cpu_tests = executable('gthree-cpu-tests',
+  'test-cpu.c',
+  dependencies: [libgthree_dep, libm],
+  install: false,
+)
+test('cpu', cpu_tests, protocol: 'tap')
+
 context_error_tests = executable('gthree-context-error-tests',
   'test-context-errors.c',
   dependencies: [libgthree_dep, epoxy_dep],
