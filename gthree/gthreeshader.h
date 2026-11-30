@@ -39,6 +39,12 @@ GPtrArray *gthree_shader_get_defines (GthreeShader *shader);
 GTHREE_API
 void gthree_shader_set_defines (GthreeShader *shader, GPtrArray *defines);
 GTHREE_API
+const char *gthree_shader_get_define (GthreeShader *shader, const char *name);
+GTHREE_API
+void gthree_shader_set_define (GthreeShader *shader, const char *name, const char *value);
+GTHREE_API
+void gthree_shader_remove_define (GthreeShader *shader, const char *name);
+GTHREE_API
 GthreeUniforms *gthree_shader_get_uniforms (GthreeShader *shader);
 GTHREE_API
 const char *gthree_shader_get_vertex_shader_text (GthreeShader *shader);

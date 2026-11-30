@@ -1,6 +1,24 @@
 #include <gthree/gthree.h>
 
 static void
+shader_defines (void)
+{
+  g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, NULL, NULL, NULL);
+  char value[] = "17";
+  gthree_shader_set_define (shader, "COUNT", value);
+  value[0] = '9';
+  g_assert_cmpstr (gthree_shader_get_define (shader, "COUNT"), ==, "17");
+  gthree_shader_set_define (shader, "ENABLED", NULL);
+  g_assert_cmpstr (gthree_shader_get_define (shader, "ENABLED"), ==, "");
+  gthree_shader_set_define (shader, "COUNT", "23");
+  g_assert_cmpstr (gthree_shader_get_define (shader, "COUNT"), ==, "23");
+  gthree_shader_remove_define (shader, "COUNT");
+  g_assert_null (gthree_shader_get_define (shader, "COUNT"));
+  g_assert_cmpstr (gthree_shader_get_define (shader, "ENABLED"), ==, "");
+  gthree_shader_remove_define (shader, "MISSING");
+}
+
+static void
 array_ownership (void)
 {
   const float values[] = { 1, 2, 3, 4, 5, 6 };
@@ -24,5 +42,6 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/public-api/array-ownership", array_ownership);
+  g_test_add_func ("/public-api/shader-defines", shader_defines);
   return g_test_run ();
 }

@@ -214,8 +214,9 @@ gthree_shader_update_uniform_locations_for_program (GthreeShader *shader, Gthree
 
 /**
  * gthree_shader_get_defines:
+ * @shader: a shader
  *
- * Returns: (transfer none) (element-type utf8):
+ * Returns: (transfer none) (element-type utf8): borrowed name/value pairs; do not modify
  */
 GPtrArray *
 gthree_shader_get_defines (GthreeShader *shader)
@@ -227,12 +228,17 @@ gthree_shader_get_defines (GthreeShader *shader)
 
 /**
  * gthree_shader_set_defines:
- * @defines: (element-type utf8):
+ * @shader: a shader
+ * @defines: (nullable) (element-type utf8): name/value pairs, copied by the shader
  */
 void
 gthree_shader_set_defines (GthreeShader *shader, GPtrArray *defines)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
+
+  g_return_if_fail (defines == NULL || defines->len % 2 == 0);
+  for (guint i = 0; defines && i < defines->len; i += 2)
+    g_return_if_fail (g_ptr_array_index (defines, i) != NULL);
 
   GPtrArray *copy = NULL;
   if (defines)
@@ -245,6 +251,83 @@ gthree_shader_set_defines (GthreeShader *shader, GPtrArray *defines)
   priv->defines = copy;
   priv->version++;
   gthree_shader_init_hash (shader);
+}
+
+/**
+ * gthree_shader_get_define:
+ * @shader: a shader
+ * @name: a definition name
+ *
+ * Returns: (nullable) (transfer none): the value until the next define change,
+ *   or %NULL if absent; a valueless definition has an empty value
+ */
+const char *
+gthree_shader_get_define (GthreeShader *shader, const char *name)
+{
+  GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
+  g_return_val_if_fail (name != NULL, NULL);
+  for (guint i = 0; priv->defines && i + 1 < priv->defines->len; i += 2)
+    if (g_str_equal (g_ptr_array_index (priv->defines, i), name))
+      return g_ptr_array_index (priv->defines, i + 1);
+  return NULL;
+}
+
+static void
+update_define (GthreeShader *shader, const char *name, const char *value)
+{
+  GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
+  g_autoptr(GPtrArray) defines = g_ptr_array_new ();
+  gboolean found = FALSE;
+
+  for (guint i = 0; priv->defines && i + 1 < priv->defines->len; i += 2)
+    {
+      const char *key = g_ptr_array_index (priv->defines, i);
+      const char *old_value = g_ptr_array_index (priv->defines, i + 1);
+      if (g_str_equal (key, name))
+        {
+          found = TRUE;
+          if (value == NULL)
+            continue;
+          old_value = value;
+        }
+      g_ptr_array_add (defines, (gpointer) key);
+      g_ptr_array_add (defines, (gpointer) old_value);
+    }
+  if (!found && value != NULL)
+    {
+      g_ptr_array_add (defines, (gpointer) name);
+      g_ptr_array_add (defines, (gpointer) value);
+    }
+  if (!found && value == NULL)
+    return;
+  gthree_shader_set_defines (shader, defines);
+}
+
+/**
+ * gthree_shader_set_define:
+ * @shader: a shader
+ * @name: a nonempty definition name
+ * @value: (nullable): a copied definition value, or %NULL for a valueless definition
+ */
+void
+gthree_shader_set_define (GthreeShader *shader, const char *name, const char *value)
+{
+  g_return_if_fail (name != NULL && *name != 0);
+  value = value ? value : "";
+  if (g_strcmp0 (gthree_shader_get_define (shader, name), value) != 0)
+    update_define (shader, name, value);
+}
+
+/**
+ * gthree_shader_remove_define:
+ * @shader: a shader
+ * @name: a definition name
+ */
+void
+gthree_shader_remove_define (GthreeShader *shader, const char *name)
+{
+  g_return_if_fail (name != NULL);
+  update_define (shader, name, NULL);
 }
 
 /**
