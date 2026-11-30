@@ -25,6 +25,14 @@ cpu_tests = executable('gthree-cpu-tests',
 )
 test('cpu', cpu_tests, protocol: 'tap')
 
+loader_tests = executable('gthree-loader-tests',
+  'test-loader.c',
+  dependencies: [libgthree_dep, json_glib_dep],
+  c_args: test_c_args,
+  install: false,
+)
+test('loader', loader_tests, protocol: 'tap')
+
 context_error_tests = executable('gthree-context-error-tests',
   'test-context-errors.c',
   dependencies: [libgthree_dep, epoxy_dep],

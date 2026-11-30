@@ -33,6 +33,7 @@
 
 typedef struct {
   gboolean is_bone;
+  GthreeObject *mesh_object;
 } NodeInfo;
 
 typedef struct {
@@ -2268,6 +2269,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                 toplevel = GTHREE_OBJECT (mesh);
             }
 
+          priv->node_infos[i].mesh_object = toplevel;
           if (mesh_info->name && toplevel)
             gthree_object_set_name (GTHREE_OBJECT (toplevel), mesh_info->name);
         }
@@ -2476,8 +2478,9 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
 
           if (strcmp (target_path, "weights") == 0)
             {
-              // Node may be a THREE.Group (glTF mesh with several primitives) or a THREE.Mesh.
-              g_autoptr(GList) meshes = gthree_object_find_by_type (target_node, GTHREE_TYPE_MESH);
+              GthreeObject *mesh_object = priv->node_infos[target_node_index].mesh_object;
+              g_autoptr(GList) meshes =
+                  mesh_object ? gthree_object_find_by_type (mesh_object, GTHREE_TYPE_MESH) : NULL;
               for (GList *l = meshes; l != NULL; l = l->next)
                 {
                   GthreeMesh *mesh = l->data;
