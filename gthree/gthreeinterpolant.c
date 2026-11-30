@@ -38,7 +38,7 @@ gthree_interpolant_settings_get_start_ending_mode (GthreeInterpolantSettings *se
 
 void
 gthree_interpolant_settings_set_start_ending_mode (GthreeInterpolantSettings *settings,
-                                                   GthreeEndingMode   mode)
+                                                   GthreeEndingMode mode)
 {
   settings->ending_start = mode;
 }
@@ -51,17 +51,16 @@ gthree_interpolant_settings_get_end_ending_mode (GthreeInterpolantSettings *sett
 
 void
 gthree_interpolant_settings_set_end_ending_mode (GthreeInterpolantSettings *settings,
-                                                 GthreeEndingMode   mode)
+                                                 GthreeEndingMode mode)
 {
   settings->ending_end = mode;
 }
 
-
 typedef struct {
   GthreeInterpolantSettings *settings;
   GthreeAttributeArray *parameter_positions; /* Must be float */
-  GthreeAttributeArray *sample_values; /* Any kind of value */
-  GthreeAttributeArray *result_buffer; /* Same type as sample_values */
+  GthreeAttributeArray *sample_values;       /* Any kind of value */
+  GthreeAttributeArray *result_buffer;       /* Same type as sample_values */
   int cached_index;
 
   int cache_index; /* Used by AnimationMixer */
@@ -77,15 +76,18 @@ gthree_interpolant_create (GType type,
   GthreeInterpolant *interpolant = g_object_new (type, NULL);
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
 
-  g_assert (gthree_attribute_array_get_attribute_type (parameter_positions) == GTHREE_ATTRIBUTE_TYPE_FLOAT);
+  g_assert (gthree_attribute_array_get_attribute_type (parameter_positions) ==
+            GTHREE_ATTRIBUTE_TYPE_FLOAT);
   g_assert (gthree_attribute_array_get_stride (parameter_positions) == 1);
 
-  g_assert (gthree_attribute_array_get_count (parameter_positions) == gthree_attribute_array_get_count (sample_values));
+  g_assert (gthree_attribute_array_get_count (parameter_positions) ==
+            gthree_attribute_array_get_count (sample_values));
 
   priv->parameter_positions = gthree_attribute_array_ref (parameter_positions);
   priv->sample_values = gthree_attribute_array_ref (sample_values);
-  priv->result_buffer = gthree_attribute_array_new (gthree_attribute_array_get_attribute_type (sample_values),
-                                                    1, gthree_attribute_array_get_stride (sample_values));
+  priv->result_buffer =
+      gthree_attribute_array_new (gthree_attribute_array_get_attribute_type (sample_values), 1,
+                                  gthree_attribute_array_get_stride (sample_values));
 
   return interpolant;
 }
@@ -139,9 +141,8 @@ gthree_interpolant_set_settings (GthreeInterpolant *interpolant,
   g_set_object (&priv->settings, settings);
 }
 
-
 GthreeEndingMode
-gthree_interpolant_get_start_ending_mode   (GthreeInterpolant *interpolant)
+gthree_interpolant_get_start_ending_mode (GthreeInterpolant *interpolant)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
   return gthree_interpolant_settings_get_start_ending_mode (priv->settings);
@@ -153,7 +154,6 @@ gthree_interpolant_get_end_ending_mode (GthreeInterpolant *interpolant)
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
   return gthree_interpolant_settings_get_end_ending_mode (priv->settings);
 }
-
 
 /**
  * gthree_interpolant_get_parameter_positions:
@@ -205,10 +205,8 @@ gthree_interpolant_copy_sample_value (GthreeInterpolant *interpolant, int index)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
 
-  gthree_attribute_array_copy_at (priv->result_buffer, 0, 0,
-                                  priv->sample_values, index, 0,
-                                  gthree_attribute_array_get_stride (priv->sample_values),
-                                  1);
+  gthree_attribute_array_copy_at (priv->result_buffer, 0, 0, priv->sample_values, index, 0,
+                                  gthree_attribute_array_get_stride (priv->sample_values), 1);
 }
 
 static GthreeAttributeArray *
@@ -234,7 +232,7 @@ gthree_interpolant_after_end (GthreeInterpolant *interpolant, int i, float t, fl
 static void
 gthree_interpolant_interval_changed (GthreeInterpolant *interpolant, int i1, float t0, float t1)
 {
-  GthreeInterpolantClass *class = GTHREE_INTERPOLANT_GET_CLASS(interpolant);
+  GthreeInterpolantClass *class = GTHREE_INTERPOLANT_GET_CLASS (interpolant);
 
   if (class->interval_changed)
     class->interval_changed (interpolant, i1, t0, t1);
@@ -244,7 +242,7 @@ static GthreeAttributeArray *
 gthree_interpolant_interpolate (GthreeInterpolant *interpolant, int i1, float t0, float t, float t1)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
-  GthreeInterpolantClass *class = GTHREE_INTERPOLANT_GET_CLASS(interpolant);
+  GthreeInterpolantClass *class = GTHREE_INTERPOLANT_GET_CLASS (interpolant);
 
   class->interpolate (interpolant, i1, t0, t, t1, priv->result_buffer);
 
@@ -268,7 +266,7 @@ gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
   // We assume cached_index is always a in [0, pp_len] (i.e. can be at most one index oob)
   // And "t" is between [cached_index-1,cached_index)
   float t1 = i1 < pp_len ? pp[i1] : G_MAXFLOAT;
-  float t0 = i1 > 0 ? pp[i1-1] : -G_MAXFLOAT;
+  float t0 = i1 > 0 ? pp[i1 - 1] : -G_MAXFLOAT;
 
   if (t >= t1)
     {
@@ -306,7 +304,7 @@ gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
 
       // Did we loop back to 0? Quick check
       float t1global = pp[1];
-      if ( t < t1global )
+      if (t < t1global)
         {
           i1 = 2; // + 1, using the scan for the details
           t0 = t1global;
@@ -346,7 +344,7 @@ gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
     {
       /* Already valid */
       if (i1 == pp_len)
-        return gthree_interpolant_after_end (interpolant, i1 - 1, t, pp[i1-1]);
+        return gthree_interpolant_after_end (interpolant, i1 - 1, t, pp[i1 - 1]);
       if (i1 == 0)
         return gthree_interpolant_before_start (interpolant, 0, t, pp[0]);
       return gthree_interpolant_interpolate (interpolant, i1, t0, t, t1);
@@ -364,12 +362,12 @@ gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
 
   priv->cached_index = i1;
   if (i1 == pp_len)
-    return gthree_interpolant_after_end (interpolant, i1 - 1, t, pp[i1-1]);
+    return gthree_interpolant_after_end (interpolant, i1 - 1, t, pp[i1 - 1]);
   if (i1 == 0)
     return gthree_interpolant_before_start (interpolant, 0, t, pp[0]);
 
   t1 = pp[i1];
-  t0 = pp[i1-1];
+  t0 = pp[i1 - 1];
   gthree_interpolant_interval_changed (interpolant, i1, t0, t1);
   return gthree_interpolant_interpolate (interpolant, i1, t0, t, t1);
 }
@@ -382,8 +380,7 @@ _gthree_interpolant_get_cache_index (GthreeInterpolant *interpolant)
   return priv->cache_index;
 }
 void
-_gthree_interpolant_set_cache_index (GthreeInterpolant *interpolant,
-                                     int cache_index)
+_gthree_interpolant_set_cache_index (GthreeInterpolant *interpolant, int cache_index)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
   priv->cache_index = cache_index;

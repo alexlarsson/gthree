@@ -5,13 +5,12 @@ G_DEFINE_TYPE (GthreeColorKeyframeTrack, gthree_color_keyframe_track, GTHREE_TYP
 
 GthreeKeyframeTrack *
 gthree_color_keyframe_track_new (const char *name,
-                                  GthreeAttributeArray *times,
-                                  GthreeAttributeArray *values)
+                                 GthreeAttributeArray *times,
+                                 GthreeAttributeArray *values)
 {
   GthreeKeyframeTrack *track;
 
-  track = gthree_keyframe_track_create (GTHREE_TYPE_COLOR_KEYFRAME_TRACK,
-                                        name, times, values);
+  track = gthree_keyframe_track_create (GTHREE_TYPE_COLOR_KEYFRAME_TRACK, name, times, values);
   return track;
 }
 
@@ -31,5 +30,5 @@ gthree_color_keyframe_track_class_init (GthreeColorKeyframeTrackClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_color_keyframe_track_finalize;
 
-  GTHREE_KEYFRAME_TRACK_CLASS(klass)->value_type = GTHREE_VALUE_TYPE_COLOR;
+  GTHREE_KEYFRAME_TRACK_CLASS (klass)->value_type = GTHREE_VALUE_TYPE_COLOR;
 }

@@ -8,8 +8,7 @@
 
 #include <graphene.h>
 
-enum
-{
+enum {
   DESTROY,
   PARENT_SET,
 
@@ -20,8 +19,26 @@ static GQuark q_modelMatrix;
 static GQuark q_modelViewMatrix;
 static GQuark q_normalMatrix;
 
+static guint object_signals[LAST_SIGNAL] = {
+  0,
+};
 
-static guint object_signals[LAST_SIGNAL] = { 0, };
+typedef struct {
+  int refs;
+  GthreeBeforeRenderCallback callback;
+  gpointer user_data;
+  GDestroyNotify notify;
+} BeforeRenderCallback;
+
+static void
+before_render_callback_unref (BeforeRenderCallback *callback)
+{
+  if (--callback->refs != 0)
+    return;
+  if (callback->notify)
+    callback->notify (callback->user_data);
+  g_free (callback);
+}
 
 typedef struct {
   char *name;
@@ -44,7 +61,7 @@ typedef struct {
   gboolean receive_shadow;
   guint32 layer_mask;
 
-  GthreeBeforeRenderCallback before_render_cb;
+  BeforeRenderCallback *before_render_cb;
 
   /* object graph */
   GthreeObject *parent;
@@ -68,8 +85,7 @@ typedef struct {
   int render_order;
 } GthreeObjectPrivate;
 
-enum
-{
+enum {
   PROP_0,
 
   PROP_VISIBLE,
@@ -83,23 +99,23 @@ enum
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeObject, gthree_object, G_TYPE_OBJECT);
 
-#define PRIV(_o) ((GthreeObjectPrivate*)gthree_object_get_instance_private (_o))
+#define PRIV(_o) ((GthreeObjectPrivate *) gthree_object_get_instance_private (_o))
 
-static gboolean gthree_object_real_update_matrix_world (GthreeObject *object,
-                                                        gboolean force);
-static void gthree_object_real_set_direct_uniforms  (GthreeObject *object,
-                                                     GthreeProgram *program,
-                                                     GthreeRenderer *renderer);
+static gboolean gthree_object_real_update_matrix_world (GthreeObject *object, gboolean force);
+static void gthree_object_real_set_direct_uniforms (GthreeObject *object,
+                                                    GthreeProgram *program,
+                                                    GthreeRenderer *renderer);
 
 GthreeObject *
-gthree_object_new ()
+gthree_object_new (void)
 {
-  return g_object_new (gthree_object_get_type (),
-                       NULL);
+  return g_object_new (gthree_object_get_type (), NULL);
 }
 
 void
@@ -123,7 +139,6 @@ gthree_object_destroy (GthreeObject *object)
 
   g_object_unref (object);
 }
-
 
 static void
 gthree_object_init (GthreeObject *object)
@@ -176,7 +191,6 @@ gthree_object_dispose (GObject *obj)
   G_OBJECT_CLASS (gthree_object_parent_class)->dispose (obj);
 }
 
-
 static void
 gthree_object_finalize (GObject *obj)
 {
@@ -185,22 +199,20 @@ gthree_object_finalize (GObject *obj)
 
   g_free (priv->uuid);
   g_free (priv->name);
+  g_clear_pointer (&priv->before_render_cb, before_render_callback_unref);
 
   G_OBJECT_CLASS (gthree_object_parent_class)->finalize (obj);
 }
 
 static void
-gthree_object_set_property (GObject *obj,
-                            guint prop_id,
-                            const GValue *value,
-                            GParamSpec *pspec)
+gthree_object_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeObject *object = GTHREE_OBJECT (obj);
 
   switch (prop_id)
     {
     case PROP_VISIBLE:
-      gthree_object_set_visible (object,  g_value_get_boolean (value));
+      gthree_object_set_visible (object, g_value_get_boolean (value));
       break;
 
     default:
@@ -209,10 +221,7 @@ gthree_object_set_property (GObject *obj,
 }
 
 static void
-gthree_object_get_property (GObject *obj,
-                            guint prop_id,
-                            GValue *value,
-                            GParamSpec *pspec)
+gthree_object_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeObject *object = GTHREE_OBJECT (obj);
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
@@ -248,16 +257,15 @@ gthree_object_get_property (GObject *obj,
     }
 }
 
-
 static void
 gthree_object_class_init (GthreeObjectClass *klass)
 {
   GObjectClass *obj_class = G_OBJECT_CLASS (klass);
 
 #define INIT_QUARK(name) q_##name = g_quark_from_static_string (#name)
-  INIT_QUARK(modelMatrix);
-  INIT_QUARK(modelViewMatrix);
-  INIT_QUARK(normalMatrix);
+  INIT_QUARK (modelMatrix);
+  INIT_QUARK (modelViewMatrix);
+  INIT_QUARK (normalMatrix);
 
   obj_class->set_property = gthree_object_set_property;
   obj_class->get_property = gthree_object_get_property;
@@ -269,60 +277,42 @@ gthree_object_class_init (GthreeObjectClass *klass)
   klass->set_direct_uniforms = gthree_object_real_set_direct_uniforms;
 
   object_signals[DESTROY] =
-    g_signal_new ("destroy",
-                  G_TYPE_FROM_CLASS (obj_class),
-                  G_SIGNAL_RUN_CLEANUP | G_SIGNAL_NO_RECURSE | G_SIGNAL_NO_HOOKS,
-                  G_STRUCT_OFFSET (GthreeObjectClass, destroy),
-                  NULL, NULL,
-                  g_cclosure_marshal_VOID__VOID,
-                  G_TYPE_NONE, 0);
+      g_signal_new ("destroy", G_TYPE_FROM_CLASS (obj_class),
+                    G_SIGNAL_RUN_CLEANUP | G_SIGNAL_NO_RECURSE | G_SIGNAL_NO_HOOKS,
+                    G_STRUCT_OFFSET (GthreeObjectClass, destroy), NULL, NULL,
+                    g_cclosure_marshal_VOID__VOID, G_TYPE_NONE, 0);
 
   object_signals[PARENT_SET] =
-    g_signal_new ("parent-set",
-                  G_TYPE_FROM_CLASS (obj_class),
-                  G_SIGNAL_RUN_LAST,
-                  G_STRUCT_OFFSET (GthreeObjectClass, parent_set),
-                  NULL, NULL,
-                  g_cclosure_marshal_VOID__OBJECT,
-                  G_TYPE_NONE, 1,
-                  GTHREE_TYPE_OBJECT);
+      g_signal_new ("parent-set", G_TYPE_FROM_CLASS (obj_class), G_SIGNAL_RUN_LAST,
+                    G_STRUCT_OFFSET (GthreeObjectClass, parent_set), NULL, NULL,
+                    g_cclosure_marshal_VOID__OBJECT, G_TYPE_NONE, 1, GTHREE_TYPE_OBJECT);
 
-
-  obj_props[PROP_VISIBLE] =
-    g_param_spec_boolean ("visible", "Visible", "Visible",
-                          TRUE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_PARENT] =
-    g_param_spec_object ("parent", "Parent", "Parent",
-                         GTHREE_TYPE_OBJECT,
-                         G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_VISIBLE] = g_param_spec_boolean ("visible", "Visible", "Visible", TRUE,
+                                                  G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_PARENT] = g_param_spec_object ("parent", "Parent", "Parent", GTHREE_TYPE_OBJECT,
+                                                G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_FIRST_CHILD] =
-    g_param_spec_object ("first-child", "First Child", "First Child",
-                         GTHREE_TYPE_OBJECT,
-                         G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("first-child", "First Child", "First Child", GTHREE_TYPE_OBJECT,
+                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_LAST_CHILD] =
-    g_param_spec_object ("last-child", "Last Child", "Last Child",
-                         GTHREE_TYPE_OBJECT,
-                         G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("last-child", "Last Child", "Last Child", GTHREE_TYPE_OBJECT,
+                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_NEXT_SIBLING] =
-    g_param_spec_object ("next-sibling", "Next Sibling", "Next Sibling",
-                         GTHREE_TYPE_OBJECT,
-                         G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("next-sibling", "Next Sibling", "Next Sibling", GTHREE_TYPE_OBJECT,
+                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_PREVIOUS_SIBLING] =
-    g_param_spec_object ("previous-sibling", "Previous Sibling", "Previous Sibling",
-                         GTHREE_TYPE_OBJECT,
-                         G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("previous-sibling", "Previous Sibling", "Previous Sibling",
+                           GTHREE_TYPE_OBJECT, G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (obj_class, N_PROPS, obj_props);
 }
 
 void
-gthree_object_set_matrix_auto_update (GthreeObject *object,
-                                      gboolean auto_update)
+gthree_object_set_matrix_auto_update (GthreeObject *object, gboolean auto_update)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  priv->matrix_auto_update = !! auto_update;
+  priv->matrix_auto_update = !!auto_update;
 }
 
 const char *
@@ -334,8 +324,7 @@ gthree_object_get_name (GthreeObject *object)
 }
 
 void
-gthree_object_set_name (GthreeObject *object,
-                        const char *name)
+gthree_object_set_name (GthreeObject *object, const char *name)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -352,8 +341,7 @@ gthree_object_get_uuid (GthreeObject *object)
 }
 
 void
-gthree_object_set_uuid (GthreeObject *object,
-                        const char *uuid)
+gthree_object_set_uuid (GthreeObject *object, const char *uuid)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -370,8 +358,7 @@ gthree_object_get_visible (GthreeObject *object)
 }
 
 void
-gthree_object_set_visible (GthreeObject *object,
-                           gboolean visible)
+gthree_object_set_visible (GthreeObject *object, gboolean visible)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -392,8 +379,7 @@ gthree_object_get_cast_shadow (GthreeObject *object)
 }
 
 void
-gthree_object_set_cast_shadow (GthreeObject *object,
-                               gboolean cast_shadow)
+gthree_object_set_cast_shadow (GthreeObject *object, gboolean cast_shadow)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -412,8 +398,7 @@ gthree_object_get_receive_shadow (GthreeObject *object)
 }
 
 void
-gthree_object_set_receive_shadow (GthreeObject *object,
-                                  gboolean receive_shadow)
+gthree_object_set_receive_shadow (GthreeObject *object, gboolean receive_shadow)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -444,8 +429,7 @@ gthree_object_get_layer_mask (GthreeObject *object)
 }
 
 void
-gthree_object_set_layer (GthreeObject *object,
-                         guint layer)
+gthree_object_set_layer (GthreeObject *object, guint layer)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -453,8 +437,7 @@ gthree_object_set_layer (GthreeObject *object,
 }
 
 void
-gthree_object_enable_layer (GthreeObject *object,
-                            guint layer)
+gthree_object_enable_layer (GthreeObject *object, guint layer)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -462,26 +445,23 @@ gthree_object_enable_layer (GthreeObject *object,
 }
 
 void
-gthree_object_disable_layer (GthreeObject *object,
-                             guint layer)
+gthree_object_disable_layer (GthreeObject *object, guint layer)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  priv->layer_mask &= ~ (1 << layer);
+  priv->layer_mask &= ~(1 << layer);
 }
 
 void
-gthree_object_toggle_layer (GthreeObject *object,
-                            guint layer)
+gthree_object_toggle_layer (GthreeObject *object, guint layer)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  priv->layer_mask ^= ~ 1 << layer;
+  priv->layer_mask ^= ~1 << layer;
 }
 
 gboolean
-gthree_object_check_layer (GthreeObject *object,
-                           guint32 layer_mask)
+gthree_object_check_layer (GthreeObject *object, guint32 layer_mask)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -497,8 +477,7 @@ gthree_object_get_is_frustum_culled (GthreeObject *object)
 }
 
 void
-gthree_object_set_is_frustum_culled (GthreeObject *object,
-                                     gboolean      frustum_culled)
+gthree_object_set_is_frustum_culled (GthreeObject *object, gboolean frustum_culled)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -514,8 +493,7 @@ gthree_object_get_render_order (GthreeObject *object)
 }
 
 void
-gthree_object_set_render_order (GthreeObject *object,
-                                int           render_order)
+gthree_object_set_render_order (GthreeObject *object, int render_order)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -523,10 +501,9 @@ gthree_object_set_render_order (GthreeObject *object,
 }
 
 gboolean
-gthree_object_is_in_frustum (GthreeObject *object,
-                             const graphene_frustum_t *frustum)
+gthree_object_is_in_frustum (GthreeObject *object, const graphene_frustum_t *frustum)
 {
-  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS(object);
+  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS (object);
 
   if (class->in_frustum)
     return class->in_frustum (object, frustum);
@@ -539,19 +516,16 @@ gthree_object_is_in_frustum (GthreeObject *object,
  * @intersections: (element-type GthreeRayIntersection):
  */
 void
-gthree_object_raycast (GthreeObject                *object,
-                       GthreeRaycaster             *raycaster,
-                       GPtrArray                   *intersections)
+gthree_object_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersections)
 {
-  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS(object);
+  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS (object);
 
   if (class->raycast)
     return class->raycast (object, raycaster, intersections);
 }
 
 void
-gthree_object_set_up (GthreeObject *object,
-                      const graphene_vec3_t *up)
+gthree_object_set_up (GthreeObject *object, const graphene_vec3_t *up)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -571,8 +545,7 @@ gthree_object_get_up (GthreeObject *object)
    off-diagonal elements. Use the Shepperd method instead, which
    always divides by the largest component. */
 static void
-quaternion_init_from_rotation_matrix (graphene_quaternion_t    *q,
-                                      const graphene_matrix_t  *m)
+quaternion_init_from_rotation_matrix (graphene_quaternion_t *q, const graphene_matrix_t *m)
 {
   /* graphene_matrix_get_value(a,b) returns mathematical element
      at (row=b, col=a) due to column-major storage */
@@ -590,44 +563,27 @@ quaternion_init_from_rotation_matrix (graphene_quaternion_t    *q,
   if (trace > 0)
     {
       float s = 0.5f / sqrtf (trace + 1.0f);
-      graphene_quaternion_init (q,
-                                (m32 - m23) * s,
-                                (m13 - m31) * s,
-                                (m21 - m12) * s,
-                                0.25f / s);
+      graphene_quaternion_init (q, (m32 - m23) * s, (m13 - m31) * s, (m21 - m12) * s, 0.25f / s);
     }
   else if (m11 > m22 && m11 > m33)
     {
       float s = 2.0f * sqrtf (1.0f + m11 - m22 - m33);
-      graphene_quaternion_init (q,
-                                0.25f * s,
-                                (m12 + m21) / s,
-                                (m13 + m31) / s,
-                                (m32 - m23) / s);
+      graphene_quaternion_init (q, 0.25f * s, (m12 + m21) / s, (m13 + m31) / s, (m32 - m23) / s);
     }
   else if (m22 > m33)
     {
       float s = 2.0f * sqrtf (1.0f + m22 - m11 - m33);
-      graphene_quaternion_init (q,
-                                (m12 + m21) / s,
-                                0.25f * s,
-                                (m23 + m32) / s,
-                                (m13 - m31) / s);
+      graphene_quaternion_init (q, (m12 + m21) / s, 0.25f * s, (m23 + m32) / s, (m13 - m31) / s);
     }
   else
     {
       float s = 2.0f * sqrtf (1.0f + m33 - m11 - m22);
-      graphene_quaternion_init (q,
-                                (m13 + m31) / s,
-                                (m23 + m32) / s,
-                                0.25f * s,
-                                (m21 - m12) / s);
+      graphene_quaternion_init (q, (m13 + m31) / s, (m23 + m32) / s, 0.25f * s, (m21 - m12) / s);
     }
 }
 
 void
-gthree_object_look_at (GthreeObject *object,
-                       const graphene_vec3_t *pos)
+gthree_object_look_at (GthreeObject *object, const graphene_vec3_t *pos)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   graphene_matrix_t m;
@@ -639,8 +595,7 @@ gthree_object_look_at (GthreeObject *object,
 }
 
 void
-gthree_object_look_at_point3d (GthreeObject *object,
-                               const graphene_point3d_t *pos)
+gthree_object_look_at_point3d (GthreeObject *object, const graphene_point3d_t *pos)
 {
   graphene_vec3_t vec;
 
@@ -649,10 +604,7 @@ gthree_object_look_at_point3d (GthreeObject *object,
 }
 
 void
-gthree_object_look_at_xyz (GthreeObject *object,
-                           float         x,
-                           float         y,
-                           float         z)
+gthree_object_look_at_xyz (GthreeObject *object, float x, float y, float z)
 {
   graphene_vec3_t pos;
 
@@ -661,8 +613,7 @@ gthree_object_look_at_xyz (GthreeObject *object,
 }
 
 void
-gthree_object_set_position (GthreeObject *object,
-                            const graphene_vec3_t *vec)
+gthree_object_set_position (GthreeObject *object, const graphene_vec3_t *vec)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -671,10 +622,7 @@ gthree_object_set_position (GthreeObject *object,
 }
 
 void
-gthree_object_set_position_xyz (GthreeObject *object,
-                                float x,
-                                float y,
-                                float z)
+gthree_object_set_position_xyz (GthreeObject *object, float x, float y, float z)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -683,8 +631,7 @@ gthree_object_set_position_xyz (GthreeObject *object,
 }
 
 void
-gthree_object_set_position_point3d (GthreeObject *object,
-                                    const graphene_point3d_t *pos)
+gthree_object_set_position_point3d (GthreeObject *object, const graphene_point3d_t *pos)
 {
   graphene_vec3_t vec;
 
@@ -693,9 +640,7 @@ gthree_object_set_position_point3d (GthreeObject *object,
 }
 
 void
-gthree_object_translate_on_axis (GthreeObject                *object,
-                                 const graphene_vec3_t       *axis,
-                                 float                        distance)
+gthree_object_translate_on_axis (GthreeObject *object, const graphene_vec3_t *axis, float distance)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   graphene_matrix_t m;
@@ -712,26 +657,22 @@ gthree_object_translate_on_axis (GthreeObject                *object,
 }
 
 void
-gthree_object_translate_x (GthreeObject                *object,
-                           float                        distance)
+gthree_object_translate_x (GthreeObject *object, float distance)
 {
   gthree_object_translate_on_axis (object, graphene_vec3_x_axis (), distance);
 }
 
 void
-gthree_object_translate_y (GthreeObject                *object,
-                           float                        distance)
+gthree_object_translate_y (GthreeObject *object, float distance)
 {
   gthree_object_translate_on_axis (object, graphene_vec3_y_axis (), distance);
 }
 
 void
-gthree_object_translate_z (GthreeObject                *object,
-                           float                        distance)
+gthree_object_translate_z (GthreeObject *object, float distance)
 {
   gthree_object_translate_on_axis (object, graphene_vec3_z_axis (), distance);
 }
-
 
 const graphene_vec3_t *
 gthree_object_get_position (GthreeObject *object)
@@ -742,8 +683,7 @@ gthree_object_get_position (GthreeObject *object)
 }
 
 void
-gthree_object_set_scale (GthreeObject             *object,
-                         const graphene_vec3_t    *scale)
+gthree_object_set_scale (GthreeObject *object, const graphene_vec3_t *scale)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -752,10 +692,7 @@ gthree_object_set_scale (GthreeObject             *object,
 }
 
 void
-gthree_object_set_scale_xyz (GthreeObject                *object,
-                             float                        x,
-                             float                        y,
-                             float                        z)
+gthree_object_set_scale_xyz (GthreeObject *object, float x, float y, float z)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -764,15 +701,13 @@ gthree_object_set_scale_xyz (GthreeObject                *object,
 }
 
 void
-gthree_object_set_scale_uniform (GthreeObject            *object,
-                                 float                    scale)
+gthree_object_set_scale_uniform (GthreeObject *object, float scale)
 {
   gthree_object_set_scale_xyz (object, scale, scale, scale);
 }
 
 void
-gthree_object_set_scale_point3d (GthreeObject                *object,
-                                 const graphene_point3d_t    *scale)
+gthree_object_set_scale_point3d (GthreeObject *object, const graphene_point3d_t *scale)
 {
   graphene_vec3_t v;
   graphene_point3d_to_vec3 (scale, &v);
@@ -780,8 +715,7 @@ gthree_object_set_scale_point3d (GthreeObject                *object,
 }
 
 void
-gthree_object_set_quaternion (GthreeObject *object,
-                              const graphene_quaternion_t *q)
+gthree_object_set_quaternion (GthreeObject *object, const graphene_quaternion_t *q)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -799,8 +733,7 @@ gthree_object_get_quaternion (GthreeObject *object)
 }
 
 void
-gthree_object_set_rotation (GthreeObject *object,
-                            const graphene_euler_t *rot)
+gthree_object_set_rotation (GthreeObject *object, const graphene_euler_t *rot)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -811,10 +744,7 @@ gthree_object_set_rotation (GthreeObject *object,
 }
 
 void
-gthree_object_set_rotation_xyz (GthreeObject *object,
-                                float         x,
-                                float         y,
-                                float         z)
+gthree_object_set_rotation_xyz (GthreeObject *object, float x, float y, float z)
 {
   graphene_euler_t euler;
 
@@ -828,7 +758,8 @@ gthree_object_get_rotation (GthreeObject *object)
 
   if (!priv->euler_valid)
     {
-      graphene_euler_init_from_quaternion (&priv->euler, &priv->quaternion, GRAPHENE_EULER_ORDER_DEFAULT);
+      graphene_euler_init_from_quaternion (&priv->euler, &priv->quaternion,
+                                           GRAPHENE_EULER_ORDER_DEFAULT);
       priv->euler_valid = TRUE;
     }
 
@@ -853,16 +784,13 @@ gthree_object_get_matrix (GthreeObject *object)
 }
 
 static void
-gthree_object_decompose_matrix (GthreeObject                *object)
+gthree_object_decompose_matrix (GthreeObject *object)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   graphene_vec3_t shear;
   graphene_vec4_t perspective;
 
-  if (!graphene_matrix_decompose (&priv->matrix,
-                                  &priv->position,
-                                  &priv->scale,
-                                  &priv->quaternion,
+  if (!graphene_matrix_decompose (&priv->matrix, &priv->position, &priv->scale, &priv->quaternion,
                                   &shear, &perspective))
     {
       // If this fails, at least get the position
@@ -874,12 +802,11 @@ gthree_object_decompose_matrix (GthreeObject                *object)
 
 /* Only useful if auto-update are off, otherwise its overwritten the next frame */
 void
-gthree_object_set_matrix (GthreeObject                *object,
-                          const graphene_matrix_t     *matrix)
+gthree_object_set_matrix (GthreeObject *object, const graphene_matrix_t *matrix)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  graphene_matrix_init_from_matrix  (&priv->matrix, matrix);
+  graphene_matrix_init_from_matrix (&priv->matrix, matrix);
 
   gthree_object_decompose_matrix (object);
 
@@ -888,17 +815,14 @@ gthree_object_set_matrix (GthreeObject                *object,
 }
 
 void
-gthree_object_apply_matrix (GthreeObject                *object,
-                            const graphene_matrix_t     *matrix)
+gthree_object_apply_matrix (GthreeObject *object, const graphene_matrix_t *matrix)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
   if (priv->matrix_auto_update)
     gthree_object_update_matrix (object);
 
-  graphene_matrix_multiply (matrix,
-                            &priv->matrix,
-                            &priv->matrix);
+  graphene_matrix_multiply (matrix, &priv->matrix, &priv->matrix);
 
   gthree_object_decompose_matrix (object);
 
@@ -915,13 +839,12 @@ gthree_object_update_matrix (GthreeObject *object)
   if (priv->matrix_need_update)
     {
       priv->matrix_need_update = FALSE;
-      graphene_matrix_init_scale (&priv->matrix,
-                                  graphene_vec3_get_x (&priv->scale),
+      graphene_matrix_init_scale (&priv->matrix, graphene_vec3_get_x (&priv->scale),
                                   graphene_vec3_get_y (&priv->scale),
                                   graphene_vec3_get_z (&priv->scale));
       graphene_matrix_rotate_quaternion (&priv->matrix, &priv->quaternion);
       graphene_point3d_init_from_vec3 (&pos, &priv->position);
-      graphene_matrix_translate  (&priv->matrix, &pos);
+      graphene_matrix_translate (&priv->matrix, &pos);
 
       priv->world_matrix_need_update = TRUE;
     }
@@ -951,8 +874,7 @@ gthree_object_set_world_matrix (GthreeObject *object, const graphene_matrix_t *m
 }
 
 static gboolean
-gthree_object_real_update_matrix_world (GthreeObject *object,
-                                        gboolean force)
+gthree_object_real_update_matrix_world (GthreeObject *object, gboolean force)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -964,8 +886,7 @@ gthree_object_real_update_matrix_world (GthreeObject *object,
       if (priv->parent == NULL)
         priv->world_matrix = priv->matrix;
       else
-        graphene_matrix_multiply (&priv->matrix,
-                                  &PRIV (priv->parent)->world_matrix,
+        graphene_matrix_multiply (&priv->matrix, &PRIV (priv->parent)->world_matrix,
                                   &priv->world_matrix);
 
       priv->world_matrix_need_update = FALSE;
@@ -976,25 +897,20 @@ gthree_object_real_update_matrix_world (GthreeObject *object,
 }
 
 void
-gthree_object_update_matrix_world (GthreeObject *object,
-                                   gboolean force)
+gthree_object_update_matrix_world (GthreeObject *object, gboolean force)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
-  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS(object);
+  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS (object);
   GthreeObject *child;
 
   force = class->update_matrix_world (object, force);
 
-  for (child = priv->first_child;
-       child != NULL;
-       child = PRIV (child)->next_sibling)
+  for (child = priv->first_child; child != NULL; child = PRIV (child)->next_sibling)
     gthree_object_update_matrix_world (child, force);
 }
 
-
 void
-gthree_object_update_matrix_view (GthreeObject *object,
-                                  const graphene_matrix_t *camera_matrix)
+gthree_object_update_matrix_view (GthreeObject *object, const graphene_matrix_t *camera_matrix)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -1005,8 +921,7 @@ gthree_object_update_matrix_view (GthreeObject *object,
 }
 
 void
-gthree_object_get_model_view_matrix_floats (GthreeObject *object,
-                                            float *dest)
+gthree_object_get_model_view_matrix_floats (GthreeObject *object, float *dest)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -1014,32 +929,34 @@ gthree_object_get_model_view_matrix_floats (GthreeObject *object,
 }
 
 void
-gthree_object_get_normal_matrix3_floats (GthreeObject *object,
-                                         float *dest)
+gthree_object_get_normal_matrix3_floats (GthreeObject *object, float *dest)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   float dest4[16];
 
   graphene_matrix_to_float (&priv->normal_matrix, dest4);
 
-  dest[0] = dest4[0];  dest[1] = dest4[1]; dest[2] = dest4[2];
-  dest[3] = dest4[4];  dest[4] = dest4[5]; dest[5] = dest4[6];
-  dest[6] = dest4[8];  dest[7] = dest4[9]; dest[8] = dest4[10];
+  dest[0] = dest4[0];
+  dest[1] = dest4[1];
+  dest[2] = dest4[2];
+  dest[3] = dest4[4];
+  dest[4] = dest4[5];
+  dest[5] = dest4[6];
+  dest[6] = dest4[8];
+  dest[7] = dest4[9];
+  dest[8] = dest4[10];
 }
 
 void
-gthree_object_get_world_matrix_floats (GthreeObject *object,
-                                       float *dest)
+gthree_object_get_world_matrix_floats (GthreeObject *object, float *dest)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
   graphene_matrix_to_float (&priv->world_matrix, dest);
 }
 
-
 void
-gthree_object_add_child (GthreeObject              *object,
-                         GthreeObject              *child)
+gthree_object_add_child (GthreeObject *object, GthreeObject *child)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   GthreeObjectPrivate *child_priv = gthree_object_get_instance_private (child);
@@ -1049,7 +966,8 @@ gthree_object_add_child (GthreeObject              *object,
   if (child_priv->parent != NULL)
     {
       g_warning ("The object '%p' already has a parent, '%p'. You must "
-                 "use gthree_object_remove_child() first.", child, child_priv->parent);
+                 "use gthree_object_remove_child() first.",
+                 child, child_priv->parent);
       return;
     }
 
@@ -1100,8 +1018,7 @@ gthree_object_add_child (GthreeObject              *object,
 }
 
 void
-gthree_object_remove_child (GthreeObject                 *object,
-                            GthreeObject                 *child)
+gthree_object_remove_child (GthreeObject *object, GthreeObject *child)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   GthreeObjectPrivate *child_priv = gthree_object_get_instance_private (child);
@@ -1147,7 +1064,6 @@ gthree_object_remove_child (GthreeObject                 *object,
   /* remove the reference we acquired in gthree_object_add_child() */
   g_object_unref (child);
 }
-
 
 /**
  * gthree_object_get_parent:
@@ -1264,29 +1180,27 @@ gthree_object_destroy_all_children (GthreeObject *object)
 }
 
 void
-gthree_object_update (GthreeObject *object,
-                      GthreeRenderer *renderer)
+gthree_object_update (GthreeObject *object, GthreeRenderer *renderer)
 {
-  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS(object);
+  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS (object);
 
   if (class->update)
     class->update (object, renderer);
 }
 
 void
-gthree_object_fill_render_list (GthreeObject   *object,
-                                GthreeRenderList *list)
+gthree_object_fill_render_list (GthreeObject *object, GthreeRenderList *list)
 {
-  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS(object);
+  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS (object);
 
   if (class->fill_render_list)
     return class->fill_render_list (object, list);
 }
 
 static void
-gthree_object_real_set_direct_uniforms  (GthreeObject *object,
-                                         GthreeProgram *program,
-                                         GthreeRenderer *renderer)
+gthree_object_real_set_direct_uniforms (GthreeObject *object,
+                                        GthreeProgram *program,
+                                        GthreeRenderer *renderer)
 {
   float matrix[16];
   int mvm_location = gthree_program_lookup_uniform_location (program, q_modelViewMatrix);
@@ -1312,51 +1226,73 @@ gthree_object_real_set_direct_uniforms  (GthreeObject *object,
 }
 
 void
-gthree_object_set_direct_uniforms  (GthreeObject *object,
-                                    GthreeProgram *program,
-                                    GthreeRenderer *renderer)
+gthree_object_set_direct_uniforms (GthreeObject *object,
+                                   GthreeProgram *program,
+                                   GthreeRenderer *renderer)
 {
-  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS(object);
+  GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS (object);
 
   class->set_direct_uniforms (object, program, renderer);
 }
 
 /**
  * gthree_object_set_before_render_callback:
- * @callback: (scope forever):
+ * @object: an object
+ * @callback: (nullable) (scope notified) (closure user_data) (destroy notify): callback before each draw
+ * @user_data: (nullable): callback data
+ * @notify: (nullable): releases @user_data on replacement or object destruction
+ *
+ * Called with the current renderer, scene and camera before drawing the object.
+ * The callback may update values or perform nested renders. It must preserve
+ * the current GL context and must not remove objects from the active render list.
+ * Replacing a callback from inside itself defers its data cleanup until it returns.
  */
 void
-gthree_object_set_before_render_callback (GthreeObject                *object,
-                                          GthreeBeforeRenderCallback  callback)
+gthree_object_set_before_render_callback (GthreeObject *object,
+                                          GthreeBeforeRenderCallback callback,
+                                          gpointer user_data,
+                                          GDestroyNotify notify)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
-  priv->before_render_cb = callback;
+  BeforeRenderCallback *previous = priv->before_render_cb;
+  g_return_if_fail (callback != NULL || (user_data == NULL && notify == NULL));
+  priv->before_render_cb = NULL;
+  if (callback)
+    {
+      priv->before_render_cb = g_new (BeforeRenderCallback, 1);
+      *priv->before_render_cb = (BeforeRenderCallback){ 1, callback, user_data, notify };
+    }
+  if (previous)
+    before_render_callback_unref (previous);
 }
 
 void
-gthree_object_call_before_render_callback  (GthreeObject                *object,
-                                            GthreeScene                 *scene,
-                                            GthreeCamera                *camera)
+gthree_object_call_before_render_callback (GthreeObject *object,
+                                           GthreeRenderer *renderer,
+                                           GthreeScene *scene,
+                                           GthreeCamera *camera)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  if (priv->before_render_cb)
-    priv->before_render_cb (object, scene, camera);
+  BeforeRenderCallback *callback = priv->before_render_cb;
+  if (callback)
+    {
+      callback->refs++;
+      callback->callback (object, renderer, scene, camera, callback->user_data);
+      before_render_callback_unref (callback);
+    }
 }
 
-
-typedef struct _RealObjectIter
-{
-  GthreeObject *root;           /* dummy1 */
-  GthreeObject *current;        /* dummy2 */
-  gpointer padding_1;           /* dummy3 */
-  gint age;                     /* dummy4 */
-  gpointer padding_2;           /* dummy5 */
+typedef struct _RealObjectIter {
+  GthreeObject *root;    /* dummy1 */
+  GthreeObject *current; /* dummy2 */
+  gpointer padding_1;    /* dummy3 */
+  gint age;              /* dummy4 */
+  gpointer padding_2;    /* dummy5 */
 } RealObjectIter;
 
 void
-gthree_object_iter_init (GthreeObjectIter *iter,
-                         GthreeObject     *root)
+gthree_object_iter_init (GthreeObjectIter *iter, GthreeObject *root)
 {
   RealObjectIter *ri = (RealObjectIter *) iter;
 
@@ -1382,8 +1318,7 @@ gthree_object_iter_is_valid (const GthreeObjectIter *iter)
 }
 
 gboolean
-gthree_object_iter_next (GthreeObjectIter  *iter,
-                         GthreeObject     **child)
+gthree_object_iter_next (GthreeObjectIter *iter, GthreeObject **child)
 {
   RealObjectIter *ri = (RealObjectIter *) iter;
 
@@ -1405,8 +1340,7 @@ gthree_object_iter_next (GthreeObjectIter  *iter,
 }
 
 gboolean
-gthree_object_iter_prev (GthreeObjectIter  *iter,
-                         GthreeObject     **child)
+gthree_object_iter_prev (GthreeObjectIter *iter, GthreeObject **child)
 {
   RealObjectIter *ri = (RealObjectIter *) iter;
 
@@ -1478,9 +1412,7 @@ gthree_object_iter_destroy (GthreeObjectIter *iter)
 }
 
 static gboolean
-_gthree_object_traverse (GthreeObject                *object,
-                        GthreeTraverseCallback       callback,
-                        gpointer                     user_data)
+_gthree_object_traverse (GthreeObject *object, GthreeTraverseCallback callback, gpointer user_data)
 {
   GthreeObjectIter iter;
   GthreeObject *child;
@@ -1503,17 +1435,15 @@ _gthree_object_traverse (GthreeObject                *object,
  * @callback: (scope call):
  */
 void
-gthree_object_traverse (GthreeObject                *object,
-                        GthreeTraverseCallback       callback,
-                        gpointer                     user_data)
+gthree_object_traverse (GthreeObject *object, GthreeTraverseCallback callback, gpointer user_data)
 {
   _gthree_object_traverse (object, callback, user_data);
 }
 
 static gboolean
-_gthree_object_traverse_visible (GthreeObject                *object,
-                                 GthreeTraverseCallback       callback,
-                                 gpointer                     user_data)
+_gthree_object_traverse_visible (GthreeObject *object,
+                                 GthreeTraverseCallback callback,
+                                 gpointer user_data)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   GthreeObjectIter iter;
@@ -1540,9 +1470,9 @@ _gthree_object_traverse_visible (GthreeObject                *object,
  * @callback: (scope call):
  */
 void
-gthree_object_traverse_visible (GthreeObject                *object,
-                                GthreeTraverseCallback       callback,
-                                gpointer                     user_data)
+gthree_object_traverse_visible (GthreeObject *object,
+                                GthreeTraverseCallback callback,
+                                gpointer user_data)
 {
   _gthree_object_traverse_visible (object, callback, user_data);
 }
@@ -1552,9 +1482,9 @@ gthree_object_traverse_visible (GthreeObject                *object,
  * @callback: (scope call):
  */
 void
-gthree_object_traverse_ancestors (GthreeObject                *object,
-                                  GthreeTraverseCallback       callback,
-                                  gpointer                     user_data)
+gthree_object_traverse_ancestors (GthreeObject *object,
+                                  GthreeTraverseCallback callback,
+                                  gpointer user_data)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
@@ -1571,8 +1501,7 @@ struct FindByType {
 };
 
 static gboolean
-find_by_type_cb (GthreeObject *object,
-                 gpointer user_data)
+find_by_type_cb (GthreeObject *object, gpointer user_data)
 {
   struct FindByType *data = user_data;
 
@@ -1588,12 +1517,11 @@ find_by_type_cb (GthreeObject *object,
  * Returns: (transfer container) (element-type GthreeObject):
  */
 GList *
-gthree_object_find_by_type (GthreeObject *object,
-                            GType  g_type)
+gthree_object_find_by_type (GthreeObject *object, GType g_type)
 {
-  struct FindByType data = { g_type, NULL};
+  struct FindByType data = { g_type, NULL };
 
-  gthree_object_traverse (object,  find_by_type_cb, &data);
+  gthree_object_traverse (object, find_by_type_cb, &data);
   return g_list_reverse (data.list);
 }
 
@@ -1603,14 +1531,12 @@ struct FindByName {
 };
 
 static gboolean
-find_by_name_cb (GthreeObject *object,
-                 gpointer user_data)
+find_by_name_cb (GthreeObject *object, gpointer user_data)
 {
   struct FindByName *data = user_data;
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  if (g_strcmp0 (data->name, priv->name) == 0 ||
-      g_strcmp0 (data->name, priv->uuid) == 0)
+  if (g_strcmp0 (data->name, priv->name) == 0 || g_strcmp0 (data->name, priv->uuid) == 0)
     data->list = g_list_prepend (data->list, object);
 
   return TRUE;
@@ -1622,10 +1548,9 @@ find_by_name_cb (GthreeObject *object,
  * Returns: (transfer container) (element-type GthreeObject):
  */
 GList *
-gthree_object_find_by_name (GthreeObject *object,
-                            const char *name)
+gthree_object_find_by_name (GthreeObject *object, const char *name)
 {
-  struct FindByName data = { name, NULL};
+  struct FindByName data = { name, NULL };
 
   gthree_object_traverse (object, find_by_name_cb, &data);
   return g_list_reverse (data.list);
@@ -1637,14 +1562,12 @@ struct FindFirstByName {
 };
 
 static gboolean
-find_first_by_name_cb (GthreeObject *object,
-                       gpointer user_data)
+find_first_by_name_cb (GthreeObject *object, gpointer user_data)
 {
   struct FindFirstByName *data = user_data;
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  if (g_strcmp0 (data->name, priv->name) == 0 ||
-      g_strcmp0 (data->name, priv->uuid) == 0)
+  if (g_strcmp0 (data->name, priv->name) == 0 || g_strcmp0 (data->name, priv->uuid) == 0)
     {
       data->object = object;
       return FALSE;
@@ -1659,10 +1582,9 @@ find_first_by_name_cb (GthreeObject *object,
  * Returns: (transfer none):
  */
 GthreeObject *
-gthree_object_find_first_by_name (GthreeObject *object,
-                                  const char *name)
+gthree_object_find_first_by_name (GthreeObject *object, const char *name)
 {
-  struct FindFirstByName data = { name, NULL};
+  struct FindFirstByName data = { name, NULL };
 
   gthree_object_traverse (object, find_first_by_name_cb, &data);
   return data.object;
@@ -1679,7 +1601,7 @@ gthree_object_print_tree (GthreeObject *object, int depth)
   for (i = 0; i < depth; i++)
     g_print ("  ");
 
-  g_print ("%s(%p) %s", g_type_name_from_instance ((gpointer)object), object, priv->uuid);
+  g_print ("%s(%p) %s", g_type_name_from_instance ((gpointer) object), object, priv->uuid);
   if (priv->name)
     g_print ("name: '%s'", priv->name);
   g_print ("\n");
@@ -1690,8 +1612,7 @@ gthree_object_print_tree (GthreeObject *object, int depth)
 }
 
 static void
-_gthree_object_get_skinned_mesh_extents (GthreeSkinnedMesh *skinned_mesh,
-                                         graphene_box_t *box)
+_gthree_object_get_skinned_mesh_extents (GthreeSkinnedMesh *skinned_mesh, graphene_box_t *box)
 {
   GthreeGeometry *geometry = gthree_mesh_get_geometry (GTHREE_MESH (skinned_mesh));
   GthreeAttribute *position = gthree_geometry_get_position (geometry);
@@ -1699,13 +1620,15 @@ _gthree_object_get_skinned_mesh_extents (GthreeSkinnedMesh *skinned_mesh,
   GthreeAttribute *skin_weight = gthree_geometry_get_attribute (geometry, "skinWeight");
   GthreeSkeleton *skeleton = gthree_skinned_mesh_get_skeleton (skinned_mesh);
   const graphene_matrix_t *bind_matrix = gthree_skinned_mesh_get_bind_matrix (skinned_mesh);
-  const graphene_matrix_t *bind_matrix_inverse = gthree_skinned_mesh_get_inverse_bind_matrix (skinned_mesh);
+  const graphene_matrix_t *bind_matrix_inverse =
+      gthree_skinned_mesh_get_inverse_bind_matrix (skinned_mesh);
   int count = gthree_attribute_get_count (position);
 
   if (skin_index == NULL || skin_weight == NULL || skeleton == NULL)
     return;
 
-  const graphene_matrix_t *mesh_world = gthree_object_get_world_matrix (GTHREE_OBJECT (skinned_mesh));
+  const graphene_matrix_t *mesh_world =
+      gthree_object_get_world_matrix (GTHREE_OBJECT (skinned_mesh));
 
   for (int i = 0; i < count; i++)
     {
@@ -1720,18 +1643,14 @@ _gthree_object_get_skinned_mesh_extents (GthreeSkinnedMesh *skinned_mesh,
       graphene_vec4_init (&base_pos4, pos.x, pos.y, pos.z, 1.0f);
       graphene_matrix_transform_vec4 (bind_matrix, &base_pos4, &base_pos4);
 
-      float weights[4] = {
-        graphene_vec4_get_x (&sw), graphene_vec4_get_y (&sw),
-        graphene_vec4_get_z (&sw), graphene_vec4_get_w (&sw)
-      };
+      float weights[4] = { graphene_vec4_get_x (&sw), graphene_vec4_get_y (&sw),
+                           graphene_vec4_get_z (&sw), graphene_vec4_get_w (&sw) };
       GthreeAttributeArray *si_array = gthree_attribute_get_array (skin_index);
       int si_offset = gthree_attribute_get_item_offset (skin_index);
-      int bone_indices[4] = {
-        gthree_attribute_array_get_uint (si_array, i, si_offset + 0),
-        gthree_attribute_array_get_uint (si_array, i, si_offset + 1),
-        gthree_attribute_array_get_uint (si_array, i, si_offset + 2),
-        gthree_attribute_array_get_uint (si_array, i, si_offset + 3)
-      };
+      int bone_indices[4] = { gthree_attribute_array_get_uint (si_array, i, si_offset + 0),
+                              gthree_attribute_array_get_uint (si_array, i, si_offset + 1),
+                              gthree_attribute_array_get_uint (si_array, i, si_offset + 2),
+                              gthree_attribute_array_get_uint (si_array, i, si_offset + 3) };
 
       graphene_vec4_init (&skinned_pos4, 0, 0, 0, 0);
 
@@ -1743,8 +1662,10 @@ _gthree_object_get_skinned_mesh_extents (GthreeSkinnedMesh *skinned_mesh,
 
           int bone_idx = bone_indices[j];
           GthreeBone *bone = gthree_skeleton_get_bone (skeleton, bone_idx);
-          const graphene_matrix_t *bone_inverse = gthree_skeleton_get_bone_inverse (skeleton, bone_idx);
-          const graphene_matrix_t *bone_world = gthree_object_get_world_matrix (GTHREE_OBJECT (bone));
+          const graphene_matrix_t *bone_inverse =
+              gthree_skeleton_get_bone_inverse (skeleton, bone_idx);
+          const graphene_matrix_t *bone_world =
+              gthree_object_get_world_matrix (GTHREE_OBJECT (bone));
 
           graphene_matrix_t offset;
           graphene_matrix_multiply (bone_inverse, bone_world, &offset);
@@ -1759,8 +1680,7 @@ _gthree_object_get_skinned_mesh_extents (GthreeSkinnedMesh *skinned_mesh,
 
       graphene_matrix_transform_vec4 (mesh_world, &skinned_pos4, &skinned_pos4);
 
-      graphene_point3d_init (&result,
-                             graphene_vec4_get_x (&skinned_pos4),
+      graphene_point3d_init (&result, graphene_vec4_get_x (&skinned_pos4),
                              graphene_vec4_get_y (&skinned_pos4),
                              graphene_vec4_get_z (&skinned_pos4));
       graphene_box_expand (box, &result, box);
@@ -1768,8 +1688,7 @@ _gthree_object_get_skinned_mesh_extents (GthreeSkinnedMesh *skinned_mesh,
 }
 
 static void
-_gthree_object_get_mesh_extents (GthreeObject *object,
-                                 graphene_box_t *box)
+_gthree_object_get_mesh_extents (GthreeObject *object, graphene_box_t *box)
 {
   GthreeObjectIter iter;
   GthreeObject *child;
@@ -1784,8 +1703,7 @@ _gthree_object_get_mesh_extents (GthreeObject *object,
       graphene_box_t bounding_box;
 
       graphene_matrix_transform_box (gthree_object_get_world_matrix (object),
-                                     gthree_geometry_get_bounding_box (geometry),
-                                     &bounding_box);
+                                     gthree_geometry_get_bounding_box (geometry), &bounding_box);
       graphene_box_union (box, &bounding_box, box);
     }
 
@@ -1796,8 +1714,7 @@ _gthree_object_get_mesh_extents (GthreeObject *object,
 
 /* Note: This relies on the world matrix being up-to-date */
 void
-gthree_object_get_mesh_extents (GthreeObject *object,
-                                graphene_box_t *box)
+gthree_object_get_mesh_extents (GthreeObject *object, graphene_box_t *box)
 {
   graphene_box_init_from_box (box, graphene_box_empty ());
   _gthree_object_get_mesh_extents (object, box);

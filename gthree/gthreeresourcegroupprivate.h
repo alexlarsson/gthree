@@ -6,7 +6,8 @@
 
 gboolean gthree_resource_group_is_realized (GthreeResourceGroup *group);
 GLuint gthree_resource_group_get_shader (GthreeResourceGroup *group,
-                                       GLenum type,
-                                       const char *source);
+                                         GLenum type,
+                                         const char *source,
+                                         GError **error);
 
 #endif

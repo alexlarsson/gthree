@@ -31,8 +31,10 @@ load_lee_perry_smith (void)
   GthreeObject *mesh = gthree_object_get_first_child (GTHREE_OBJECT (mesh_group));
   g_autoptr(GthreeMeshPhongMaterial) material = NULL;
   g_autoptr(GthreeTexture) map = examples_load_texture ("../models/LeePerrySmith/Map-COL.jpg");
-  g_autoptr(GthreeTexture) specular_map = examples_load_texture ("../models/LeePerrySmith/Map-SPEC.jpg");
-  g_autoptr(GthreeTexture) normal_map = examples_load_texture ("../models/LeePerrySmith/Infinite-Level_02_Tangent_SmoothUV.jpg");
+  g_autoptr(GthreeTexture) specular_map =
+                examples_load_texture ("../models/LeePerrySmith/Map-SPEC.jpg");
+  g_autoptr(GthreeTexture) normal_map = examples_load_texture (
+      "../models/LeePerrySmith/Infinite-Level_02_Tangent_SmoothUV.jpg");
   gthree_texture_set_encoding (specular_map, GTHREE_ENCODING_FORMAT_LINEAR);
   gthree_texture_set_encoding (normal_map, GTHREE_ENCODING_FORMAT_LINEAR);
 
@@ -74,14 +76,17 @@ init_scene (void)
 
   scene = gthree_scene_new ();
 
-  ambient_light = gthree_ambient_light_new (graphene_vec3_init (&color, 0.27 * G_PI, 0.2 * G_PI, 0.2 * G_PI));
+  ambient_light =
+      gthree_ambient_light_new (graphene_vec3_init (&color, 0.27 * G_PI, 0.2 * G_PI, 0.2 * G_PI));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient_light));
 
-  directional_light = gthree_directional_light_new (graphene_vec3_init (&color, 1.0, 0.87, 0.8), 1 * G_PI);
+  directional_light =
+      gthree_directional_light_new (graphene_vec3_init (&color, 1.0, 0.87, 0.8), 1 * G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 1, 0.75, 0.5);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
 
-  directional_light2 = gthree_directional_light_new (graphene_vec3_init (&color, 0.8, 0.8, 1.0), 1 * G_PI);
+  directional_light2 =
+      gthree_directional_light_new (graphene_vec3_init (&color, 0.8, 0.8, 1.0), 1 * G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light2), -1, 0.75, -0.5);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light2));
 
@@ -111,19 +116,13 @@ init_scene (void)
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static void
-motion_cb (GtkEventControllerMotion *controller,
-           gdouble                   x,
-           gdouble                   y,
-           gpointer                  user_data)
+motion_cb (GtkEventControllerMotion *controller, gdouble x, gdouble y, gpointer user_data)
 {
   GtkWidget *widget = GTK_WIDGET (user_data);
   GthreeCamera *camera = gthree_area_get_camera (GTHREE_AREA (widget));
@@ -134,7 +133,7 @@ motion_cb (GtkEventControllerMotion *controller,
   x = (x / gtk_widget_get_width (widget)) * 2 - 1;
   y = -(y / gtk_widget_get_height (widget)) * 2 + 1;
 
-  gthree_raycaster_set_from_camera  (raycaster, camera, x, y);
+  gthree_raycaster_set_from_camera (raycaster, camera, x, y);
 
   /* Ensure mouse helper is not affecting the raycast (if it happens to be visible) */
   gboolean old_visible = gthree_object_get_visible (GTHREE_OBJECT (mouse_helper));
@@ -145,7 +144,7 @@ motion_cb (GtkEventControllerMotion *controller,
   if (intersections->len > 0)
     {
       GthreeRayIntersection *intersection = g_ptr_array_index (intersections, 0);
-      const graphene_matrix_t *world_matrix =  gthree_object_get_world_matrix (head);
+      const graphene_matrix_t *world_matrix = gthree_object_get_world_matrix (head);
       graphene_vec3_t pos2;
 
       is_intersection = TRUE;
@@ -167,7 +166,7 @@ motion_cb (GtkEventControllerMotion *controller,
   else
     {
       is_intersection = FALSE;
-   }
+    }
 
   gtk_widget_queue_draw (widget);
 }
@@ -185,8 +184,7 @@ shoot (GthreeScene *scene)
   if (params_rotate)
     {
       graphene_quaternion_t r;
-      graphene_quaternion_init_from_angle_vec3 (&r,
-                                                g_random_double_range (0, 360),
+      graphene_quaternion_init_from_angle_vec3 (&r, g_random_double_range (0, 360),
                                                 graphene_vec3_z_axis ());
       graphene_quaternion_multiply (&quat, &r, &quat);
     }
@@ -196,11 +194,9 @@ shoot (GthreeScene *scene)
 
   g_autoptr(GthreeMeshPhongMaterial) material = gthree_mesh_phong_material_new ();
   graphene_vec3_t color;
-  gthree_mesh_phong_material_set_color (material,
-                                        graphene_vec3_init (&color,
-                                                            g_random_double_range (0, 1),
-                                                            g_random_double_range (0, 1),
-                                                            g_random_double_range (0, 1)));
+  gthree_mesh_phong_material_set_color (
+      material, graphene_vec3_init (&color, g_random_double_range (0, 1),
+                                    g_random_double_range (0, 1), g_random_double_range (0, 1)));
   gthree_mesh_phong_material_set_specular_color (material,
                                                  graphene_vec3_init (&color, 0.267, 0.267, 0.267));
   gthree_mesh_phong_material_set_map (material, decal_diffuse);
@@ -213,10 +209,8 @@ shoot (GthreeScene *scene)
   gthree_material_set_depth_test (GTHREE_MATERIAL (material), TRUE);
   gthree_material_set_depth_write (GTHREE_MATERIAL (material), FALSE);
 
-  g_autoptr(GthreeGeometry) decal_geometry = gthree_geometry_new_decal_from_mesh (GTHREE_MESH (head),
-                                                                                  &position,
-                                                                                  &quat,
-                                                                                  &size);
+  g_autoptr(GthreeGeometry) decal_geometry =
+                gthree_geometry_new_decal_from_mesh (GTHREE_MESH (head), &position, &quat, &size);
 
   g_autoptr(GthreeMesh) m = gthree_mesh_new (decal_geometry, GTHREE_MATERIAL (material));
 
@@ -225,11 +219,7 @@ shoot (GthreeScene *scene)
 }
 
 static void
-released_cb (GtkEventController *controller,
-             gint                n_press,
-             gdouble             x,
-             gdouble             y,
-             gpointer            user_data)
+released_cb (GtkEventController *controller, gint n_press, gdouble x, gdouble y, gpointer user_data)
 {
   GtkWidget *widget = GTK_WIDGET (user_data);
   GthreeScene *scene = gthree_area_get_scene (GTHREE_AREA (widget));
@@ -241,8 +231,7 @@ released_cb (GtkEventController *controller,
 }
 
 static void
-rotate_toggled (GtkWidget *toggle_button,
-                GtkWidget *area)
+rotate_toggled (GtkWidget *toggle_button, GtkWidget *area)
 {
 #ifdef USE_GTK4
   params_rotate = gtk_check_button_get_active (GTK_CHECK_BUTTON (toggle_button));
@@ -254,8 +243,7 @@ rotate_toggled (GtkWidget *toggle_button,
 }
 
 static void
-min_changed  (GtkRange *range,
-              GtkWidget *area)
+min_changed (GtkRange *range, GtkWidget *area)
 {
   params_min_scale = gtk_range_get_value (range);
 
@@ -263,8 +251,7 @@ min_changed  (GtkRange *range,
 }
 
 static void
-max_changed  (GtkRange *range,
-              GtkWidget *area)
+max_changed (GtkRange *range, GtkWidget *area)
 {
   params_min_scale = gtk_range_get_value (range);
 
@@ -272,8 +259,7 @@ max_changed  (GtkRange *range,
 }
 
 static void
-clear (GtkButton *button,
-       GtkWidget *area)
+clear (GtkButton *button, GtkWidget *area)
 {
   GthreeScene *scene = gthree_area_get_scene (GTHREE_AREA (area));
   GList *l;
@@ -314,12 +300,12 @@ main (int argc, char *argv[])
   orbit = gthree_orbit_controls_new (GTHREE_OBJECT (camera), area);
 
   click = click_controller_for (GTK_WIDGET (area));
-  g_signal_connect (click, "released", (GCallback)released_cb, area);
+  g_signal_connect (click, "released", (GCallback) released_cb, area);
 
   gthree_orbit_controls_add_other_gesture (orbit, GTK_GESTURE (click));
 
   motion = motion_controller_for (GTK_WIDGET (area));
-  g_signal_connect (motion, "motion", (GCallback)motion_cb, area);
+  g_signal_connect (motion, "motion", (GCallback) motion_cb, area);
 
   check = gtk_check_button_new_with_label ("Rotate");
 #ifdef USE_GTK4

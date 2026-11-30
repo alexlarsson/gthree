@@ -7,7 +7,7 @@
 #include "gthreeprivate.h"
 
 static inline void
-gthree_debug_push (const char   *format, ...)
+gthree_debug_push (const char *format, ...)
 {
 #ifdef DEBUG_GROUPS
   gchar *message;

@@ -3,7 +3,6 @@
 #include "gthreeeffectcomposer.h"
 #include "gthreerenderer.h"
 
-
 typedef struct {
   GthreeRenderTarget *render_target1;
   GthreeRenderTarget *render_target2;
@@ -42,7 +41,7 @@ gthree_effect_composer_finalize (GObject *obj)
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
 
   if (priv->render_target1)
-      g_object_unref (priv->render_target1);
+    g_object_unref (priv->render_target1);
 
   if (priv->render_target2)
     g_object_unref (priv->render_target2);
@@ -79,8 +78,7 @@ swap_buffers (GthreeEffectComposer *composer)
 }
 
 void
-gthree_effect_composer_add_pass (GthreeEffectComposer *composer,
-                                 GthreePass     *pass)
+gthree_effect_composer_add_pass (GthreeEffectComposer *composer, GthreePass *pass)
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
   g_ptr_array_add (priv->passes, g_object_ref (pass));
@@ -90,9 +88,7 @@ gthree_effect_composer_add_pass (GthreeEffectComposer *composer,
 }
 
 void
-gthree_effect_composer_insert_pass (GthreeEffectComposer *composer,
-                                    GthreePass     *pass,
-                                    int index)
+gthree_effect_composer_insert_pass (GthreeEffectComposer *composer, GthreePass *pass, int index)
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
 
@@ -103,8 +99,7 @@ gthree_effect_composer_insert_pass (GthreeEffectComposer *composer,
 }
 
 static gboolean
-should_render_pass_to_screen (GthreeEffectComposer *composer,
-                              int index)
+should_render_pass_to_screen (GthreeEffectComposer *composer, int index)
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
   GthreePass *pass = g_ptr_array_index (priv->passes, index);
@@ -119,8 +114,7 @@ should_render_pass_to_screen (GthreeEffectComposer *composer,
   for (i = index + 1; i < priv->passes->len; i++)
     {
       pass = g_ptr_array_index (priv->passes, i);
-      if (pass->enabled &&
-          (pass->need_source_texture || !pass->can_render_to_screen))
+      if (pass->enabled && (pass->need_source_texture || !pass->can_render_to_screen))
         return FALSE;
     }
 
@@ -156,7 +150,8 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
       if (!pass->enabled)
         continue;
 
-      should_render_to_screen = priv->render_to_screen && should_render_pass_to_screen (composer, i);
+      should_render_to_screen =
+          priv->render_to_screen && should_render_pass_to_screen (composer, i);
 
       rendered_to_screen = should_render_to_screen;
       // If we already drew to a buffer and the pass doesn't copy (e.g. a render pass)
@@ -167,9 +162,8 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
 
       last_pass_rendered_to_buffer = !rendered_to_screen;
 
-      gthree_pass_render (pass, renderer,
-                          priv->write_buffer, priv->read_buffer,
-                          delta_time, rendered_to_screen, mask_active);
+      gthree_pass_render (pass, renderer, priv->write_buffer, priv->read_buffer, delta_time,
+                          rendered_to_screen, mask_active);
 
       if (pass->need_swap)
         {
@@ -177,15 +171,15 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
             {
 #ifdef TODO
               var context = this.renderer.context;
-              context.stencilFunc( context.NOTEQUAL, 1, 0xffffffff );
-              this.copyPass.render( this.renderer, this.writeBuffer, this.readBuffer, deltaTime );
-              context.stencilFunc( context.EQUAL, 1, 0xffffffff );
+              context.stencilFunc (context.NOTEQUAL, 1, 0xffffffff);
+              this.copyPass.render (this.renderer, this.writeBuffer, this.readBuffer, deltaTime);
+              context.stencilFunc (context.EQUAL, 1, 0xffffffff);
 #endif
             }
           swap_buffers (composer);
 
 #ifdef TODO
-          if (THREE.MaskPass !== undefined)
+          if (THREE.MaskPass != = undefined)
             {
               if (pass instanceof THREE.MaskPass)
                 {
@@ -202,18 +196,17 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
 
   if (!rendered_to_screen && priv->render_to_screen)
     {
-      gthree_pass_render (priv->copy_pass, renderer,
-                          priv->write_buffer, priv->read_buffer,
+      gthree_pass_render (priv->copy_pass, renderer, priv->write_buffer, priv->read_buffer,
                           delta_time, TRUE, mask_active);
     }
 
-  gthree_renderer_set_render_target (renderer, current_render_target, 0, 0);
+  gthree_renderer_set_render_target (renderer, current_render_target, 0, 0, NULL);
 }
 
 void
 gthree_effect_composer_reset (GthreeEffectComposer *composer,
                               GthreeRenderer *renderer,
-                              GthreeRenderTarget   *render_target)
+                              GthreeRenderTarget *render_target)
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
   int old_width, old_height, i;
@@ -261,9 +254,7 @@ gthree_effect_composer_reset (GthreeEffectComposer *composer,
 }
 
 void
-gthree_effect_composer_set_size (GthreeEffectComposer *composer,
-                                 int                   width,
-                                 int                   height)
+gthree_effect_composer_set_size (GthreeEffectComposer *composer, int width, int height)
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
   int effective_width, effective_height, i;
@@ -275,11 +266,9 @@ gthree_effect_composer_set_size (GthreeEffectComposer *composer,
   effective_height = priv->height * priv->pixel_ratio;
 
   if (priv->render_target1)
-    gthree_render_target_set_size (priv->render_target1,
-                                   effective_width, effective_height);
+    gthree_render_target_set_size (priv->render_target1, effective_width, effective_height);
   if (priv->render_target2)
-    gthree_render_target_set_size (priv->render_target2,
-                                   effective_width, effective_height);
+    gthree_render_target_set_size (priv->render_target2, effective_width, effective_height);
 
   for (i = 0; i < priv->passes->len; i++)
     {

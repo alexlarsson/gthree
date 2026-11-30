@@ -24,8 +24,7 @@ init_scene (void)
   geometry = gthree_geometry_new_torus_knot (90, 25, 200, 20, 2, 3);
 
   scene = gthree_scene_new ();
-  gthree_scene_set_background_color (scene,
-                                     graphene_vec3_init (&color, 1.0, 1.0, 0.8));
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 1.0, 1.0, 0.8));
 
   camera = gthree_perspective_camera_new (45, 1, 1, 1000);
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 400);
@@ -51,12 +50,9 @@ init_scene (void)
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int

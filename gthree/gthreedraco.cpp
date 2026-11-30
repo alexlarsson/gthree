@@ -10,39 +10,56 @@ draco_data_type_to_gthree (draco::DataType dt)
 {
   switch (dt)
     {
-    case draco::DT_INT8:    return GTHREE_ATTRIBUTE_TYPE_INT8;
-    case draco::DT_UINT8:   return GTHREE_ATTRIBUTE_TYPE_UINT8;
-    case draco::DT_INT16:   return GTHREE_ATTRIBUTE_TYPE_INT16;
-    case draco::DT_UINT16:  return GTHREE_ATTRIBUTE_TYPE_UINT16;
-    case draco::DT_UINT32:  return GTHREE_ATTRIBUTE_TYPE_UINT32;
-    case draco::DT_FLOAT32: return GTHREE_ATTRIBUTE_TYPE_FLOAT;
-    default:                return GTHREE_ATTRIBUTE_TYPE_FLOAT;
+    case draco::DT_INT8:
+      return GTHREE_ATTRIBUTE_TYPE_INT8;
+    case draco::DT_UINT8:
+      return GTHREE_ATTRIBUTE_TYPE_UINT8;
+    case draco::DT_INT16:
+      return GTHREE_ATTRIBUTE_TYPE_INT16;
+    case draco::DT_UINT16:
+      return GTHREE_ATTRIBUTE_TYPE_UINT16;
+    case draco::DT_UINT32:
+      return GTHREE_ATTRIBUTE_TYPE_UINT32;
+    case draco::DT_FLOAT32:
+      return GTHREE_ATTRIBUTE_TYPE_FLOAT;
+    default:
+      return GTHREE_ATTRIBUTE_TYPE_FLOAT;
     }
 }
 
 static const char *
 gltf_attribute_name_to_gthree (const char *name)
 {
-  if (g_str_equal (name, "POSITION"))   return "position";
-  if (g_str_equal (name, "NORMAL"))     return "normal";
-  if (g_str_equal (name, "TANGENT"))    return "tangent";
-  if (g_str_equal (name, "TEXCOORD_0")) return "uv";
-  if (g_str_equal (name, "TEXCOORD_1")) return "uv1";
-  if (g_str_equal (name, "TEXCOORD_2")) return "uv2";
-  if (g_str_equal (name, "TEXCOORD_3")) return "uv3";
-  if (g_str_equal (name, "COLOR_0"))    return "color";
-  if (g_str_equal (name, "WEIGHTS_0"))  return "skinWeight";
-  if (g_str_equal (name, "JOINTS_0"))   return "skinIndex";
+  if (g_str_equal (name, "POSITION"))
+    return "position";
+  if (g_str_equal (name, "NORMAL"))
+    return "normal";
+  if (g_str_equal (name, "TANGENT"))
+    return "tangent";
+  if (g_str_equal (name, "TEXCOORD_0"))
+    return "uv";
+  if (g_str_equal (name, "TEXCOORD_1"))
+    return "uv1";
+  if (g_str_equal (name, "TEXCOORD_2"))
+    return "uv2";
+  if (g_str_equal (name, "TEXCOORD_3"))
+    return "uv3";
+  if (g_str_equal (name, "COLOR_0"))
+    return "color";
+  if (g_str_equal (name, "WEIGHTS_0"))
+    return "skinWeight";
+  if (g_str_equal (name, "JOINTS_0"))
+    return "skinIndex";
   return name;
 }
 
 gboolean
-gthree_draco_decode (const guint8   *data,
-                     gsize           len,
+gthree_draco_decode (const guint8 *data,
+                     gsize len,
                      GthreeGeometry *geometry,
-                     JsonObject     *draco_ext,
-                     JsonObject     *gltf_attributes,
-                     GError        **error)
+                     JsonObject *draco_ext,
+                     JsonObject *gltf_attributes,
+                     GError **error)
 {
   draco::DecoderBuffer buffer;
   buffer.Init (reinterpret_cast<const char *> (data), len);
@@ -51,8 +68,7 @@ gthree_draco_decode (const guint8   *data,
   auto status_or = decoder.DecodeMeshFromBuffer (&buffer);
   if (!status_or.ok ())
     {
-      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                   "Draco decode failed: %s",
+      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Draco decode failed: %s",
                    status_or.status ().error_msg ());
       return FALSE;
     }
@@ -77,8 +93,8 @@ gthree_draco_decode (const guint8   *data,
       const draco::PointAttribute *attr = mesh->GetAttributeByUniqueId (draco_id);
       if (!attr)
         {
-          g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                       "Draco attribute %s (id %d) not found", attr_name, draco_id);
+          g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Draco attribute %s (id %d) not found",
+                       attr_name, draco_id);
           return FALSE;
         }
 
@@ -91,16 +107,12 @@ gthree_draco_decode (const guint8   *data,
 
       for (draco::PointIndex i (0); i < num_points; ++i)
         {
-          attr->GetValue (attr->mapped_index (i),
-                          out + i.value () * num_components * type_size);
+          attr->GetValue (attr->mapped_index (i), out + i.value () * num_components * type_size);
         }
 
       const char *gthree_name = gltf_attribute_name_to_gthree (attr_name);
-      GthreeAttribute *attribute =
-        gthree_attribute_new_with_array_interleaved (gthree_name, array,
-                                                     attr->normalized (),
-                                                     num_components, 0,
-                                                     num_points);
+      GthreeAttribute *attribute = gthree_attribute_new_with_array_interleaved (
+          gthree_name, array, attr->normalized (), num_components, 0, num_points);
       gthree_geometry_add_attribute (geometry, gthree_name, attribute);
       gthree_attribute_array_unref (array);
     }
@@ -110,9 +122,9 @@ gthree_draco_decode (const guint8   *data,
     {
       int num_indices = num_faces * 3;
       GthreeAttributeArray *index_array =
-        gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_UINT32, num_indices, 1);
-      guint32 *indices = reinterpret_cast<guint32 *> (
-        gthree_attribute_array_peek_uint8 (index_array));
+          gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_UINT32, num_indices, 1);
+      guint32 *indices =
+          reinterpret_cast<guint32 *> (gthree_attribute_array_peek_uint8 (index_array));
 
       for (draco::FaceIndex fi (0); fi < num_faces; ++fi)
         {
@@ -123,9 +135,8 @@ gthree_draco_decode (const guint8   *data,
           indices[base + 2] = face[2].value ();
         }
 
-      GthreeAttribute *index_attr =
-        gthree_attribute_new_with_array_interleaved ("index", index_array,
-                                                     FALSE, 1, 0, num_indices);
+      GthreeAttribute *index_attr = gthree_attribute_new_with_array_interleaved (
+          "index", index_array, FALSE, 1, 0, num_indices);
       gthree_geometry_set_index (geometry, index_attr);
       gthree_attribute_array_unref (index_array);
     }

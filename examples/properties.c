@@ -15,7 +15,6 @@ GthreeMaterial *materials[N_MATERIALS];
 GthreeMaterial *current_material;
 GtkWidget *property_pane;
 
-
 GthreeAmbientLight *ambient_light;
 GthreeDirectionalLight *directional_light;
 GthreePointLight *point_light;
@@ -24,9 +23,9 @@ static void
 colorise_vertices (GthreeGeometry *geometry)
 {
   int count = gthree_geometry_get_position_count (geometry);
-  GthreeAttribute *color = gthree_geometry_add_attribute (geometry, "color",
-                                                          gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count,
-                                                                                3, FALSE));
+  GthreeAttribute *color = gthree_geometry_add_attribute (
+      geometry, "color",
+      gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE));
   int i;
 
   for (i = 0; i < count / 4; i++)
@@ -120,10 +119,8 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (point_light), GTHREE_OBJECT (particle_light));
 
   directional_light = gthree_directional_light_new (blue (), 1.0);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light),
-                                  1, 1, -1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 1, 1, -1);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
-
 
   for (i = 0; i < N_MATERIALS; i++)
     materials[i] = sample_material (i);
@@ -131,26 +128,21 @@ init_scene (void)
 
   for (j = 0; j < N_OBJECT_TYPES; j++)
     {
-      GthreeObject * obj = sample_object (j, current_material);
+      GthreeObject *obj = sample_object (j, current_material);
 
       objects[j] = obj;
 
       gthree_object_add_child (GTHREE_OBJECT (scene), obj);
-      gthree_object_set_position_xyz (obj,
-                                      140 * (j - 1.5),
-                                      0,
-                                      0);
+      gthree_object_set_position_xyz (obj, 140 * (j - 1.5), 0, 0);
     }
 
   return scene;
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
-  static graphene_point3d_t rot = { 0, 0, 0};
+  static graphene_point3d_t rot = { 0, 0, 0 };
   gint64 frame_time;
   float angle;
   static gint64 first_frame_time_i = 0;
@@ -170,15 +162,13 @@ tick (GtkWidget     *widget,
 
   for (i = 0; i < G_N_ELEMENTS (objects); i++)
     {
-      GthreeObject * obj = objects[i];
+      GthreeObject *obj = objects[i];
 
       gthree_object_set_rotation_xyz (obj, rot.x, rot.y, rot.z);
     }
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light),
-                                  sin (angle * 7) * 300,
-                                  cos (angle * 5) * 400,
-                                  cos (angle * 3) * 300);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light), sin (angle * 7) * 300,
+                                  cos (angle * 5) * 400, cos (angle * 3) * 300);
 
   gtk_widget_queue_draw (widget);
 
@@ -186,12 +176,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static void
@@ -202,7 +189,7 @@ update_property_pane (void)
   hbox = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
 
 #ifdef USE_GTK4
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW(property_pane), hbox);
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (property_pane), hbox);
 #else
   GList *children = gtk_container_get_children (GTK_CONTAINER (property_pane));
   GList *l;
@@ -213,19 +200,23 @@ update_property_pane (void)
 #endif
 
   panel = property_editor_widget_new (G_OBJECT (current_material),
-                                      g_type_name_from_instance ((gpointer)current_material) + strlen ("Gthree"));
+                                      g_type_name_from_instance ((gpointer) current_material) +
+                                          strlen ("Gthree"));
   gtk_box_append (GTK_BOX (hbox), panel);
 
   panel = property_editor_widget_new (G_OBJECT (ambient_light),
-                                      g_type_name_from_instance ((gpointer)ambient_light) + strlen ("Gthree"));
+                                      g_type_name_from_instance ((gpointer) ambient_light) +
+                                          strlen ("Gthree"));
   gtk_box_append (GTK_BOX (hbox), panel);
 
   panel = property_editor_widget_new (G_OBJECT (point_light),
-                                      g_type_name_from_instance ((gpointer)point_light) + strlen ("Gthree"));
+                                      g_type_name_from_instance ((gpointer) point_light) +
+                                          strlen ("Gthree"));
   gtk_box_append (GTK_BOX (hbox), panel);
 
   panel = property_editor_widget_new (G_OBJECT (directional_light),
-                                      g_type_name_from_instance ((gpointer)directional_light) + strlen ("Gthree"));
+                                      g_type_name_from_instance ((gpointer) directional_light) +
+                                          strlen ("Gthree"));
   gtk_box_append (GTK_BOX (hbox), panel);
 
 #ifdef USE_GTK3
@@ -243,7 +234,7 @@ material_combo_changed (GtkComboBox *combo_box)
 
   for (i = 0; i < N_OBJECT_TYPES; i++)
     {
-      GthreeObject * obj = objects[i];
+      GthreeObject *obj = objects[i];
 
       gthree_mesh_set_material (GTHREE_MESH (obj), 0, current_material);
     }
@@ -265,8 +256,7 @@ main (int argc, char *argv[])
   camera = gthree_perspective_camera_new (30, 1, 1, 10000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 0, 400);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 400);
 
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);
@@ -278,11 +268,12 @@ main (int argc, char *argv[])
 
   combo = gtk_combo_box_text_new ();
   for (i = 0; i < N_MATERIALS; i++)
-    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), g_type_name_from_instance ((gpointer)materials[i]));
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo),
+                                    g_type_name_from_instance ((gpointer) materials[i]));
 
   gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
 
-  g_signal_connect (combo, "changed", (GCallback)material_combo_changed, NULL);
+  g_signal_connect (combo, "changed", (GCallback) material_combo_changed, NULL);
 
   gtk_box_append (GTK_BOX (box), combo);
 

@@ -55,10 +55,8 @@ init_scene (void)
 
       gthree_instanced_mesh_set_matrix_at (instanced_mesh, i, &matrix);
 
-      graphene_vec3_init (&instance_color,
-                          g_random_double_range (0.0, 1.0),
-                          g_random_double_range (0.0, 1.0),
-                          g_random_double_range (0.0, 1.0));
+      graphene_vec3_init (&instance_color, g_random_double_range (0.0, 1.0),
+                          g_random_double_range (0.0, 1.0), g_random_double_range (0.0, 1.0));
       gthree_instanced_mesh_set_color_at (instanced_mesh, i, &instance_color);
     }
 
@@ -73,9 +71,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-     GdkFrameClock *frame_clock,
-     gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -87,10 +83,8 @@ tick (GtkWidget     *widget,
 
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (instanced_mesh),
-                                  0.3 * relative_time,
-                                  0.5 * relative_time,
-                                  0.0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (instanced_mesh), 0.3 * relative_time,
+                                  0.5 * relative_time, 0.0);
 
   gtk_widget_queue_draw (widget);
 
@@ -98,12 +92,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int

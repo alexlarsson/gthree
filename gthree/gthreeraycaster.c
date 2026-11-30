@@ -42,11 +42,10 @@ gthree_ray_intersection_new (GthreeObject *object)
 }
 
 static gint
-compare_intersection (gconstpointer a,
-                      gconstpointer b)
+compare_intersection (gconstpointer a, gconstpointer b)
 {
-  const GthreeRayIntersection *aa = *(const GthreeRayIntersection **)a;
-  const GthreeRayIntersection *bb = *(const GthreeRayIntersection **)b;
+  const GthreeRayIntersection *aa = *(const GthreeRayIntersection **) a;
+  const GthreeRayIntersection *bb = *(const GthreeRayIntersection **) b;
 
   if (aa->distance < bb->distance)
     return -1;
@@ -55,7 +54,8 @@ compare_intersection (gconstpointer a,
   return 0;
 }
 
-G_DEFINE_BOXED_TYPE (GthreeRayIntersection, gthree_ray_intersection,
+G_DEFINE_BOXED_TYPE (GthreeRayIntersection,
+                     gthree_ray_intersection,
                      gthree_ray_intersection_copy,
                      gthree_ray_intersection_free);
 
@@ -88,8 +88,7 @@ gthree_raycaster_new (void)
 }
 
 void
-gthree_raycaster_set_ray  (GthreeRaycaster *raycaster,
-                           const graphene_ray_t *ray)
+gthree_raycaster_set_ray (GthreeRaycaster *raycaster, const graphene_ray_t *ray)
 {
   GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
 
@@ -97,10 +96,10 @@ gthree_raycaster_set_ray  (GthreeRaycaster *raycaster,
 }
 
 void
-gthree_raycaster_set_from_camera  (GthreeRaycaster *raycaster,
-                                   GthreeCamera *camera,
-                                   float x,
-                                   float y)
+gthree_raycaster_set_from_camera (GthreeRaycaster *raycaster,
+                                  GthreeCamera *camera,
+                                  float x,
+                                  float y)
 {
   GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
   graphene_vec3_t origin, direction;
@@ -108,12 +107,12 @@ gthree_raycaster_set_from_camera  (GthreeRaycaster *raycaster,
   if (GTHREE_IS_PERSPECTIVE_CAMERA (camera))
     {
       graphene_vec4_t origin4;
-      graphene_matrix_get_row (gthree_object_get_world_matrix (GTHREE_OBJECT (camera)), 3, &origin4);
+      graphene_matrix_get_row (gthree_object_get_world_matrix (GTHREE_OBJECT (camera)), 3,
+                               &origin4);
 
       graphene_vec4_get_xyz (&origin4, &origin);
 
-      gthree_camera_unproject (camera, graphene_vec3_init (&direction, x, y, 0.5),
-                               &direction);
+      gthree_camera_unproject (camera, graphene_vec3_init (&direction, x, y, 0.5), &direction);
       graphene_vec3_subtract (&direction, &origin, &direction);
       graphene_vec3_normalize (&direction, &direction);
     }
@@ -121,20 +120,18 @@ gthree_raycaster_set_from_camera  (GthreeRaycaster *raycaster,
     {
       // set origin in plane of camera
       graphene_vec3_init (&origin, x, y,
-                          (gthree_camera_get_near (camera) + gthree_camera_get_far (camera)) / (gthree_camera_get_near (camera) - gthree_camera_get_far (camera)));
+                          (gthree_camera_get_near (camera) + gthree_camera_get_far (camera)) /
+                              (gthree_camera_get_near (camera) - gthree_camera_get_far (camera)));
       gthree_camera_unproject (camera, &origin, &origin);
 
       graphene_matrix_transform_vec3 (gthree_object_get_world_matrix (GTHREE_OBJECT (camera)),
-                                      graphene_vec3_init (&direction, 0, 0, -1),
-                                      &direction);
+                                      graphene_vec3_init (&direction, 0, 0, -1), &direction);
     }
   else
     g_assert_not_reached ();
 
   graphene_ray_init_from_vec3 (&priv->ray, &origin, &direction);
-
 }
-
 
 const graphene_ray_t *
 gthree_raycaster_get_ray (GthreeRaycaster *raycaster)
@@ -145,8 +142,7 @@ gthree_raycaster_get_ray (GthreeRaycaster *raycaster)
 }
 
 void
-gthree_raycaster_set_near (GthreeRaycaster *raycaster,
-                            float            near)
+gthree_raycaster_set_near (GthreeRaycaster *raycaster, float near)
 {
   GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
 
@@ -162,8 +158,7 @@ gthree_raycaster_get_near (GthreeRaycaster *raycaster)
 }
 
 void
-gthree_raycaster_set_far (GthreeRaycaster *raycaster,
-                            float            far)
+gthree_raycaster_set_far (GthreeRaycaster *raycaster, float far)
 {
   GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
 
@@ -219,7 +214,7 @@ gthree_raycaster_intersect_objects (GthreeRaycaster *raycaster,
   if (optional_target != NULL)
     target = g_ptr_array_ref (optional_target);
   else
-    target = g_ptr_array_new_with_free_func ((GDestroyNotify)gthree_ray_intersection_free);
+    target = g_ptr_array_new_with_free_func ((GDestroyNotify) gthree_ray_intersection_free);
 
   for (i = 0; i < n_objects; i++)
     intersect_object (raycaster, objects[i], recurse, target);
@@ -228,7 +223,6 @@ gthree_raycaster_intersect_objects (GthreeRaycaster *raycaster,
 
   return target;
 }
-
 
 /**
  * gthree_raycaster_intersect_object:
@@ -242,8 +236,5 @@ gthree_raycaster_intersect_object (GthreeRaycaster *raycaster,
                                    gboolean recurse,
                                    GPtrArray *optional_target)
 {
-  return gthree_raycaster_intersect_objects (raycaster,
-                                             &object, 1,
-                                             recurse,
-                                             optional_target);
+  return gthree_raycaster_intersect_objects (raycaster, &object, 1, recurse, optional_target);
 }

@@ -9,16 +9,16 @@ typedef struct {
   int format;
 } GthreeMeshDepthMaterialPrivate;
 
-
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshDepthMaterial, gthree_mesh_depth_material, GTHREE_TYPE_MESH_MATERIAL);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshDepthMaterial,
+                            gthree_mesh_depth_material,
+                            GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshDepthMaterial *
-gthree_mesh_depth_material_new ()
+gthree_mesh_depth_material_new (void)
 {
   GthreeMeshDepthMaterial *material;
 
-  material = g_object_new (gthree_mesh_depth_material_get_type (),
-                           NULL);
+  material = g_object_new (gthree_mesh_depth_material_get_type (), NULL);
 
   return material;
 }
@@ -63,12 +63,12 @@ gthree_mesh_depth_material_real_set_uniforms (GthreeMaterial *material,
                                               GthreeCamera *camera,
                                               GthreeRenderer *renderer)
 {
-  GTHREE_MATERIAL_CLASS (gthree_mesh_depth_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
-
+  GTHREE_MATERIAL_CLASS (gthree_mesh_depth_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 }
 
 GthreeDepthPackingFormat
-gthree_mesh_depth_material_get_depth_packing_format (GthreeMeshDepthMaterial  *depth)
+gthree_mesh_depth_material_get_depth_packing_format (GthreeMeshDepthMaterial *depth)
 {
   GthreeMeshDepthMaterialPrivate *priv = gthree_mesh_depth_material_get_instance_private (depth);
 
@@ -76,20 +76,19 @@ gthree_mesh_depth_material_get_depth_packing_format (GthreeMeshDepthMaterial  *d
 }
 
 void
-gthree_mesh_depth_material_set_depth_packing_format (GthreeMeshDepthMaterial  *depth,
-                                                     GthreeDepthPackingFormat  format)
+gthree_mesh_depth_material_set_depth_packing_format (GthreeMeshDepthMaterial *depth,
+                                                     GthreeDepthPackingFormat format)
 {
   GthreeMeshDepthMaterialPrivate *priv = gthree_mesh_depth_material_get_instance_private (depth);
 
   priv->format = format;
 }
 
-
 static void
 gthree_mesh_depth_material_class_init (GthreeMeshDepthMaterialClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_mesh_depth_material_finalize;
-  GTHREE_MATERIAL_CLASS(klass)->get_shader = gthree_mesh_depth_material_real_get_shader;
-  GTHREE_MATERIAL_CLASS(klass)->set_params = gthree_mesh_depth_material_real_set_params;
-  GTHREE_MATERIAL_CLASS(klass)->set_uniforms = gthree_mesh_depth_material_real_set_uniforms;
+  GTHREE_MATERIAL_CLASS (klass)->get_shader = gthree_mesh_depth_material_real_get_shader;
+  GTHREE_MATERIAL_CLASS (klass)->set_params = gthree_mesh_depth_material_real_set_params;
+  GTHREE_MATERIAL_CLASS (klass)->set_uniforms = gthree_mesh_depth_material_real_set_uniforms;
 }

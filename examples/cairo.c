@@ -17,7 +17,7 @@ init_scene (void)
   GthreeGeometry *geometry;
   GthreeMeshBasicMaterial *material;
 
-  surface =  cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 256, 256);
+  surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 256, 256);
 
   cairo_t *cr = cairo_create (surface);
   cairo_set_source_rgb (cr, 1, 0, 0);
@@ -40,9 +40,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -56,9 +54,7 @@ tick (GtkWidget     *widget,
      can use some nice numbers when defining animation speed below */
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube),
-                                  0.0 * relative_time,
-                                  2.0 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube), 0.0 * relative_time, 2.0 * relative_time,
                                   1.0 * relative_time);
 
   cairo_t *cr = cairo_create (surface);
@@ -93,12 +89,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int

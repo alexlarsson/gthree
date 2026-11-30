@@ -21,27 +21,18 @@ typedef struct {
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeInstancedMesh, gthree_instanced_mesh, GTHREE_TYPE_MESH)
 
 GthreeInstancedMesh *
-gthree_instanced_mesh_new (GthreeGeometry *geometry,
-                           GthreeMaterial *material,
-                           int             count)
+gthree_instanced_mesh_new (GthreeGeometry *geometry, GthreeMaterial *material, int count)
 {
   GthreeInstancedMesh *mesh;
   GthreeInstancedMeshPrivate *priv;
   g_autoptr(GPtrArray) materials = g_ptr_array_new_with_free_func (g_object_unref);
-  float identity[16] = {
-    1, 0, 0, 0,
-    0, 1, 0, 0,
-    0, 0, 1, 0,
-    0, 0, 0, 1
-  };
+  float identity[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
 
   if (material)
     g_ptr_array_add (materials, g_object_ref (material));
 
-  mesh = g_object_new (gthree_instanced_mesh_get_type (),
-                       "geometry", geometry,
-                       "materials", materials,
-                       NULL);
+  mesh = g_object_new (gthree_instanced_mesh_get_type (), "geometry", geometry, "materials",
+                       materials, NULL);
 
   gthree_mesh_update_morph_targets (GTHREE_MESH (mesh));
 
@@ -49,9 +40,8 @@ gthree_instanced_mesh_new (GthreeGeometry *geometry,
   priv->count = count;
   priv->allocated_count = count;
 
-  priv->instance_matrix = gthree_attribute_new ("instanceMatrix",
-                                                GTHREE_ATTRIBUTE_TYPE_FLOAT,
-                                                count, 16, FALSE);
+  priv->instance_matrix =
+      gthree_attribute_new ("instanceMatrix", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 16, FALSE);
   gthree_attribute_set_dynamic (priv->instance_matrix, TRUE);
 
   for (int i = 0; i < count; i++)
@@ -83,8 +73,7 @@ gthree_instanced_mesh_finalize (GObject *obj)
 }
 
 static void
-gthree_instanced_mesh_update (GthreeObject   *object,
-                              GthreeRenderer *renderer)
+gthree_instanced_mesh_update (GthreeObject *object, GthreeRenderer *renderer)
 {
   GthreeInstancedMesh *mesh = GTHREE_INSTANCED_MESH (object);
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
@@ -114,8 +103,7 @@ gthree_instanced_mesh_get_count (GthreeInstancedMesh *mesh)
 }
 
 void
-gthree_instanced_mesh_set_count (GthreeInstancedMesh *mesh,
-                                 int                  count)
+gthree_instanced_mesh_set_count (GthreeInstancedMesh *mesh, int count)
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
 
@@ -124,8 +112,8 @@ gthree_instanced_mesh_set_count (GthreeInstancedMesh *mesh,
 }
 
 void
-gthree_instanced_mesh_set_matrix_at (GthreeInstancedMesh    *mesh,
-                                     int                     index,
+gthree_instanced_mesh_set_matrix_at (GthreeInstancedMesh *mesh,
+                                     int index,
                                      const graphene_matrix_t *matrix)
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
@@ -142,8 +130,8 @@ gthree_instanced_mesh_set_matrix_at (GthreeInstancedMesh    *mesh,
 
 void
 gthree_instanced_mesh_get_matrix_at (GthreeInstancedMesh *mesh,
-                                     int                  index,
-                                     graphene_matrix_t   *matrix)
+                                     int index,
+                                     graphene_matrix_t *matrix)
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
 
@@ -153,8 +141,8 @@ gthree_instanced_mesh_get_matrix_at (GthreeInstancedMesh *mesh,
 }
 
 void
-gthree_instanced_mesh_set_color_at (GthreeInstancedMesh   *mesh,
-                                    int                    index,
+gthree_instanced_mesh_set_color_at (GthreeInstancedMesh *mesh,
+                                    int index,
                                     const graphene_vec3_t *color)
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
@@ -163,8 +151,7 @@ gthree_instanced_mesh_set_color_at (GthreeInstancedMesh   *mesh,
 
   if (priv->instance_color == NULL)
     {
-      priv->instance_color = gthree_attribute_new ("instanceColor",
-                                                   GTHREE_ATTRIBUTE_TYPE_FLOAT,
+      priv->instance_color = gthree_attribute_new ("instanceColor", GTHREE_ATTRIBUTE_TYPE_FLOAT,
                                                    priv->allocated_count, 3, FALSE);
       gthree_attribute_set_dynamic (priv->instance_color, TRUE);
 
@@ -181,9 +168,7 @@ gthree_instanced_mesh_set_color_at (GthreeInstancedMesh   *mesh,
 }
 
 void
-gthree_instanced_mesh_get_color_at (GthreeInstancedMesh *mesh,
-                                    int                  index,
-                                    graphene_vec3_t     *color)
+gthree_instanced_mesh_get_color_at (GthreeInstancedMesh *mesh, int index, graphene_vec3_t *color)
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
 
@@ -193,6 +178,12 @@ gthree_instanced_mesh_get_color_at (GthreeInstancedMesh *mesh,
   gthree_attribute_get_vec3 (priv->instance_color, index, color);
 }
 
+/**
+ * gthree_instanced_mesh_get_instance_matrix:
+ * @mesh: an instanced mesh
+ *
+ * Returns: (transfer none): the per-instance matrix attribute
+ */
 GthreeAttribute *
 gthree_instanced_mesh_get_instance_matrix (GthreeInstancedMesh *mesh)
 {
@@ -200,6 +191,12 @@ gthree_instanced_mesh_get_instance_matrix (GthreeInstancedMesh *mesh)
   return priv->instance_matrix;
 }
 
+/**
+ * gthree_instanced_mesh_get_instance_color:
+ * @mesh: an instanced mesh
+ *
+ * Returns: (nullable) (transfer none): the optional per-instance color attribute
+ */
 GthreeAttribute *
 gthree_instanced_mesh_get_instance_color (GthreeInstancedMesh *mesh)
 {
@@ -208,9 +205,7 @@ gthree_instanced_mesh_get_instance_color (GthreeInstancedMesh *mesh)
 }
 
 void
-gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh,
-                                    int                  index,
-                                    GthreeMesh          *source)
+gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh, int index, GthreeMesh *source)
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
   GArray *influences = gthree_mesh_get_morph_targets (source);
@@ -241,7 +236,7 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh,
     }
 
   float morph_influences_sum = 0;
-  for (int i = 0; i < (int)influences->len; i++)
+  for (int i = 0; i < (int) influences->len; i++)
     morph_influences_sum += g_array_index (influences, float, i);
 
   float base_influence = 1.0f - morph_influences_sum;
@@ -250,23 +245,19 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh,
 
   int data_index = len * index;
   priv->morph_texture_data[data_index] = base_influence;
-  for (int i = 0; i < (int)influences->len; i++)
+  for (int i = 0; i < (int) influences->len; i++)
     priv->morph_texture_data[data_index + 1 + i] = g_array_index (influences, float, i);
 
   if (priv->morph_texture == NULL)
     {
-      priv->morph_texture = gthree_raw_texture_new_2d (priv->morph_texture_width,
-                                                       priv->morph_texture_height,
-                                                       GL_R32F, GL_RED,
-                                                       priv->morph_texture_data);
+      priv->morph_texture =
+          gthree_raw_texture_new_2d (priv->morph_texture_width, priv->morph_texture_height, GL_R32F,
+                                     GL_RED, priv->morph_texture_data);
     }
   else
     {
-      gthree_raw_texture_set_data (priv->morph_texture,
-                                   priv->morph_texture_width,
-                                   priv->morph_texture_height,
-                                   0,
-                                   priv->morph_texture_data);
+      gthree_raw_texture_set_data (priv->morph_texture, priv->morph_texture_width,
+                                   priv->morph_texture_height, 0, priv->morph_texture_data);
     }
 }
 

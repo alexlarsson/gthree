@@ -34,16 +34,17 @@ static guint
 vao_key_hash (gconstpointer v)
 {
   const VaoKey *key = v;
-  return g_direct_hash (key->geometry) ^ g_direct_hash (key->program) ^ g_direct_hash (key->object) ^ key->wireframe;
+  return g_direct_hash (key->geometry) ^ g_direct_hash (key->program) ^
+         g_direct_hash (key->object) ^ key->wireframe;
 }
 
 static gboolean
 vao_key_equal (gconstpointer v1, gconstpointer v2)
 {
   const VaoKey *a = v1, *b = v2;
-  return a->geometry == b->geometry && a->program == b->program && a->object == b->object && a->wireframe == b->wireframe;
+  return a->geometry == b->geometry && a->program == b->program && a->object == b->object &&
+         a->wireframe == b->wireframe;
 }
-
 
 struct _GthreeBindingStates {
   GthreeRenderer *renderer;
@@ -78,8 +79,7 @@ vao_entry_free (VaoEntry *entry)
 }
 
 static void
-vao_cache_remove_for_object (gpointer data,
-                             GObject *where_the_object_was)
+vao_cache_remove_for_object (gpointer data, GObject *where_the_object_was)
 {
   GthreeBindingStates *bindings = data;
   GthreeRenderer *renderer = bindings->renderer;
@@ -133,8 +133,11 @@ gthree_binding_states_free (GthreeBindingStates *bindings)
 }
 
 static void
-append_vertex_bindings (GArray *bindings, GthreeAttribute *attribute,
-                        GthreeRenderer *renderer, int location, gboolean instanced)
+append_vertex_bindings (GArray *bindings,
+                        GthreeAttribute *attribute,
+                        GthreeRenderer *renderer,
+                        int location,
+                        gboolean instanced)
 {
   int size = gthree_attribute_get_item_size (attribute);
   int bytes = gthree_attribute_get_gl_bytes_per_element (attribute);
@@ -142,7 +145,7 @@ append_vertex_bindings (GArray *bindings, GthreeAttribute *attribute,
 
   for (int i = 0; i < columns; i++)
     {
-      VertexBinding binding = {0};
+      VertexBinding binding = { 0 };
       binding.location = location + i;
       binding.buffer = gthree_attribute_get_gl_buffer (attribute, renderer);
       binding.allocation_id = gthree_attribute_get_buffer_allocation (attribute, renderer);
@@ -177,12 +180,12 @@ vertex_bindings_equal (GArray *a, GArray *b)
 
 void
 gthree_binding_states_setup (GthreeBindingStates *bindings,
-                         GthreeMaterial *material,
-                         GthreeProgram *program,
-                         GthreeGeometry *geometry,
-                         GthreeObject *object,
-                         gboolean wireframe,
-                         GthreeAttribute *index)
+                             GthreeMaterial *material,
+                             GthreeProgram *program,
+                             GthreeGeometry *geometry,
+                             GthreeObject *object,
+                             gboolean wireframe,
+                             GthreeAttribute *index)
 {
   GthreeRenderer *renderer = bindings->renderer;
   gboolean instanced = GTHREE_IS_INSTANCED_MESH (object);
@@ -229,7 +232,8 @@ gthree_binding_states_setup (GthreeBindingStates *bindings,
           instance_attribute = attribute != NULL;
         }
       if (attribute)
-        append_vertex_bindings (entry->pending_bindings, attribute, renderer, location, instance_attribute);
+        append_vertex_bindings (entry->pending_bindings, attribute, renderer, location,
+                                instance_attribute);
       else
         gthree_material_load_default_attribute (material, location, GPOINTER_TO_INT (name_ptr));
     }
@@ -254,13 +258,12 @@ gthree_binding_states_setup (GthreeBindingStates *bindings,
           glBindBuffer (GL_ARRAY_BUFFER, binding->buffer);
           glEnableVertexAttribArray (binding->location);
           glVertexAttribPointer (binding->location, binding->size, binding->type,
-                                 binding->normalized, binding->stride, GINT_TO_POINTER (binding->offset));
+                                 binding->normalized, binding->stride,
+                                 GINT_TO_POINTER (binding->offset));
           glVertexAttribDivisor (binding->location, binding->divisor);
         }
-      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, index ? gthree_attribute_get_gl_buffer (index, renderer) : 0);
+      glBindBuffer (GL_ELEMENT_ARRAY_BUFFER,
+                    index ? gthree_attribute_get_gl_buffer (index, renderer) : 0);
       entry->index_allocation = index_allocation;
     }
-
-
 }
-

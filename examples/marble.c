@@ -34,69 +34,69 @@ typedef struct {
   const char *name;
 } Level;
 
-#define RAMP_ANGLE 0.22f   /* ~12.6 degrees */
+#define RAMP_ANGLE 0.22f /* ~12.6 degrees */
 
 /* Level 1 -- Beginner Slopes */
 static const Platform level1_platforms[] = {
   /* Start platform */
-  {  0,  10,   0,    8, 1, 8,    0.30, 0.50, 0.90,  PLATFORM_FLAT },
+  { 0, 10, 0, 8, 1, 8, 0.30, 0.50, 0.90, PLATFORM_FLAT },
   /* Ramp down +X */
-  {  8,   8.5, 0,    8, 1, 6,    0.40, 0.60, 0.95,  PLATFORM_RAMP_X_POS },
+  { 8, 8.5, 0, 8, 1, 6, 0.40, 0.60, 0.95, PLATFORM_RAMP_X_POS },
   /* Landing */
-  { 16,   6,   0,    6, 1, 6,    0.30, 0.70, 0.50,  PLATFORM_FLAT },
+  { 16, 6, 0, 6, 1, 6, 0.30, 0.70, 0.50, PLATFORM_FLAT },
   /* Right turn +Z */
-  { 16,   6,   6,    6, 1, 6,    0.30, 0.70, 0.50,  PLATFORM_FLAT },
+  { 16, 6, 6, 6, 1, 6, 0.30, 0.70, 0.50, PLATFORM_FLAT },
   /* Narrow bridge */
-  { 16,   6,  14,    2, 1, 8,    0.90, 0.30, 0.30,  PLATFORM_NARROW },
+  { 16, 6, 14, 2, 1, 8, 0.90, 0.30, 0.30, PLATFORM_NARROW },
   /* After bridge */
-  { 16,   6,  22,    6, 1, 4,    0.30, 0.70, 0.50,  PLATFORM_FLAT },
+  { 16, 6, 22, 6, 1, 4, 0.30, 0.70, 0.50, PLATFORM_FLAT },
   /* Ramp down +Z */
-  { 16,   4,  28,    6, 1, 8,    0.50, 0.50, 0.80,  PLATFORM_RAMP_Z_POS },
+  { 16, 4, 28, 6, 1, 8, 0.50, 0.50, 0.80, PLATFORM_RAMP_Z_POS },
   /* Goal */
-  { 16,   2,  36,    6, 1, 6,    1.00, 0.85, 0.00,  PLATFORM_GOAL },
+  { 16, 2, 36, 6, 1, 6, 1.00, 0.85, 0.00, PLATFORM_GOAL },
   /* Guardrails on first ramp */
-  {  8,   9.5, 3.5,  8, 2, 0.5,  0.20, 0.20, 0.50,  PLATFORM_FLAT },
-  {  8,   9.5,-3.5,  8, 2, 0.5,  0.20, 0.20, 0.50,  PLATFORM_FLAT },
+  { 8, 9.5, 3.5, 8, 2, 0.5, 0.20, 0.20, 0.50, PLATFORM_FLAT },
+  { 8, 9.5, -3.5, 8, 2, 0.5, 0.20, 0.20, 0.50, PLATFORM_FLAT },
 };
 
 /* Level 2 -- Zigzag Heights */
 static const Platform level2_platforms[] = {
-  {  0,  16,   0,    6, 1, 6,    0.20, 0.60, 0.80,  PLATFORM_FLAT },
-  {  7,  14,   0,    8, 1, 5,    0.30, 0.60, 0.90,  PLATFORM_RAMP_X_POS },
-  { 14,  12,   0,    5, 1, 5,    0.20, 0.70, 0.40,  PLATFORM_FLAT },
-  { 14,  12,   5.5,  2.5, 1, 6,  0.90, 0.20, 0.20,  PLATFORM_NARROW },
-  { 14,  12,  11,    5, 1, 5,    0.20, 0.70, 0.40,  PLATFORM_FLAT },
-  {  7,  10,  11,    8, 1, 5,    0.40, 0.50, 0.80,  PLATFORM_RAMP_X_NEG },
-  {  0,   8,  11,    5, 1, 5,    0.20, 0.70, 0.40,  PLATFORM_FLAT },
-  {  0,   8,  17,    2, 1, 7,    0.90, 0.50, 0.20,  PLATFORM_NARROW },
-  {  0,   8,  23,    5, 1, 5,    0.20, 0.70, 0.40,  PLATFORM_FLAT },
-  {  6,   6,  23,    7, 1, 4,    0.40, 0.50, 0.90,  PLATFORM_RAMP_X_POS },
-  { 12,   4,  23,    4, 1, 4,    0.80, 0.20, 0.80,  PLATFORM_BOUNCE },
-  { 12,   4,  30,    5, 1, 5,    1.00, 0.85, 0.00,  PLATFORM_GOAL },
-  { 12,   4,  27,    4, 1, 5,    0.50, 0.50, 0.80,  PLATFORM_RAMP_Z_POS },
+  { 0, 16, 0, 6, 1, 6, 0.20, 0.60, 0.80, PLATFORM_FLAT },
+  { 7, 14, 0, 8, 1, 5, 0.30, 0.60, 0.90, PLATFORM_RAMP_X_POS },
+  { 14, 12, 0, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
+  { 14, 12, 5.5, 2.5, 1, 6, 0.90, 0.20, 0.20, PLATFORM_NARROW },
+  { 14, 12, 11, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
+  { 7, 10, 11, 8, 1, 5, 0.40, 0.50, 0.80, PLATFORM_RAMP_X_NEG },
+  { 0, 8, 11, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
+  { 0, 8, 17, 2, 1, 7, 0.90, 0.50, 0.20, PLATFORM_NARROW },
+  { 0, 8, 23, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
+  { 6, 6, 23, 7, 1, 4, 0.40, 0.50, 0.90, PLATFORM_RAMP_X_POS },
+  { 12, 4, 23, 4, 1, 4, 0.80, 0.20, 0.80, PLATFORM_BOUNCE },
+  { 12, 4, 30, 5, 1, 5, 1.00, 0.85, 0.00, PLATFORM_GOAL },
+  { 12, 4, 27, 4, 1, 5, 0.50, 0.50, 0.80, PLATFORM_RAMP_Z_POS },
 };
 
 /* Level 3 -- The Gauntlet */
 static const Platform level3_platforms[] = {
-  {  0,  20,   0,    5, 1, 5,    0.30, 0.30, 0.80,  PLATFORM_FLAT },
-  {  7,  20,   0,    9, 1, 1.5,  0.80, 0.20, 0.20,  PLATFORM_NARROW },
-  { 14,  20,   0,    3, 1, 3,    0.30, 0.60, 0.30,  PLATFORM_FLAT },
-  { 14,  17,   5,    3, 1, 7,    0.50, 0.40, 0.80,  PLATFORM_RAMP_Z_POS },
-  { 14,  14,  11,    3, 1, 3,    0.30, 0.60, 0.30,  PLATFORM_FLAT },
-  {  8,  14,  11,    8, 1, 1.5,  0.80, 0.50, 0.20,  PLATFORM_NARROW },
-  {  2,  14,  11,    3, 1, 3,    0.30, 0.60, 0.30,  PLATFORM_FLAT },
-  {  2,  11,   5,    3, 1, 8,    0.50, 0.40, 0.80,  PLATFORM_RAMP_Z_NEG },
-  {  2,   8,  -1,    3, 1, 3,    0.30, 0.60, 0.30,  PLATFORM_FLAT },
-  {  8,   8,  -1,    7, 1, 1.5,  0.80, 0.20, 0.20,  PLATFORM_NARROW },
-  { 14,   8,  -1,    4, 1, 4,    1.00, 0.85, 0.00,  PLATFORM_GOAL },
+  { 0, 20, 0, 5, 1, 5, 0.30, 0.30, 0.80, PLATFORM_FLAT },
+  { 7, 20, 0, 9, 1, 1.5, 0.80, 0.20, 0.20, PLATFORM_NARROW },
+  { 14, 20, 0, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
+  { 14, 17, 5, 3, 1, 7, 0.50, 0.40, 0.80, PLATFORM_RAMP_Z_POS },
+  { 14, 14, 11, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
+  { 8, 14, 11, 8, 1, 1.5, 0.80, 0.50, 0.20, PLATFORM_NARROW },
+  { 2, 14, 11, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
+  { 2, 11, 5, 3, 1, 8, 0.50, 0.40, 0.80, PLATFORM_RAMP_Z_NEG },
+  { 2, 8, -1, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
+  { 8, 8, -1, 7, 1, 1.5, 0.80, 0.20, 0.20, PLATFORM_NARROW },
+  { 14, 8, -1, 4, 1, 4, 1.00, 0.85, 0.00, PLATFORM_GOAL },
 };
 
-#define ARRAY_LEN(a) ((int)(sizeof(a) / sizeof((a)[0])))
+#define ARRAY_LEN(a) ((int) (sizeof (a) / sizeof ((a)[0])))
 
 static const Level levels[] = {
-  { level1_platforms, ARRAY_LEN (level1_platforms),  0, 12, 0,   60, "Beginner Slopes" },
-  { level2_platforms, ARRAY_LEN (level2_platforms),  0, 18, 0,   75, "Zigzag Heights"  },
-  { level3_platforms, ARRAY_LEN (level3_platforms),  0, 22, 0,   90, "The Gauntlet"    },
+  { level1_platforms, ARRAY_LEN (level1_platforms), 0, 12, 0, 60, "Beginner Slopes" },
+  { level2_platforms, ARRAY_LEN (level2_platforms), 0, 18, 0, 75, "Zigzag Heights" },
+  { level3_platforms, ARRAY_LEN (level3_platforms), 0, 22, 0, 90, "The Gauntlet" },
 };
 #define N_LEVELS ARRAY_LEN (levels)
 
@@ -110,9 +110,9 @@ typedef enum {
   STATE_LOST_TIME,
 } GameState;
 
-#define MARBLE_RADIUS  1.0f
-#define MARBLE_MASS    1.0f
-#define MOVE_FORCE    18.0f
+#define MARBLE_RADIUS 1.0f
+#define MARBLE_MASS 1.0f
+#define MOVE_FORCE 18.0f
 #define FALL_THRESHOLD -30.0f
 
 static GthreeScene *scene;
@@ -142,12 +142,11 @@ reset_marble (void)
 {
   const Level *lvl = &levels[current_level];
 
-  physics_world_set_position (physics, marble_body_id,
-                              lvl->start_x, lvl->start_y, lvl->start_z);
+  physics_world_set_position (physics, marble_body_id, lvl->start_x, lvl->start_y, lvl->start_z);
   physics_world_activate (physics, marble_body_id);
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (marble_mesh),
-                                  lvl->start_x, lvl->start_y, lvl->start_z);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (marble_mesh), lvl->start_x, lvl->start_y,
+                                  lvl->start_z);
 
   last_frame_time = 0;
 }
@@ -167,10 +166,8 @@ marble_on_goal (void)
         continue;
 
       float hw = p->w / 2, hd = p->d / 2;
-      if (mx >= p->x - hw && mx <= p->x + hw &&
-          mz >= p->z - hd && mz <= p->z + hd &&
-          my <= p->y + p->h / 2 + MARBLE_RADIUS + 0.5f &&
-          my >= p->y - 1.0f)
+      if (mx >= p->x - hw && mx <= p->x + hw && mz >= p->z - hd && mz <= p->z + hd &&
+          my <= p->y + p->h / 2 + MARBLE_RADIUS + 0.5f && my >= p->y - 1.0f)
         return TRUE;
     }
   return FALSE;
@@ -186,9 +183,8 @@ build_level (int level_index)
   gthree_object_destroy_all_children (GTHREE_OBJECT (level_group));
   physics_world_clear (physics);
 
-  marble_body_id = physics_world_add_sphere (physics, MARBLE_RADIUS, MARBLE_MASS,
-                                             lvl->start_x, lvl->start_y, lvl->start_z,
-                                             0.8f, 0.15f);
+  marble_body_id = physics_world_add_sphere (physics, MARBLE_RADIUS, MARBLE_MASS, lvl->start_x,
+                                             lvl->start_y, lvl->start_z, 0.8f, 0.15f);
   physics_world_set_damping (physics, marble_body_id, 0.15f, 0.3f);
 
   goal_mesh = NULL;
@@ -200,16 +196,23 @@ build_level (int level_index)
       float rot_x = 0, rot_y = 0, rot_z = 0;
       switch (p->type)
         {
-        case PLATFORM_RAMP_X_POS: rot_z = -RAMP_ANGLE; break;
-        case PLATFORM_RAMP_X_NEG: rot_z =  RAMP_ANGLE; break;
-        case PLATFORM_RAMP_Z_POS: rot_x =  RAMP_ANGLE; break;
-        case PLATFORM_RAMP_Z_NEG: rot_x = -RAMP_ANGLE; break;
-        default: break;
+        case PLATFORM_RAMP_X_POS:
+          rot_z = -RAMP_ANGLE;
+          break;
+        case PLATFORM_RAMP_X_NEG:
+          rot_z = RAMP_ANGLE;
+          break;
+        case PLATFORM_RAMP_Z_POS:
+          rot_x = RAMP_ANGLE;
+          break;
+        case PLATFORM_RAMP_Z_NEG:
+          rot_x = -RAMP_ANGLE;
+          break;
+        default:
+          break;
         }
 
-      physics_world_add_box (physics, p->x, p->y, p->z,
-                             p->w, p->h, p->d,
-                             rot_x, rot_y, rot_z,
+      physics_world_add_box (physics, p->x, p->y, p->z, p->w, p->h, p->d, rot_x, rot_y, rot_z,
                              p->type == PLATFORM_BOUNCE ? 0.4f : 0.9f,
                              p->type == PLATFORM_BOUNCE ? 1.5f : 0.1f);
 
@@ -315,8 +318,7 @@ update_camera (void)
 
   physics_world_get_position (physics, marble_body_id, &mx, &my, &mz);
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  mx - 15.0f, my + 18.0f, mz - 15.0f);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), mx - 15.0f, my + 18.0f, mz - 15.0f);
   gthree_object_look_at_xyz (GTHREE_OBJECT (camera), mx, my, mz);
 }
 
@@ -430,16 +432,29 @@ handle_space (void)
 
 static gboolean
 on_key_pressed (GtkEventControllerKey *controller,
-                guint keyval, guint keycode,
+                guint keyval,
+                guint keycode,
                 GdkModifierType mods,
                 gpointer user_data)
 {
   switch (keyval)
     {
-    case GDK_KEY_Up:    case GDK_KEY_w: key_up    = TRUE; return TRUE;
-    case GDK_KEY_Down:  case GDK_KEY_s: key_down  = TRUE; return TRUE;
-    case GDK_KEY_Left:  case GDK_KEY_a: key_left  = TRUE; return TRUE;
-    case GDK_KEY_Right: case GDK_KEY_d: key_right = TRUE; return TRUE;
+    case GDK_KEY_Up:
+    case GDK_KEY_w:
+      key_up = TRUE;
+      return TRUE;
+    case GDK_KEY_Down:
+    case GDK_KEY_s:
+      key_down = TRUE;
+      return TRUE;
+    case GDK_KEY_Left:
+    case GDK_KEY_a:
+      key_left = TRUE;
+      return TRUE;
+    case GDK_KEY_Right:
+    case GDK_KEY_d:
+      key_right = TRUE;
+      return TRUE;
     case GDK_KEY_space:
       handle_space ();
       return TRUE;
@@ -449,25 +464,36 @@ on_key_pressed (GtkEventControllerKey *controller,
 
 static void
 on_key_released (GtkEventControllerKey *controller,
-                 guint keyval, guint keycode,
+                 guint keyval,
+                 guint keycode,
                  GdkModifierType mods,
                  gpointer user_data)
 {
   switch (keyval)
     {
-    case GDK_KEY_Up:    case GDK_KEY_w: key_up    = FALSE; break;
-    case GDK_KEY_Down:  case GDK_KEY_s: key_down  = FALSE; break;
-    case GDK_KEY_Left:  case GDK_KEY_a: key_left  = FALSE; break;
-    case GDK_KEY_Right: case GDK_KEY_d: key_right = FALSE; break;
+    case GDK_KEY_Up:
+    case GDK_KEY_w:
+      key_up = FALSE;
+      break;
+    case GDK_KEY_Down:
+    case GDK_KEY_s:
+      key_down = FALSE;
+      break;
+    case GDK_KEY_Left:
+    case GDK_KEY_a:
+      key_left = FALSE;
+      break;
+    case GDK_KEY_Right:
+    case GDK_KEY_d:
+      key_right = FALSE;
+      break;
     }
 }
 
 /* --- Tick ----------------------------------------------------------------- */
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   gint64 frame_time = gdk_frame_clock_get_frame_time (frame_clock);
 
@@ -484,10 +510,26 @@ tick (GtkWidget     *widget,
     {
       /* Camera looks from (-15, +18, -15), so forward on screen is (+1,0,+1)/sqrt(2) */
       float fx = 0, fz = 0;
-      if (key_up)    { fx += MOVE_FORCE * 0.7071f; fz += MOVE_FORCE * 0.7071f; }
-      if (key_down)  { fx -= MOVE_FORCE * 0.7071f; fz -= MOVE_FORCE * 0.7071f; }
-      if (key_left)  { fx += MOVE_FORCE * 0.7071f; fz -= MOVE_FORCE * 0.7071f; }
-      if (key_right) { fx -= MOVE_FORCE * 0.7071f; fz += MOVE_FORCE * 0.7071f; }
+      if (key_up)
+        {
+          fx += MOVE_FORCE * 0.7071f;
+          fz += MOVE_FORCE * 0.7071f;
+        }
+      if (key_down)
+        {
+          fx -= MOVE_FORCE * 0.7071f;
+          fz -= MOVE_FORCE * 0.7071f;
+        }
+      if (key_left)
+        {
+          fx += MOVE_FORCE * 0.7071f;
+          fz -= MOVE_FORCE * 0.7071f;
+        }
+      if (key_right)
+        {
+          fx -= MOVE_FORCE * 0.7071f;
+          fz += MOVE_FORCE * 0.7071f;
+        }
 
       physics_world_apply_central_force (physics, marble_body_id, fx, 0, fz);
       physics_world_step (physics, dt);
@@ -514,10 +556,8 @@ tick (GtkWidget     *widget,
           set_game_state (STATE_LOST_TIME);
         }
 
-      char *text = g_strdup_printf (
-          "<span size='xx-large' weight='bold' color='%s'>%.1f</span>",
-          game_timer < 10.0f ? "#ff4444" : "white",
-          game_timer);
+      char *text = g_strdup_printf ("<span size='xx-large' weight='bold' color='%s'>%.1f</span>",
+                                    game_timer < 10.0f ? "#ff4444" : "white", game_timer);
       gtk_label_set_markup (GTK_LABEL (timer_label), text);
       g_free (text);
     }

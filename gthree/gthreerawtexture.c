@@ -32,8 +32,7 @@ gthree_raw_texture_finalize (GObject *obj)
 }
 
 static void
-gthree_raw_texture_real_unrealize (GthreeResource *resource,
-                                  GthreeRenderer *renderer)
+gthree_raw_texture_real_unrealize (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeRawTextureRealizeData *data = gthree_resource_get_data_for (resource, renderer);
 
@@ -62,9 +61,9 @@ gthree_raw_texture_class_init (GthreeRawTextureClass *klass)
 
 static GthreeRawTexture *
 gthree_raw_texture_new (GLenum target,
-                        int    width,
-                        int    height,
-                        int    depth,
+                        int width,
+                        int height,
+                        int depth,
                         GLenum internal_format,
                         GLenum format,
                         const float *data)
@@ -106,33 +105,32 @@ gthree_raw_texture_new (GLenum target,
 }
 
 GthreeRawTexture *
-gthree_raw_texture_new_2d (int    width,
-                           int    height,
+gthree_raw_texture_new_2d (int width,
+                           int height,
                            GLenum internal_format,
                            GLenum format,
                            const float *data)
 {
-  return gthree_raw_texture_new (GL_TEXTURE_2D, width, height, 0,
-                                internal_format, format, data);
+  return gthree_raw_texture_new (GL_TEXTURE_2D, width, height, 0, internal_format, format, data);
 }
 
 GthreeRawTexture *
-gthree_raw_texture_new_2d_array (int    width,
-                                 int    height,
-                                 int    depth,
+gthree_raw_texture_new_2d_array (int width,
+                                 int height,
+                                 int depth,
                                  GLenum internal_format,
                                  GLenum format,
                                  const float *data)
 {
-  return gthree_raw_texture_new (GL_TEXTURE_2D_ARRAY, width, height, depth,
-                                internal_format, format, data);
+  return gthree_raw_texture_new (GL_TEXTURE_2D_ARRAY, width, height, depth, internal_format, format,
+                                 data);
 }
 
 void
 gthree_raw_texture_set_data (GthreeRawTexture *texture,
-                             int    width,
-                             int    height,
-                             int    depth,
+                             int width,
+                             int height,
+                             int depth,
                              const float *data)
 {
   GthreeRawTexturePrivate *priv = gthree_raw_texture_get_instance_private (texture);
@@ -162,26 +160,24 @@ upload_texture (GthreeRawTexturePrivate *priv, GLenum target)
 {
   if (target == GL_TEXTURE_2D_ARRAY)
     {
-      glTexImage3D (GL_TEXTURE_2D_ARRAY, 0, priv->internal_format,
-                    priv->width, priv->height, priv->depth,
-                    0, priv->format, GL_FLOAT, priv->data);
+      glTexImage3D (GL_TEXTURE_2D_ARRAY, 0, priv->internal_format, priv->width, priv->height,
+                    priv->depth, 0, priv->format, GL_FLOAT, priv->data);
     }
   else
     {
-      glTexImage2D (GL_TEXTURE_2D, 0, priv->internal_format,
-                    priv->width, priv->height,
-                    0, priv->format, GL_FLOAT, priv->data);
+      glTexImage2D (GL_TEXTURE_2D, 0, priv->internal_format, priv->width, priv->height, 0,
+                    priv->format, GL_FLOAT, priv->data);
     }
 }
 
 guint
-gthree_raw_texture_realize (GthreeRawTexture *texture,
-                            GthreeRenderer   *renderer)
+gthree_raw_texture_realize (GthreeRawTexture *texture, GthreeRenderer *renderer)
 {
   g_return_val_if_fail (gthree_renderer_is_active (renderer), 0);
 
   GthreeRawTexturePrivate *priv = gthree_raw_texture_get_instance_private (texture);
-  GthreeRawTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeRawTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (!gthree_resource_is_realized_for (GTHREE_RESOURCE (texture), renderer))
     {

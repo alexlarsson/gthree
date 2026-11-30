@@ -1,11 +1,13 @@
 #include <string.h>
 
 #include "gthreeresourcegroupprivate.h"
+#include "gthreerenderer.h"
 
 typedef struct {
   GLenum type;
   char *source;
   GLuint shader;
+  GError *error;
 } ShaderEntry;
 
 typedef struct {
@@ -32,7 +34,9 @@ shader_entry_equal (gconstpointer a, gconstpointer b)
 static void
 shader_entry_free (ShaderEntry *entry)
 {
-  glDeleteShader (entry->shader);
+  if (entry->shader)
+    glDeleteShader (entry->shader);
+  g_clear_error (&entry->error);
   g_free (entry->source);
   g_free (entry);
 }
@@ -42,13 +46,14 @@ gthree_resource_group_init (GthreeResourceGroup *group)
 {
   GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (group);
   priv->shaders = g_hash_table_new_full (shader_entry_hash, shader_entry_equal,
-                                        (GDestroyNotify) shader_entry_free, NULL);
+                                         (GDestroyNotify) shader_entry_free, NULL);
 }
 
 static void
 gthree_resource_group_finalize (GObject *object)
 {
-  GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (GTHREE_RESOURCE_GROUP (object));
+  GthreeResourceGroupPrivate *priv =
+      gthree_resource_group_get_instance_private (GTHREE_RESOURCE_GROUP (object));
 
   g_assert (priv->realize_count == 0);
   g_assert (g_hash_table_size (priv->shaders) == 0);
@@ -118,22 +123,38 @@ gthree_resource_group_unref_realized (GthreeResourceGroup *group)
 }
 
 GLuint
-gthree_resource_group_get_shader (GthreeResourceGroup *group, GLenum type, const char *source)
+gthree_resource_group_get_shader (GthreeResourceGroup *group,
+                                  GLenum type,
+                                  const char *source,
+                                  GError **error)
 {
   GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (group);
-  ShaderEntry key = { type, (char *) source, 0 };
+  ShaderEntry key = { type, (char *) source, 0, NULL };
   ShaderEntry *entry;
   GLint compiled = GL_FALSE;
 
   g_return_val_if_fail (priv->realize_count > 0, 0);
+  g_return_val_if_fail (error == NULL || *error == NULL, 0);
   entry = g_hash_table_lookup (priv->shaders, &key);
   if (entry)
-    return entry->shader;
+    {
+      if (entry->error && error)
+        *error = g_error_copy (entry->error);
+      return entry->shader;
+    }
 
   entry = g_new0 (ShaderEntry, 1);
   entry->type = type;
   entry->source = g_strdup (source);
   entry->shader = glCreateShader (type);
+  if (entry->shader == 0)
+    {
+      glGetError ();
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_ALLOCATION,
+                           "Unable to allocate a GL shader");
+      shader_entry_free (entry);
+      return 0;
+    }
   glShaderSource (entry->shader, 1, &source, NULL);
   glCompileShader (entry->shader);
   glGetShaderiv (entry->shader, GL_COMPILE_STATUS, &compiled);
@@ -143,8 +164,21 @@ gthree_resource_group_get_shader (GthreeResourceGroup *group, GLenum type, const
       glGetShaderiv (entry->shader, GL_INFO_LOG_LENGTH, &length);
       g_autofree char *log = g_malloc0 (length + 1);
       glGetShaderInfoLog (entry->shader, length, NULL, log);
-      g_warning ("Compile failure in %s shader:\n%s\n",
-                  type == GL_VERTEX_SHADER ? "vertex" : "fragment", log);
+      GLenum gl_error = glGetError ();
+      entry->error = g_error_new (GTHREE_RENDERER_ERROR,
+                                  gl_error == GL_OUT_OF_MEMORY ? GTHREE_RENDERER_ERROR_ALLOCATION
+                                                               : GTHREE_RENDERER_ERROR_SHADER,
+                                  "Compile failure in %s shader:\n%s",
+                                  type == GL_VERTEX_SHADER ? "vertex" : "fragment", log);
+      glDeleteShader (entry->shader);
+      entry->shader = 0;
+      if (error)
+        *error = g_error_copy (entry->error);
+      if (entry->error->code == GTHREE_RENDERER_ERROR_ALLOCATION)
+        {
+          shader_entry_free (entry);
+          return 0;
+        }
     }
   g_hash_table_add (priv->shaders, entry);
   return entry->shader;

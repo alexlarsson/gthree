@@ -21,15 +21,14 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeCamera, gthree_camera, GTHREE_TYPE_OBJECT)
 
 static void
-gthree_camera_set_property (GObject *obj,
-                            guint prop_id,
-                            const GValue *value,
-                            GParamSpec *pspec)
+gthree_camera_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeCamera *camera = GTHREE_CAMERA (obj);
 
@@ -49,10 +48,7 @@ gthree_camera_set_property (GObject *obj,
 }
 
 static void
-gthree_camera_get_property (GObject *obj,
-                            guint prop_id,
-                            GValue *value,
-                            GParamSpec *pspec)
+gthree_camera_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeCamera *camera = GTHREE_CAMERA (obj);
   GthreeCameraPrivate *priv = gthree_camera_get_instance_private (camera);
@@ -80,14 +76,10 @@ gthree_camera_class_init (GthreeCameraClass *klass)
   gobject_class->set_property = gthree_camera_set_property;
   gobject_class->get_property = gthree_camera_get_property;
 
-  obj_props[PROP_NEAR] =
-    g_param_spec_float ("near", "Near", "Near",
-                        -G_MAXFLOAT, G_MAXFLOAT, 30.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_FAR] =
-    g_param_spec_float ("far", "Far", "Far",
-                        -G_MAXFLOAT, G_MAXFLOAT, 2000.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_NEAR] = g_param_spec_float ("near", "Near", "Near", -G_MAXFLOAT, G_MAXFLOAT, 30.f,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_FAR] = g_param_spec_float ("far", "Far", "Far", -G_MAXFLOAT, G_MAXFLOAT, 2000.f,
+                                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -113,9 +105,9 @@ gthree_camera_update_matrix (GthreeCamera *camera)
 }
 
 graphene_vec3_t *
-gthree_camera_unproject (GthreeCamera          *camera,
+gthree_camera_unproject (GthreeCamera *camera,
                          const graphene_vec3_t *screen_point,
-                         graphene_vec3_t       *res)
+                         graphene_vec3_t *res)
 {
   GthreeCameraPrivate *priv = gthree_camera_get_instance_private (camera);
   graphene_vec4_t v4;
@@ -123,7 +115,8 @@ gthree_camera_unproject (GthreeCamera          *camera,
   graphene_vec4_init_from_vec3 (&v4, screen_point, 1.0);
 
   graphene_matrix_transform_vec4 (&priv->projection_matrix_inverse, &v4, &v4);
-  graphene_matrix_transform_vec4 (gthree_object_get_world_matrix (GTHREE_OBJECT (camera)), &v4, &v4);
+  graphene_matrix_transform_vec4 (gthree_object_get_world_matrix (GTHREE_OBJECT (camera)), &v4,
+                                  &v4);
 
   graphene_vec4_scale (&v4, 1.0f / graphene_vec4_get_w (&v4), &v4);
 
@@ -132,8 +125,7 @@ gthree_camera_unproject (GthreeCamera          *camera,
 }
 
 void
-gthree_camera_get_proj_screen_matrix (GthreeCamera *camera,
-                                      graphene_matrix_t *res)
+gthree_camera_get_proj_screen_matrix (GthreeCamera *camera, graphene_matrix_t *res)
 {
   GthreeCameraPrivate *priv = gthree_camera_get_instance_private (camera);
 
@@ -181,8 +173,7 @@ gthree_camera_get_near (GthreeCamera *camera)
 }
 
 void
-gthree_camera_set_near (GthreeCamera *camera,
-                        float near)
+gthree_camera_set_near (GthreeCamera *camera, float near)
 {
   GthreeCameraPrivate *priv = gthree_camera_get_instance_private (camera);
 
@@ -200,8 +191,7 @@ gthree_camera_get_far (GthreeCamera *camera)
 }
 
 void
-gthree_camera_set_far (GthreeCamera *camera,
-                       float far)
+gthree_camera_set_far (GthreeCamera *camera, float far)
 {
   GthreeCameraPrivate *priv = gthree_camera_get_instance_private (camera);
 
@@ -214,7 +204,7 @@ void
 gthree_camera_update (GthreeCamera *camera)
 {
   GthreeCameraPrivate *priv = gthree_camera_get_instance_private (camera);
-  GthreeCameraClass *class = GTHREE_CAMERA_GET_CLASS(camera);
+  GthreeCameraClass *class = GTHREE_CAMERA_GET_CLASS (camera);
 
   class->update (camera);
 
@@ -231,9 +221,9 @@ gthree_camera_update (GthreeCamera *camera)
  * Returns: (type Graphene.Point3D): ...
  */
 graphene_point3d_t *
-gthree_camera_unproject_point3d  (GthreeCamera      *camera,
-                                  const graphene_point3d_t *screen_point,
-                                  graphene_point3d_t    *res)
+gthree_camera_unproject_point3d (GthreeCamera *camera,
+                                 const graphene_point3d_t *screen_point,
+                                 graphene_point3d_t *res)
 {
   graphene_vec3_t v3;
 

@@ -10,8 +10,7 @@ gthree_number_keyframe_track_new (const char *name,
 {
   GthreeKeyframeTrack *track;
 
-  track = gthree_keyframe_track_create (GTHREE_TYPE_NUMBER_KEYFRAME_TRACK,
-                                        name, times, values);
+  track = gthree_keyframe_track_create (GTHREE_TYPE_NUMBER_KEYFRAME_TRACK, name, times, values);
   return track;
 }
 
@@ -30,5 +29,5 @@ static void
 gthree_number_keyframe_track_class_init (GthreeNumberKeyframeTrackClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_number_keyframe_track_finalize;
-  GTHREE_KEYFRAME_TRACK_CLASS(klass)->value_type = GTHREE_VALUE_TYPE_NUMBER;
+  GTHREE_KEYFRAME_TRACK_CLASS (klass)->value_type = GTHREE_VALUE_TYPE_NUMBER;
 }

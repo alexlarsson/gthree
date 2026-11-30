@@ -4,14 +4,15 @@ static void
 test_point_light (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
   graphene_vec3_t white, red, blue;
   graphene_vec3_init (&white, 1, 1, 1);
 
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&white, 0.1 * G_PI, 0.1 * G_PI, 0.1 * G_PI));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&white, 0.1 * G_PI, 0.1 * G_PI, 0.1 * G_PI));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
 
   GthreePointLight *light1 = gthree_point_light_new (graphene_vec3_init (&red, 1, 0, 0), G_PI, 0);
@@ -35,14 +36,13 @@ static void
 test_hemisphere_light (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
   graphene_vec3_t sky, ground;
   GthreeHemisphereLight *hemi = gthree_hemisphere_light_new (
-    graphene_vec3_init (&sky, 0.6, 0.8, 1.0),
-    graphene_vec3_init (&ground, 0.3, 0.2, 0.1), G_PI);
+      graphene_vec3_init (&sky, 0.6, 0.8, 1.0), graphene_vec3_init (&ground, 0.3, 0.2, 0.1), G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (hemi), 0, 1, 0);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (hemi));
 
@@ -59,7 +59,7 @@ static void
 test_shadow (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 2, 5);
 
   gthree_object_look_at_xyz (GTHREE_OBJECT (*camera), 0, 0, 0);
@@ -105,8 +105,7 @@ test_shadow (GthreeScene **scene, GthreeCamera **camera)
   g_autoptr(GthreeGeometry) floor_geom = gthree_geometry_new_plane (10, 10, 1, 1);
   GthreeMesh *floor_mesh = gthree_mesh_new (floor_geom, GTHREE_MATERIAL (floor_mat));
   graphene_euler_t euler;
-  gthree_object_set_rotation (GTHREE_OBJECT (floor_mesh),
-                               graphene_euler_init (&euler, -90, 0, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (floor_mesh), graphene_euler_init (&euler, -90, 0, 0));
   gthree_object_set_receive_shadow (GTHREE_OBJECT (floor_mesh), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (floor_mesh));
 }

@@ -18,7 +18,9 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreePerspectiveCamera, gthree_perspective_camera, GTHREE_TYPE_CAMERA)
 
@@ -26,13 +28,12 @@ static void
 gthree_perspective_camera_update (GthreeCamera *camera)
 {
   GthreePerspectiveCamera *perspective = GTHREE_PERSPECTIVE_CAMERA (camera);
-  GthreePerspectiveCameraPrivate *priv = gthree_perspective_camera_get_instance_private (perspective);
-  graphene_matrix_t *m = gthree_camera_get_projection_matrix_for_write (GTHREE_CAMERA (perspective));
+  GthreePerspectiveCameraPrivate *priv =
+      gthree_perspective_camera_get_instance_private (perspective);
+  graphene_matrix_t *m =
+      gthree_camera_get_projection_matrix_for_write (GTHREE_CAMERA (perspective));
 
-  graphene_matrix_init_perspective (m,
-                                    priv->fov,
-                                    priv->aspect,
-                                    gthree_camera_get_near (camera),
+  graphene_matrix_init_perspective (m, priv->fov, priv->aspect, gthree_camera_get_near (camera),
                                     gthree_camera_get_far (camera));
 }
 
@@ -94,13 +95,11 @@ gthree_perspective_camera_class_init (GthreePerspectiveCameraClass *klass)
   GTHREE_CAMERA_CLASS (klass)->update = gthree_perspective_camera_update;
 
   obj_props[PROP_FOV] =
-    g_param_spec_float ("fov", "Field of View", "Field of View",
-                        -G_MAXFLOAT, G_MAXFLOAT, 50,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("fov", "Field of View", "Field of View", -G_MAXFLOAT, G_MAXFLOAT, 50,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ASPECT] =
-    g_param_spec_float ("aspect", "Aspect", "Aspect",
-                        -G_MAXFLOAT, G_MAXFLOAT, 1,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("aspect", "Aspect", "Aspect", -G_MAXFLOAT, G_MAXFLOAT, 1,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -108,7 +107,8 @@ gthree_perspective_camera_class_init (GthreePerspectiveCameraClass *klass)
 static void
 gthree_perspective_camera_init (GthreePerspectiveCamera *perspective)
 {
-  GthreePerspectiveCameraPrivate *priv = gthree_perspective_camera_get_instance_private (perspective);
+  GthreePerspectiveCameraPrivate *priv =
+      gthree_perspective_camera_get_instance_private (perspective);
 
   priv->fov = 50;
   priv->aspect = 1;
@@ -117,19 +117,15 @@ gthree_perspective_camera_init (GthreePerspectiveCamera *perspective)
 GthreePerspectiveCamera *
 gthree_perspective_camera_new (float fov, float aspect, float near, float far)
 {
-  return g_object_new (gthree_perspective_camera_get_type (),
-                       "fov", fov,
-                       "aspect", aspect,
-                       "near", near,
-                       "far", far,
-                       NULL);
+  return g_object_new (gthree_perspective_camera_get_type (), "fov", fov, "aspect", aspect, "near",
+                       near, "far", far, NULL);
 }
 
 void
-gthree_perspective_camera_set_fov (GthreePerspectiveCamera *perspective,
-                                   float fov)
+gthree_perspective_camera_set_fov (GthreePerspectiveCamera *perspective, float fov)
 {
-  GthreePerspectiveCameraPrivate *priv = gthree_perspective_camera_get_instance_private (perspective);
+  GthreePerspectiveCameraPrivate *priv =
+      gthree_perspective_camera_get_instance_private (perspective);
 
   priv->fov = fov;
 
@@ -141,16 +137,17 @@ gthree_perspective_camera_set_fov (GthreePerspectiveCamera *perspective,
 float
 gthree_perspective_camera_get_fov (GthreePerspectiveCamera *perspective)
 {
-  GthreePerspectiveCameraPrivate *priv = gthree_perspective_camera_get_instance_private (perspective);
+  GthreePerspectiveCameraPrivate *priv =
+      gthree_perspective_camera_get_instance_private (perspective);
 
   return priv->fov;
 }
 
 void
-gthree_perspective_camera_set_aspect (GthreePerspectiveCamera *perspective,
-                                      float aspect)
+gthree_perspective_camera_set_aspect (GthreePerspectiveCamera *perspective, float aspect)
 {
-  GthreePerspectiveCameraPrivate *priv = gthree_perspective_camera_get_instance_private (perspective);
+  GthreePerspectiveCameraPrivate *priv =
+      gthree_perspective_camera_get_instance_private (perspective);
 
   priv->aspect = aspect;
 
@@ -162,7 +159,8 @@ gthree_perspective_camera_set_aspect (GthreePerspectiveCamera *perspective,
 float
 gthree_perspective_camera_get_aspect (GthreePerspectiveCamera *perspective)
 {
-  GthreePerspectiveCameraPrivate *priv = gthree_perspective_camera_get_instance_private (perspective);
+  GthreePerspectiveCameraPrivate *priv =
+      gthree_perspective_camera_get_instance_private (perspective);
 
   return priv->aspect;
 }

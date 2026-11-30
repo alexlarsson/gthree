@@ -7,16 +7,16 @@ typedef struct {
   GthreeShadingType shading_type;
 } GthreeMeshNormalMaterialPrivate;
 
-
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshNormalMaterial, gthree_mesh_normal_material, GTHREE_TYPE_MESH_MATERIAL);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshNormalMaterial,
+                            gthree_mesh_normal_material,
+                            GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshNormalMaterial *
-gthree_mesh_normal_material_new ()
+gthree_mesh_normal_material_new (void)
 {
   GthreeMeshNormalMaterial *material;
 
-  material = g_object_new (gthree_mesh_normal_material_get_type (),
-                           NULL);
+  material = g_object_new (gthree_mesh_normal_material_get_type (), NULL);
 
   return material;
 }
@@ -45,7 +45,7 @@ gthree_mesh_normal_material_real_get_shader (GthreeMaterial *material)
 
 static void
 gthree_mesh_normal_material_real_set_params (GthreeMaterial *material,
-                                       GthreeProgramParameters *params)
+                                             GthreeProgramParameters *params)
 {
   GTHREE_MATERIAL_CLASS (gthree_mesh_normal_material_parent_class)->set_params (material, params);
 }
@@ -53,20 +53,21 @@ gthree_mesh_normal_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_mesh_normal_material_real_set_uniforms (GthreeMaterial *material,
                                                GthreeUniforms *uniforms,
-                                               GthreeCamera   *camera,
+                                               GthreeCamera *camera,
                                                GthreeRenderer *renderer)
 {
 
-  GTHREE_MATERIAL_CLASS (gthree_mesh_normal_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_mesh_normal_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 }
 
 static void
 gthree_mesh_normal_material_class_init (GthreeMeshNormalMaterialClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_mesh_normal_material_finalize;
-  GTHREE_MATERIAL_CLASS(klass)->get_shader = gthree_mesh_normal_material_real_get_shader;
-  GTHREE_MATERIAL_CLASS(klass)->set_params = gthree_mesh_normal_material_real_set_params;
-  GTHREE_MATERIAL_CLASS(klass)->set_uniforms = gthree_mesh_normal_material_real_set_uniforms;
+  GTHREE_MATERIAL_CLASS (klass)->get_shader = gthree_mesh_normal_material_real_get_shader;
+  GTHREE_MATERIAL_CLASS (klass)->set_params = gthree_mesh_normal_material_real_set_params;
+  GTHREE_MATERIAL_CLASS (klass)->set_uniforms = gthree_mesh_normal_material_real_set_uniforms;
 }
 
 GthreeShadingType
@@ -79,7 +80,7 @@ gthree_mesh_normal_material_get_shading_type (GthreeMeshNormalMaterial *normal)
 
 void
 gthree_mesh_normal_material_set_shading_type (GthreeMeshNormalMaterial *normal,
-                                        GthreeShadingType    shading_type)
+                                              GthreeShadingType shading_type)
 {
   GthreeMeshNormalMaterialPrivate *priv = gthree_mesh_normal_material_get_instance_private (normal);
 

@@ -20,17 +20,16 @@ GthreeTexture *sprite2_texture;
 GthreeSprite *spriteTL, *spriteTR, *spriteBL, *spriteBR, *spriteC;
 
 static void
-update_hud_sprites (int width,
-                    int height)
+update_hud_sprites (int width, int height)
 {
   width /= 2;
   height /= 2;
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteTL), -width,  height, 1);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteTR),  width,  height, 1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteTL), -width, height, 1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteTR), width, height, 1);
   gthree_object_set_position_xyz (GTHREE_OBJECT (spriteBL), -width, -height, 1);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteBR),  width, -height, 1);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteC),   0,      0,      1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteBR), width, -height, 1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (spriteC), 0, 0, 1);
 }
 
 GthreeScene *
@@ -77,17 +76,17 @@ init_scene (GtkWidget *window)
 
           material = gthree_material_clone (GTHREE_MATERIAL (materialC));
 
-          rgb_init_from_hsl (&color,
-                             g_random_double_range (0, 180),
-                             0.75, 0.5);
+          rgb_init_from_hsl (&color, g_random_double_range (0, 180), 0.75, 0.5);
           gthree_sprite_material_set_color (GTHREE_SPRITE_MATERIAL (material), &color);
 
           // This makes these sprites half the size (since we see only the top left quadrant, testing
           // both offset and repeat
-          gthree_texture_set_offset (gthree_sprite_material_get_map (GTHREE_SPRITE_MATERIAL (material)),
-                                     graphene_vec2_init (&v2, -0.5, -0.5));
-          gthree_texture_set_repeat (gthree_sprite_material_get_map (GTHREE_SPRITE_MATERIAL (material)),
-                                     graphene_vec2_init (&v2, 2, 2));
+          gthree_texture_set_offset (
+              gthree_sprite_material_get_map (GTHREE_SPRITE_MATERIAL (material)),
+              graphene_vec2_init (&v2, -0.5, -0.5));
+          gthree_texture_set_repeat (
+              gthree_sprite_material_get_map (GTHREE_SPRITE_MATERIAL (material)),
+              graphene_vec2_init (&v2, 2, 2));
         }
 
       sprite = gthree_sprite_new (GTHREE_MATERIAL (material));
@@ -115,38 +114,28 @@ init_scene (GtkWidget *window)
   graphene_vec2_t v2;
 
   spriteTL = gthree_sprite_new (GTHREE_MATERIAL (material));
-  gthree_sprite_set_center (spriteTL,
-                            graphene_vec2_init (&v2, 0.0, 1.0));
-  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteTL),
-                               width, height, 1);
+  gthree_sprite_set_center (spriteTL, graphene_vec2_init (&v2, 0.0, 1.0));
+  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteTL), width, height, 1);
   gthree_object_add_child (GTHREE_OBJECT (ortho_scene), GTHREE_OBJECT (spriteTL));
 
   spriteTR = gthree_sprite_new (GTHREE_MATERIAL (material));
-  gthree_sprite_set_center (spriteTR,
-                            graphene_vec2_init (&v2, 1.0, 1.0));
-  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteTR),
-                               width, height, 1);
+  gthree_sprite_set_center (spriteTR, graphene_vec2_init (&v2, 1.0, 1.0));
+  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteTR), width, height, 1);
   gthree_object_add_child (GTHREE_OBJECT (ortho_scene), GTHREE_OBJECT (spriteTR));
 
   spriteBL = gthree_sprite_new (GTHREE_MATERIAL (material));
-  gthree_sprite_set_center (spriteBL,
-                            graphene_vec2_init (&v2, 0.0, 0.0));
-  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteBL),
-                               width, height, 1);
+  gthree_sprite_set_center (spriteBL, graphene_vec2_init (&v2, 0.0, 0.0));
+  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteBL), width, height, 1);
   gthree_object_add_child (GTHREE_OBJECT (ortho_scene), GTHREE_OBJECT (spriteBL));
 
   spriteBR = gthree_sprite_new (GTHREE_MATERIAL (material));
-  gthree_sprite_set_center (spriteBR,
-                            graphene_vec2_init (&v2, 1.0, 0.0));
-  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteBR),
-                               width, height, 1);
+  gthree_sprite_set_center (spriteBR, graphene_vec2_init (&v2, 1.0, 0.0));
+  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteBR), width, height, 1);
   gthree_object_add_child (GTHREE_OBJECT (ortho_scene), GTHREE_OBJECT (spriteBR));
 
   spriteC = gthree_sprite_new (GTHREE_MATERIAL (material));
-  gthree_sprite_set_center (spriteC,
-                            graphene_vec2_init (&v2, 0.5, 0.5));
-  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteC),
-                               width, height, 1);
+  gthree_sprite_set_center (spriteC, graphene_vec2_init (&v2, 0.5, 0.5));
+  gthree_object_set_scale_xyz (GTHREE_OBJECT (spriteC), width, height, 1);
   gthree_object_add_child (GTHREE_OBJECT (ortho_scene), GTHREE_OBJECT (spriteC));
 
   update_hud_sprites (100, 100);
@@ -155,9 +144,7 @@ init_scene (GtkWidget *window)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -174,9 +161,8 @@ tick (GtkWidget     *widget,
      can use some nice numbers when defining animation speed below */
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
-  gthree_object_set_rotation_xyz (group,
-                                  relative_time * 0.5, relative_time * 0.75, relative_time * 1.0);
-
+  gthree_object_set_rotation_xyz (group, relative_time * 0.5, relative_time * 0.75,
+                                  relative_time * 1.0);
 
   i = 0;
   len = gthree_object_get_n_children (group);
@@ -186,19 +172,23 @@ tick (GtkWidget     *widget,
     {
       GthreeMaterial *material = gthree_sprite_get_material (GTHREE_SPRITE (sprite));
       const graphene_vec3_t *sprite_pos = gthree_object_get_position (sprite);
-      float scale = sinf (relative_time / 100.0 + graphene_vec3_get_x (sprite_pos) * 0.01 ) * 0.3 + 1.0;
+      float scale =
+          sinf (relative_time / 100.0 + graphene_vec3_get_x (sprite_pos) * 0.01) * 0.3 + 1.0;
       GthreeTexture *map = gthree_sprite_material_get_map (GTHREE_SPRITE_MATERIAL (material));
       int imageWidth = gthree_texture_get_width (map);
       int imageHeight = gthree_texture_get_height (map);
 
-      gthree_sprite_material_set_rotation (GTHREE_SPRITE_MATERIAL (material),
-                                           gthree_sprite_material_get_rotation (GTHREE_SPRITE_MATERIAL (material)) + 0.1 * ( i / (float)len ));
+      gthree_sprite_material_set_rotation (
+          GTHREE_SPRITE_MATERIAL (material),
+          gthree_sprite_material_get_rotation (GTHREE_SPRITE_MATERIAL (material)) +
+              0.1 * (i / (float) len));
 
-      gthree_object_set_scale_xyz (sprite,
-                                   imageWidth * scale, imageHeight * scale, 1.0);
+      gthree_object_set_scale_xyz (sprite, imageWidth * scale, imageHeight * scale, 1.0);
 
       if (map != sprite2_texture)
-        gthree_material_set_opacity (GTHREE_MATERIAL (material), sinf( relative_time / 100.0 + graphene_vec3_get_x (sprite_pos) * 0.01 ) * 0.4 + 0.6);
+        gthree_material_set_opacity (
+            GTHREE_MATERIAL (material),
+            sinf (relative_time / 100.0 + graphene_vec3_get_x (sprite_pos) * 0.01) * 0.4 + 0.6);
 
       i++;
     }
@@ -209,12 +199,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 
   gthree_orthographic_camera_set_left (ortho_camera, -width / 2);
   gthree_orthographic_camera_set_right (ortho_camera, width / 2);
@@ -225,18 +212,16 @@ resize_area (GthreeArea *area,
 }
 
 static gboolean
-render_area (GtkGLArea    *gl_area,
-             GdkGLContext *context)
+render_area (GtkGLArea *gl_area, GdkGLContext *context)
 {
   GthreeArea *area = GTHREE_AREA (gl_area);
 
   gthree_renderer_set_autoclear (gthree_area_get_renderer (area), FALSE);
   gthree_renderer_clear (gthree_area_get_renderer (area), TRUE, TRUE, TRUE);
-  gthree_renderer_render (gthree_area_get_renderer (area),
-                          scene, GTHREE_CAMERA (camera));
+  gthree_renderer_render (gthree_area_get_renderer (area), scene, GTHREE_CAMERA (camera), NULL);
   gthree_renderer_clear_depth (gthree_area_get_renderer (area));
-  gthree_renderer_render (gthree_area_get_renderer (area),
-                          ortho_scene, GTHREE_CAMERA (ortho_camera));
+  gthree_renderer_render (gthree_area_get_renderer (area), ortho_scene,
+                          GTHREE_CAMERA (ortho_camera), NULL);
   return TRUE;
 }
 
@@ -252,16 +237,14 @@ main (int argc, char *argv[])
   scene = init_scene (window);
   camera = gthree_perspective_camera_new (60, 1, 1, 2100);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 0, 1500);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 1500);
 
   int width = 100;
   int height = 100;
-  ortho_camera = gthree_orthographic_camera_new ( - width / 2, width / 2, height / 2, - height / 2, 1, 10);
+  ortho_camera =
+      gthree_orthographic_camera_new (-width / 2, width / 2, height / 2, -height / 2, 1, 10);
   gthree_object_add_child (GTHREE_OBJECT (ortho_scene), GTHREE_OBJECT (ortho_camera));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (ortho_camera),
-                                  0, 0, 10);
-
+  gthree_object_set_position_xyz (GTHREE_OBJECT (ortho_camera), 0, 0, 10);
 
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);

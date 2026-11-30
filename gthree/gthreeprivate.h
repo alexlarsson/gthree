@@ -1,6 +1,8 @@
 #ifndef __GTHREE_PRIVATE_H__
 #define __GTHREE_PRIVATE_H__
 
+#include "gthreeprogramprivate.h"
+#include "gthreeresourceprivate.h"
 #include <gthree/gthreeobject.h>
 #include "gthreerawtexture.h"
 #include <gthree/gthreelight.h>
@@ -16,6 +18,28 @@
 #include <gthree/gthreedirectionallightshadow.h>
 #include <gthree/gthreespotlightshadow.h>
 #include <json-glib/json-glib.h>
+
+void gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
+                                                         GthreeProgram *program);
+GthreeShader *gthree_get_shader_from_library (const char *name);
+void gthree_uniforms_add (GthreeUniforms *uniforms, GthreeUniform *uniform);
+void gthree_uniforms_load (GthreeUniforms *uniforms, GthreeRenderer *renderer);
+void gthree_uniform_set_location (GthreeUniform *uniform, int location);
+void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
+GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
+
+GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
+void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
+void gthree_material_set_uniforms (GthreeMaterial *material,
+                                   GthreeUniforms *uniforms,
+                                   GthreeCamera *camera,
+                                   GthreeRenderer *renderer);
+void gthree_material_load_default_attribute (GthreeMaterial *material,
+                                             int attribute_location,
+                                             GQuark attribute);
+gboolean gthree_material_needs_view_matrix (GthreeMaterial *material);
+gboolean gthree_material_needs_camera_pos (GthreeMaterial *material);
+gboolean gthree_material_needs_lights (GthreeMaterial *material);
 
 //#define DEBUG_LABELS
 //#define DEBUG_GROUPS
@@ -33,8 +57,7 @@ typedef struct {
   guint8 obj_receive_shadow;
 } GthreeLightSetupHash;
 
-struct _GthreeLightSetup
-{
+struct _GthreeLightSetup {
   graphene_vec3_t ambient;
 
   /* Uniforms */
@@ -56,8 +79,8 @@ struct _GthreeLightSetup
   GthreeLightSetupHash hash;
 };
 
-struct  _GthreeProgramParameters {
-  guint precision : 2; /* GthreePrecision */
+struct _GthreeProgramParameters {
+  guint precision : 2;          /* GthreePrecision */
   guint output_color_space : 3; /* GthreeColorSpace */
   guint map : 1;
   guint matcap : 1;
@@ -177,10 +200,8 @@ struct  _GthreeProgramParameters {
   guint8 morph_texture_stride;
 };
 
-
-struct _GthreeMaterialProperties
-{
-  GthreeProgram *program; /* Owned by the renderer's program cache */
+struct _GthreeMaterialProperties {
+  GthreeProgram *program;   /* Owned by the renderer's program cache */
   GthreeUniforms *uniforms; /* Borrowed from program_uniforms */
   GHashTable *program_uniforms;
   GthreeShader *source_shader;
@@ -195,11 +216,10 @@ struct _GthreeMaterialProperties
 
 guint64 gthree_shader_get_version (GthreeShader *shader);
 
-
 gboolean gthree_uniform_is_array (GthreeUniform *uniform);
 GthreeUniform *gthree_uniform_newq (GQuark name, GthreeUniformType type);
 
-GthreeRenderList *gthree_render_list_new ();
+GthreeRenderList *gthree_render_list_new (void);
 void gthree_render_list_free (GthreeRenderList *list);
 void gthree_render_list_init (GthreeRenderList *list);
 void gthree_render_list_push (GthreeRenderList *list,
@@ -215,18 +235,15 @@ void gthree_renderer_update_window_framebuffer (GthreeRenderer *renderer);
 guint64 gthree_renderer_next_allocation_id (GthreeRenderer *renderer);
 guint64 gthree_resource_get_allocation_id (GthreeResource *resource, GthreeRenderer *renderer);
 void gthree_resource_update_allocation_id (GthreeResource *resource, GthreeRenderer *renderer);
-guint64 gthree_attribute_get_buffer_allocation (GthreeAttribute *attribute, GthreeRenderer *renderer);
+guint64 gthree_attribute_get_buffer_allocation (GthreeAttribute *attribute,
+                                                GthreeRenderer *renderer);
 void gthree_resource_unrealize_all (GthreeResource *resource);
 guint64 gthree_attribute_get_version (GthreeAttribute *attribute);
-void gthree_renderer_mark_realized (GthreeRenderer *renderer,
-                                    GthreeResource *resource);
-void gthree_renderer_mark_unrealized (GthreeRenderer *renderer,
-                                      GthreeResource *resource);
+void gthree_renderer_mark_realized (GthreeRenderer *renderer, GthreeResource *resource);
+void gthree_renderer_mark_unrealized (GthreeRenderer *renderer, GthreeResource *resource);
 void gthree_resource_mark_dirty (GthreeResource *resource);
-gboolean gthree_resource_get_dirty_for (GthreeResource  *resource,
-                                        GthreeRenderer   *renderer);
-void gthree_resource_mark_clean_for (GthreeResource *resource,
-                                     GthreeRenderer *renderer);
+gboolean gthree_resource_get_dirty_for (GthreeResource *resource, GthreeRenderer *renderer);
+void gthree_resource_mark_clean_for (GthreeResource *resource, GthreeRenderer *renderer);
 
 guint gthree_renderer_allocate_texture_unit (GthreeRenderer *renderer);
 GthreeColorSpace gthree_renderer_get_output_color_space (GthreeRenderer *renderer);
@@ -238,16 +255,21 @@ typedef struct {
   guint gl_internal_format_srgb;
 } GthreeGLFormatInfo;
 
-void gthree_memory_format_to_gl (GthreeMemoryFormat format,
-                                 GthreeGLFormatInfo *info);
-int  gthree_memory_format_bytes_per_pixel (GthreeMemoryFormat format);
+void gthree_memory_format_to_gl (GthreeMemoryFormat format, GthreeGLFormatInfo *info);
+int gthree_memory_format_bytes_per_pixel (GthreeMemoryFormat format);
 gboolean gthree_memory_format_needs_bgra_swizzle (GthreeMemoryFormat format);
-void gthree_expand_rgb_to_rgba (guchar *dst, const guchar *src, guint width, guint height, gsize stride, gboolean flip_y);
-void gthree_swizzle_bgra_to_rgba (guchar *dst, const guchar *src, guint width, guint height, gsize stride, gboolean flip_y);
-
-GthreeTexture *gthree_texture_new_empty (int                width,
-                                         int                height,
-                                         GthreeMemoryFormat format);
+void gthree_expand_rgb_to_rgba (guchar *dst,
+                                const guchar *src,
+                                guint width,
+                                guint height,
+                                gsize stride,
+                                gboolean flip_y);
+void gthree_swizzle_bgra_to_rgba (guchar *dst,
+                                  const guchar *src,
+                                  guint width,
+                                  guint height,
+                                  gsize stride,
+                                  gboolean flip_y);
 
 void gthree_texture_setup_framebuffer (GthreeTexture *texture,
                                        GthreeRenderer *renderer,
@@ -257,33 +279,26 @@ void gthree_texture_setup_framebuffer (GthreeTexture *texture,
                                        int attachement,
                                        int texture_target);
 
-void gthree_texture_set_max_mip_level (GthreeTexture *texture,
-                                       int level);
+void gthree_texture_set_max_mip_level (GthreeTexture *texture, int level);
 int gthree_texture_get_max_mip_level (GthreeTexture *texture);
-void     gthree_texture_load             (GthreeTexture *texture,
-                                          GthreeRenderer *renderer,
-                                          int            slot);
-gboolean gthree_texture_get_needs_update (GthreeTexture *texture,
-                                          GthreeRenderer *renderer);
-void     gthree_texture_realize          (GthreeTexture *texture,
-                                          GthreeRenderer *renderer);
-void     gthree_texture_bind             (GthreeTexture *texture,
-                                          GthreeRenderer *renderer,
-                                          int            slot,
-                                          int            target);
-void     gthree_texture_set_parameters (guint texture_type,
-                                        GthreeTexture *texture);
-
-int gthree_renderer_get_active_cube_face (GthreeRenderer *renderer);
-int gthree_renderer_get_active_mipmap_level (GthreeRenderer *renderer);
+void gthree_texture_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot);
+gboolean gthree_texture_get_needs_update (GthreeTexture *texture, GthreeRenderer *renderer);
+void gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer);
+void gthree_texture_bind (GthreeTexture *texture, GthreeRenderer *renderer, int slot, int target);
+void gthree_texture_set_parameters (guint texture_type, GthreeTexture *texture);
 
 guint gthree_render_target_get_gl_framebuffer (GthreeRenderTarget *target,
                                                GthreeRenderer *renderer);
 guint gthree_render_target_get_gl_framebuffer_for_face (GthreeRenderTarget *target,
                                                         GthreeRenderer *renderer,
                                                         int face);
-void gthree_render_target_realize (GthreeRenderTarget *target,
-                                   GthreeRenderer *renderer);
+gboolean
+gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *renderer, GError **error);
+gboolean gthree_render_target_prepare (GthreeRenderTarget *target,
+                                       GthreeRenderer *renderer,
+                                       int face,
+                                       int level,
+                                       GError **error);
 
 void gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry);
 GthreeRawTexture *gthree_geometry_get_morph_texture (GthreeGeometry *geometry);
@@ -293,48 +308,42 @@ int gthree_geometry_get_morph_target_count (GthreeGeometry *geometry);
 int gthree_geometry_get_morph_texture_stride (GthreeGeometry *geometry);
 
 GthreeGeometry *gthree_geometry_parse_json (JsonObject *object);
-void gthree_geometry_update           (GthreeGeometry   *geometry,
-                                       GthreeRenderer *renderer);
-void gthree_geometry_fill_render_list (GthreeGeometry   *geometry,
+void gthree_geometry_update (GthreeGeometry *geometry, GthreeRenderer *renderer);
+void gthree_geometry_fill_render_list (GthreeGeometry *geometry,
                                        GthreeRenderList *list,
-                                       GthreeMaterial   *material,
-                                       GPtrArray        *materials,
-                                       GthreeObject     *object);
+                                       GthreeMaterial *material,
+                                       GPtrArray *materials,
+                                       GthreeObject *object);
 
-gboolean gthree_light_setup_hash_equal (GthreeLightSetupHash *a,
-                                        GthreeLightSetupHash *b);
-void gthree_light_set_shadow (GthreeLight   *light,
-                              GthreeLightShadow *shadow);
+gboolean gthree_light_setup_hash_equal (GthreeLightSetupHash *a, GthreeLightSetupHash *b);
+void gthree_light_set_shadow (GthreeLight *light, GthreeLightShadow *shadow);
 
-void gthree_skeleton_update  (GthreeSkeleton *skeleton);
+void gthree_skeleton_update (GthreeSkeleton *skeleton);
 float *gthree_skeleton_get_bone_matrices (GthreeSkeleton *skeleton);
 const graphene_matrix_t *gthree_skeleton_get_bone_inverse (GthreeSkeleton *skeleton, int index);
 GthreeRawTexture *gthree_skeleton_get_bone_texture (GthreeSkeleton *skeleton);
 int gthree_skeleton_get_bone_texture_size (GthreeSkeleton *skeleton);
 
-void gthree_light_setup  (GthreeLight   *light,
-                          GthreeCamera  *camera,
-                          GthreeLightSetup *setup);
+void gthree_light_setup (GthreeLight *light, GthreeCamera *camera, GthreeLightSetup *setup);
 
 GthreeLightShadow *gthree_light_shadow_new (GthreeCamera *camera);
-void gthree_light_shadow_set_camera (GthreeLightShadow *shadow,
-                                     GthreeCamera *camera);
-GthreeRenderTarget * gthree_light_shadow_get_map (GthreeLightShadow *shadow);
-void gthree_light_shadow_set_map (GthreeLightShadow *shadow,
-                                  GthreeRenderTarget *map);
-graphene_matrix_t * gthree_light_shadow_get_matrix (GthreeLightShadow *shadow);
+void gthree_light_shadow_set_camera (GthreeLightShadow *shadow, GthreeCamera *camera);
+GthreeRenderTarget *gthree_light_shadow_get_map (GthreeLightShadow *shadow);
+void gthree_light_shadow_set_map (GthreeLightShadow *shadow, GthreeRenderTarget *map);
+graphene_matrix_t *gthree_light_shadow_get_matrix (GthreeLightShadow *shadow);
 
 GthreeDirectionalLightShadow *gthree_directional_light_shadow_new (void);
 
 GthreeSpotLightShadow *gthree_spot_light_shadow_new (void);
-void gthree_spot_light_shadow_update (GthreeSpotLightShadow *shadow,
-                                      GthreeSpotLight *light);
+void gthree_spot_light_shadow_update (GthreeSpotLightShadow *shadow, GthreeSpotLight *light);
 
 typedef struct _GthreeMaterialCache GthreeMaterialCache;
 GthreeMaterialCache *gthree_material_cache_new (void);
 void gthree_material_cache_free (GthreeMaterialCache *cache);
-GthreeMaterialProperties *gthree_material_cache_get (GthreeMaterialCache *cache, GthreeMaterial *material);
-GthreeMaterialProperties *gthree_renderer_get_material_properties (GthreeRenderer *renderer, GthreeMaterial *material);
+GthreeMaterialProperties *gthree_material_cache_get (GthreeMaterialCache *cache,
+                                                     GthreeMaterial *material);
+GthreeMaterialProperties *gthree_renderer_get_material_properties (GthreeRenderer *renderer,
+                                                                   GthreeMaterial *material);
 guint64 gthree_material_get_version (GthreeMaterial *material);
 guint64 gthree_uniforms_get_version (GthreeUniforms *uniforms);
 GthreeUniforms *gthree_uniforms_new_overlay (GthreeUniforms *source);
@@ -344,13 +353,11 @@ graphene_matrix_t *gthree_camera_get_projection_matrix_for_write (GthreeCamera *
 
 void gthree_object_print_tree (GthreeObject *object, int depth);
 
-GthreeAttribute *gthree_attribute_parse_json                 (JsonObject           *root,
-                                                              const char           *name);
+GthreeAttribute *gthree_attribute_parse_json (JsonObject *root, const char *name);
 
 /* These are valid when realized */
-int gthree_attribute_get_gl_buffer            (GthreeAttribute *attribute,
-                                               GthreeRenderer *renderer);
-int gthree_attribute_get_gl_type              (GthreeAttribute *attribute);
+int gthree_attribute_get_gl_buffer (GthreeAttribute *attribute, GthreeRenderer *renderer);
+int gthree_attribute_get_gl_type (GthreeAttribute *attribute);
 int gthree_attribute_get_gl_bytes_per_element (GthreeAttribute *attribute);
 
 GthreeInterpolant *gthree_interpolant_create (GType type,
@@ -359,10 +366,10 @@ GthreeInterpolant *gthree_interpolant_create (GType type,
 
 void gthree_interpolant_copy_sample_value (GthreeInterpolant *interpolant, int index);
 
-GthreeKeyframeTrack * gthree_keyframe_track_create  (GType type,
-                                                     const char *name,
-                                                     GthreeAttributeArray *times,
-                                                     GthreeAttributeArray *values);
+GthreeKeyframeTrack *gthree_keyframe_track_create (GType type,
+                                                   const char *name,
+                                                   GthreeAttributeArray *times,
+                                                   GthreeAttributeArray *values);
 
 typedef struct {
   int cache_index;
@@ -373,64 +380,59 @@ GthreeAnimationAction *_gthree_animation_action_new (GthreeAnimationMixer *mixer
                                                      GthreeAnimationClip *clip,
                                                      GthreeObject *local_root);
 
-void  _gthree_animation_action_update            (GthreeAnimationAction *action,
-                                                  float                  time,
-                                                  float                  delta_time,
-                                                  float                  time_direction,
-                                                  int                    accu_index);
-float _gthree_animation_action_update_weight     (GthreeAnimationAction *action,
-                                                  float                  time);
-float _gthree_animation_action_update_time_scale (GthreeAnimationAction *action,
-                                                  float                  time_scale);
-float _gthree_animation_action_update_time        (GthreeAnimationAction *action,
-                                                  float                  delta_time);
-void  _gthree_animation_action_set_endings       (GthreeAnimationAction *action,
-                                                  gboolean               at_start,
-                                                  gboolean               at_end,
-                                                  gboolean               ping_pong);
-void  _gthree_animation_action_schedule_fading   (GthreeAnimationAction *action,
-                                                  float                  duration,
-                                                  float                  weight_now,
-                                                  float                  weight_then);
-GPtrArray * _gthree_animation_action_get_property_bindings (GthreeAnimationAction *action);
-GPtrArray * _gthree_animation_action_get_interpolants (GthreeAnimationAction *action);
+void _gthree_animation_action_update (GthreeAnimationAction *action,
+                                      float time,
+                                      float delta_time,
+                                      float time_direction,
+                                      int accu_index);
+float _gthree_animation_action_update_weight (GthreeAnimationAction *action, float time);
+float _gthree_animation_action_update_time_scale (GthreeAnimationAction *action, float time_scale);
+float _gthree_animation_action_update_time (GthreeAnimationAction *action, float delta_time);
+void _gthree_animation_action_set_endings (GthreeAnimationAction *action,
+                                           gboolean at_start,
+                                           gboolean at_end,
+                                           gboolean ping_pong);
+void _gthree_animation_action_schedule_fading (GthreeAnimationAction *action,
+                                               float duration,
+                                               float weight_now,
+                                               float weight_then);
+GPtrArray *_gthree_animation_action_get_property_bindings (GthreeAnimationAction *action);
+GPtrArray *_gthree_animation_action_get_interpolants (GthreeAnimationAction *action);
 
-GthreeAnimationActionMixerData *_gthree_animation_action_get_mixer_data (GthreeAnimationAction *action);
-
+GthreeAnimationActionMixerData *
+_gthree_animation_action_get_mixer_data (GthreeAnimationAction *action);
 
 void _gthree_animation_mixer_init_action_data (GthreeAnimationActionMixerData *data);
 
-void               _gthree_animation_mixer_activate_action               (GthreeAnimationMixer  *mixer,
-                                                                          GthreeAnimationAction *action);
-void               _gthree_animation_mixer_deactivate_action             (GthreeAnimationMixer  *mixer,
-                                                                          GthreeAnimationAction *action);
-gboolean           _gthree_animation_mixer_is_active_action              (GthreeAnimationMixer  *mixer,
-                                                                          GthreeAnimationAction *action);
-void               _gthree_animation_mixer_take_back_control_interpolant (GthreeAnimationMixer  *mixer,
-                                                                          GthreeInterpolant     *interpolant);
-GthreeInterpolant *_gthree_animation_mixer_lend_control_interpolant      (GthreeAnimationMixer  *mixer);
-void               _gthree_animation_mixer_displatch_finished            (GthreeAnimationMixer  *mixer,
-                                                                          GthreeAnimationAction *action,
-                                                                          int                    direction);
-void               _gthree_animation_mixer_displatch_loop                (GthreeAnimationMixer  *mixer,
-                                                                          GthreeAnimationAction  *action,
-                                                                          int                     loop_delta);
-
+void _gthree_animation_mixer_activate_action (GthreeAnimationMixer *mixer,
+                                              GthreeAnimationAction *action);
+void _gthree_animation_mixer_deactivate_action (GthreeAnimationMixer *mixer,
+                                                GthreeAnimationAction *action);
+gboolean _gthree_animation_mixer_is_active_action (GthreeAnimationMixer *mixer,
+                                                   GthreeAnimationAction *action);
+void _gthree_animation_mixer_take_back_control_interpolant (GthreeAnimationMixer *mixer,
+                                                            GthreeInterpolant *interpolant);
+GthreeInterpolant *_gthree_animation_mixer_lend_control_interpolant (GthreeAnimationMixer *mixer);
+void _gthree_animation_mixer_displatch_finished (GthreeAnimationMixer *mixer,
+                                                 GthreeAnimationAction *action,
+                                                 int direction);
+void _gthree_animation_mixer_displatch_loop (GthreeAnimationMixer *mixer,
+                                             GthreeAnimationAction *action,
+                                             int loop_delta);
 
 int _gthree_interpolant_get_cache_index (GthreeInterpolant *interpolant);
-void _gthree_interpolant_set_cache_index (GthreeInterpolant *interpolant,
-                                          int cache_index);
+void _gthree_interpolant_set_cache_index (GthreeInterpolant *interpolant, int cache_index);
 
-char * ghtree_property_sanitize_name (const char *name);
+char *ghtree_property_sanitize_name (const char *name);
 
 void gthree_mesh_material_set_num_supported_morph_targets (GthreeMeshMaterial *material,
                                                            int num_supported);
 void gthree_mesh_material_set_num_supported_morph_normals (GthreeMeshMaterial *material,
                                                            int num_supported);
 
-void            gthree_renderer_push_current (GthreeRenderer *renderer);
-void            gthree_renderer_pop_current  (GthreeRenderer *renderer);
-GthreeRenderer *gthree_renderer_get_current  (void);
+void gthree_renderer_push_current (GthreeRenderer *renderer);
+void gthree_renderer_pop_current (GthreeRenderer *renderer);
+GthreeRenderer *gthree_renderer_get_current (void);
 
 typedef enum {
   GTHREE_RESOURCE_KIND_TEXTURE,
@@ -441,9 +443,7 @@ typedef enum {
   GTHREE_RESOURCE_KIND_PROGRAM,
 } GthreeResourceKind;
 
-void gthree_renderer_lazy_delete (GthreeRenderer *renderer,
-                                  GthreeResourceKind kind,
-                                  guint             id);
+void gthree_renderer_lazy_delete (GthreeRenderer *renderer, GthreeResourceKind kind, guint id);
 
 GthreeGeometry *gthree_sprite_get_geometry (GthreeSprite *sprite);
 
@@ -458,23 +458,25 @@ gthree_srgb_eotf (float c)
 static inline void
 gthree_color_srgb_to_linear (const graphene_vec3_t *srgb, graphene_vec3_t *linear)
 {
-  graphene_vec3_init (linear,
-                      gthree_srgb_eotf (graphene_vec3_get_x (srgb)),
+  graphene_vec3_init (linear, gthree_srgb_eotf (graphene_vec3_get_x (srgb)),
                       gthree_srgb_eotf (graphene_vec3_get_y (srgb)),
                       gthree_srgb_eotf (graphene_vec3_get_z (srgb)));
 }
 
-void     gthree_texture_begin_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer);
-gboolean gthree_texture_get_pmrem_update_in_progress (GthreeTexture *texture, GthreeRenderer *renderer);
-void     gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer);
+void gthree_texture_begin_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer);
+gboolean gthree_texture_get_pmrem_update_in_progress (GthreeTexture *texture,
+                                                      GthreeRenderer *renderer);
+void gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer);
 gboolean gthree_texture_get_pmrem_ready (GthreeTexture *texture, GthreeRenderer *renderer);
-guint64  gthree_texture_get_image_version (GthreeTexture *texture, GthreeRenderer *renderer);
-guint64  gthree_texture_get_shader_version (GthreeTexture *texture);
+guint64 gthree_texture_get_image_version (GthreeTexture *texture, GthreeRenderer *renderer);
+guint64 gthree_texture_get_shader_version (GthreeTexture *texture);
 gboolean gthree_texture_is_cube_mapping (GthreeTexture *texture);
-void     gthree_texture_mark_image_changed (GthreeTexture *texture, GthreeRenderer *renderer);
-void     gthree_texture_mark_uploaded (GthreeTexture *texture, GthreeRenderer *renderer);
-void     gthree_texture_set_dimensions (GthreeTexture *texture, int width, int height);
-void     gthree_texture_update_parameters (GthreeTexture *texture, GthreeRenderer *renderer,
-                                           guint target, gboolean uploaded);
+void gthree_texture_mark_image_changed (GthreeTexture *texture, GthreeRenderer *renderer);
+void gthree_texture_mark_uploaded (GthreeTexture *texture, GthreeRenderer *renderer);
+void gthree_texture_set_dimensions (GthreeTexture *texture, int width, int height);
+void gthree_texture_update_parameters (GthreeTexture *texture,
+                                       GthreeRenderer *renderer,
+                                       guint target,
+                                       gboolean uploaded);
 
 #endif /* __GTHREE_PRIVATE_H__ */

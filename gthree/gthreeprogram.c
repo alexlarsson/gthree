@@ -1,7 +1,7 @@
 #include <math.h>
 #include <epoxy/gl.h>
 
-#include "gthreeprogram.h"
+#include "gthreeprogramprivate.h"
 #include "gthreeresourcegroupprivate.h"
 #include "gthreeuniforms.h"
 #include "gthreeshader.h"
@@ -20,9 +20,9 @@ typedef struct {
   GthreeProgramParameters params;
 } GthreeProgramPrivate;
 
-struct _GthreeProgramCache
-{
-    GHashTable *hash;
+struct _GthreeProgramCache {
+  GHashTable *hash;
+  GHashTable *failures;
 };
 
 static void gthree_program_cache_remove (GthreeProgramCache *cache, GthreeProgram *program);
@@ -44,10 +44,9 @@ generate_precision (GString *out, GthreePrecision precision, gboolean is_gles)
 {
   const char *qualifier = precision_to_string (precision);
   const char *samplers[] = {
-    "sampler2D", "samplerCube", "sampler3D", "sampler2DArray",
-    "sampler2DShadow", "samplerCubeShadow", "sampler2DArrayShadow",
-    "isampler2D", "isampler3D", "isamplerCube", "isampler2DArray",
-    "usampler2D", "usampler3D", "usamplerCube", "usampler2DArray"
+    "sampler2D",         "samplerCube",          "sampler3D",  "sampler2DArray", "sampler2DShadow",
+    "samplerCubeShadow", "sampler2DArrayShadow", "isampler2D", "isampler3D",     "isamplerCube",
+    "isampler2DArray",   "usampler2D",           "usampler3D", "usamplerCube",   "usampler2DArray"
   };
 
   g_string_append_printf (out, "precision %s float;\nprecision %s int;\n", qualifier, qualifier);
@@ -55,8 +54,9 @@ generate_precision (GString *out, GthreePrecision precision, gboolean is_gles)
     for (guint i = 0; i < G_N_ELEMENTS (samplers); i++)
       g_string_append_printf (out, "precision %s %s;\n", qualifier, samplers[i]);
   g_string_append_printf (out, "#define %s_PRECISION\n",
-                          precision == GTHREE_PRECISION_HIGH ? "HIGH" :
-                          precision == GTHREE_PRECISION_MEDIUM ? "MEDIUM" : "LOW");
+                          precision == GTHREE_PRECISION_HIGH     ? "HIGH"
+                          : precision == GTHREE_PRECISION_MEDIUM ? "MEDIUM"
+                                                                 : "LOW");
 }
 
 static void
@@ -85,30 +85,27 @@ get_uniform_locations (GthreeProgram *program)
 
   priv->uniform_locations = g_hash_table_new (g_direct_hash, g_direct_equal);
 
-  glGetProgramiv (priv->gl_program,  GL_ACTIVE_UNIFORM_MAX_LENGTH,  &max_len);
+  glGetProgramiv (priv->gl_program, GL_ACTIVE_UNIFORM_MAX_LENGTH, &max_len);
   buffer = g_alloca (max_len + 1);
 
   n = 0;
-  glGetProgramiv (priv->gl_program,  GL_ACTIVE_UNIFORMS,  &n);
+  glGetProgramiv (priv->gl_program, GL_ACTIVE_UNIFORMS, &n);
   for (i = 0; i < n; i++)
     {
       GLint size;
       GLenum type;
       int location;
 
-      glGetActiveUniform(priv->gl_program,  i,  max_len,  NULL,
-                         &size, &type, buffer);
+      glGetActiveUniform (priv->gl_program, i, max_len, NULL, &size, &type, buffer);
 
       location = glGetUniformLocation (priv->gl_program, buffer);
-      g_hash_table_insert (priv->uniform_locations,
-                           GINT_TO_POINTER (g_quark_from_string (buffer)), GINT_TO_POINTER (location));
+      g_hash_table_insert (priv->uniform_locations, GINT_TO_POINTER (g_quark_from_string (buffer)),
+                           GINT_TO_POINTER (location));
     }
 }
 
 static void
-string_replace (GString *string,
-                const gchar *find,
-                const gchar *replace)
+string_replace (GString *string, const gchar *find, const gchar *replace)
 {
   const gchar *at;
   gssize pos;
@@ -125,14 +122,11 @@ string_replace (GString *string,
 }
 
 static void
-string_replace_i (GString *string,
-                  const gchar *find,
-                  int i)
+string_replace_i (GString *string, const gchar *find, int i)
 {
   g_autofree char *str = g_strdup_printf ("%d", i);
   string_replace (string, find, str);
 }
-
 
 static void
 replace_light_nums (GString *str, GthreeProgramParameters *parameters)
@@ -156,14 +150,12 @@ static void
 replace_clipping_plane_nums (GString *str, GthreeProgramParameters *parameters)
 {
   string_replace_i (str, "NUM_CLIPPING_PLANES", parameters->num_clipping_planes);
-  string_replace_i (str, "UNION_CLIPPING_PLANES", parameters->num_clipping_planes - parameters->num_clip_intersection);
+  string_replace_i (str, "UNION_CLIPPING_PLANES",
+                    parameters->num_clipping_planes - parameters->num_clip_intersection);
 }
 
-
 static gboolean
-unroll_replace_cb (const GMatchInfo *info,
-                   GString          *res,
-                   gpointer          data)
+unroll_replace_cb (const GMatchInfo *info, GString *res, gpointer data)
 {
   g_autofree gchar *start_s = g_match_info_fetch (info, 1);
   g_autofree gchar *end_s = g_match_info_fetch (info, 2);
@@ -191,15 +183,14 @@ static char *
 unroll_loops (GString *str)
 {
   g_autoptr(GRegex) regex = g_regex_new (
-    "#pragma unroll_loop_start\\s+for\\s*\\(\\s*int\\s+i\\s*=\\s*(\\d+)\\s*;\\s*i\\s*<\\s*(\\d+)\\s*;\\s*i\\s*\\+\\+\\s*\\)\\s*\\{([\\s\\S]+?)\\}\\s+#pragma unroll_loop_end",
-    0, 0, NULL);
+      "#pragma unroll_loop_start\\s+for\\s*\\(\\s*int\\s+i\\s*=\\s*(\\d+)\\s*;\\s*i\\s*<\\s*(\\d+)\\s*;\\s*i\\s*\\+\\+\\s*\\)\\s*\\{([\\s\\S]+?)\\}\\s+#pragma unroll_loop_end",
+      0, 0, NULL);
 
   return g_regex_replace_eval (regex, str->str, str->len, 0, 0, unroll_replace_cb, NULL, NULL);
 }
 
-static void
-parse_include (char *file,
-               GString *s)
+static gboolean
+parse_include (char *file, GString *s, GError **error)
 {
   GBytes *bytes;
   char *end;
@@ -210,8 +201,9 @@ parse_include (char *file,
 
   if (*file == 0)
     {
-      g_warning ("No initial \" in include");
-      return;
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER,
+                           "Missing opening < in shader include");
+      return FALSE;
     }
 
   file++;
@@ -222,8 +214,9 @@ parse_include (char *file,
 
   if (*end == 0)
     {
-      g_warning ("No final \" in include");
-      return;
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER,
+                           "Missing closing > in shader include");
+      return FALSE;
     }
 
   *end = 0;
@@ -232,20 +225,20 @@ parse_include (char *file,
   bytes = g_resources_lookup_data (full_path, 0, NULL);
   if (bytes == NULL)
     {
-      g_warning ("shader snipped %s not found", file);
-      return;
+      g_set_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER,
+                   "Shader chunk %s not found", file);
+      return FALSE;
     }
 
   g_string_append_printf (s, "// Include: %s\n", file);
-  g_string_append_len (s,
-                        g_bytes_get_data (bytes, NULL),
-                        g_bytes_get_size (bytes));
+  g_string_append_len (s, g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes));
   g_string_append_c (s, '\n');
   g_bytes_unref (bytes);
+  return TRUE;
 }
 
 static char *
-parse_text_with_includes (const char *text)
+parse_text_with_includes (const char *text, GError **error)
 {
   GString *s;
   char **lines;
@@ -260,7 +253,14 @@ parse_text_with_includes (const char *text)
       while (g_ascii_isspace (*line))
         line++;
       if (g_str_has_prefix (line, "#include"))
-        parse_include (lines[i] + strlen ("#include"), s);
+        {
+          if (!parse_include (line + strlen ("#include"), s, error))
+            {
+              g_strfreev (lines);
+              g_string_free (s, TRUE);
+              return NULL;
+            }
+        }
       else
         {
           g_string_append (s, lines[i]);
@@ -279,13 +279,10 @@ get_texel_encoding_function (GString *shader,
                              GthreeColorSpace color_space)
 {
   if (color_space == GTHREE_COLOR_SPACE_SRGB)
-    g_string_append_printf (shader,
-                            "vec4 %s( vec4 value ) { return sRGBTransferOETF( value ); }\n",
+    g_string_append_printf (shader, "vec4 %s( vec4 value ) { return sRGBTransferOETF( value ); }\n",
                             function_name);
   else
-    g_string_append_printf (shader,
-                            "vec4 %s( vec4 value ) { return value; }\n",
-                            function_name);
+    g_string_append_printf (shader, "vec4 %s( vec4 value ) { return value; }\n", function_name);
 }
 
 static const char *
@@ -293,24 +290,30 @@ get_tone_mapping_function (int tone_mapping)
 {
   switch (tone_mapping)
     {
-    case 1: return "LinearToneMapping";
-    case 2: return "ReinhardToneMapping";
-    case 3: return "CineonToneMapping";
-    case 4: return "ACESFilmicToneMapping";
-    case 5: return "AgXToneMapping";
-    case 6: return "NeutralToneMapping";
-    default: return "LinearToneMapping";
+    case 1:
+      return "LinearToneMapping";
+    case 2:
+      return "ReinhardToneMapping";
+    case 3:
+      return "CineonToneMapping";
+    case 4:
+      return "ACESFilmicToneMapping";
+    case 5:
+      return "AgXToneMapping";
+    case 6:
+      return "NeutralToneMapping";
+    default:
+      return "LinearToneMapping";
     }
 }
 
 static void
 get_luminance_function (GString *shader)
 {
-  g_string_append (shader,
-                   "float luminance( const in vec3 rgb ) {\n"
-                   "  const vec3 weights = vec3( 0.2126, 0.7152, 0.0722 );\n"
-                   "  return dot( weights, rgb );\n"
-                   "}\n");
+  g_string_append (shader, "float luminance( const in vec3 rgb ) {\n"
+                           "  const vec3 weights = vec3( 0.2126, 0.7152, 0.0722 );\n"
+                           "  return dot( weights, rgb );\n"
+                           "}\n");
 }
 
 static const char *
@@ -318,16 +321,24 @@ get_channel_name (int channel)
 {
   switch (channel)
     {
-    case 0: return "uv";
-    case 1: return "uv1";
-    case 2: return "uv2";
-    case 3: return "uv3";
-    default: return "uv";
+    case 0:
+      return "uv";
+    case 1:
+      return "uv1";
+    case 2:
+      return "uv2";
+    case 3:
+      return "uv3";
+    default:
+      return "uv";
     }
 }
 
 static void
-append_uv_channel_define (GString *str, const char *define_name, int channel, gboolean *active_channels)
+append_uv_channel_define (GString *str,
+                          const char *define_name,
+                          int channel,
+                          gboolean *active_channels)
 {
   g_string_append_printf (str, "#define %s %s\n", define_name, get_channel_name (channel));
   if (channel > 0 && channel <= 3)
@@ -335,7 +346,10 @@ append_uv_channel_define (GString *str, const char *define_name, int channel, gb
 }
 
 GthreeProgram *
-gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, GthreeRenderer *renderer)
+gthree_program_new (GthreeShader *shader,
+                    GthreeProgramParameters *parameters,
+                    GthreeRenderer *renderer,
+                    GError **error)
 {
   GthreeProgram *program;
   GthreeProgramPrivate *priv;
@@ -357,14 +371,14 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
   GLint status;
 
   g_return_val_if_fail (gthree_renderer_is_active (renderer), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
 
-  program = g_object_new (gthree_program_get_type (),
-                          NULL);
+  program = g_object_new (gthree_program_get_type (), NULL);
   priv = gthree_program_get_instance_private (program);
 
   priv->shader = gthree_shader_new (gthree_shader_get_defines (shader), NULL,
-                                     gthree_shader_get_vertex_shader_text (shader),
-                                     gthree_shader_get_fragment_shader_text (shader));
+                                    gthree_shader_get_vertex_shader_text (shader),
+                                    gthree_shader_get_fragment_shader_text (shader));
   memcpy (&priv->params, parameters, sizeof (GthreeProgramParameters));
 
   //var attributes = material.attributes;
@@ -410,6 +424,14 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
     }
 
   gl_program = glCreateProgram ();
+  if (gl_program == 0)
+    {
+      glGetError ();
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_ALLOCATION,
+                           "Unable to allocate a GL program");
+      g_object_unref (program);
+      return NULL;
+    }
 
   vertex = g_string_new ("");
   fragment = g_string_new ("");
@@ -422,11 +444,10 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
 
       g_string_append (vertex, is_gles ? "#version 300 es\n" : "#version 330 core\n");
       generate_precision (vertex, parameters->precision, is_gles);
-      g_string_append (vertex,
-                       "#define attribute in\n"
-                       "#define varying out\n"
-                       "#define texture2D texture\n"
-                       "#define textureCube texture\n");
+      g_string_append (vertex, "#define attribute in\n"
+                               "#define varying out\n"
+                               "#define texture2D texture\n"
+                               "#define textureCube texture\n");
 
       if (shader_name)
         g_string_append_printf (vertex, "#define SHADER_NAME %s\n", shader_name);
@@ -447,7 +468,8 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
         {
           g_string_append_printf (vertex,
                                   "#define USE_ENVMAP\n"
-                                  "#define %s\n", env_map_mode_define);
+                                  "#define %s\n",
+                                  env_map_mode_define);
         }
       if (parameters->light_map)
         g_string_append (vertex, "#define USE_LIGHTMAP\n");
@@ -483,51 +505,73 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       if (parameters->map)
         append_uv_channel_define (vertex, "MAP_UV", parameters->map_channel, active_channels);
       if (parameters->alpha_map)
-        append_uv_channel_define (vertex, "ALPHAMAP_UV", parameters->alpha_map_channel, active_channels);
+        append_uv_channel_define (vertex, "ALPHAMAP_UV", parameters->alpha_map_channel,
+                                  active_channels);
       if (parameters->light_map)
-        append_uv_channel_define (vertex, "LIGHTMAP_UV", parameters->light_map_channel, active_channels);
+        append_uv_channel_define (vertex, "LIGHTMAP_UV", parameters->light_map_channel,
+                                  active_channels);
       if (parameters->ao_map)
         append_uv_channel_define (vertex, "AOMAP_UV", parameters->ao_map_channel, active_channels);
       if (parameters->emissive_map)
-        append_uv_channel_define (vertex, "EMISSIVEMAP_UV", parameters->emissive_map_channel, active_channels);
+        append_uv_channel_define (vertex, "EMISSIVEMAP_UV", parameters->emissive_map_channel,
+                                  active_channels);
       if (parameters->bump_map)
-        append_uv_channel_define (vertex, "BUMPMAP_UV", parameters->bump_map_channel, active_channels);
+        append_uv_channel_define (vertex, "BUMPMAP_UV", parameters->bump_map_channel,
+                                  active_channels);
       if (parameters->normal_map)
-        append_uv_channel_define (vertex, "NORMALMAP_UV", parameters->normal_map_channel, active_channels);
+        append_uv_channel_define (vertex, "NORMALMAP_UV", parameters->normal_map_channel,
+                                  active_channels);
       if (parameters->displacement_map)
-        append_uv_channel_define (vertex, "DISPLACEMENTMAP_UV", parameters->displacement_map_channel, active_channels);
+        append_uv_channel_define (vertex, "DISPLACEMENTMAP_UV",
+                                  parameters->displacement_map_channel, active_channels);
       if (parameters->metalness_map)
-        append_uv_channel_define (vertex, "METALNESSMAP_UV", parameters->metalness_map_channel, active_channels);
+        append_uv_channel_define (vertex, "METALNESSMAP_UV", parameters->metalness_map_channel,
+                                  active_channels);
       if (parameters->roughness_map)
-        append_uv_channel_define (vertex, "ROUGHNESSMAP_UV", parameters->roughness_map_channel, active_channels);
+        append_uv_channel_define (vertex, "ROUGHNESSMAP_UV", parameters->roughness_map_channel,
+                                  active_channels);
       if (parameters->specular_map)
-        append_uv_channel_define (vertex, "SPECULARMAP_UV", parameters->specular_map_channel, active_channels);
+        append_uv_channel_define (vertex, "SPECULARMAP_UV", parameters->specular_map_channel,
+                                  active_channels);
       if (parameters->specular_color_map)
-        append_uv_channel_define (vertex, "SPECULAR_COLORMAP_UV", parameters->specular_color_map_channel, active_channels);
+        append_uv_channel_define (vertex, "SPECULAR_COLORMAP_UV",
+                                  parameters->specular_color_map_channel, active_channels);
       if (parameters->specular_intensity_map)
-        append_uv_channel_define (vertex, "SPECULAR_INTENSITYMAP_UV", parameters->specular_intensity_map_channel, active_channels);
+        append_uv_channel_define (vertex, "SPECULAR_INTENSITYMAP_UV",
+                                  parameters->specular_intensity_map_channel, active_channels);
       if (parameters->anisotropy_map)
-        append_uv_channel_define (vertex, "ANISOTROPYMAP_UV", parameters->anisotropy_map_channel, active_channels);
+        append_uv_channel_define (vertex, "ANISOTROPYMAP_UV", parameters->anisotropy_map_channel,
+                                  active_channels);
       if (parameters->clearcoat_map)
-        append_uv_channel_define (vertex, "CLEARCOATMAP_UV", parameters->clearcoat_map_channel, active_channels);
+        append_uv_channel_define (vertex, "CLEARCOATMAP_UV", parameters->clearcoat_map_channel,
+                                  active_channels);
       if (parameters->clearcoat_normal_map)
-        append_uv_channel_define (vertex, "CLEARCOAT_NORMALMAP_UV", parameters->clearcoat_normal_map_channel, active_channels);
+        append_uv_channel_define (vertex, "CLEARCOAT_NORMALMAP_UV",
+                                  parameters->clearcoat_normal_map_channel, active_channels);
       if (parameters->clearcoat_roughness_map)
-        append_uv_channel_define (vertex, "CLEARCOAT_ROUGHNESSMAP_UV", parameters->clearcoat_roughness_map_channel, active_channels);
+        append_uv_channel_define (vertex, "CLEARCOAT_ROUGHNESSMAP_UV",
+                                  parameters->clearcoat_roughness_map_channel, active_channels);
       if (parameters->iridescence_map)
-        append_uv_channel_define (vertex, "IRIDESCENCEMAP_UV", parameters->iridescence_map_channel, active_channels);
+        append_uv_channel_define (vertex, "IRIDESCENCEMAP_UV", parameters->iridescence_map_channel,
+                                  active_channels);
       if (parameters->iridescence_thickness_map)
-        append_uv_channel_define (vertex, "IRIDESCENCE_THICKNESSMAP_UV", parameters->iridescence_thickness_map_channel, active_channels);
+        append_uv_channel_define (vertex, "IRIDESCENCE_THICKNESSMAP_UV",
+                                  parameters->iridescence_thickness_map_channel, active_channels);
       if (parameters->sheen_color_map)
-        append_uv_channel_define (vertex, "SHEEN_COLORMAP_UV", parameters->sheen_color_map_channel, active_channels);
+        append_uv_channel_define (vertex, "SHEEN_COLORMAP_UV", parameters->sheen_color_map_channel,
+                                  active_channels);
       if (parameters->sheen_roughness_map)
-        append_uv_channel_define (vertex, "SHEEN_ROUGHNESSMAP_UV", parameters->sheen_roughness_map_channel, active_channels);
+        append_uv_channel_define (vertex, "SHEEN_ROUGHNESSMAP_UV",
+                                  parameters->sheen_roughness_map_channel, active_channels);
       if (parameters->transmission_map)
-        append_uv_channel_define (vertex, "TRANSMISSIONMAP_UV", parameters->transmission_map_channel, active_channels);
+        append_uv_channel_define (vertex, "TRANSMISSIONMAP_UV",
+                                  parameters->transmission_map_channel, active_channels);
       if (parameters->thickness_map)
-        append_uv_channel_define (vertex, "THICKNESSMAP_UV", parameters->thickness_map_channel, active_channels);
+        append_uv_channel_define (vertex, "THICKNESSMAP_UV", parameters->thickness_map_channel,
+                                  active_channels);
       if (parameters->gradient_map)
-        append_uv_channel_define (vertex, "GRADIENTMAP_UV", parameters->gradient_map_channel, active_channels);
+        append_uv_channel_define (vertex, "GRADIENTMAP_UV", parameters->gradient_map_channel,
+                                  active_channels);
 
       if (parameters->anisotropy)
         g_string_append (vertex, "#define USE_ANISOTROPY\n");
@@ -587,9 +631,9 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
           g_string_append (vertex, "#define USE_MORPHTARGETS\n");
           g_string_append (vertex, "#define MORPHTARGETS_TEXTURE\n");
           g_string_append_printf (vertex, "#define MORPHTARGETS_TEXTURE_STRIDE %d\n",
-                                 parameters->morph_texture_stride);
+                                  parameters->morph_texture_stride);
           g_string_append_printf (vertex, "#define MORPHTARGETS_COUNT %d\n",
-                                 parameters->morph_targets_count);
+                                  parameters->morph_targets_count);
         }
       if (parameters->morph_normals && !parameters->flat_shading)
         g_string_append (vertex, "#define USE_MORPHNORMALS\n");
@@ -616,71 +660,69 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
           g_string_append (vertex, "#define USE_LOGDEPTHBUF_EXT\n");
         }
 
-      g_string_append (vertex,
-                       "uniform mat4 modelMatrix;\n"
-                       "uniform mat4 modelViewMatrix;\n"
-                       "uniform mat4 projectionMatrix;\n"
-                       "uniform mat4 viewMatrix;\n"
-                       "uniform mat3 normalMatrix;\n"
-                       "uniform vec3 cameraPosition;\n"
-                       "uniform bool isOrthographic;\n"
+      g_string_append (vertex, "uniform mat4 modelMatrix;\n"
+                               "uniform mat4 modelViewMatrix;\n"
+                               "uniform mat4 projectionMatrix;\n"
+                               "uniform mat4 viewMatrix;\n"
+                               "uniform mat3 normalMatrix;\n"
+                               "uniform vec3 cameraPosition;\n"
+                               "uniform bool isOrthographic;\n"
 
-                       "#ifdef USE_INSTANCING\n"
-                       "	attribute mat4 instanceMatrix;\n"
-                       "#endif\n"
+                               "#ifdef USE_INSTANCING\n"
+                               "	attribute mat4 instanceMatrix;\n"
+                               "#endif\n"
 
-                       "#ifdef USE_INSTANCING_COLOR\n"
-                       "	attribute vec3 instanceColor;\n"
-                       "#endif\n"
+                               "#ifdef USE_INSTANCING_COLOR\n"
+                               "	attribute vec3 instanceColor;\n"
+                               "#endif\n"
 
-                       "#ifdef USE_INSTANCING_MORPH\n"
-                       "	uniform sampler2D morphTexture;\n"
-                       "#endif\n"
+                               "#ifdef USE_INSTANCING_MORPH\n"
+                               "	uniform sampler2D morphTexture;\n"
+                               "#endif\n"
 
-                       "attribute vec3 position;\n"
-                       "attribute vec3 normal;\n"
-                       "attribute vec2 uv;\n"
+                               "attribute vec3 position;\n"
+                               "attribute vec3 normal;\n"
+                               "attribute vec2 uv;\n"
 
-                       "#ifdef USE_UV1\n"
-                       "	attribute vec2 uv1;\n"
-                       "#endif\n"
+                               "#ifdef USE_UV1\n"
+                               "	attribute vec2 uv1;\n"
+                               "#endif\n"
 
-                       "#ifdef USE_UV2\n"
-                       "	attribute vec2 uv2;\n"
-                       "#endif\n"
+                               "#ifdef USE_UV2\n"
+                               "	attribute vec2 uv2;\n"
+                               "#endif\n"
 
-                       "#ifdef USE_UV3\n"
-                       "	attribute vec2 uv3;\n"
-                       "#endif\n"
+                               "#ifdef USE_UV3\n"
+                               "	attribute vec2 uv3;\n"
+                               "#endif\n"
 
-                       "#ifdef USE_TANGENT\n"
-                       "	attribute vec4 tangent;\n"
-                       "#endif\n"
+                               "#ifdef USE_TANGENT\n"
+                               "	attribute vec4 tangent;\n"
+                               "#endif\n"
 
-                       "#ifdef USE_COLOR_ALPHA\n"
-                       "	attribute vec4 color;\n"
-                       "#elif defined( USE_COLOR )\n"
-                       "	attribute vec3 color;\n"
-                       "#endif\n"
+                               "#ifdef USE_COLOR_ALPHA\n"
+                               "	attribute vec4 color;\n"
+                               "#elif defined( USE_COLOR )\n"
+                               "	attribute vec3 color;\n"
+                               "#endif\n"
 
-                       "#ifdef USE_SKINNING\n"
-                       "	attribute vec4 skinIndex;\n"
-                       "	attribute vec4 skinWeight;\n"
-                       "#endif\n");
+                               "#ifdef USE_SKINNING\n"
+                               "	attribute vec4 skinIndex;\n"
+                               "	attribute vec4 skinWeight;\n"
+                               "#endif\n");
 
       /* fragment shader prefix */
 
       g_string_append (fragment, is_gles ? "#version 300 es\n" : "#version 330 core\n");
       generate_precision (fragment, parameters->precision, is_gles);
-      g_string_append (fragment,
-                       "#define varying in\n"
-                       "#define texture2D texture\n"
-                       "#define textureCube texture\n"
-                       "#define texture2DLodEXT textureLod\n"
-                       "#define textureCubeLodEXT textureLod\n"
-                       "#define gl_FragColor pc_fragColor\n"
-                       "#define gl_FragDepthEXT gl_FragDepth\n"
-                       "out vec4 pc_fragColor;\n");
+      g_string_append (fragment, "#define varying in\n"
+                                 "#define texture2D texture\n"
+                                 "#define textureCube texture\n"
+                                 "#define texture2DLodEXT textureLod\n"
+                                 "#define textureCubeLodEXT textureLod\n"
+                                 "#define gl_FragColor pc_fragColor\n"
+                                 "#define gl_FragDepthEXT gl_FragDepth\n"
+                                 "out vec4 pc_fragColor;\n");
 
       if (shader_name)
         g_string_append_printf (fragment, "#define SHADER_NAME %s\n", shader_name);
@@ -707,19 +749,21 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
                                   "#define %s\n"
                                   "#define %s\n"
                                   "#define %s\n",
-                                  env_map_type_define, env_map_mode_define, env_map_blending_define);
+                                  env_map_type_define, env_map_mode_define,
+                                  env_map_blending_define);
           if (parameters->env_map_mode == GTHREE_MAPPING_CUBE_UV_REFLECTION)
             {
               char buf1[G_ASCII_DTOSTR_BUF_SIZE];
               char buf2[G_ASCII_DTOSTR_BUF_SIZE];
               char buf3[G_ASCII_DTOSTR_BUF_SIZE];
-              g_string_append_printf (fragment,
-                                      "#define CUBEUV_TEXEL_WIDTH %s\n"
-                                      "#define CUBEUV_TEXEL_HEIGHT %s\n"
-                                      "#define CUBEUV_MAX_MIP %s\n",
-                                      g_ascii_formatd (buf1, sizeof(buf1), "%.9e", parameters->cubeuv_texel_width),
-                                      g_ascii_formatd (buf2, sizeof(buf2), "%.9e", parameters->cubeuv_texel_height),
-                                      g_ascii_formatd (buf3, sizeof(buf3), "%f", parameters->cubeuv_max_mip));
+              g_string_append_printf (
+                  fragment,
+                  "#define CUBEUV_TEXEL_WIDTH %s\n"
+                  "#define CUBEUV_TEXEL_HEIGHT %s\n"
+                  "#define CUBEUV_MAX_MIP %s\n",
+                  g_ascii_formatd (buf1, sizeof (buf1), "%.9e", parameters->cubeuv_texel_width),
+                  g_ascii_formatd (buf2, sizeof (buf2), "%.9e", parameters->cubeuv_texel_height),
+                  g_ascii_formatd (buf3, sizeof (buf3), "%f", parameters->cubeuv_max_mip));
             }
         }
       if (parameters->light_map)
@@ -830,18 +874,17 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
       if (parameters->opaque)
         g_string_append (fragment, "#define OPAQUE\n");
 
-      g_string_append (fragment,
-                       "uniform mat4 viewMatrix;\n"
-                       "uniform vec3 cameraPosition;\n"
-                       "uniform bool isOrthographic;\n");
+      g_string_append (fragment, "uniform mat4 viewMatrix;\n"
+                                 "uniform vec3 cameraPosition;\n"
+                                 "uniform bool isOrthographic;\n");
 
       if (parameters->tone_mapping != 0)
         {
           g_string_append (fragment, "#define TONE_MAPPING\n");
           g_string_append (fragment, "#include <tonemapping_pars_fragment>\n");
           g_string_append_printf (fragment,
-                                 "vec3 toneMapping( vec3 color ) { return %s( color ); }\n",
-                                 get_tone_mapping_function (parameters->tone_mapping));
+                                  "vec3 toneMapping( vec3 color ) { return %s( color ); }\n",
+                                  get_tone_mapping_function (parameters->tone_mapping));
         }
 
       if (parameters->dithering)
@@ -859,7 +902,7 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
           else
             g_string_append_printf (fragment, "#define DEPTH_PACKING 3201\n");
         }
-  }
+    }
 
   g_string_append (vertex, vertex_shader);
   replace_light_nums (vertex, parameters);
@@ -872,23 +915,34 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
   vertex_unrolled = unroll_loops (vertex);
   fragment_unrolled = unroll_loops (fragment);
 
-  vertex_expanded = parse_text_with_includes (vertex_unrolled);
-  fragment_expanded = parse_text_with_includes (fragment_unrolled);
+  g_string_free (vertex, TRUE);
+  g_string_free (fragment, TRUE);
+  vertex_expanded = parse_text_with_includes (vertex_unrolled, error);
+  if (!vertex_expanded)
+    goto failed;
+  fragment_expanded = parse_text_with_includes (fragment_unrolled, error);
+  if (!fragment_expanded)
+    goto failed;
 
   if (0)
     {
       g_print ("************ VERTEX *******************************************************\n%s\n",
                vertex_expanded);
-      g_print ("************ FRAGMENT *******************************************************\n%s\n",
-               fragment_expanded);
+      g_print (
+          "************ FRAGMENT *******************************************************\n%s\n",
+          fragment_expanded);
     }
 
   GthreeResourceGroup *resource_group = gthree_renderer_get_resource_group (renderer);
-  glVertexShader = gthree_resource_group_get_shader (resource_group, GL_VERTEX_SHADER, vertex_expanded);
-  glFragmentShader = gthree_resource_group_get_shader (resource_group, GL_FRAGMENT_SHADER, fragment_expanded);
 
-  g_string_free (vertex, TRUE);
-  g_string_free (fragment, TRUE);
+  glVertexShader =
+      gthree_resource_group_get_shader (resource_group, GL_VERTEX_SHADER, vertex_expanded, error);
+  if (glVertexShader == 0)
+    goto failed;
+  glFragmentShader = gthree_resource_group_get_shader (resource_group, GL_FRAGMENT_SHADER,
+                                                       fragment_expanded, error);
+  if (glFragmentShader == 0)
+    goto failed;
 
   glAttachShader (gl_program, glVertexShader);
   glAttachShader (gl_program, glFragmentShader);
@@ -916,25 +970,35 @@ gthree_program_new (GthreeShader *shader, GthreeProgramParameters *parameters, G
 
       buffer = g_malloc (log_len + 1);
       glGetProgramInfoLog (gl_program, log_len, NULL, buffer);
-      g_warning ("Linker failure: %s\n", buffer);
+      GLenum gl_error = glGetError ();
+      g_set_error (error, GTHREE_RENDERER_ERROR,
+                   gl_error == GL_OUT_OF_MEMORY ? GTHREE_RENDERER_ERROR_ALLOCATION
+                                                : GTHREE_RENDERER_ERROR_LINK,
+                   "Linker failure: %s", buffer);
       g_free (buffer);
+      goto failed;
     }
 
   priv->gl_program = gl_program;
   gthree_resource_set_realized_for (GTHREE_RESOURCE (program), renderer);
 
   return program;
+
+failed:
+  if (error && *error && shader_name)
+    g_prefix_error (error, "%s: ", shader_name);
+  glDeleteProgram (gl_program);
+  g_object_unref (program);
+  return NULL;
 }
 
 static void
 gthree_program_init (GthreeProgram *program)
 {
-
 }
 
 static void
-gthree_program_unrealize (GthreeResource *resource,
-                          GthreeRenderer *renderer)
+gthree_program_unrealize (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeProgram *program = GTHREE_PROGRAM (resource);
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
@@ -981,8 +1045,7 @@ gthree_program_use (GthreeProgram *program)
 }
 
 gint
-gthree_program_lookup_uniform_location (GthreeProgram *program,
-                                        GQuark uniform)
+gthree_program_lookup_uniform_location (GthreeProgram *program, GQuark uniform)
 {
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
   gpointer location;
@@ -992,22 +1055,20 @@ gthree_program_lookup_uniform_location (GthreeProgram *program,
   if (priv->uniform_locations == NULL)
     get_uniform_locations (program);
 
-  if (g_hash_table_lookup_extended (priv->uniform_locations,
-                                    GINT_TO_POINTER (uniform), NULL, &location))
+  if (g_hash_table_lookup_extended (priv->uniform_locations, GINT_TO_POINTER (uniform), NULL,
+                                    &location))
     return GPOINTER_TO_INT (location);
   return -1;
 }
 
 gint
-gthree_program_lookup_uniform_location_from_string (GthreeProgram *program,
-                                                    const char *uniform)
+gthree_program_lookup_uniform_location_from_string (GthreeProgram *program, const char *uniform)
 {
   return gthree_program_lookup_uniform_location (program, g_quark_from_string (uniform));
 }
 
 gint
-gthree_program_lookup_attribute_location (GthreeProgram *program,
-                                          GQuark attribute)
+gthree_program_lookup_attribute_location (GthreeProgram *program, GQuark attribute)
 {
   GthreeProgramPrivate *priv = gthree_program_get_instance_private (program);
   gpointer location;
@@ -1016,18 +1077,16 @@ gthree_program_lookup_attribute_location (GthreeProgram *program,
 
   gthree_program_get_attribute_locations (program);
 
-  if (g_hash_table_lookup_extended (priv->attribute_locations,
-                                    GINT_TO_POINTER (attribute), NULL, &location))
+  if (g_hash_table_lookup_extended (priv->attribute_locations, GINT_TO_POINTER (attribute), NULL,
+                                    &location))
     return GPOINTER_TO_INT (location);
   return -1;
 }
 
 gint
-gthree_program_lookup_attribute_location_from_string (GthreeProgram *program,
-                                                      const char *attribute)
+gthree_program_lookup_attribute_location_from_string (GthreeProgram *program, const char *attribute)
 {
-  return gthree_program_lookup_attribute_location (program,
-                                                   g_quark_from_string (attribute));
+  return gthree_program_lookup_attribute_location (program, g_quark_from_string (attribute));
 }
 
 /**
@@ -1049,20 +1108,21 @@ gthree_program_get_attribute_locations (GthreeProgram *program)
 
       priv->attribute_locations = g_hash_table_new (g_direct_hash, g_direct_equal);
 
-      glGetProgramiv (priv->gl_program,  GL_ACTIVE_ATTRIBUTE_MAX_LENGTH,  &max_len);
+      glGetProgramiv (priv->gl_program, GL_ACTIVE_ATTRIBUTE_MAX_LENGTH, &max_len);
       buffer = g_alloca (max_len + 1);
 
-      glGetProgramiv (priv->gl_program,  GL_ACTIVE_ATTRIBUTES,  &n);
+      glGetProgramiv (priv->gl_program, GL_ACTIVE_ATTRIBUTES, &n);
       for (i = 0; i < n; i++)
         {
           GLint size;
           GLenum type;
           int location;
 
-          glGetActiveAttrib (priv->gl_program,  i,  max_len,  NULL,  &size,  &type,  buffer);
+          glGetActiveAttrib (priv->gl_program, i, max_len, NULL, &size, &type, buffer);
           location = glGetAttribLocation (priv->gl_program, buffer);
           g_hash_table_insert (priv->attribute_locations,
-                               GINT_TO_POINTER (g_quark_from_string (buffer)), GINT_TO_POINTER (location));
+                               GINT_TO_POINTER (g_quark_from_string (buffer)),
+                               GINT_TO_POINTER (location));
         }
     }
 
@@ -1072,7 +1132,7 @@ gthree_program_get_attribute_locations (GthreeProgram *program)
 static guint
 gthree_program_parameters_hash (GthreeProgramParameters *params)
 {
-  guint32 *ptr = (guint32 *)params;
+  guint32 *ptr = (guint32 *) params;
   int i, len = sizeof (GthreeProgramParameters) / 4;
   guint32 h = 0;
 
@@ -1091,16 +1151,14 @@ gthree_program_parameters_equal (GthreeProgramParameters *a, GthreeProgramParame
 static guint
 gthree_program_priv_hash (GthreeProgramPrivate *priv)
 {
-  return gthree_shader_hash (priv->shader) ^
-    gthree_program_parameters_hash (&priv->params);
+  return gthree_shader_hash (priv->shader) ^ gthree_program_parameters_hash (&priv->params);
 }
 
 static gboolean
-gthree_program_priv_equal (GthreeProgramPrivate *a,
-                           GthreeProgramPrivate *b)
+gthree_program_priv_equal (GthreeProgramPrivate *a, GthreeProgramPrivate *b)
 {
   return gthree_shader_equal (a->shader, b->shader) &&
-    gthree_program_parameters_equal (&a->params, &b->params);
+         gthree_program_parameters_equal (&a->params, &b->params);
 }
 
 /**
@@ -1108,6 +1166,13 @@ gthree_program_priv_equal (GthreeProgramPrivate *a,
  *
  * Returns: (skip) (transfer full):
  */
+static void
+failed_program_key_free (GthreeProgramPrivate *key)
+{
+  g_object_unref (key->shader);
+  g_free (key);
+}
+
 GthreeProgramCache *
 gthree_program_cache_new (void)
 {
@@ -1115,8 +1180,12 @@ gthree_program_cache_new (void)
 
   cache = g_new0 (GthreeProgramCache, 1);
 
-  cache->hash = g_hash_table_new_full ((GHashFunc)gthree_program_priv_hash, (GEqualFunc)gthree_program_priv_equal,
-                                      NULL, g_object_unref);
+  cache->hash =
+      g_hash_table_new_full ((GHashFunc) gthree_program_priv_hash,
+                             (GEqualFunc) gthree_program_priv_equal, NULL, g_object_unref);
+  cache->failures = g_hash_table_new_full (
+      (GHashFunc) gthree_program_priv_hash, (GEqualFunc) gthree_program_priv_equal,
+      (GDestroyNotify) failed_program_key_free, (GDestroyNotify) g_error_free);
 
   return cache;
 }
@@ -1135,13 +1204,18 @@ gthree_program_cache_remove (GthreeProgramCache *cache, GthreeProgram *program)
  * Returns: (transfer none):
  */
 GthreeProgram *
-gthree_program_cache_get (GthreeProgramCache *cache, GthreeShader *shader, GthreeProgramParameters *parameters, GthreeRenderer *renderer)
+gthree_program_cache_get (GthreeProgramCache *cache,
+                          GthreeShader *shader,
+                          GthreeProgramParameters *parameters,
+                          GthreeRenderer *renderer,
+                          GError **error)
 {
   GthreeProgramPrivate *priv;
-  GthreeProgramPrivate key = {NULL};
+  GthreeProgramPrivate key = { NULL };
   GthreeProgram *program;
 
   g_return_val_if_fail (gthree_renderer_is_active (renderer), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
 
   key.shader = shader;
   memcpy (&key.params, parameters, sizeof (GthreeProgramParameters));
@@ -1152,7 +1226,30 @@ gthree_program_cache_get (GthreeProgramCache *cache, GthreeShader *shader, Gthre
   if (program)
     gthree_program_cache_remove (cache, program);
 
-  program = gthree_program_new (shader, parameters, renderer);
+  GError *cached_error = g_hash_table_lookup (cache->failures, &key);
+  if (cached_error)
+    {
+      if (error)
+        *error = g_error_copy (cached_error);
+      return NULL;
+    }
+  g_autoptr(GError) compile_error = NULL;
+  program = gthree_program_new (shader, parameters, renderer, &compile_error);
+  if (program == NULL)
+    {
+      if (compile_error->code == GTHREE_RENDERER_ERROR_SHADER ||
+          compile_error->code == GTHREE_RENDERER_ERROR_LINK)
+        {
+          GthreeProgramPrivate *failed_key = g_new0 (GthreeProgramPrivate, 1);
+          failed_key->shader = gthree_shader_new (gthree_shader_get_defines (shader), NULL,
+                                                  gthree_shader_get_vertex_shader_text (shader),
+                                                  gthree_shader_get_fragment_shader_text (shader));
+          failed_key->params = *parameters;
+          g_hash_table_insert (cache->failures, failed_key, g_error_copy (compile_error));
+        }
+      g_propagate_error (error, g_steal_pointer (&compile_error));
+      return NULL;
+    }
   priv = gthree_program_get_instance_private (program);
   priv->cache = cache;
 
@@ -1178,5 +1275,6 @@ gthree_program_cache_free (GthreeProgramCache *cache)
     }
 
   g_hash_table_destroy (cache->hash);
+  g_hash_table_unref (cache->failures);
   g_free (cache);
 }

@@ -34,8 +34,7 @@ init_scene (void)
 
   camera = gthree_perspective_camera_new (45, 1, 1, 5000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 200, 1000);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 200, 1000);
 
   ball_material = gthree_mesh_phong_material_new ();
   gthree_mesh_phong_material_set_color (ball_material, white ());
@@ -43,8 +42,7 @@ init_scene (void)
   ball_geometry = gthree_geometry_new_sphere (100, 32, 16);
   ball = gthree_mesh_new (ball_geometry, GTHREE_MATERIAL (ball_material));
   gthree_object_set_cast_shadow (GTHREE_OBJECT (ball), TRUE);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (ball),
-                                  100, 90, 20);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (ball), 100, 90, 20);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ball));
 
   cube_material = gthree_mesh_phong_material_new ();
@@ -53,19 +51,16 @@ init_scene (void)
   cube_geometry = gthree_geometry_new_box (150, 150, 150, 1, 1, 1);
   cube = gthree_mesh_new (cube_geometry, GTHREE_MATERIAL (cube_material));
   gthree_object_set_cast_shadow (GTHREE_OBJECT (cube), TRUE);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (cube),
-                                  -200, 50, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (cube), -200, 50, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (cube));
 
-  floor_geometry = gthree_geometry_new_box (1000, 10, 1000,
-                                            40, 1, 40);
+  floor_geometry = gthree_geometry_new_box (1000, 10, 1000, 40, 1, 40);
   floor_material = gthree_mesh_phong_material_new ();
   gthree_mesh_phong_material_set_color (floor_material, white ());
 
   floor = gthree_mesh_new (floor_geometry, GTHREE_MATERIAL (floor_material));
   gthree_object_set_receive_shadow (GTHREE_OBJECT (floor), TRUE);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (floor),
-                                  0, -75, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (floor), 0, -75, 0);
 
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (floor));
 
@@ -77,8 +72,7 @@ init_scene (void)
 
   directional_light = gthree_directional_light_new (green (), 0.6);
   gthree_object_set_cast_shadow (GTHREE_OBJECT (directional_light), TRUE);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light),
-                                  0, 200, 200);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 0, 200, 200);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
 
   shadow = gthree_light_get_shadow (GTHREE_LIGHT (directional_light));
@@ -97,7 +91,7 @@ init_scene (void)
 
   /* Spot light */
 
-  spot_light = gthree_spot_light_new (blue (), 80000, 0, G_PI/3, 0.2);
+  spot_light = gthree_spot_light_new (blue (), 80000, 0, G_PI / 3, 0.2);
   gthree_object_set_cast_shadow (GTHREE_OBJECT (spot_light), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (spot_light));
 
@@ -124,9 +118,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   gint64 frame_time;
   static gint64 first_frame_time = 0;
@@ -137,18 +129,12 @@ tick (GtkWidget     *widget,
     first_frame_time = frame_time;
   angle = (frame_time - first_frame_time) / 4000000.0;
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube),
-                                  angle*300, angle * 123, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube), angle * 300, angle * 123, 0);
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (spot_light),
-                                  cos (angle*10) * 150,
-                                  200,
-                                  cos (angle*7) * 150);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (spot_light), cos (angle * 10) * 150, 200,
+                                  cos (angle * 7) * 150);
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light),
-                                  0,
-                                  150,
-                                  cos (angle*10) * 150);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light), 0, 150, cos (angle * 10) * 150);
 
   gtk_widget_queue_draw (widget);
 
@@ -156,11 +142,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height)
+resize_area (GthreeArea *area, gint width, gint height)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static void

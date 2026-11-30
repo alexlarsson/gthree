@@ -1,7 +1,7 @@
 #ifndef __GTHREE_CUBE_TEXTURE_H__
 #define __GTHREE_CUBE_TEXTURE_H__
 
-#if !defined (__GTHREE_H_INSIDE__) && !defined (GTHREE_COMPILATION)
+#if !defined(__GTHREE_H_INSIDE__) && !defined(GTHREE_COMPILATION)
 #error "Only <gthree/gthree.h> can be included directly."
 #endif
 
@@ -9,13 +9,10 @@
 
 G_BEGIN_DECLS
 
-
-#define GTHREE_TYPE_CUBE_TEXTURE      (gthree_cube_texture_get_type ())
-#define GTHREE_CUBE_TEXTURE(inst)     (G_TYPE_CHECK_INSTANCE_CAST ((inst), \
-                                                                   GTHREE_TYPE_CUBE_TEXTURE, \
-                                                                   GthreeCubeTexture))
-#define GTHREE_IS_CUBE_TEXTURE(inst)  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), \
-                                                                   GTHREE_TYPE_CUBE_TEXTURE))
+#define GTHREE_TYPE_CUBE_TEXTURE (gthree_cube_texture_get_type ())
+#define GTHREE_CUBE_TEXTURE(inst)                                                                  \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_CUBE_TEXTURE, GthreeCubeTexture))
+#define GTHREE_IS_CUBE_TEXTURE(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_CUBE_TEXTURE))
 
 struct _GthreeCubeTexture {
   GthreeTexture parent;
@@ -32,12 +29,12 @@ GTHREE_API
 GType gthree_cube_texture_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-GthreeCubeTexture *gthree_cube_texture_new_from_bytes (GBytes             *faces[6],
-                                                       int                 size,
-                                                       gsize               stride,
-                                                       GthreeMemoryFormat  format);
+GthreeCubeTexture *gthree_cube_texture_new_from_bytes (GBytes *faces[6],
+                                                       int size,
+                                                       gsize stride,
+                                                       GthreeMemoryFormat format);
 GTHREE_API
-int                gthree_cube_texture_get_size       (GthreeCubeTexture  *cube);
+int gthree_cube_texture_get_size (GthreeCubeTexture *cube);
 
 G_END_DECLS
 

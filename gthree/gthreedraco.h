@@ -8,12 +8,12 @@
 
 G_BEGIN_DECLS
 
-gboolean gthree_draco_decode (const guint8   *data,
-                              gsize           len,
+gboolean gthree_draco_decode (const guint8 *data,
+                              gsize len,
                               GthreeGeometry *geometry,
-                              JsonObject     *draco_ext,
-                              JsonObject     *gltf_attributes,
-                              GError        **error);
+                              JsonObject *draco_ext,
+                              JsonObject *gltf_attributes,
+                              GError **error);
 
 G_END_DECLS
 

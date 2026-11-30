@@ -11,6 +11,25 @@ test_sources = [
 
 test_c_args = ['-DSRCDIR="@0@"'.format(meson.current_source_dir())]
 
+public_api_tests = executable('gthree-public-api-tests',
+  'test-public-api.c',
+  dependencies: [libgthree_dep],
+  install: false,
+)
+test('public-api', public_api_tests, protocol: 'tap')
+
+context_error_tests = executable('gthree-context-error-tests',
+  'test-context-errors.c',
+  dependencies: [libgthree_dep, epoxy_dep],
+  install: false,
+)
+test('context-error-gl', context_error_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gl', 'MESA_GL_VERSION_OVERRIDE=3.2FC',
+])
+test('context-error-gles', context_error_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gles', 'MESA_GLES_VERSION_OVERRIDE=2.0',
+])
+
 resource_tests = executable('gthree-resource-tests',
   'test-resources.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],
@@ -135,3 +154,7 @@ if get_option('gtk3')
     install: false,
   )
 endif
+
+run_target('check-installed-api',
+  command: [find_program('python3'), files('check-installed-api.py'), meson.project_build_root()],
+)

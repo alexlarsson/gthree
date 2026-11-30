@@ -8,18 +8,19 @@
 #include "gthreeprivate.h"
 #include "gthreemarshalers.h"
 
-enum
-{
+enum {
   LOOP,
   FINISHED,
 
   LAST_SIGNAL
 };
 
-static guint signals[LAST_SIGNAL] = { 0, };
+static guint signals[LAST_SIGNAL] = {
+  0,
+};
 
 typedef struct {
-  GPtrArray *known_actions; // Array< AnimationAction > - used as prototypes
+  GPtrArray *known_actions;   // Array< AnimationAction > - used as prototypes
   GHashTable *action_by_root; // AnimationAction - lookup
 } ClipInfo;
 
@@ -28,7 +29,8 @@ clip_info_new (void)
 {
   ClipInfo *info = g_new0 (ClipInfo, 1);
   info->known_actions = g_ptr_array_new_with_free_func (g_object_unref);
-  info->action_by_root = g_hash_table_new_full (g_direct_hash, g_direct_equal, g_object_unref, g_object_unref);
+  info->action_by_root =
+      g_hash_table_new_full (g_direct_hash, g_direct_equal, g_object_unref, g_object_unref);
   return info;
 }
 
@@ -48,11 +50,11 @@ typedef struct {
   float time_scale;
 
   /* memory manager */
-  GPtrArray *actions;  // 'n_active_actions' followed by inactive ones
+  GPtrArray *actions; // 'n_active_actions' followed by inactive ones
   int n_active_actions;
   GHashTable *actions_by_clip; // GthreeAnimationClip -> ClipInfo
 
-  GPtrArray *bindings;  // n_active_binding GthreePropertyMixer followed by inactive ones
+  GPtrArray *bindings; // n_active_binding GthreePropertyMixer followed by inactive ones
   int n_active_bindings;
   GHashTable *bindings_by_root_and_name; // root->(string->GthreePropertyMixer)
 
@@ -79,10 +81,12 @@ gthree_animation_mixer_init (GthreeAnimationMixer *mixer)
   priv->accu_index = 0;
 
   priv->actions = g_ptr_array_new_with_free_func (g_object_unref);
-  priv->actions_by_clip = g_hash_table_new_full (g_direct_hash, g_direct_equal, g_object_unref, (GDestroyNotify) clip_info_free);
+  priv->actions_by_clip = g_hash_table_new_full (g_direct_hash, g_direct_equal, g_object_unref,
+                                                 (GDestroyNotify) clip_info_free);
 
   priv->bindings = g_ptr_array_new_with_free_func (g_object_unref);
-  priv->bindings_by_root_and_name = g_hash_table_new_full (g_direct_hash, g_direct_equal, g_object_unref, (GDestroyNotify)g_hash_table_unref);
+  priv->bindings_by_root_and_name = g_hash_table_new_full (
+      g_direct_hash, g_direct_equal, g_object_unref, (GDestroyNotify) g_hash_table_unref);
 
   priv->control_interpolants = g_ptr_array_new_with_free_func (g_object_unref);
 }
@@ -113,22 +117,13 @@ gthree_animation_mixer_class_init (GthreeAnimationMixerClass *klass)
 
   obj_class->finalize = gthree_animation_mixer_finalize;
 
-  signals[FINISHED] =
-    g_signal_new ("finished",
-                  G_TYPE_FROM_CLASS (obj_class),
-                  G_SIGNAL_RUN_LAST,
-                  0, NULL, NULL,
-                  _gthree_marshal_VOID__POINTER_INT,
-                  G_TYPE_NONE, 2, GTHREE_TYPE_ANIMATION_ACTION, G_TYPE_INT);
+  signals[FINISHED] = g_signal_new ("finished", G_TYPE_FROM_CLASS (obj_class), G_SIGNAL_RUN_LAST, 0,
+                                    NULL, NULL, _gthree_marshal_VOID__POINTER_INT, G_TYPE_NONE, 2,
+                                    GTHREE_TYPE_ANIMATION_ACTION, G_TYPE_INT);
 
-  signals[LOOP] =
-    g_signal_new ("loop",
-                  G_TYPE_FROM_CLASS (obj_class),
-                  G_SIGNAL_RUN_LAST,
-                  0, NULL, NULL,
-                  _gthree_marshal_VOID__POINTER_INT,
-                  G_TYPE_NONE, 2, GTHREE_TYPE_ANIMATION_ACTION, G_TYPE_INT);
-
+  signals[LOOP] = g_signal_new ("loop", G_TYPE_FROM_CLASS (obj_class), G_SIGNAL_RUN_LAST, 0, NULL,
+                                NULL, _gthree_marshal_VOID__POINTER_INT, G_TYPE_NONE, 2,
+                                GTHREE_TYPE_ANIMATION_ACTION, G_TYPE_INT);
 }
 
 GthreeAnimationMixer *
@@ -143,7 +138,7 @@ gthree_animation_mixer_new (GthreeObject *root)
 }
 
 gboolean
-_gthree_animation_mixer_is_active_action (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_is_active_action (GthreeAnimationMixer *mixer,
                                           GthreeAnimationAction *action)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
@@ -154,7 +149,7 @@ _gthree_animation_mixer_is_active_action (GthreeAnimationMixer  *mixer,
 }
 
 static void
-_gthree_animation_mixer_add_inactive_binding (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_add_inactive_binding (GthreeAnimationMixer *mixer,
                                               GthreePropertyMixer *binding,
                                               GthreeObject *root,
                                               const char *track_name)
@@ -209,7 +204,7 @@ _gthree_animation_mixer_remove_inactive_binding (GthreeAnimationMixer *mixer,
 }
 
 static void
-_gthree_animation_mixer_add_inactive_action (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_add_inactive_action (GthreeAnimationMixer *mixer,
                                              GthreeAnimationAction *action,
                                              GthreeAnimationClip *clip,
                                              GthreeObject *root)
@@ -237,7 +232,7 @@ _gthree_animation_mixer_add_inactive_action (GthreeAnimationMixer  *mixer,
 }
 
 static void
-_gthree_animation_mixer_remove_inactive_bindings_for_action (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_remove_inactive_bindings_for_action (GthreeAnimationMixer *mixer,
                                                              GthreeAnimationAction *action)
 {
   GPtrArray *bindings;
@@ -254,9 +249,8 @@ _gthree_animation_mixer_remove_inactive_bindings_for_action (GthreeAnimationMixe
     }
 }
 
-
 static void
-_gthree_animation_mixer_remove_inactive_action (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_remove_inactive_action (GthreeAnimationMixer *mixer,
                                                 GthreeAnimationAction *action)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
@@ -309,7 +303,7 @@ _gthree_animation_mixer_remove_inactive_action (GthreeAnimationMixer  *mixer,
 }
 
 static void
-_gthree_animation_mixer_bind_action (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer,
                                      GthreeAnimationAction *action,
                                      GthreeAnimationAction *prototype_action)
 {
@@ -317,7 +311,7 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer  *mixer,
   GthreeObject *root = gthree_animation_action_get_root (action);
   GthreeAnimationClip *clip = gthree_animation_action_get_clip (action);
   int n_tracks = gthree_animation_clip_get_n_tracks (clip);
-  GPtrArray *bindings =  _gthree_animation_action_get_property_bindings (action);
+  GPtrArray *bindings = _gthree_animation_action_get_property_bindings (action);
   GHashTable *bindings_by_name;
   int i;
 
@@ -364,7 +358,8 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer  *mixer,
 
           if (prototype_action)
             {
-              GPtrArray *prototype_bindings =  _gthree_animation_action_get_property_bindings (prototype_action);
+              GPtrArray *prototype_bindings =
+                  _gthree_animation_action_get_property_bindings (prototype_action);
               GthreePropertyMixer *m = g_ptr_array_index (prototype_bindings, i);
               GthreePropertyBinding *b = gthree_property_mixer_get_binding (m);
 
@@ -372,9 +367,9 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer  *mixer,
             }
 
           new_binding = gthree_property_binding_new (root, track_name, path);
-          new_mixer = gthree_property_mixer_new (new_binding,
-                                                 gthree_keyframe_track_get_value_type (track),
-                                                 gthree_keyframe_track_get_value_size (track));
+          new_mixer =
+              gthree_property_mixer_new (new_binding, gthree_keyframe_track_get_value_type (track),
+                                         gthree_keyframe_track_get_value_size (track));
           binding = new_mixer;
 
           binding->reference_count++;
@@ -389,8 +384,7 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer  *mixer,
 }
 
 void
-_gthree_animation_mixer_lend_binding (GthreeAnimationMixer  *mixer,
-                                      GthreePropertyMixer *binding)
+_gthree_animation_mixer_lend_binding (GthreeAnimationMixer *mixer, GthreePropertyMixer *binding)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   int prev_index, last_active_index;
@@ -411,7 +405,7 @@ _gthree_animation_mixer_lend_binding (GthreeAnimationMixer  *mixer,
 }
 
 void
-_gthree_animation_mixer_take_back_binding (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_take_back_binding (GthreeAnimationMixer *mixer,
                                            GthreePropertyMixer *binding)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
@@ -421,7 +415,7 @@ _gthree_animation_mixer_take_back_binding (GthreeAnimationMixer  *mixer,
   // Note: this just moves the bindings around, so no ref/unref needed
 
   prev_index = binding->cache_index;
-  first_inactive_index = -- priv->n_active_bindings;
+  first_inactive_index = --priv->n_active_bindings;
 
   last_active_binding = g_ptr_array_index (priv->bindings, first_inactive_index);
 
@@ -433,8 +427,7 @@ _gthree_animation_mixer_take_back_binding (GthreeAnimationMixer  *mixer,
 }
 
 void
-_gthree_animation_mixer_lend_action (GthreeAnimationMixer  *mixer,
-                                     GthreeAnimationAction *action)
+_gthree_animation_mixer_lend_action (GthreeAnimationMixer *mixer, GthreeAnimationAction *action)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   GthreeAnimationActionMixerData *action_data = _gthree_animation_action_get_mixer_data (action);
@@ -464,7 +457,7 @@ _gthree_animation_mixer_lend_action (GthreeAnimationMixer  *mixer,
 }
 
 void
-_gthree_animation_mixer_take_back_action (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_take_back_action (GthreeAnimationMixer *mixer,
                                           GthreeAnimationAction *action)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
@@ -482,7 +475,7 @@ _gthree_animation_mixer_take_back_action (GthreeAnimationMixer  *mixer,
   // Note: this just moves the actions around, so no ref/unref needed
 
   prev_index = action_data->cache_index;
-  first_inactive_index = -- priv->n_active_actions;
+  first_inactive_index = --priv->n_active_actions;
 
   last_active_action = g_ptr_array_index (priv->actions, first_inactive_index);
   last_active_action_data = _gthree_animation_action_get_mixer_data (last_active_action);
@@ -494,9 +487,8 @@ _gthree_animation_mixer_take_back_action (GthreeAnimationMixer  *mixer,
   g_ptr_array_index (priv->actions, prev_index) = last_active_action;
 }
 
-
 GthreeInterpolant *
-_gthree_animation_mixer_lend_control_interpolant (GthreeAnimationMixer  *mixer)
+_gthree_animation_mixer_lend_control_interpolant (GthreeAnimationMixer *mixer)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   int last_active_index = priv->n_active_control_interpolants++;
@@ -508,8 +500,10 @@ _gthree_animation_mixer_lend_control_interpolant (GthreeAnimationMixer  *mixer)
     }
   else
     {
-      g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 2, 1);
-      g_autoptr(GthreeAttributeArray) values = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 2, 1);
+      g_autoptr(GthreeAttributeArray) times =
+                    gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 2, 1);
+      g_autoptr(GthreeAttributeArray) values =
+                    gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 2, 1);
 
       interpolant = gthree_linear_interpolant_new (times, values);
 
@@ -521,15 +515,15 @@ _gthree_animation_mixer_lend_control_interpolant (GthreeAnimationMixer  *mixer)
 }
 
 void
-_gthree_animation_mixer_take_back_control_interpolant (GthreeAnimationMixer  *mixer,
-                                                       GthreeInterpolant     *interpolant)
+_gthree_animation_mixer_take_back_control_interpolant (GthreeAnimationMixer *mixer,
+                                                       GthreeInterpolant *interpolant)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   int prev_index, first_inactive_index;
   GthreeInterpolant *last_active_interpolant;
 
   prev_index = _gthree_interpolant_get_cache_index (interpolant);
-  first_inactive_index = -- priv->n_active_control_interpolants;
+  first_inactive_index = --priv->n_active_control_interpolants;
   last_active_interpolant = g_ptr_array_index (priv->control_interpolants, first_inactive_index);
 
   _gthree_interpolant_set_cache_index (interpolant, first_inactive_index);
@@ -539,16 +533,15 @@ _gthree_animation_mixer_take_back_control_interpolant (GthreeAnimationMixer  *mi
   g_ptr_array_index (priv->control_interpolants, prev_index) = last_active_interpolant;
 }
 
-
 void
-_gthree_animation_mixer_activate_action (GthreeAnimationMixer  *mixer,
-                                         GthreeAnimationAction *action)
+_gthree_animation_mixer_activate_action (GthreeAnimationMixer *mixer, GthreeAnimationAction *action)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
 
   if (!_gthree_animation_mixer_is_active_action (mixer, action))
     {
-      GthreeAnimationActionMixerData *action_data = _gthree_animation_action_get_mixer_data (action);
+      GthreeAnimationActionMixerData *action_data =
+          _gthree_animation_action_get_mixer_data (action);
       GPtrArray *bindings;
       int i;
 
@@ -584,7 +577,7 @@ _gthree_animation_mixer_activate_action (GthreeAnimationMixer  *mixer,
 }
 
 void
-_gthree_animation_mixer_deactivate_action (GthreeAnimationMixer  *mixer,
+_gthree_animation_mixer_deactivate_action (GthreeAnimationMixer *mixer,
                                            GthreeAnimationAction *action)
 {
   if (_gthree_animation_mixer_is_active_action (mixer, action))
@@ -597,7 +590,7 @@ _gthree_animation_mixer_deactivate_action (GthreeAnimationMixer  *mixer,
       for (i = 0; i < bindings->len; i++)
         {
           GthreePropertyMixer *binding = g_ptr_array_index (bindings, i);
-          if ( -- binding->use_count == 0 )
+          if (--binding->use_count == 0)
             {
               gthree_property_mixer_restore_original_state (binding);
               _gthree_animation_mixer_take_back_binding (mixer, binding);
@@ -636,7 +629,7 @@ gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
   if (clip_info)
     {
       GthreeAnimationAction *existing_action =
-        g_hash_table_lookup (clip_info->action_by_root, root);
+          g_hash_table_lookup (clip_info->action_by_root, root);
 
       if (existing_action)
         return existing_action;
@@ -644,7 +637,7 @@ gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
       // we know the clip, so we don't have to parse all
       // the bindings again but can just copy
       prototype_action = g_ptr_array_index (clip_info->known_actions, 0);
-  }
+    }
 
   // allocate all resources required to run it
   new_action = _gthree_animation_action_new (mixer, clip, optional_root);
@@ -664,7 +657,7 @@ gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
  * Returns: (transfer none):
  */
 GthreeAnimationAction *
-gthree_animation_mixer_existing_action (GthreeAnimationMixer  *mixer,
+gthree_animation_mixer_existing_action (GthreeAnimationMixer *mixer,
                                         GthreeAnimationClip *clip,
                                         GthreeObject *optional_root)
 {
@@ -679,7 +672,7 @@ gthree_animation_mixer_existing_action (GthreeAnimationMixer  *mixer,
   if (clip_info)
     {
       GthreeAnimationAction *existing_action =
-        g_hash_table_lookup (clip_info->action_by_root, root);
+          g_hash_table_lookup (clip_info->action_by_root, root);
 
       if (existing_action)
         return existing_action;
@@ -690,7 +683,7 @@ gthree_animation_mixer_existing_action (GthreeAnimationMixer  *mixer,
 
 // deactivates all previously scheduled actionsG
 void
-gthree_animation_mixer_stop_all_action (GthreeAnimationMixer  *mixer)
+gthree_animation_mixer_stop_all_action (GthreeAnimationMixer *mixer)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   int n_actions = priv->n_active_actions;
@@ -715,8 +708,7 @@ gthree_animation_mixer_stop_all_action (GthreeAnimationMixer  *mixer)
 
 // advance the time and update apply the animation
 void
-gthree_animation_mixer_update (GthreeAnimationMixer  *mixer,
-                               float delta_time)
+gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   int n_actions = priv->n_active_actions;
@@ -755,8 +747,7 @@ gthree_animation_mixer_update (GthreeAnimationMixer  *mixer,
 
 // free all resources specific to a particular clip
 void
-gthree_animation_mixer_uncache_clip (GthreeAnimationMixer  *mixer,
-                                     GthreeAnimationClip *clip)
+gthree_animation_mixer_uncache_clip (GthreeAnimationMixer *mixer, GthreeAnimationClip *clip)
 {
   //GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   g_warning ("TODO - gthree_animation_mixer_uncache_clip");
@@ -764,8 +755,7 @@ gthree_animation_mixer_uncache_clip (GthreeAnimationMixer  *mixer,
 
 // free all resources specific to a particular root target object
 void
-gthree_animation_mixer_uncache_root (GthreeAnimationMixer  *mixer,
-                                     GthreeObject *object)
+gthree_animation_mixer_uncache_root (GthreeAnimationMixer *mixer, GthreeObject *object)
 {
   //GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   g_warning ("TODO gthree_animation_mixer_uncache_root");
@@ -773,7 +763,7 @@ gthree_animation_mixer_uncache_root (GthreeAnimationMixer  *mixer,
 
 // remove a targeted clip from the cache
 void
-gthree_animation_mixer_uncache_action (GthreeAnimationMixer  *mixer,
+gthree_animation_mixer_uncache_action (GthreeAnimationMixer *mixer,
                                        GthreeAnimationClip *clip,
                                        GthreeObject *optional_root)
 {
@@ -788,7 +778,7 @@ gthree_animation_mixer_uncache_action (GthreeAnimationMixer  *mixer,
 }
 
 float
-gthree_animation_mixer_get_time (GthreeAnimationMixer  *mixer)
+gthree_animation_mixer_get_time (GthreeAnimationMixer *mixer)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
 
@@ -796,14 +786,13 @@ gthree_animation_mixer_get_time (GthreeAnimationMixer  *mixer)
 }
 
 void
-gthree_animation_mixer_set_time (GthreeAnimationMixer  *mixer,
-                                 float time)
+gthree_animation_mixer_set_time (GthreeAnimationMixer *mixer, float time)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
 
   priv->time = 0;
 
-  for (int i = 0; i < (int)priv->actions->len; i++)
+  for (int i = 0; i < (int) priv->actions->len; i++)
     {
       GthreeAnimationAction *action = g_ptr_array_index (priv->actions, i);
       gthree_animation_action_set_time (action, 0);
@@ -813,7 +802,7 @@ gthree_animation_mixer_set_time (GthreeAnimationMixer  *mixer,
 }
 
 float
-gthree_animation_mixer_get_time_scale  (GthreeAnimationMixer *mixer)
+gthree_animation_mixer_get_time_scale (GthreeAnimationMixer *mixer)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
 
@@ -821,12 +810,11 @@ gthree_animation_mixer_get_time_scale  (GthreeAnimationMixer *mixer)
 }
 
 void
-gthree_animation_mixer_set_time_scale  (GthreeAnimationMixer *mixer,
-                                        float                 time_scale)
+gthree_animation_mixer_set_time_scale (GthreeAnimationMixer *mixer, float time_scale)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
 
- priv->time_scale = time_scale;
+  priv->time_scale = time_scale;
 }
 
 // return this mixer's root target object
@@ -836,7 +824,7 @@ gthree_animation_mixer_set_time_scale  (GthreeAnimationMixer *mixer,
  * Returns: (transfer none):
  */
 GthreeObject *
-gthree_animation_mixer_get_root (GthreeAnimationMixer  *mixer)
+gthree_animation_mixer_get_root (GthreeAnimationMixer *mixer)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
 
@@ -844,16 +832,16 @@ gthree_animation_mixer_get_root (GthreeAnimationMixer  *mixer)
 }
 
 void
-_gthree_animation_mixer_displatch_finished (GthreeAnimationMixer  *mixer,
-                                            GthreeAnimationAction  *action,
+_gthree_animation_mixer_displatch_finished (GthreeAnimationMixer *mixer,
+                                            GthreeAnimationAction *action,
                                             int direction)
 {
   g_signal_emit (mixer, signals[FINISHED], 0, action, direction);
 }
 
 void
-_gthree_animation_mixer_displatch_loop (GthreeAnimationMixer  *mixer,
-                                        GthreeAnimationAction  *action,
+_gthree_animation_mixer_displatch_loop (GthreeAnimationMixer *mixer,
+                                        GthreeAnimationAction *action,
                                         int loop_delta)
 {
   g_signal_emit (mixer, signals[LOOP], 0, action, loop_delta);

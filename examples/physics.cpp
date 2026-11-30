@@ -25,8 +25,7 @@ physics_world_new (float gravity_y)
   pw->dispatcher = new btCollisionDispatcher (pw->config);
   pw->broadphase = new btDbvtBroadphase;
   pw->solver = new btSequentialImpulseConstraintSolver;
-  pw->world = new btDiscreteDynamicsWorld (pw->dispatcher, pw->broadphase,
-                                           pw->solver, pw->config);
+  pw->world = new btDiscreteDynamicsWorld (pw->dispatcher, pw->broadphase, pw->solver, pw->config);
   pw->world->setGravity (btVector3 (0, gravity_y, 0));
 
   return pw;
@@ -68,10 +67,17 @@ physics_world_clear (PhysicsWorld *pw)
 
 int
 physics_world_add_box (PhysicsWorld *pw,
-                       float x, float y, float z,
-                       float w, float h, float d,
-                       float rot_x, float rot_y, float rot_z,
-                       float friction, float restitution)
+                       float x,
+                       float y,
+                       float z,
+                       float w,
+                       float h,
+                       float d,
+                       float rot_x,
+                       float rot_y,
+                       float rot_z,
+                       float friction,
+                       float restitution)
 {
   auto *shape = new btBoxShape (btVector3 (w / 2, h / 2, d / 2));
   pw->shapes.push_back (shape);
@@ -101,9 +107,13 @@ physics_world_add_box (PhysicsWorld *pw,
 
 int
 physics_world_add_sphere (PhysicsWorld *pw,
-                          float radius, float mass,
-                          float x, float y, float z,
-                          float friction, float restitution)
+                          float radius,
+                          float mass,
+                          float x,
+                          float y,
+                          float z,
+                          float friction,
+                          float restitution)
 {
   auto *shape = new btSphereShape (radius);
   pw->shapes.push_back (shape);
@@ -138,8 +148,7 @@ physics_world_step (PhysicsWorld *pw, float dt)
 }
 
 void
-physics_world_get_position (PhysicsWorld *pw, int id,
-                            float *x, float *y, float *z)
+physics_world_get_position (PhysicsWorld *pw, int id, float *x, float *y, float *z)
 {
   btTransform transform;
   pw->bodies[id]->getMotionState ()->getWorldTransform (transform);
@@ -150,8 +159,7 @@ physics_world_get_position (PhysicsWorld *pw, int id,
 }
 
 void
-physics_world_get_rotation (PhysicsWorld *pw, int id,
-                            float *x, float *y, float *z, float *w)
+physics_world_get_rotation (PhysicsWorld *pw, int id, float *x, float *y, float *z, float *w)
 {
   btTransform transform;
   pw->bodies[id]->getMotionState ()->getWorldTransform (transform);
@@ -163,8 +171,7 @@ physics_world_get_rotation (PhysicsWorld *pw, int id,
 }
 
 void
-physics_world_get_linear_velocity (PhysicsWorld *pw, int id,
-                                   float *vx, float *vy, float *vz)
+physics_world_get_linear_velocity (PhysicsWorld *pw, int id, float *vx, float *vy, float *vz)
 {
   const btVector3 &v = pw->bodies[id]->getLinearVelocity ();
   *vx = v.x ();
@@ -173,29 +180,25 @@ physics_world_get_linear_velocity (PhysicsWorld *pw, int id,
 }
 
 void
-physics_world_set_linear_velocity (PhysicsWorld *pw, int id,
-                                   float vx, float vy, float vz)
+physics_world_set_linear_velocity (PhysicsWorld *pw, int id, float vx, float vy, float vz)
 {
   pw->bodies[id]->setLinearVelocity (btVector3 (vx, vy, vz));
 }
 
 void
-physics_world_set_angular_velocity (PhysicsWorld *pw, int id,
-                                    float vx, float vy, float vz)
+physics_world_set_angular_velocity (PhysicsWorld *pw, int id, float vx, float vy, float vz)
 {
   pw->bodies[id]->setAngularVelocity (btVector3 (vx, vy, vz));
 }
 
 void
-physics_world_apply_central_force (PhysicsWorld *pw, int id,
-                                   float fx, float fy, float fz)
+physics_world_apply_central_force (PhysicsWorld *pw, int id, float fx, float fy, float fz)
 {
   pw->bodies[id]->applyCentralForce (btVector3 (fx, fy, fz));
 }
 
 void
-physics_world_set_position (PhysicsWorld *pw, int id,
-                            float x, float y, float z)
+physics_world_set_position (PhysicsWorld *pw, int id, float x, float y, float z)
 {
   btTransform transform;
   pw->bodies[id]->getMotionState ()->getWorldTransform (transform);
@@ -208,8 +211,7 @@ physics_world_set_position (PhysicsWorld *pw, int id,
 }
 
 void
-physics_world_set_damping (PhysicsWorld *pw, int id,
-                           float linear, float angular)
+physics_world_set_damping (PhysicsWorld *pw, int id, float linear, float angular)
 {
   pw->bodies[id]->setDamping (linear, angular);
 }

@@ -63,17 +63,16 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
 
   hemi = gthree_hemisphere_light_new (graphene_vec3_init (&sky_color, 0.6, 0.87, 1.0),
-                                      graphene_vec3_init (&ground_color, 0.4, 0.6, 0.2),
-                                      1.0 / 3.0);
+                                      graphene_vec3_init (&ground_color, 0.4, 0.6, 0.2), 1.0 / 3.0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (hemi));
 
   ground_geometry = gthree_geometry_new_plane (100000, 100000, 1, 1);
   ground_material = gthree_mesh_standard_material_new ();
-  gthree_mesh_standard_material_set_color (ground_material, graphene_vec3_init (&color, 0.4, 0.6, 0.2));
+  gthree_mesh_standard_material_set_color (ground_material,
+                                           graphene_vec3_init (&color, 0.4, 0.6, 0.2));
   gthree_material_set_depth_write (GTHREE_MATERIAL (ground_material), TRUE);
   ground = gthree_mesh_new (ground_geometry, GTHREE_MATERIAL (ground_material));
-  gthree_object_set_rotation (GTHREE_OBJECT (ground),
-                              graphene_euler_init (&rotation, -90, 0, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (ground), graphene_euler_init (&rotation, -90, 0, 0));
   gthree_object_set_receive_shadow (GTHREE_OBJECT (ground), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ground));
 
@@ -81,7 +80,8 @@ init_scene (void)
 
   loader_scene = gthree_loader_get_scene (loader, 0);
 
-  g_autoptr(GList) meshes = gthree_object_find_by_type (GTHREE_OBJECT (loader_scene), GTHREE_TYPE_MESH);
+  g_autoptr(GList) meshes =
+                gthree_object_find_by_type (GTHREE_OBJECT (loader_scene), GTHREE_TYPE_MESH);
   g_assert (meshes != NULL);
   dummy = GTHREE_MESH (g_object_ref (meshes->data));
 
@@ -109,15 +109,12 @@ init_scene (void)
           px = 5000 - 300 * x + 200 * g_random_double ();
           pz = 5000 - 300 * y;
 
-          graphene_matrix_init_translate (&matrix,
-                                          &GRAPHENE_POINT3D_INIT (px, 0, pz));
+          graphene_matrix_init_translate (&matrix, &GRAPHENE_POINT3D_INIT (px, 0, pz));
 
           gthree_instanced_mesh_set_matrix_at (instanced_mesh, i, &matrix);
 
-          graphene_vec3_init (&instance_color,
-                              g_random_double_range (0.3, 1.0),
-                              g_random_double_range (0.1, 0.6),
-                              g_random_double_range (0.0, 0.2));
+          graphene_vec3_init (&instance_color, g_random_double_range (0.3, 1.0),
+                              g_random_double_range (0.1, 0.6), g_random_double_range (0.0, 0.2));
           gthree_instanced_mesh_set_color_at (instanced_mesh, i, &instance_color);
 
           time_offsets[i] = g_random_double_range (0, 3);
@@ -129,18 +126,15 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (instanced_mesh));
 
   mixer = gthree_animation_mixer_new (GTHREE_OBJECT (loader_scene));
-  action = gthree_animation_mixer_clip_action (mixer,
-                                                gthree_loader_get_animation (loader, 0),
-                                                NULL);
+  action =
+      gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 0), NULL);
   gthree_animation_action_play (action);
 
   return scene;
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-     GdkFrameClock *frame_clock,
-     gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -151,13 +145,11 @@ tick (GtkWidget     *widget,
   if (first_frame_time == 0)
     first_frame_time = frame_time;
 
-  elapsed = (frame_time - first_frame_time) / (float)G_USEC_PER_SEC;
+  elapsed = (frame_time - first_frame_time) / (float) G_USEC_PER_SEC;
 
   float r = 3000;
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  sin (elapsed / 10.0) * r,
-                                  1500 + 1000 * cos (elapsed / 5.0),
-                                  cos (elapsed / 10.0) * r);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), sin (elapsed / 10.0) * r,
+                                  1500 + 1000 * cos (elapsed / 5.0), cos (elapsed / 10.0) * r);
   gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
 
   if (instanced_mesh)
@@ -175,12 +167,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int

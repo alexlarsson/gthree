@@ -15,9 +15,9 @@ static void
 update_planes (float value)
 {
   graphene_vec3_t v;
-  graphene_plane_init (&clip_planes[0], graphene_vec3_init (&v,  1,  0,  0), value);
-  graphene_plane_init (&clip_planes[1], graphene_vec3_init (&v,  0, -1,  0), value);
-  graphene_plane_init (&clip_planes[2], graphene_vec3_init (&v,  0,  0, -1), value);
+  graphene_plane_init (&clip_planes[0], graphene_vec3_init (&v, 1, 0, 0), value);
+  graphene_plane_init (&clip_planes[1], graphene_vec3_init (&v, 0, -1, 0), value);
+  graphene_plane_init (&clip_planes[2], graphene_vec3_init (&v, 0, 0, -1), value);
 }
 
 GthreeScene *
@@ -31,8 +31,7 @@ init_scene (void)
   scene = gthree_scene_new ();
 
   light = gthree_hemisphere_light_new (white (), dark_grey (), 1.5 * G_PI);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (light),
-                                  -1.5, 1, 1.25);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), -1.5, 1, 1.25);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
 
   group = gthree_group_new ();
@@ -40,7 +39,7 @@ init_scene (void)
 
   update_planes (0);
 
-  for (i = 0; i <= 30; i+=2)
+  for (i = 0; i <= 30; i += 2)
     {
       g_autoptr(GthreeGeometry) geometry = NULL;
       g_autoptr(GthreeMeshLambertMaterial) material = NULL;
@@ -51,9 +50,7 @@ init_scene (void)
 
       material = gthree_mesh_lambert_material_new ();
 
-      rgb_init_from_hsl (&color,
-                         g_random_double_range (0, 360),
-                         0.5, 0.5);
+      rgb_init_from_hsl (&color, g_random_double_range (0, 360), 0.5, 0.5);
 
       gthree_mesh_lambert_material_set_color (material, &color);
       gthree_material_set_side (GTHREE_MATERIAL (material), GTHREE_SIDE_DOUBLE);
@@ -79,12 +76,9 @@ init_scene (void)
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static void
@@ -97,8 +91,7 @@ realize_area (GthreeArea *area)
 }
 
 static void
-clip_intersection_toggled (GtkWidget *toggle_button,
-                           GtkWidget *area)
+clip_intersection_toggled (GtkWidget *toggle_button, GtkWidget *area)
 {
   gboolean clip_intersection;
   GthreeObject *child;
@@ -109,8 +102,7 @@ clip_intersection_toggled (GtkWidget *toggle_button,
   clip_intersection = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (toggle_button));
 #endif
 
-  for (child = gthree_object_get_first_child (GTHREE_OBJECT (group));
-       child != NULL;
+  for (child = gthree_object_get_first_child (GTHREE_OBJECT (group)); child != NULL;
        child = gthree_object_get_next_sibling (child))
     {
       GthreeMaterial *material = gthree_mesh_get_material (GTHREE_MESH (child), 0);
@@ -121,8 +113,7 @@ clip_intersection_toggled (GtkWidget *toggle_button,
 }
 
 static void
-show_helpers_toggled (GtkWidget *toggle_button,
-                      GtkWidget *area)
+show_helpers_toggled (GtkWidget *toggle_button, GtkWidget *area)
 {
   gboolean visible;
 
@@ -138,8 +129,7 @@ show_helpers_toggled (GtkWidget *toggle_button,
 }
 
 static void
-scale_value_changed  (GtkRange *range,
-                      GtkWidget *area)
+scale_value_changed (GtkRange *range, GtkWidget *area)
 {
   gdouble value = gtk_range_get_value (range);
   GthreeObject *child;
@@ -147,8 +137,7 @@ scale_value_changed  (GtkRange *range,
 
   update_planes (value);
 
-  for (child = gthree_object_get_first_child (GTHREE_OBJECT (group));
-       child != NULL;
+  for (child = gthree_object_get_first_child (GTHREE_OBJECT (group)); child != NULL;
        child = gthree_object_get_next_sibling (child))
     {
       GthreeMaterial *material = gthree_mesh_get_material (GTHREE_MESH (child), 0);
@@ -158,8 +147,7 @@ scale_value_changed  (GtkRange *range,
       gthree_material_set_clipping_plane (material, 2, &clip_planes[2]);
     }
 
-  for (i = 0, child = gthree_object_get_first_child (GTHREE_OBJECT (helpers));
-       child != NULL;
+  for (i = 0, child = gthree_object_get_first_child (GTHREE_OBJECT (helpers)); child != NULL;
        i++, child = gthree_object_get_next_sibling (child))
     {
       gthree_plane_helper_set_plane (GTHREE_PLANE_HELPER (child), &clip_planes[i]);
@@ -167,7 +155,6 @@ scale_value_changed  (GtkRange *range,
 
   gtk_widget_queue_draw (area);
 }
-
 
 int
 main (int argc, char *argv[])

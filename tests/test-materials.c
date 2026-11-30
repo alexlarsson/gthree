@@ -10,7 +10,8 @@ add_dir_light (GthreeScene *scene)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
 
   graphene_vec3_t ambient_color;
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&ambient_color, 0.3 * G_PI, 0.3 * G_PI, 0.3 * G_PI));
+  GthreeAmbientLight *ambient = gthree_ambient_light_new (
+      graphene_vec3_init (&ambient_color, 0.3 * G_PI, 0.3 * G_PI, 0.3 * G_PI));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient));
 
   return light;
@@ -20,7 +21,7 @@ static void
 test_lambert (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -39,7 +40,7 @@ static void
 test_phong (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -60,7 +61,7 @@ static void
 test_standard (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -81,7 +82,7 @@ static void
 test_toon (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 

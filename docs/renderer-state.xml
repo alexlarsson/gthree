@@ -39,7 +39,7 @@
             <entry>Known bindings, rasterization state and uniform-upload cache markers</entry>
             <entry>One renderer's active GL lifetime</entry></row>
           <row><entry>Render state</entry>
-            <entry>Frustum, projection, clipping, lights, render lists, environment and transmission data</entry>
+            <entry>Frustum, projection, clipping, lights, render lists, environment, transmission and error data</entry>
             <entry>One render call; storage reused at the same nesting depth</entry></row>
         </tbody>
       </tgroup>
@@ -168,9 +168,10 @@
       using the program's cached lookups, rather than queried each draw.
     </para>
     <para>
-      The public shader location-update and uniform-load functions remain
-      available for manual rendering. Normal renderer operation binds its own
-      slots and leaves application uniform locations untouched.
+      Program construction, program caches and manual uniform-location uploads
+      are private renderer implementation APIs. Applications supply shader text
+      and values through #GthreeShaderMaterial and #GthreeUniforms. Rendering
+      binds its own slots and leaves application uniform locations untouched.
     </para>
   </refsect1>
 
@@ -196,7 +197,10 @@
       for GTK's depth-test changes and default framebuffer, and target binding
       reapplies framebuffer and viewport state. The separation adds no GL state
       readbacks. GL state is not a general snapshot/restore API for arbitrary
-      external GL code.
+      external GL code. gthree_renderer_reset_state() explicitly resumes Gthree
+      after external operations using its known target, viewport and scissor,
+      with material/program upload markers invalidated. See
+      <link linkend="api-rendering">application rendering boundaries</link>.
     </para>
   </refsect1>
 

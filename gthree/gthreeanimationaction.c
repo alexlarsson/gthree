@@ -9,7 +9,7 @@ typedef struct {
   GthreeAnimationMixer *mixer; /* Weak, owned by the mixer that created us */
   GthreeAnimationClip *clip;
   GthreeObject *local_root;
-  GPtrArray *interpolants; // GthreeInterpolant
+  GPtrArray *interpolants;      // GthreeInterpolant
   GPtrArray *property_bindings; // GthreePropertyMixer
 
   GthreeInterpolantSettings *interpolant_settings;
@@ -36,7 +36,7 @@ typedef struct {
   // no. of repetitions when looping
   int repetitions; // <0 == infinite
 
-  gboolean paused; // true -> zero effective time scale
+  gboolean paused;  // true -> zero effective time scale
   gboolean enabled; // false -> zero effective weight
 
   gboolean clamp_when_finished; // keep feeding the last frame?
@@ -61,7 +61,7 @@ gthree_animation_action_init (GthreeAnimationAction *action)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
   priv->interpolants = g_ptr_array_new_with_free_func (g_object_unref);
-  priv->property_bindings = g_ptr_array_new_with_free_func ((GDestroyNotify)maybe_object_unref);
+  priv->property_bindings = g_ptr_array_new_with_free_func ((GDestroyNotify) maybe_object_unref);
 
   priv->loop_mode = GTHREE_LOOP_MODE_REPEAT;
   priv->loop_count = -1;
@@ -86,8 +86,10 @@ gthree_animation_action_init (GthreeAnimationAction *action)
   priv->zero_slope_at_start = TRUE;
 
   priv->interpolant_settings = gthree_interpolant_settings_new ();
-  gthree_interpolant_settings_set_start_ending_mode (priv->interpolant_settings, GTHREE_ENDING_MODE_ZERO_CURVATURE);
-  gthree_interpolant_settings_set_end_ending_mode (priv->interpolant_settings, GTHREE_ENDING_MODE_ZERO_CURVATURE);
+  gthree_interpolant_settings_set_start_ending_mode (priv->interpolant_settings,
+                                                     GTHREE_ENDING_MODE_ZERO_CURVATURE);
+  gthree_interpolant_settings_set_end_ending_mode (priv->interpolant_settings,
+                                                   GTHREE_ENDING_MODE_ZERO_CURVATURE);
 
   _gthree_animation_mixer_init_action_data (&priv->mixer_data);
 }
@@ -119,8 +121,8 @@ gthree_animation_action_class_init (GthreeAnimationActionClass *klass)
 
 GthreeAnimationAction *
 _gthree_animation_action_new (GthreeAnimationMixer *mixer,
-                             GthreeAnimationClip *clip,
-                             GthreeObject *local_root)
+                              GthreeAnimationClip *clip,
+                              GthreeObject *local_root)
 {
   GthreeAnimationAction *action = g_object_new (GTHREE_TYPE_ANIMATION_ACTION, NULL);
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
@@ -162,7 +164,6 @@ gthree_animation_action_play (GthreeAnimationAction *action)
   _gthree_animation_mixer_activate_action (priv->mixer, action);
 }
 
-
 void
 gthree_animation_action_stop (GthreeAnimationAction *action)
 {
@@ -192,25 +193,19 @@ gboolean
 gthree_animation_action_is_running (GthreeAnimationAction *action)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
-  return
-    priv->enabled &&
-    !priv->paused &&
-    priv->time_scale != 0 &&
-    !priv->start_time_set &&
-    _gthree_animation_mixer_is_active_action (priv->mixer, action);
+  return priv->enabled && !priv->paused && priv->time_scale != 0 && !priv->start_time_set &&
+         _gthree_animation_mixer_is_active_action (priv->mixer, action);
 }
 
 gboolean
 gthree_animation_action_is_scheduled (GthreeAnimationAction *action)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
-  return
-    _gthree_animation_mixer_is_active_action (priv->mixer, action);
+  return _gthree_animation_mixer_is_active_action (priv->mixer, action);
 }
 
 void
-gthree_animation_action_start_at (GthreeAnimationAction *action,
-                                  float time)
+gthree_animation_action_start_at (GthreeAnimationAction *action, float time)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
   priv->start_time = time;
@@ -229,8 +224,7 @@ gthree_animation_action_set_loop_mode (GthreeAnimationAction *action,
 }
 
 void
-gthree_animation_action_set_enabled (GthreeAnimationAction *action,
-                                     gboolean enabled)
+gthree_animation_action_set_enabled (GthreeAnimationAction *action, gboolean enabled)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
@@ -246,8 +240,7 @@ gthree_animation_action_get_enabled (GthreeAnimationAction *action)
 }
 
 void
-gthree_animation_action_set_paused (GthreeAnimationAction *action,
-                                    gboolean paused)
+gthree_animation_action_set_paused (GthreeAnimationAction *action, gboolean paused)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
@@ -263,8 +256,7 @@ gthree_animation_action_get_paused (GthreeAnimationAction *action)
 }
 
 void
-gthree_animation_action_set_time (GthreeAnimationAction *action,
-                                  float time)
+gthree_animation_action_set_time (GthreeAnimationAction *action, float time)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
@@ -280,8 +272,7 @@ gthree_animation_action_get_time (GthreeAnimationAction *action)
 }
 
 void
-gthree_animation_action_set_effective_weight (GthreeAnimationAction *action,
-                                              float weight)
+gthree_animation_action_set_effective_weight (GthreeAnimationAction *action, float weight)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
@@ -326,7 +317,8 @@ gthree_animation_action_cross_fade_from (GthreeAnimationAction *action,
                                          gboolean warp)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
-  GthreeAnimationActionPrivate *fade_out_priv = gthree_animation_action_get_instance_private (fade_out_action);
+  GthreeAnimationActionPrivate *fade_out_priv =
+      gthree_animation_action_get_instance_private (fade_out_action);
 
   gthree_animation_action_fade_out (fade_out_action, duration);
   gthree_animation_action_fade_in (action, duration);
@@ -367,8 +359,7 @@ gthree_animation_action_stop_fading (GthreeAnimationAction *action)
 }
 
 void
-gthree_animation_action_set_effective_time_scale (GthreeAnimationAction *action,
-                                                  float time_scale)
+gthree_animation_action_set_effective_time_scale (GthreeAnimationAction *action, float time_scale)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
@@ -396,8 +387,7 @@ gthree_animation_action_get_time_scale (GthreeAnimationAction *action)
 }
 
 void
-gthree_animation_action_set_duration (GthreeAnimationAction *action,
-                                      float duration)
+gthree_animation_action_set_duration (GthreeAnimationAction *action, float duration)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
@@ -411,7 +401,8 @@ gthree_animation_action_sync_with (GthreeAnimationAction *action,
                                    GthreeAnimationAction *other_action)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
-  GthreeAnimationActionPrivate *other_priv = gthree_animation_action_get_instance_private (other_action);
+  GthreeAnimationActionPrivate *other_priv =
+      gthree_animation_action_get_instance_private (other_action);
 
   priv->time = other_priv->time;
   priv->time_scale = other_priv->time_scale;
@@ -420,8 +411,7 @@ gthree_animation_action_sync_with (GthreeAnimationAction *action,
 }
 
 void
-gthree_animation_action_halt (GthreeAnimationAction *action,
-                              float duration)
+gthree_animation_action_halt (GthreeAnimationAction *action, float duration)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
@@ -446,7 +436,8 @@ gthree_animation_action_warp (GthreeAnimationAction *action,
       priv->time_scale_interpolant = interpolant;
     }
 
-  times = gthree_attribute_array_peek_float (gthree_interpolant_get_parameter_positions (interpolant));
+  times =
+      gthree_attribute_array_peek_float (gthree_interpolant_get_parameter_positions (interpolant));
   values = gthree_attribute_array_peek_float (gthree_interpolant_get_sample_values (interpolant));
 
   times[0] = now;
@@ -466,7 +457,6 @@ gthree_animation_action_stop_warping (GthreeAnimationAction *action)
       priv->time_scale_interpolant = NULL;
       _gthree_animation_mixer_take_back_control_interpolant (priv->mixer, time_scale_interpolant);
     }
-
 }
 
 /**
@@ -566,8 +556,7 @@ _gthree_animation_action_update (GthreeAnimationAction *action,
 }
 
 float
-_gthree_animation_action_update_weight (GthreeAnimationAction *action,
-                                        float time)
+_gthree_animation_action_update_weight (GthreeAnimationAction *action, float time)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
   float weight = 0;
@@ -579,9 +568,12 @@ _gthree_animation_action_update_weight (GthreeAnimationAction *action,
       interpolant = priv->weight_interpolant;
       if (interpolant != NULL)
         {
-          GthreeAttributeArray *interpolant_value_array = gthree_interpolant_evaluate (interpolant, time);
-          float interpolant_value = gthree_attribute_array_get_float_at (interpolant_value_array, 0, 0);
-          GthreeAttributeArray *parameter_positions = gthree_interpolant_get_parameter_positions (interpolant);
+          GthreeAttributeArray *interpolant_value_array =
+              gthree_interpolant_evaluate (interpolant, time);
+          float interpolant_value =
+              gthree_attribute_array_get_float_at (interpolant_value_array, 0, 0);
+          GthreeAttributeArray *parameter_positions =
+              gthree_interpolant_get_parameter_positions (interpolant);
 
           weight *= interpolant_value;
 
@@ -599,8 +591,7 @@ _gthree_animation_action_update_weight (GthreeAnimationAction *action,
 }
 
 float
-_gthree_animation_action_update_time_scale (GthreeAnimationAction *action,
-                                            float time)
+_gthree_animation_action_update_time_scale (GthreeAnimationAction *action, float time)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
   float time_scale = 0;
@@ -612,9 +603,12 @@ _gthree_animation_action_update_time_scale (GthreeAnimationAction *action,
       interpolant = priv->time_scale_interpolant;
       if (interpolant != NULL)
         {
-          GthreeAttributeArray *interpolant_value_array = gthree_interpolant_evaluate (interpolant, time);
-          float interpolant_value = gthree_attribute_array_get_float_at (interpolant_value_array, 0, 0);
-          GthreeAttributeArray *parameter_positions = gthree_interpolant_get_parameter_positions (interpolant);
+          GthreeAttributeArray *interpolant_value_array =
+              gthree_interpolant_evaluate (interpolant, time);
+          float interpolant_value =
+              gthree_attribute_array_get_float_at (interpolant_value_array, 0, 0);
+          GthreeAttributeArray *parameter_positions =
+              gthree_interpolant_get_parameter_positions (interpolant);
 
           time_scale *= interpolant_value;
 
@@ -634,8 +628,7 @@ _gthree_animation_action_update_time_scale (GthreeAnimationAction *action,
 }
 
 float
-_gthree_animation_action_update_time (GthreeAnimationAction *action,
-                                      float delta_time)
+_gthree_animation_action_update_time (GthreeAnimationAction *action, float delta_time)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
   float time = priv->time + delta_time;
@@ -648,7 +641,7 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
     {
       if (loop_count == -1)
         return time;
-      return ( ping_pong && (loop_count & 1) == 1) ? duration - time : time;
+      return (ping_pong && (loop_count & 1) == 1) ? duration - time : time;
     }
 
   if (loop == GTHREE_LOOP_MODE_ONCE)
@@ -657,7 +650,7 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
         {
           // just started
           priv->loop_count = 0;
-          _gthree_animation_action_set_endings(action, TRUE, TRUE, FALSE);
+          _gthree_animation_action_set_endings (action, TRUE, TRUE, FALSE);
         }
 
       {
@@ -666,7 +659,7 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
           {
             time = duration;
           }
-        else if ( time < 0 )
+        else if (time < 0)
           {
             time = 0;
           }
@@ -684,7 +677,8 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
               priv->enabled = FALSE;
             priv->time = time;
 
-            _gthree_animation_mixer_displatch_finished (priv->mixer, action, delta_time < 0 ? - 1 : 1);
+            _gthree_animation_mixer_displatch_finished (priv->mixer, action,
+                                                        delta_time < 0 ? -1 : 1);
           }
       }
     }
@@ -697,14 +691,16 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
           if (delta_time >= 0)
             {
               loop_count = 0;
-              _gthree_animation_action_set_endings (action, TRUE, priv->repetitions == 0, ping_pong);
+              _gthree_animation_action_set_endings (action, TRUE, priv->repetitions == 0,
+                                                    ping_pong);
             }
           else
             {
               // when looping in reverse direction, the initial
               // transition through zero counts as a repetition,
               // so leave loopCount at -1
-              _gthree_animation_action_set_endings (action, priv->repetitions == 0, TRUE, ping_pong);
+              _gthree_animation_action_set_endings (action, priv->repetitions == 0, TRUE,
+                                                    ping_pong);
             }
         }
 
@@ -715,7 +711,7 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
           float loop_delta = floorf (time / duration); // signed
           time -= duration * loop_delta;
 
-          loop_count += (int) fabsf(loop_delta);
+          loop_count += (int) fabsf (loop_delta);
 
           if (priv->repetitions < 0)
             pending = G_MAXINT; // priv->repetitions == -1 => infinite repetitions
@@ -732,7 +728,8 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
               time = delta_time > 0 ? duration : 0;
               priv->time = time;
 
-              _gthree_animation_mixer_displatch_finished (priv->mixer, action, delta_time > 0 ? 1 : - 1);
+              _gthree_animation_mixer_displatch_finished (priv->mixer, action,
+                                                          delta_time > 0 ? 1 : -1);
             }
           else
             {
@@ -758,7 +755,7 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action,
           priv->time = time;
         }
 
-      if ( ping_pong && (loop_count & 1) == 1)
+      if (ping_pong && (loop_count & 1) == 1)
         {
           // invert time for the "pong round"
           return duration - time;
@@ -786,18 +783,19 @@ _gthree_animation_action_set_endings (GthreeAnimationAction *action,
     {
       // assuming for LoopOnce atStart == atEnd == true
       if (at_start)
-        gthree_interpolant_settings_set_start_ending_mode (settings,
-                                                           priv->zero_slope_at_start ? GTHREE_ENDING_MODE_ZERO_SLOPE : GTHREE_ENDING_MODE_ZERO_CURVATURE);
+        gthree_interpolant_settings_set_start_ending_mode (
+            settings, priv->zero_slope_at_start ? GTHREE_ENDING_MODE_ZERO_SLOPE
+                                                : GTHREE_ENDING_MODE_ZERO_CURVATURE);
       else
         gthree_interpolant_settings_set_start_ending_mode (settings,
                                                            GTHREE_ENDING_MODE_WRAP_AROUND);
 
       if (at_end)
-        gthree_interpolant_settings_set_end_ending_mode (settings,
-                                                         priv->zero_slope_at_end ? GTHREE_ENDING_MODE_ZERO_SLOPE : GTHREE_ENDING_MODE_ZERO_CURVATURE);
+        gthree_interpolant_settings_set_end_ending_mode (
+            settings, priv->zero_slope_at_end ? GTHREE_ENDING_MODE_ZERO_SLOPE
+                                              : GTHREE_ENDING_MODE_ZERO_CURVATURE);
       else
-        gthree_interpolant_settings_set_end_ending_mode (settings,
-                                                         GTHREE_ENDING_MODE_WRAP_AROUND);
+        gthree_interpolant_settings_set_end_ending_mode (settings, GTHREE_ENDING_MODE_WRAP_AROUND);
     }
 }
 
@@ -818,7 +816,8 @@ _gthree_animation_action_schedule_fading (GthreeAnimationAction *action,
       priv->weight_interpolant = interpolant;
     }
 
-  times = gthree_attribute_array_peek_float (gthree_interpolant_get_parameter_positions (interpolant));
+  times =
+      gthree_attribute_array_peek_float (gthree_interpolant_get_parameter_positions (interpolant));
   values = gthree_attribute_array_peek_float (gthree_interpolant_get_sample_values (interpolant));
 
   times[0] = now;

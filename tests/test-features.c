@@ -5,7 +5,7 @@ static void
 test_fog (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -15,7 +15,8 @@ test_fog (GthreeScene **scene, GthreeCamera **camera)
   gthree_scene_set_background_color (*scene, &fog_color);
 
   graphene_vec3_t white;
-  GthreeDirectionalLight *light = gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
+  GthreeDirectionalLight *light =
+      gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (light), 1, 2, 3);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (light));
 
@@ -36,12 +37,13 @@ static void
 test_transparency (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
   graphene_vec3_t white;
-  GthreeDirectionalLight *light = gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
+  GthreeDirectionalLight *light =
+      gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (light), 1, 2, 3);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (light));
 
@@ -70,16 +72,18 @@ static void
 test_multi_material (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
   graphene_vec3_t white;
-  GthreeDirectionalLight *light = gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
+  GthreeDirectionalLight *light =
+      gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (light), 1, 2, 3);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (light));
 
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&white, 0.2 * G_PI, 0.2 * G_PI, 0.2 * G_PI));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&white, 0.2 * G_PI, 0.2 * G_PI, 0.2 * G_PI));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
 
   graphene_vec3_t colors[4];
@@ -104,13 +108,14 @@ static void
 test_double_sided (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 1, 3);
   gthree_object_look_at_xyz (GTHREE_OBJECT (*camera), 0, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
   graphene_vec3_t white;
-  GthreeDirectionalLight *light = gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
+  GthreeDirectionalLight *light =
+      gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (light), 1, 2, 3);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (light));
 
@@ -122,8 +127,7 @@ test_double_sided (GthreeScene **scene, GthreeCamera **camera)
   g_autoptr(GthreeGeometry) geom = gthree_geometry_new_plane (2, 2, 1, 1);
   GthreeMesh *mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (mat));
   graphene_euler_t euler;
-  gthree_object_set_rotation (GTHREE_OBJECT (mesh),
-                               graphene_euler_init (&euler, -30, 45, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (mesh), graphene_euler_init (&euler, -30, 45, 0));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
 }
 
@@ -131,12 +135,13 @@ static void
 test_envmap (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
   graphene_vec3_t white;
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&white, G_PI, G_PI, G_PI));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&white, G_PI, G_PI, G_PI));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
 
   GthreePointLight *point = gthree_point_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI, 0);
@@ -166,7 +171,7 @@ static void
 test_render_target (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 1, 1000));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 1, 1000));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 4);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -177,8 +182,7 @@ test_render_target (GthreeScene **scene, GthreeCamera **camera)
   g_autoptr(GthreeGeometry) geom = test_geometry_box ();
   GthreeMesh *mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (rt_cube_material));
   graphene_euler_t euler;
-  gthree_object_set_rotation (GTHREE_OBJECT (mesh),
-                               graphene_euler_init (&euler, 20, 30, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (mesh), graphene_euler_init (&euler, 20, 30, 0));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
 
   /* Inner scene: blue sphere with white light, red background */
@@ -186,11 +190,13 @@ test_render_target (GthreeScene **scene, GthreeCamera **camera)
   gthree_scene_set_background_color (rt_inner_scene, graphene_vec3_init (&bg, 0.8, 0.2, 0.2));
 
   graphene_vec3_t white;
-  GthreeDirectionalLight *light = gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
+  GthreeDirectionalLight *light =
+      gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (light), 1, 2, 3);
   gthree_object_add_child (GTHREE_OBJECT (rt_inner_scene), GTHREE_OBJECT (light));
 
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&white, 0.3 * G_PI, 0.3 * G_PI, 0.3 * G_PI));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&white, 0.3 * G_PI, 0.3 * G_PI, 0.3 * G_PI));
   gthree_object_add_child (GTHREE_OBJECT (rt_inner_scene), GTHREE_OBJECT (ambient));
 
   g_autoptr(GthreeMeshPhongMaterial) sphere_mat = gthree_mesh_phong_material_new ();
@@ -210,13 +216,13 @@ test_render_target (GthreeScene **scene, GthreeCamera **camera)
 static void
 render_target_pre_render (GthreeRenderer *renderer)
 {
-  gthree_renderer_set_render_target (renderer, rt_target, 0, 0);
-  gthree_renderer_render (renderer, rt_inner_scene, rt_inner_camera);
+  g_assert_true (gthree_renderer_set_render_target (renderer, rt_target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (renderer, rt_inner_scene, rt_inner_camera, NULL));
 
   gthree_mesh_basic_material_set_map (rt_cube_material,
                                       gthree_render_target_get_texture (rt_target));
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0);
+  g_assert_true (gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL));
 }
 
 /* Cairo texture test: creates a cairo surface with drawn shapes,
@@ -225,7 +231,7 @@ static void
 test_cairo_texture (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -260,8 +266,7 @@ test_cairo_texture (GthreeScene **scene, GthreeCamera **camera)
   g_autoptr(GthreeGeometry) geom = test_geometry_box ();
   GthreeMesh *mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (mat));
   graphene_euler_t euler;
-  gthree_object_set_rotation (GTHREE_OBJECT (mesh),
-                               graphene_euler_init (&euler, 20, 30, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (mesh), graphene_euler_init (&euler, 20, 30, 0));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
 }
 
@@ -280,18 +285,19 @@ test_cube_camera (GthreeScene **scene, GthreeCamera **camera)
   cc_scene = gthree_scene_new ();
   *scene = cc_scene;
 
-  gthree_scene_set_background_texture (*scene,
-    GTHREE_TEXTURE (test_cube_texture_colored ()));
+  gthree_scene_set_background_texture (*scene, GTHREE_TEXTURE (test_cube_texture_colored ()));
 
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 4.0/3.0, 1, 1000));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 4.0 / 3.0, 1, 1000));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 20, 55);
   gthree_object_look_at_xyz (GTHREE_OBJECT (*camera), 0, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&color, 0.5, 0.5, 0.5));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&color, 0.5, 0.5, 0.5));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
 
-  GthreeDirectionalLight *dir = gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), 2.0);
+  GthreeDirectionalLight *dir =
+      gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), 2.0);
   gthree_object_set_position_xyz (GTHREE_OBJECT (dir), 30, 30, 30);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (dir));
 
@@ -302,7 +308,7 @@ test_cube_camera (GthreeScene **scene, GthreeCamera **camera)
   /* Reflective sphere using the cube render target as env map */
   g_autoptr(GthreeMeshStandardMaterial) sphere_mat = gthree_mesh_standard_material_new ();
   gthree_mesh_standard_material_set_env_map (sphere_mat,
-    gthree_render_target_get_texture (cube_rt));
+                                             gthree_render_target_get_texture (cube_rt));
   gthree_mesh_standard_material_set_roughness (sphere_mat, 0.05);
   gthree_mesh_standard_material_set_metalness (sphere_mat, 1.0);
 
@@ -365,7 +371,7 @@ test_scene_environment (GthreeScene **scene, GthreeCamera **camera)
   graphene_vec3_t color;
 
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -373,10 +379,12 @@ test_scene_environment (GthreeScene **scene, GthreeCamera **camera)
   gthree_scene_set_background_texture (*scene, GTHREE_TEXTURE (cube_tex));
   gthree_scene_set_environment (*scene, GTHREE_TEXTURE (cube_tex));
 
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&color, 0.3, 0.3, 0.3));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&color, 0.3, 0.3, 0.3));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
 
-  GthreeDirectionalLight *dir = gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), G_PI);
+  GthreeDirectionalLight *dir =
+      gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (dir), 2, 2, 2);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (dir));
 
@@ -408,15 +416,17 @@ test_dynamic_cubemap (GthreeScene **scene, GthreeCamera **camera)
   graphene_vec3_init (&red, 0.8, 0.2, 0.2);
   gthree_scene_set_background_color (*scene, &red);
 
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 4.0/3.0, 1, 1000));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 4.0 / 3.0, 1, 1000));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 20, 55);
   gthree_object_look_at_xyz (GTHREE_OBJECT (*camera), 0, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&color, 0.5, 0.5, 0.5));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&color, 0.5, 0.5, 0.5));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
 
-  GthreeDirectionalLight *dir = gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), 2.0);
+  GthreeDirectionalLight *dir =
+      gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), 2.0);
   gthree_object_set_position_xyz (GTHREE_OBJECT (dir), 30, 30, 30);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (dir));
 
@@ -426,7 +436,7 @@ test_dynamic_cubemap (GthreeScene **scene, GthreeCamera **camera)
 
   g_autoptr(GthreeMeshStandardMaterial) sphere_mat = gthree_mesh_standard_material_new ();
   gthree_mesh_standard_material_set_env_map (sphere_mat,
-      gthree_render_target_get_texture (cube_rt));
+                                             gthree_render_target_get_texture (cube_rt));
   gthree_mesh_standard_material_set_roughness (sphere_mat, 0.05);
   gthree_mesh_standard_material_set_metalness (sphere_mat, 1.0);
 
@@ -462,15 +472,17 @@ test_standard_box (GthreeScene **scene, GthreeCamera **camera)
   *scene = gthree_scene_new ();
   gthree_scene_set_background_color (*scene, graphene_vec3_init (&color, 0.2, 0.2, 0.2));
 
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 4.0/3.0, 1, 1000));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 4.0 / 3.0, 1, 1000));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 20, 55);
   gthree_object_look_at_xyz (GTHREE_OBJECT (*camera), 0, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (graphene_vec3_init (&color, 0.5, 0.5, 0.5));
+  GthreeAmbientLight *ambient =
+      gthree_ambient_light_new (graphene_vec3_init (&color, 0.5, 0.5, 0.5));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
 
-  GthreeDirectionalLight *dir = gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), 2.0);
+  GthreeDirectionalLight *dir =
+      gthree_directional_light_new (graphene_vec3_init (&color, 1, 1, 1), 2.0);
   gthree_object_set_position_xyz (GTHREE_OBJECT (dir), 30, 30, 30);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (dir));
 
@@ -489,10 +501,12 @@ register_feature_tests (void)
   register_test ("multi-material", test_multi_material);
   register_test ("double-sided", test_double_sided);
   register_test ("envmap", test_envmap);
-  register_test_with_pre_render ("render-target", test_render_target, NULL, render_target_pre_render);
+  register_test_with_pre_render ("render-target", test_render_target, NULL,
+                                 render_target_pre_render);
   register_test ("cairo-texture", test_cairo_texture);
   register_test_with_pre_render ("cube-camera", test_cube_camera, NULL, cube_camera_pre_render);
   register_test ("scene-environment", test_scene_environment);
-  register_test_with_pre_render ("dynamic-cubemap", test_dynamic_cubemap, NULL, dynamic_cubemap_pre_render);
+  register_test_with_pre_render ("dynamic-cubemap", test_dynamic_cubemap, NULL,
+                                 dynamic_cubemap_pre_render);
   register_test ("standard-box", test_standard_box);
 }

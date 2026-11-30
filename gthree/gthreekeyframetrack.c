@@ -6,7 +6,6 @@
 #include "gthreelinearinterpolant.h"
 #include "gthreecubicinterpolant.h"
 
-
 typedef struct {
   char *name;
   GthreeAttributeArray *times;
@@ -35,14 +34,14 @@ gthree_keyframe_track_finalize (GObject *obj)
 }
 
 const char *
-gthree_keyframe_track_get_name (GthreeKeyframeTrack     *track)
+gthree_keyframe_track_get_name (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   return priv->name;
 }
 
 float
-gthree_keyframe_track_get_end_time (GthreeKeyframeTrack     *track)
+gthree_keyframe_track_get_end_time (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   int n_times = gthree_attribute_array_get_count (priv->times);
@@ -50,14 +49,14 @@ gthree_keyframe_track_get_end_time (GthreeKeyframeTrack     *track)
 }
 
 GthreeValueType
-gthree_keyframe_track_get_value_type (GthreeKeyframeTrack     *track)
+gthree_keyframe_track_get_value_type (GthreeKeyframeTrack *track)
 {
-  GthreeKeyframeTrackClass *class = GTHREE_KEYFRAME_TRACK_GET_CLASS(track);
+  GthreeKeyframeTrackClass *class = GTHREE_KEYFRAME_TRACK_GET_CLASS (track);
   return class->value_type;
 }
 
 int
-gthree_keyframe_track_get_value_size (GthreeKeyframeTrack     *track)
+gthree_keyframe_track_get_value_size (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   return gthree_attribute_array_get_stride (priv->values);
@@ -69,7 +68,7 @@ gthree_keyframe_track_get_value_size (GthreeKeyframeTrack     *track)
  * Returns: (transfer none) (skip):
  */
 GthreeAttributeArray *
-gthree_keyframe_track_get_times (GthreeKeyframeTrack     *track)
+gthree_keyframe_track_get_times (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   return priv->times;
@@ -80,7 +79,7 @@ gthree_keyframe_track_get_times (GthreeKeyframeTrack     *track)
  * Returns: (transfer none) (skip):
  */
 GthreeAttributeArray *
-gthree_keyframe_track_get_values (GthreeKeyframeTrack     *track)
+gthree_keyframe_track_get_values (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   return priv->values;
@@ -91,8 +90,7 @@ create_discrete_interpolant (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
 
-  return gthree_discrete_interpolant_new (priv->times,
-                                          priv->values);
+  return gthree_discrete_interpolant_new (priv->times, priv->values);
 }
 
 static GthreeInterpolant *
@@ -100,8 +98,7 @@ create_linear_interpolant (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
 
-  return gthree_linear_interpolant_new (priv->times,
-                                        priv->values);
+  return gthree_linear_interpolant_new (priv->times, priv->values);
 }
 
 static GthreeInterpolant *
@@ -109,8 +106,7 @@ create_smooth_interpolant (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
 
-  return gthree_cubic_interpolant_new (priv->times,
-                                       priv->values);
+  return gthree_cubic_interpolant_new (priv->times, priv->values);
 }
 
 static void
@@ -133,8 +129,7 @@ gthree_keyframe_track_set_interpolation (GthreeKeyframeTrack *track,
 }
 
 void
-gthree_keyframe_track_shift (GthreeKeyframeTrack *track,
-                             float time_offset)
+gthree_keyframe_track_shift (GthreeKeyframeTrack *track, float time_offset)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   int i, n_times;
@@ -148,8 +143,7 @@ gthree_keyframe_track_shift (GthreeKeyframeTrack *track,
 }
 
 void
-gthree_keyframe_track_scale (GthreeKeyframeTrack *track,
-                             float time_scale)
+gthree_keyframe_track_scale (GthreeKeyframeTrack *track, float time_scale)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   int i, n_times;
@@ -163,9 +157,7 @@ gthree_keyframe_track_scale (GthreeKeyframeTrack *track,
 }
 
 void
-gthree_keyframe_track_trim (GthreeKeyframeTrack *track,
-                            float start_time,
-                            float end_time)
+gthree_keyframe_track_trim (GthreeKeyframeTrack *track, float start_time, float end_time)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   GthreeAttributeArray *new_times, *new_values;
@@ -178,7 +170,7 @@ gthree_keyframe_track_trim (GthreeKeyframeTrack *track,
   from = 0;
   to = n_times - 1;
 
-  while (from != n_times && times[from] < start_time )
+  while (from != n_times && times[from] < start_time)
     ++from;
 
   while (to != -1 && times[to] > end_time)
@@ -196,17 +188,14 @@ gthree_keyframe_track_trim (GthreeKeyframeTrack *track,
         }
 
       new_times = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, to - from, 1);
-      gthree_attribute_array_copy_at (new_times, 0, 0,
-                                      priv->times, from, 0,
-                                      1, to - from);
+      gthree_attribute_array_copy_at (new_times, 0, 0, priv->times, from, 0, 1, to - from);
       gthree_attribute_array_unref (priv->times);
       priv->times = new_times;
 
-      new_values = gthree_attribute_array_new (gthree_attribute_array_get_attribute_type (priv->values),
-                                               to - from,
-                                               gthree_attribute_array_get_stride (priv->values));
-      gthree_attribute_array_copy_at (new_values, 0, 0,
-                                      priv->values, from, 0,
+      new_values =
+          gthree_attribute_array_new (gthree_attribute_array_get_attribute_type (priv->values),
+                                      to - from, gthree_attribute_array_get_stride (priv->values));
+      gthree_attribute_array_copy_at (new_values, 0, 0, priv->values, from, 0,
                                       gthree_attribute_array_get_stride (priv->values), to - from);
       gthree_attribute_array_unref (priv->values);
       priv->values = new_values;
@@ -230,7 +219,7 @@ GthreeInterpolant *
 gthree_keyframe_track_create_interpolant (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
-  GthreeKeyframeTrackClass *class = GTHREE_KEYFRAME_TRACK_GET_CLASS(track);
+  GthreeKeyframeTrackClass *class = GTHREE_KEYFRAME_TRACK_GET_CLASS (track);
 
   switch (priv->interpolation)
     {
@@ -246,10 +235,10 @@ gthree_keyframe_track_create_interpolant (GthreeKeyframeTrack *track)
 }
 
 GthreeKeyframeTrack *
-gthree_keyframe_track_create  (GType type,
-                               const char *name,
-                               GthreeAttributeArray *times,
-                               GthreeAttributeArray *values)
+gthree_keyframe_track_create (GType type,
+                              const char *name,
+                              GthreeAttributeArray *times,
+                              GthreeAttributeArray *values)
 {
   GthreeKeyframeTrack *track;
   GthreeKeyframeTrackPrivate *priv;

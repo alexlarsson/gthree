@@ -38,26 +38,19 @@ init_scene (void)
 static int cursor_x, cursor_y;
 
 static void
-motion_cb (GtkEventControllerMotion *controller,
-           gdouble                   x,
-           gdouble                   y,
-           gpointer                  user_data)
+motion_cb (GtkEventControllerMotion *controller, gdouble x, gdouble y, gpointer user_data)
 {
   cursor_x = x;
   cursor_y = y;
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   float camera_angle = (cursor_x) * 2.0 * G_PI / gtk_widget_get_width (widget) - G_PI / 2.0;
-  float camera_height = (((float)cursor_y / gtk_widget_get_height (widget)) - 0.5) * 200;
+  float camera_height = (((float) cursor_y / gtk_widget_get_height (widget)) - 0.5) * 200;
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  cos (camera_angle) * 120,
-                                  camera_height,
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), cos (camera_angle) * 120, camera_height,
                                   sin (camera_angle) * 120);
   gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
 
@@ -66,22 +59,25 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area, gint width, gint height,
-             GthreePerspectiveCamera *cam)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *cam)
 {
-  gthree_perspective_camera_set_aspect (cam, (float)width / (float)height);
+  gthree_perspective_camera_set_aspect (cam, (float) width / (float) height);
 }
 
 /* Helper to add a labeled slider row */
 static GtkWidget *
-add_slider (GtkWidget *grid, int *row, const char *label,
-            float min, float max, float initial, float step,
+add_slider (GtkWidget *grid,
+            int *row,
+            const char *label,
+            float min,
+            float max,
+            float initial,
+            float step,
             GCallback callback)
 {
   GtkWidget *lbl = gtk_label_new (label);
   gtk_label_set_xalign (GTK_LABEL (lbl), 0);
-  GtkWidget *scale = gtk_scale_new_with_range (GTK_ORIENTATION_HORIZONTAL,
-                                                min, max, step);
+  GtkWidget *scale = gtk_scale_new_with_range (GTK_ORIENTATION_HORIZONTAL, min, max, step);
   gtk_range_set_value (GTK_RANGE (scale), initial);
   gtk_widget_set_hexpand (scale, TRUE);
   gtk_widget_set_size_request (scale, 120, -1);
@@ -103,18 +99,17 @@ add_slider (GtkWidget *grid, int *row, const char *label,
 
 /* Helper to add a color button row */
 static GtkWidget *
-add_color (GtkWidget *grid, int *row, const char *label,
-           const graphene_vec3_t *initial, GCallback callback)
+add_color (GtkWidget *grid,
+           int *row,
+           const char *label,
+           const graphene_vec3_t *initial,
+           GCallback callback)
 {
   GtkWidget *lbl = gtk_label_new (label);
   gtk_label_set_xalign (GTK_LABEL (lbl), 0);
 
-  GdkRGBA rgba = {
-    graphene_vec3_get_x (initial),
-    graphene_vec3_get_y (initial),
-    graphene_vec3_get_z (initial),
-    1.0
-  };
+  GdkRGBA rgba = { graphene_vec3_get_x (initial), graphene_vec3_get_y (initial),
+                   graphene_vec3_get_z (initial), 1.0 };
 #ifdef USE_GTK4
   GtkWidget *btn = gtk_color_button_new_with_rgba (&rgba);
 #else
@@ -150,93 +145,143 @@ get_color_from_button (GtkColorButton *btn, graphene_vec3_t *color)
 
 /* --- Callbacks --- */
 
-static void on_roughness (GtkRange *r) {
+static void
+on_roughness (GtkRange *r)
+{
   gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material),
-                                                gtk_range_get_value (r));
+                                               gtk_range_get_value (r));
 }
-static void on_metalness (GtkRange *r) {
+static void
+on_metalness (GtkRange *r)
+{
   gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (material),
-                                                gtk_range_get_value (r));
+                                               gtk_range_get_value (r));
 }
-static void on_color (GtkColorButton *btn) {
+static void
+on_color (GtkColorButton *btn)
+{
   graphene_vec3_t c;
   get_color_from_button (btn, &c);
   gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (material), &c);
 }
-static void on_emissive_color (GtkColorButton *btn) {
+static void
+on_emissive_color (GtkColorButton *btn)
+{
   graphene_vec3_t c;
   get_color_from_button (btn, &c);
   gthree_mesh_standard_material_set_emissive_color (GTHREE_MESH_STANDARD_MATERIAL (material), &c);
 }
-static void on_emissive_intensity (GtkRange *r) {
+static void
+on_emissive_intensity (GtkRange *r)
+{
   gthree_mesh_standard_material_set_emissive_intensity (GTHREE_MESH_STANDARD_MATERIAL (material),
-                                                         gtk_range_get_value (r));
-}
-static void on_env_map_intensity (GtkRange *r) {
-  gthree_mesh_standard_material_set_env_map_intensity (GTHREE_MESH_STANDARD_MATERIAL (material),
                                                         gtk_range_get_value (r));
 }
-static void on_clearcoat (GtkRange *r) {
+static void
+on_env_map_intensity (GtkRange *r)
+{
+  gthree_mesh_standard_material_set_env_map_intensity (GTHREE_MESH_STANDARD_MATERIAL (material),
+                                                       gtk_range_get_value (r));
+}
+static void
+on_clearcoat (GtkRange *r)
+{
   gthree_mesh_physical_material_set_clearcoat (material, gtk_range_get_value (r));
 }
-static void on_clearcoat_roughness (GtkRange *r) {
+static void
+on_clearcoat_roughness (GtkRange *r)
+{
   gthree_mesh_physical_material_set_clearcoat_roughness (material, gtk_range_get_value (r));
 }
-static void on_ior (GtkRange *r) {
+static void
+on_ior (GtkRange *r)
+{
   gthree_mesh_physical_material_set_ior (material, gtk_range_get_value (r));
 }
-static void on_iridescence (GtkRange *r) {
+static void
+on_iridescence (GtkRange *r)
+{
   gthree_mesh_physical_material_set_iridescence (material, gtk_range_get_value (r));
 }
-static void on_iridescence_ior (GtkRange *r) {
+static void
+on_iridescence_ior (GtkRange *r)
+{
   gthree_mesh_physical_material_set_iridescence_ior (material, gtk_range_get_value (r));
 }
-static void on_iridescence_thickness_min (GtkRange *r) {
+static void
+on_iridescence_thickness_min (GtkRange *r)
+{
   gthree_mesh_physical_material_set_iridescence_thickness_min (material, gtk_range_get_value (r));
 }
-static void on_iridescence_thickness_max (GtkRange *r) {
+static void
+on_iridescence_thickness_max (GtkRange *r)
+{
   gthree_mesh_physical_material_set_iridescence_thickness_max (material, gtk_range_get_value (r));
 }
-static void on_sheen (GtkRange *r) {
+static void
+on_sheen (GtkRange *r)
+{
   gthree_mesh_physical_material_set_sheen (material, gtk_range_get_value (r));
 }
-static void on_sheen_roughness (GtkRange *r) {
+static void
+on_sheen_roughness (GtkRange *r)
+{
   gthree_mesh_physical_material_set_sheen_roughness (material, gtk_range_get_value (r));
 }
-static void on_sheen_color (GtkColorButton *btn) {
+static void
+on_sheen_color (GtkColorButton *btn)
+{
   graphene_vec3_t c;
   get_color_from_button (btn, &c);
   gthree_mesh_physical_material_set_sheen_color (material, &c);
 }
-static void on_transmission (GtkRange *r) {
+static void
+on_transmission (GtkRange *r)
+{
   gthree_mesh_physical_material_set_transmission (material, gtk_range_get_value (r));
 }
-static void on_thickness (GtkRange *r) {
+static void
+on_thickness (GtkRange *r)
+{
   gthree_mesh_physical_material_set_thickness (material, gtk_range_get_value (r));
 }
-static void on_attenuation_distance (GtkRange *r) {
+static void
+on_attenuation_distance (GtkRange *r)
+{
   gthree_mesh_physical_material_set_attenuation_distance (material, gtk_range_get_value (r));
 }
-static void on_attenuation_color (GtkColorButton *btn) {
+static void
+on_attenuation_color (GtkColorButton *btn)
+{
   graphene_vec3_t c;
   get_color_from_button (btn, &c);
   gthree_mesh_physical_material_set_attenuation_color (material, &c);
 }
-static void on_dispersion (GtkRange *r) {
+static void
+on_dispersion (GtkRange *r)
+{
   gthree_mesh_physical_material_set_dispersion (material, gtk_range_get_value (r));
 }
-static void on_specular_intensity (GtkRange *r) {
+static void
+on_specular_intensity (GtkRange *r)
+{
   gthree_mesh_physical_material_set_specular_intensity (material, gtk_range_get_value (r));
 }
-static void on_specular_color (GtkColorButton *btn) {
+static void
+on_specular_color (GtkColorButton *btn)
+{
   graphene_vec3_t c;
   get_color_from_button (btn, &c);
   gthree_mesh_physical_material_set_specular_color (material, &c);
 }
-static void on_anisotropy (GtkRange *r) {
+static void
+on_anisotropy (GtkRange *r)
+{
   gthree_mesh_physical_material_set_anisotropy (material, gtk_range_get_value (r));
 }
-static void on_anisotropy_rotation (GtkRange *r) {
+static void
+on_anisotropy_rotation (GtkRange *r)
+{
   gthree_mesh_physical_material_set_anisotropy_rotation (material, gtk_range_get_value (r));
 }
 
@@ -267,17 +312,17 @@ main (int argc, char *argv[])
   gtk_box_append (GTK_BOX (hbox), area);
 
   motion = motion_controller_for (GTK_WIDGET (area));
-  g_signal_connect (motion, "motion", (GCallback)motion_cb, NULL);
+  g_signal_connect (motion, "motion", (GCallback) motion_cb, NULL);
   gtk_widget_add_tick_callback (GTK_WIDGET (area), tick, area, NULL);
 
   /* Controls panel */
   scrolled = gtk_scrolled_window_new (
 #ifndef USE_GTK4
-    NULL, NULL
+      NULL, NULL
 #endif
   );
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolled),
-                                  GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolled), GTK_POLICY_NEVER,
+                                  GTK_POLICY_AUTOMATIC);
   gtk_widget_set_size_request (scrolled, 300, -1);
   gtk_box_append (GTK_BOX (hbox), scrolled);
 
@@ -293,32 +338,38 @@ main (int argc, char *argv[])
 
   /* Standard material properties */
   add_color (grid, &row, "Color", white (), G_CALLBACK (on_color));
-  add_slider (grid, &row, "Roughness",  0, 1, 0.5, 0.01, G_CALLBACK (on_roughness));
-  add_slider (grid, &row, "Metalness",  0, 1, 0.0, 0.01, G_CALLBACK (on_metalness));
+  add_slider (grid, &row, "Roughness", 0, 1, 0.5, 0.01, G_CALLBACK (on_roughness));
+  add_slider (grid, &row, "Metalness", 0, 1, 0.0, 0.01, G_CALLBACK (on_metalness));
   add_color (grid, &row, "Emissive", black (), G_CALLBACK (on_emissive_color));
-  add_slider (grid, &row, "Emissive intensity", 0, 2, 1.0, 0.01, G_CALLBACK (on_emissive_intensity));
+  add_slider (grid, &row, "Emissive intensity", 0, 2, 1.0, 0.01,
+              G_CALLBACK (on_emissive_intensity));
   add_slider (grid, &row, "Env map intensity", 0, 2, 1.0, 0.01, G_CALLBACK (on_env_map_intensity));
 
   /* Physical material properties */
-  add_slider (grid, &row, "Clearcoat",           0, 1, 0, 0.01, G_CALLBACK (on_clearcoat));
-  add_slider (grid, &row, "Clearcoat roughness",  0, 1, 0, 0.01, G_CALLBACK (on_clearcoat_roughness));
-  add_slider (grid, &row, "IOR",                  1, 2.33, 1.5, 0.01, G_CALLBACK (on_ior));
-  add_slider (grid, &row, "Iridescence",          0, 1, 0, 0.01, G_CALLBACK (on_iridescence));
-  add_slider (grid, &row, "Iridescence IOR",      1, 2.33, 1.3, 0.01, G_CALLBACK (on_iridescence_ior));
-  add_slider (grid, &row, "Iridescence thick min", 100, 800, 100, 1, G_CALLBACK (on_iridescence_thickness_min));
-  add_slider (grid, &row, "Iridescence thick max", 100, 800, 400, 1, G_CALLBACK (on_iridescence_thickness_max));
-  add_slider (grid, &row, "Sheen",                0, 1, 0, 0.01, G_CALLBACK (on_sheen));
-  add_slider (grid, &row, "Sheen roughness",      0, 1, 1, 0.01, G_CALLBACK (on_sheen_roughness));
+  add_slider (grid, &row, "Clearcoat", 0, 1, 0, 0.01, G_CALLBACK (on_clearcoat));
+  add_slider (grid, &row, "Clearcoat roughness", 0, 1, 0, 0.01,
+              G_CALLBACK (on_clearcoat_roughness));
+  add_slider (grid, &row, "IOR", 1, 2.33, 1.5, 0.01, G_CALLBACK (on_ior));
+  add_slider (grid, &row, "Iridescence", 0, 1, 0, 0.01, G_CALLBACK (on_iridescence));
+  add_slider (grid, &row, "Iridescence IOR", 1, 2.33, 1.3, 0.01, G_CALLBACK (on_iridescence_ior));
+  add_slider (grid, &row, "Iridescence thick min", 100, 800, 100, 1,
+              G_CALLBACK (on_iridescence_thickness_min));
+  add_slider (grid, &row, "Iridescence thick max", 100, 800, 400, 1,
+              G_CALLBACK (on_iridescence_thickness_max));
+  add_slider (grid, &row, "Sheen", 0, 1, 0, 0.01, G_CALLBACK (on_sheen));
+  add_slider (grid, &row, "Sheen roughness", 0, 1, 1, 0.01, G_CALLBACK (on_sheen_roughness));
   add_color (grid, &row, "Sheen color", black (), G_CALLBACK (on_sheen_color));
-  add_slider (grid, &row, "Transmission",         0, 1, 0, 0.01, G_CALLBACK (on_transmission));
-  add_slider (grid, &row, "Thickness",            0, 10, 0, 0.1, G_CALLBACK (on_thickness));
-  add_slider (grid, &row, "Attenuation distance", 0, 100, 0, 0.1, G_CALLBACK (on_attenuation_distance));
+  add_slider (grid, &row, "Transmission", 0, 1, 0, 0.01, G_CALLBACK (on_transmission));
+  add_slider (grid, &row, "Thickness", 0, 10, 0, 0.1, G_CALLBACK (on_thickness));
+  add_slider (grid, &row, "Attenuation distance", 0, 100, 0, 0.1,
+              G_CALLBACK (on_attenuation_distance));
   add_color (grid, &row, "Attenuation color", white (), G_CALLBACK (on_attenuation_color));
-  add_slider (grid, &row, "Dispersion",           0, 2, 0, 0.01, G_CALLBACK (on_dispersion));
-  add_slider (grid, &row, "Specular intensity",   0, 2, 1, 0.01, G_CALLBACK (on_specular_intensity));
+  add_slider (grid, &row, "Dispersion", 0, 2, 0, 0.01, G_CALLBACK (on_dispersion));
+  add_slider (grid, &row, "Specular intensity", 0, 2, 1, 0.01, G_CALLBACK (on_specular_intensity));
   add_color (grid, &row, "Specular color", white (), G_CALLBACK (on_specular_color));
-  add_slider (grid, &row, "Anisotropy",           0, 1, 0, 0.01, G_CALLBACK (on_anisotropy));
-  add_slider (grid, &row, "Anisotropy rotation",  0, G_PI * 2, 0, 0.01, G_CALLBACK (on_anisotropy_rotation));
+  add_slider (grid, &row, "Anisotropy", 0, 1, 0, 0.01, G_CALLBACK (on_anisotropy));
+  add_slider (grid, &row, "Anisotropy rotation", 0, G_PI * 2, 0, 0.01,
+              G_CALLBACK (on_anisotropy_rotation));
 
   gtk_window_present (GTK_WINDOW (window));
 

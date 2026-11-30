@@ -1,7 +1,7 @@
 #ifndef __GTHREE_BASIC_MATERIAL_H__
 #define __GTHREE_BASIC_MATERIAL_H__
 
-#if !defined (__GTHREE_H_INSIDE__) && !defined (GTHREE_COMPILATION)
+#if !defined(__GTHREE_H_INSIDE__) && !defined(GTHREE_COMPILATION)
 #error "Only <gthree/gthree.h> can be included directly."
 #endif
 
@@ -10,13 +10,11 @@
 
 G_BEGIN_DECLS
 
-
-#define GTHREE_TYPE_MESH_BASIC_MATERIAL      (gthree_mesh_basic_material_get_type ())
-#define GTHREE_MESH_BASIC_MATERIAL(inst)     (G_TYPE_CHECK_INSTANCE_CAST ((inst), \
-                                                                     GTHREE_TYPE_MESH_BASIC_MATERIAL, \
-                                                                     GthreeMeshBasicMaterial))
-#define GTHREE_IS_MESH_BASIC_MATERIAL(inst)  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), \
-                                                                     GTHREE_TYPE_MESH_BASIC_MATERIAL))
+#define GTHREE_TYPE_MESH_BASIC_MATERIAL (gthree_mesh_basic_material_get_type ())
+#define GTHREE_MESH_BASIC_MATERIAL(inst)                                                           \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_MESH_BASIC_MATERIAL, GthreeMeshBasicMaterial))
+#define GTHREE_IS_MESH_BASIC_MATERIAL(inst)                                                        \
+  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_MESH_BASIC_MATERIAL))
 
 struct _GthreeMeshBasicMaterial {
   GthreeMeshMaterial parent;
@@ -30,40 +28,38 @@ typedef struct {
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeMeshBasicMaterial, g_object_unref)
 
 GTHREE_API
-GthreeMeshBasicMaterial *gthree_mesh_basic_material_new ();
+GthreeMeshBasicMaterial *gthree_mesh_basic_material_new (void);
 GTHREE_API
 GType gthree_mesh_basic_material_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-const graphene_vec3_t *gthree_mesh_basic_material_get_color       (GthreeMeshBasicMaterial *basic);
+const graphene_vec3_t *gthree_mesh_basic_material_get_color (GthreeMeshBasicMaterial *basic);
 GTHREE_API
-void              gthree_mesh_basic_material_set_color            (GthreeMeshBasicMaterial *basic,
-                                                                   const graphene_vec3_t   *color);
+void gthree_mesh_basic_material_set_color (GthreeMeshBasicMaterial *basic,
+                                           const graphene_vec3_t *color);
 GTHREE_API
-void              gthree_mesh_basic_material_set_map              (GthreeMeshBasicMaterial *basic,
-                                                                   GthreeTexture           *texture);
+void gthree_mesh_basic_material_set_map (GthreeMeshBasicMaterial *basic, GthreeTexture *texture);
 GTHREE_API
-GthreeTexture  *  gthree_mesh_basic_material_get_map              (GthreeMeshBasicMaterial *basic);
+GthreeTexture *gthree_mesh_basic_material_get_map (GthreeMeshBasicMaterial *basic);
 GTHREE_API
-void              gthree_mesh_basic_material_set_env_map          (GthreeMeshBasicMaterial *basic,
-                                                                   GthreeTexture           *texture);
+void gthree_mesh_basic_material_set_env_map (GthreeMeshBasicMaterial *basic,
+                                             GthreeTexture *texture);
 GTHREE_API
-GthreeTexture  *  gthree_mesh_basic_material_get_env_map          (GthreeMeshBasicMaterial *basic);
+GthreeTexture *gthree_mesh_basic_material_get_env_map (GthreeMeshBasicMaterial *basic);
 GTHREE_API
-float             gthree_mesh_basic_material_get_refraction_ratio (GthreeMeshBasicMaterial *basic);
+float gthree_mesh_basic_material_get_refraction_ratio (GthreeMeshBasicMaterial *basic);
 GTHREE_API
-void              gthree_mesh_basic_material_set_refraction_ratio (GthreeMeshBasicMaterial *basic,
-                                                                   float                    ratio);
+void gthree_mesh_basic_material_set_refraction_ratio (GthreeMeshBasicMaterial *basic, float ratio);
 GTHREE_API
-float             gthree_mesh_basic_material_get_reflectivity     (GthreeMeshBasicMaterial *basic);
+float gthree_mesh_basic_material_get_reflectivity (GthreeMeshBasicMaterial *basic);
 GTHREE_API
-void              gthree_mesh_basic_material_set_reflectivity     (GthreeMeshBasicMaterial *basic,
-                                                                   float                    reflectivity);
+void gthree_mesh_basic_material_set_reflectivity (GthreeMeshBasicMaterial *basic,
+                                                  float reflectivity);
 GTHREE_API
-GthreeOperation   gthree_mesh_basic_material_get_combine          (GthreeMeshBasicMaterial *basic);
+GthreeOperation gthree_mesh_basic_material_get_combine (GthreeMeshBasicMaterial *basic);
 GTHREE_API
-void              gthree_mesh_basic_material_set_combine          (GthreeMeshBasicMaterial *basic,
-                                                                   GthreeOperation          combine);
+void gthree_mesh_basic_material_set_combine (GthreeMeshBasicMaterial *basic,
+                                             GthreeOperation combine);
 
 G_END_DECLS
 

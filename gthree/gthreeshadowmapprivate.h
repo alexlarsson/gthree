@@ -5,9 +5,12 @@
 #include "gthreerenderlistprivate.h"
 #include "gthreerendertarget.h"
 
-typedef void (*GthreeShadowDrawFunc) (GthreeRenderer *renderer, GthreeCamera *camera,
-                                    GthreeFog *fog, GthreeMaterial *material,
-                                    GthreeRenderListItem *item, gboolean use_blending);
+typedef void (*GthreeShadowDrawFunc) (GthreeRenderer *renderer,
+                                      GthreeCamera *camera,
+                                      GthreeFog *fog,
+                                      GthreeMaterial *material,
+                                      GthreeRenderListItem *item,
+                                      gboolean use_blending);
 
 typedef struct {
   GthreeRenderer *renderer;
@@ -25,14 +28,19 @@ typedef struct {
   graphene_vec3_t cube_ups[6];
 } GthreeShadowMap;
 
-void gthree_shadow_map_init (GthreeShadowMap *shadows, GthreeRenderer *renderer,
-                            GthreeGLState *state, GthreeBindingStates *bindings,
-                            int max_texture_size, GthreeShadowDrawFunc draw_item);
+void gthree_shadow_map_init (GthreeShadowMap *shadows,
+                             GthreeRenderer *renderer,
+                             GthreeGLState *state,
+                             GthreeBindingStates *bindings,
+                             int max_texture_size,
+                             GthreeShadowDrawFunc draw_item);
 void gthree_shadow_map_clear (GthreeShadowMap *shadows);
-void gthree_shadow_map_render (GthreeShadowMap *shadows, GthreeScene *scene,
-                              GthreeCamera *camera, GList *shadow_lights,
-                              GthreeRenderTarget *saved_target,
-                              int current_active_cube_face,
-                              int current_active_mipmap_level);
+void gthree_shadow_map_render (GthreeShadowMap *shadows,
+                               GthreeScene *scene,
+                               GthreeCamera *camera,
+                               GList *shadow_lights,
+                               GthreeRenderTarget *saved_target,
+                               int current_active_cube_face,
+                               int current_active_mipmap_level);
 
 #endif

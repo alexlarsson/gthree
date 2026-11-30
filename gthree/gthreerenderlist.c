@@ -3,7 +3,7 @@
 #include "gthreemeshphysicalmaterial.h"
 
 GthreeRenderList *
-gthree_render_list_new ()
+gthree_render_list_new (void)
 {
   GthreeRenderList *list = g_new0 (GthreeRenderList, 1);
 
@@ -44,8 +44,8 @@ static gint
 render_list_painter_sort_stable (gconstpointer _a, gconstpointer _b, gpointer user_data)
 {
   GthreeRenderList *list = user_data;
-  int ai = *(int *)_a;
-  int bi = *(int *)_b;
+  int ai = *(int *) _a;
+  int bi = *(int *) _b;
   GthreeRenderListItem *a = &g_array_index (list->items, GthreeRenderListItem, ai);
   GthreeRenderListItem *b = &g_array_index (list->items, GthreeRenderListItem, bi);
 
@@ -62,7 +62,7 @@ render_list_painter_sort_stable (gconstpointer _a, gconstpointer _b, gpointer us
     }
   else if (a->object != b->object)
     {
-      if ((gsize)a->object > (gsize)b->object)
+      if ((gsize) a->object > (gsize) b->object)
         return 1;
       else
         return -1;
@@ -75,8 +75,8 @@ static gint
 render_list_reverse_painter_sort_stable (gconstpointer _a, gconstpointer _b, gpointer user_data)
 {
   GthreeRenderList *list = user_data;
-  int ai = *(int *)_a;
-  int bi = *(int *)_b;
+  int ai = *(int *) _a;
+  int bi = *(int *) _b;
   GthreeRenderListItem *a = &g_array_index (list->items, GthreeRenderListItem, ai);
   GthreeRenderListItem *b = &g_array_index (list->items, GthreeRenderListItem, bi);
 
@@ -93,7 +93,7 @@ render_list_reverse_painter_sort_stable (gconstpointer _a, gconstpointer _b, gpo
     }
   else if (a->object != b->object)
     {
-      if ((gsize)a->object > (gsize)b->object)
+      if ((gsize) a->object > (gsize) b->object)
         return 1;
       else
         return -1;
@@ -117,7 +117,11 @@ gthree_render_list_push (GthreeRenderList *list,
                          GthreeMaterial *material,
                          GthreeGeometryGroup *group)
 {
-  GthreeRenderListItem item = { object, geometry, material, group, list->current_z,
+  GthreeRenderListItem item = { object,
+                                geometry,
+                                material,
+                                group,
+                                list->current_z,
                                 list->current_group_order,
                                 gthree_object_get_render_order (object) };
   int index = list->items->len;
@@ -129,7 +133,8 @@ gthree_render_list_push (GthreeRenderList *list,
   else if (gthree_material_get_is_transparent (material))
     g_array_append_val (list->transparent, index);
   else if (GTHREE_IS_MESH_PHYSICAL_MATERIAL (material) &&
-           gthree_mesh_physical_material_get_transmission (GTHREE_MESH_PHYSICAL_MATERIAL (material)) > 0)
+           gthree_mesh_physical_material_get_transmission (
+               GTHREE_MESH_PHYSICAL_MATERIAL (material)) > 0)
     g_array_append_val (list->transmissive, index);
   else
     g_array_append_val (list->opaque, index);

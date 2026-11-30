@@ -9,7 +9,8 @@ gthree_discrete_interpolant_new (GthreeAttributeArray *parameter_positions,
 {
   GthreeInterpolant *interpolant;
 
-  interpolant = gthree_interpolant_create (GTHREE_TYPE_DISCRETE_INTERPOLANT, parameter_positions, sample_values);
+  interpolant = gthree_interpolant_create (GTHREE_TYPE_DISCRETE_INTERPOLANT, parameter_positions,
+                                           sample_values);
 
   return interpolant;
 }
@@ -20,7 +21,12 @@ gthree_discrete_interpolant_init (GthreeDiscreteInterpolant *interpolant)
 }
 
 static void
-gthree_discrete_interpolant_interpolate (GthreeInterpolant *interpolant, int i1, float t0, float t, float t1, GthreeAttributeArray *dest)
+gthree_discrete_interpolant_interpolate (GthreeInterpolant *interpolant,
+                                         int i1,
+                                         float t0,
+                                         float t,
+                                         float t1,
+                                         GthreeAttributeArray *dest)
 {
   gthree_interpolant_copy_sample_value (interpolant, i1 - 1);
 }

@@ -15,17 +15,19 @@ typedef struct {
 } GthreePointsMaterialPrivate;
 
 enum {
-      PROP_0,
+  PROP_0,
 
-      PROP_COLOR,
-      PROP_MAP,
-      PROP_SIZE,
-      PROP_SIZE_ATTENUATION,
+  PROP_COLOR,
+  PROP_MAP,
+  PROP_SIZE,
+  PROP_SIZE_ATTENUATION,
 
-      N_PROPS
+  N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreePointsMaterial, gthree_points_material, GTHREE_TYPE_MATERIAL)
 
@@ -71,10 +73,7 @@ gthree_points_material_set_property (GObject *obj,
 }
 
 static void
-gthree_points_material_get_property (GObject *obj,
-                                     guint prop_id,
-                                     GValue *value,
-                                     GParamSpec *pspec)
+gthree_points_material_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreePointsMaterial *points_material = GTHREE_POINTS_MATERIAL (obj);
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
@@ -109,8 +108,7 @@ gthree_points_material_real_get_shader (GthreeMaterial *material)
 }
 
 static void
-gthree_points_material_real_set_params (GthreeMaterial *material,
-                                        GthreeProgramParameters *params)
+gthree_points_material_real_set_params (GthreeMaterial *material, GthreeProgramParameters *params)
 {
   GthreePointsMaterial *points_material = GTHREE_POINTS_MATERIAL (material);
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
@@ -125,7 +123,7 @@ gthree_points_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_points_material_real_set_uniforms (GthreeMaterial *material,
                                           GthreeUniforms *uniforms,
-                                          GthreeCamera   *camera,
+                                          GthreeCamera *camera,
                                           GthreeRenderer *renderer)
 {
   GthreePointsMaterial *points_material = GTHREE_POINTS_MATERIAL (material);
@@ -135,7 +133,8 @@ gthree_points_material_real_set_uniforms (GthreeMaterial *material,
   int pixel_ratio = gthree_renderer_get_pixel_ratio (renderer);
   int height = gthree_renderer_get_height (renderer);
 
-  GTHREE_MATERIAL_CLASS (gthree_points_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_points_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
   if (uni != NULL)
@@ -154,15 +153,14 @@ gthree_points_material_real_set_uniforms (GthreeMaterial *material,
     gthree_uniform_set_texture (uni, priv->map);
 
 #ifdef TODO
-  if (material.map !== null)
+  if (material.map != = null)
     {
       if (material.map.matrixAutoUpdate)
-        material.map.updateMatrix();
+        material.map.updateMatrix ();
       uniforms.uvTransform.value.copy (material.map.matrix);
     }
 #endif
 }
-
 
 static void
 gthree_points_material_class_init (GthreePointsMaterialClass *klass)
@@ -177,23 +175,16 @@ gthree_points_material_class_init (GthreePointsMaterialClass *klass)
   material_class->set_params = gthree_points_material_real_set_params;
   material_class->set_uniforms = gthree_points_material_real_set_uniforms;
 
-   obj_props[PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_MAP] =
-    g_param_spec_object ("map", "Map", "Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SIZE] =
-    g_param_spec_float ("size", "Size", "Size",
-                        -G_MAXFLOAT, G_MAXFLOAT, 0.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_MAP] = g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SIZE] = g_param_spec_float ("size", "Size", "Size", -G_MAXFLOAT, G_MAXFLOAT, 0.0f,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_SIZE_ATTENUATION] =
-    g_param_spec_boolean ("size-attenuation", "Size attenuation", "Size attenuation",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boolean ("size-attenuation", "Size attenuation", "Size attenuation", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -203,8 +194,7 @@ gthree_points_material_init (GthreePointsMaterial *points_material)
 {
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
 
-  graphene_vec3_init (&priv->color,
-                      1.0, 1.0, 1.0);
+  graphene_vec3_init (&priv->color, 1.0, 1.0, 1.0);
 
   priv->size = 1;
   priv->size_attenuation = TRUE;
@@ -215,8 +205,7 @@ gthree_points_material_init (GthreePointsMaterial *points_material)
 GthreePointsMaterial *
 gthree_points_material_new (void)
 {
-  return g_object_new (gthree_points_material_get_type (),
-                       NULL);
+  return g_object_new (gthree_points_material_get_type (), NULL);
 }
 
 const graphene_vec3_t *
@@ -229,7 +218,7 @@ gthree_points_material_get_color (GthreePointsMaterial *points_material)
 
 void
 gthree_points_material_set_color (GthreePointsMaterial *points_material,
-                                  const graphene_vec3_t           *color)
+                                  const graphene_vec3_t *color)
 {
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
 
@@ -244,8 +233,7 @@ gthree_points_material_set_color (GthreePointsMaterial *points_material,
 }
 
 void
-gthree_points_material_set_map (GthreePointsMaterial *points_material,
-                                GthreeTexture *texture)
+gthree_points_material_set_map (GthreePointsMaterial *points_material, GthreeTexture *texture)
 {
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
 
@@ -257,20 +245,18 @@ gthree_points_material_set_map (GthreePointsMaterial *points_material,
     }
 }
 
-
 /**
  * gthree_points_material_get_map:
  *
  * Returns: (transfer none):
  */
-GthreeTexture  *
+GthreeTexture *
 gthree_points_material_get_map (GthreePointsMaterial *points_material)
 {
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
 
   return priv->map;
 }
-
 
 float
 gthree_points_material_get_size (GthreePointsMaterial *points_material)
@@ -281,8 +267,7 @@ gthree_points_material_get_size (GthreePointsMaterial *points_material)
 }
 
 void
-gthree_points_material_set_size (GthreePointsMaterial *points_material,
-                                     float                    size)
+gthree_points_material_set_size (GthreePointsMaterial *points_material, float size)
 {
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
 
@@ -299,7 +284,6 @@ gthree_points_material_get_size_attenuation (GthreePointsMaterial *points_materi
 
   return priv->size_attenuation;
 }
-
 
 void
 gthree_points_material_set_size_attenuation (GthreePointsMaterial *points_material,

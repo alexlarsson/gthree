@@ -22,6 +22,7 @@
 
     <xi:include href="overview.xml" />
     <xi:include href="resources.xml" />
+    <xi:include href="api-usage.xml" />
     <xi:include href="versioning.xml" />
     <xi:include href="renderer-state.xml" />
 
@@ -100,7 +101,6 @@
     <chapter>
       <title>Shaders</title>
       <xi:include href="xml/gthreeshader.xml" />
-      <xi:include href="xml/gthreeprogram.xml" />
       <xi:include href="xml/gthreeuniforms.xml" />
     </chapter>
 

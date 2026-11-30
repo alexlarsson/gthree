@@ -21,9 +21,9 @@ static void
 colorise_faces (GthreeGeometry *geometry)
 {
   int count = gthree_geometry_get_position_count (geometry);
-  GthreeAttribute *color = gthree_geometry_add_attribute (geometry, "color",
-                                                          gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count,
-                                                                                3, FALSE));
+  GthreeAttribute *color = gthree_geometry_add_attribute (
+      geometry, "color",
+      gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE));
   int i, j;
 
   for (i = 0; i < count / 4; i++)
@@ -62,9 +62,9 @@ static void
 colorise_vertices (GthreeGeometry *geometry)
 {
   int count = gthree_geometry_get_position_count (geometry);
-  GthreeAttribute *color = gthree_geometry_add_attribute (geometry, "color",
-                                                          gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count,
-                                                                                3, FALSE));
+  GthreeAttribute *color = gthree_geometry_add_attribute (
+      geometry, "color",
+      gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE));
   int i;
 
   for (i = 0; i < count / 4; i++)
@@ -85,7 +85,7 @@ new_cube (GthreeMaterial *material, GPtrArray *materials, gboolean vertex_colors
   static GthreeGeometry *geometry_face = NULL, *sub_geometry_face = NULL;
   static GthreeGeometry *geometry_vertex = NULL, *sub_geometry_vertex = NULL;
   GthreeMesh *mesh, *sub_mesh;
-  graphene_point3d_t pos = { 0, 0, 0};
+  graphene_point3d_t pos = { 0, 0, 0 };
 
   if (!vertex_colors)
     {
@@ -136,7 +136,7 @@ init_scene (void)
 
   GthreeTexture *texture;
   GthreeObject *cube;
-  graphene_point3d_t pos = { 0, 0, 0};
+  graphene_point3d_t pos = { 0, 0, 0 };
 
   texture = examples_load_texture ("crate.gif");
 
@@ -187,7 +187,7 @@ init_scene (void)
   cubes = g_list_prepend (cubes, cube);
 
   pos.y -= 80;
-  pos.x -= 2*80;
+  pos.x -= 2 * 80;
 
   cube = new_cube (GTHREE_MATERIAL (material_wireframe), NULL, FALSE);
   gthree_object_add_child (GTHREE_OBJECT (scene), cube);
@@ -210,9 +210,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -231,15 +229,11 @@ tick (GtkWidget     *widget,
     {
       GthreeObject *cube = l->data;
 
-      gthree_object_set_rotation_xyz (cube,
-                                      0.0 * relative_time,
-                                      2.0 * relative_time,
+      gthree_object_set_rotation_xyz (cube, 0.0 * relative_time, 2.0 * relative_time,
                                       1.0 * relative_time);
 
       cube = gthree_object_get_first_child (cube);
-      gthree_object_set_rotation_xyz (cube,
-                                      0.0 * relative_time,
-                                      -4.0 * relative_time,
+      gthree_object_set_rotation_xyz (cube, 0.0 * relative_time, -4.0 * relative_time,
                                       0.0 * relative_time);
     }
 
@@ -249,12 +243,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int

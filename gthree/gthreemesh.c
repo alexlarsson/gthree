@@ -13,7 +13,8 @@ typedef struct {
   GthreeDrawMode draw_mode;
 
   GArray *morph_target_influences; /* array of floats */
-  GHashTable *morph_target_dictionary; /* Map from morph name to index in attributes for each name */
+  GHashTable
+      *morph_target_dictionary; /* Map from morph name to index in attributes for each name */
 } GthreeMeshPrivate;
 
 enum {
@@ -25,13 +26,14 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeMesh, gthree_mesh, GTHREE_TYPE_OBJECT)
 
 GthreeMesh *
-gthree_mesh_new (GthreeGeometry *geometry,
-                 GthreeMaterial *material)
+gthree_mesh_new (GthreeGeometry *geometry, GthreeMaterial *material)
 {
   g_autoptr(GPtrArray) materials = g_ptr_array_new_with_free_func (g_object_unref);
 
@@ -39,10 +41,7 @@ gthree_mesh_new (GthreeGeometry *geometry,
     g_ptr_array_add (materials, g_object_ref (material));
 
   GthreeMesh *mesh =
-    g_object_new (gthree_mesh_get_type (),
-                  "geometry", geometry,
-                  "materials", materials,
-                  NULL);
+      g_object_new (gthree_mesh_get_type (), "geometry", geometry, "materials", materials, NULL);
 
   gthree_mesh_update_morph_targets (mesh);
 
@@ -76,8 +75,7 @@ gthree_mesh_finalize (GObject *obj)
 }
 
 static void
-gthree_mesh_update (GthreeObject *object,
-                    GthreeRenderer *renderer)
+gthree_mesh_update (GthreeObject *object, GthreeRenderer *renderer)
 {
   GthreeMesh *mesh = GTHREE_MESH (object);
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
@@ -115,15 +113,13 @@ gthree_mesh_get_morph_targets (GthreeMesh *mesh)
  * @morph_targets: (element-type float):
  */
 void
-gthree_mesh_set_morph_targets (GthreeMesh     *mesh,
-                               GArray *morph_targets)
+gthree_mesh_set_morph_targets (GthreeMesh *mesh, GArray *morph_targets)
 {
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
   int i;
   int len;
 
-  if (priv->morph_target_influences == NULL ||
-      morph_targets == NULL)
+  if (priv->morph_target_influences == NULL || morph_targets == NULL)
     return;
 
   len = MIN (morph_targets->len, priv->morph_target_influences->len);
@@ -162,15 +158,13 @@ gthree_mesh_update_morph_targets (GthreeMesh *mesh)
           const char *name = gthree_attribute_get_name (attribute);
           float zero = 0;
           g_array_append_val (priv->morph_target_influences, zero);
-          g_hash_table_insert (priv->morph_target_dictionary,
-                               (char *)name, GINT_TO_POINTER(m));
+          g_hash_table_insert (priv->morph_target_dictionary, (char *) name, GINT_TO_POINTER (m));
         }
     }
 }
 
 static void
-gthree_mesh_fill_render_list (GthreeObject   *object,
-                              GthreeRenderList *list)
+gthree_mesh_fill_render_list (GthreeObject *object, GthreeRenderList *list)
 {
   GthreeMesh *mesh = GTHREE_MESH (object);
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
@@ -179,8 +173,7 @@ gthree_mesh_fill_render_list (GthreeObject   *object,
 }
 
 static gboolean
-gthree_mesh_in_frustum (GthreeObject *object,
-                        const graphene_frustum_t *frustum)
+gthree_mesh_in_frustum (GthreeObject *object, const graphene_frustum_t *frustum)
 {
   GthreeMesh *mesh = GTHREE_MESH (object);
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
@@ -190,8 +183,7 @@ gthree_mesh_in_frustum (GthreeObject *object,
     return FALSE;
 
   graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
-                                    gthree_geometry_get_bounding_sphere (priv->geometry),
-                                    &sphere);
+                                    gthree_geometry_get_bounding_sphere (priv->geometry), &sphere);
 
   return graphene_frustum_intersects_sphere (frustum, &sphere);
 }
@@ -250,7 +242,7 @@ check_intersection (GthreeObject *object,
   intersection->distance = distance;
   intersection->point = world_intersection_point;
 
- return intersection;
+  return intersection;
 }
 
 static void
@@ -276,10 +268,9 @@ do_geometry_intersection (GthreeObject *object,
   graphene_triangle_t triangle;
   graphene_point3d_t local_intersection_point;
 
-  if (material != NULL &&
-      GTHREE_IS_MESH_MATERIAL (material) &&
-      gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)) &&
-      morph_position &&  priv->morph_target_influences)
+  if (material != NULL && GTHREE_IS_MESH_MATERIAL (material) &&
+      gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)) && morph_position &&
+      priv->morph_target_influences)
     {
       graphene_vec3_t vA, vB, vC;
 
@@ -315,7 +306,6 @@ do_geometry_intersection (GthreeObject *object,
           graphene_vec3_subtract (&tmpC, &vC, &tmpC);
           graphene_vec3_scale (&tmpC, influence, &tmpC);
           graphene_vec3_add (&morphC, &tmpC, &morphC);
-
         }
 
       graphene_vec3_add (&vA, &morphA, &vA);
@@ -326,13 +316,13 @@ do_geometry_intersection (GthreeObject *object,
     }
   else
     {
-      graphene_triangle_init_from_float (&triangle,
-                                         gthree_attribute_peek_float_at (position, a),
+      graphene_triangle_init_from_float (&triangle, gthree_attribute_peek_float_at (position, a),
                                          gthree_attribute_peek_float_at (position, b),
                                          gthree_attribute_peek_float_at (position, c));
     }
 
-  intersection = check_intersection (object, material, raycaster, local_ray, &triangle, &local_intersection_point);
+  intersection = check_intersection (object, material, raycaster, local_ray, &triangle,
+                                     &local_intersection_point);
   if (intersection)
     {
       intersection->face_index = face_index;
@@ -345,10 +335,8 @@ do_geometry_intersection (GthreeObject *object,
           gthree_attribute_get_vec2 (uv, b, &uvB);
           gthree_attribute_get_vec2 (uv, c, &uvC);
 
-          graphene_triangle_get_uv (&intersection->face,
-                                    &local_intersection_point,
-                                    &uvA, &uvB, &uvC,
-                                    &intersection->uv);
+          graphene_triangle_get_uv (&intersection->face, &local_intersection_point, &uvA, &uvB,
+                                    &uvC, &intersection->uv);
         }
 
       g_ptr_array_add (intersections, intersection);
@@ -356,9 +344,7 @@ do_geometry_intersection (GthreeObject *object,
 }
 
 static void
-gthree_mesh_raycast (GthreeObject *object,
-                     GthreeRaycaster *raycaster,
-                     GPtrArray *intersections)
+gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersections)
 {
   GthreeMesh *mesh = GTHREE_MESH (object);
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
@@ -390,7 +376,7 @@ gthree_mesh_raycast (GthreeObject *object,
   graphene_matrix_transform_ray (&inverse_matrix, world_ray, &local_ray);
 
   // Check boundingBox before continuing
-  if (!graphene_ray_intersects_box (&local_ray, gthree_geometry_get_bounding_box  (priv->geometry)))
+  if (!graphene_ray_intersects_box (&local_ray, gthree_geometry_get_bounding_box (priv->geometry)))
     return;
 
   n_groups = gthree_geometry_get_n_groups (priv->geometry);
@@ -408,7 +394,8 @@ gthree_mesh_raycast (GthreeObject *object,
   if (draw_range_end < 0)
     draw_range_end = gthree_geometry_get_vertex_count (priv->geometry);
   else
-    draw_range_end = MIN (gthree_geometry_get_vertex_count (priv->geometry), draw_range_start + draw_range_end);
+    draw_range_end =
+        MIN (gthree_geometry_get_vertex_count (priv->geometry), draw_range_start + draw_range_end);
 
   // TODO: Should we check material.visible here? three.js doesn't
   if (index)
@@ -423,17 +410,16 @@ gthree_mesh_raycast (GthreeObject *object,
               GthreeMaterial *material = gthree_mesh_get_material (mesh, group->material_index);
 
               start = MAX (group->start, draw_range_start);
-              end = MIN(group->start + group->count, draw_range_end);
+              end = MIN (group->start + group->count, draw_range_end);
 
-              for (j = start, jl = end; j < jl; j += 3 )
+              for (j = start, jl = end; j < jl; j += 3)
                 {
                   int a = gthree_attribute_get_uint (index, j + 0);
                   int b = gthree_attribute_get_uint (index, j + 1);
                   int c = gthree_attribute_get_uint (index, j + 2);
 
-                  do_geometry_intersection (object, material, raycaster, &local_ray,
-                                            position, morph_position, uv, intersections,
-                                            a, b, c, j / 3, i);
+                  do_geometry_intersection (object, material, raycaster, &local_ray, position,
+                                            morph_position, uv, intersections, a, b, c, j / 3, i);
                 }
             }
         }
@@ -442,15 +428,14 @@ gthree_mesh_raycast (GthreeObject *object,
           // No groups
           GthreeMaterial *material = gthree_mesh_get_material (mesh, 0);
 
-          for (j = draw_range_start, jl = draw_range_end; j < jl; j += 3 )
+          for (j = draw_range_start, jl = draw_range_end; j < jl; j += 3)
             {
               int a = gthree_attribute_get_uint (index, j + 0);
               int b = gthree_attribute_get_uint (index, j + 1);
               int c = gthree_attribute_get_uint (index, j + 2);
 
-              do_geometry_intersection (object, material, raycaster, &local_ray,
-                                        position, morph_position, uv, intersections,
-                                        a, b, c, j / 3, 0);
+              do_geometry_intersection (object, material, raycaster, &local_ray, position,
+                                        morph_position, uv, intersections, a, b, c, j / 3, 0);
             }
         }
     }
@@ -466,17 +451,16 @@ gthree_mesh_raycast (GthreeObject *object,
               GthreeMaterial *material = gthree_mesh_get_material (mesh, group->material_index);
 
               start = MAX (group->start, draw_range_start);
-              end = MIN(group->start + group->count, draw_range_end);
+              end = MIN (group->start + group->count, draw_range_end);
 
-              for (j = start, jl = end; j < jl; j += 3 )
+              for (j = start, jl = end; j < jl; j += 3)
                 {
                   int a = j + 0;
                   int b = j + 1;
                   int c = j + 2;
 
-                  do_geometry_intersection (object, material, raycaster, &local_ray,
-                                            position, morph_position, uv, intersections,
-                                            a, b, c, j / 3, i);
+                  do_geometry_intersection (object, material, raycaster, &local_ray, position,
+                                            morph_position, uv, intersections, a, b, c, j / 3, i);
                 }
             }
         }
@@ -488,25 +472,21 @@ gthree_mesh_raycast (GthreeObject *object,
           if (material == NULL)
             return;
 
-          for (j = draw_range_start, jl = draw_range_end; j < jl; j += 3 )
+          for (j = draw_range_start, jl = draw_range_end; j < jl; j += 3)
             {
-                  int a = j + 0;
-                  int b = j + 1;
-                  int c = j + 2;
+              int a = j + 0;
+              int b = j + 1;
+              int c = j + 2;
 
-                  do_geometry_intersection (object, material, raycaster, &local_ray,
-                                            position, morph_position, uv, intersections,
-                                            a, b, c, j / 3, 0);
+              do_geometry_intersection (object, material, raycaster, &local_ray, position,
+                                        morph_position, uv, intersections, a, b, c, j / 3, 0);
             }
         }
     }
 }
 
 static void
-gthree_mesh_set_property (GObject *obj,
-                          guint prop_id,
-                          const GValue *value,
-                          GParamSpec *pspec)
+gthree_mesh_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeMesh *mesh = GTHREE_MESH (obj);
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
@@ -527,10 +507,7 @@ gthree_mesh_set_property (GObject *obj,
 }
 
 static void
-gthree_mesh_get_property (GObject *obj,
-                          guint prop_id,
-                          GValue *value,
-                          GParamSpec *pspec)
+gthree_mesh_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeMesh *mesh = GTHREE_MESH (obj);
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
@@ -556,8 +533,7 @@ gthree_mesh_get_property (GObject *obj,
  * Returns: (transfer none):
  */
 GthreeMaterial *
-gthree_mesh_get_material (GthreeMesh *mesh,
-                          int index)
+gthree_mesh_get_material (GthreeMesh *mesh, int index)
 {
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
 
@@ -580,8 +556,7 @@ gthree_mesh_get_n_materials (GthreeMesh *mesh)
  * @materials: (element-type GthreeMaterial):
  */
 void
-gthree_mesh_set_materials (GthreeMesh *mesh,
-                           GPtrArray *materials)
+gthree_mesh_set_materials (GthreeMesh *mesh, GPtrArray *materials)
 {
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
   int i;
@@ -599,17 +574,14 @@ gthree_mesh_set_materials (GthreeMesh *mesh,
 }
 
 void
-gthree_mesh_add_material (GthreeMesh *mesh,
-                          GthreeMaterial *material)
+gthree_mesh_add_material (GthreeMesh *mesh, GthreeMaterial *material)
 {
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
   g_ptr_array_add (priv->materials, g_object_ref (material));
 }
 
 void
-gthree_mesh_set_material (GthreeMesh *mesh,
-                          int index,
-                          GthreeMaterial *material)
+gthree_mesh_set_material (GthreeMesh *mesh, int index, GthreeMaterial *material)
 {
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
   g_autoptr(GthreeMaterial) old_material = NULL;
@@ -635,8 +607,7 @@ gthree_mesh_get_geometry (GthreeMesh *mesh)
 }
 
 void
-gthree_mesh_set_geometry (GthreeMesh     *mesh,
-                          GthreeGeometry *geometry)
+gthree_mesh_set_geometry (GthreeMesh *mesh, GthreeGeometry *geometry)
 {
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
 
@@ -659,17 +630,14 @@ gthree_mesh_class_init (GthreeMeshClass *klass)
   object_class->raycast = gthree_mesh_raycast;
 
   obj_props[PROP_GEOMETRY] =
-    g_param_spec_object ("geometry", "Geometry", "Geometry",
-                         GTHREE_TYPE_GEOMETRY,
-                         G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("geometry", "Geometry", "Geometry", GTHREE_TYPE_GEOMETRY,
+                           G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MATERIALS] =
-    g_param_spec_boxed ("materials", "Materials", "Materials",
-                        G_TYPE_PTR_ARRAY,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("materials", "Materials", "Materials", G_TYPE_PTR_ARRAY,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
-
 
 GthreeDrawMode
 gthree_mesh_get_draw_mode (GthreeMesh *mesh)
@@ -680,8 +648,7 @@ gthree_mesh_get_draw_mode (GthreeMesh *mesh)
 }
 
 void
-gthree_mesh_set_draw_mode (GthreeMesh *mesh,
-                           GthreeDrawMode mode)
+gthree_mesh_set_draw_mode (GthreeMesh *mesh, GthreeDrawMode mode)
 {
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
 

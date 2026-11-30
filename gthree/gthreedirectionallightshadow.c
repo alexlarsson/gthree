@@ -10,8 +10,9 @@ typedef struct {
   int dummy;
 } GthreeDirectionalLightShadowPrivate;
 
-
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeDirectionalLightShadow, gthree_directional_light_shadow, GTHREE_TYPE_LIGHT_SHADOW)
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeDirectionalLightShadow,
+                            gthree_directional_light_shadow,
+                            GTHREE_TYPE_LIGHT_SHADOW)
 
 GthreeDirectionalLightShadow *
 gthree_directional_light_shadow_new (void)

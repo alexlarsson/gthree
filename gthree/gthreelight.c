@@ -6,25 +6,19 @@
 #include "gthreeprivate.h"
 
 gboolean
-gthree_light_setup_hash_equal (GthreeLightSetupHash *a,
-                               GthreeLightSetupHash *b)
+gthree_light_setup_hash_equal (GthreeLightSetupHash *a, GthreeLightSetupHash *b)
 {
-  return
-    a->num_directional == b->num_directional &&
-    a->num_point == b->num_point &&
-    a->num_spot == b->num_spot &&
-    a->num_hemi == b->num_hemi &&
-    a->num_shadow == b->num_shadow &&
-    a->num_dir_shadows == b->num_dir_shadows &&
-    a->num_spot_shadows == b->num_spot_shadows &&
-    a->num_point_shadows == b->num_point_shadows &&
-    a->obj_receive_shadow == b->obj_receive_shadow;
+  return a->num_directional == b->num_directional && a->num_point == b->num_point &&
+         a->num_spot == b->num_spot && a->num_hemi == b->num_hemi &&
+         a->num_shadow == b->num_shadow && a->num_dir_shadows == b->num_dir_shadows &&
+         a->num_spot_shadows == b->num_spot_shadows &&
+         a->num_point_shadows == b->num_point_shadows &&
+         a->obj_receive_shadow == b->obj_receive_shadow;
 }
-
 
 typedef struct {
   graphene_vec3_t color;
-  float   intensity;
+  float intensity;
   GthreeLightShadow *shadow;
 } GthreeLightPrivate;
 
@@ -35,22 +29,19 @@ enum {
   LAST_PROP
 };
 
-static GParamSpec *obj_props[LAST_PROP] = { NULL, };
+static GParamSpec *obj_props[LAST_PROP] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeLight, gthree_light, GTHREE_TYPE_OBJECT);
 
 static void
-gthree_light_real_setup (GthreeLight *light,
-                         GthreeCamera  *camera,
-                         GthreeLightSetup *setup)
+gthree_light_real_setup (GthreeLight *light, GthreeCamera *camera, GthreeLightSetup *setup)
 {
 }
 
 static void
-gthree_light_set_property (GObject *self,
-                           guint prop_id,
-                           const GValue *value,
-                           GParamSpec *pspec)
+gthree_light_set_property (GObject *self, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeLight *light = GTHREE_LIGHT (self);
 
@@ -70,10 +61,7 @@ gthree_light_set_property (GObject *self,
 }
 
 static void
-gthree_light_get_property (GObject *self,
-                           guint prop_id,
-                           GValue *value,
-                           GParamSpec *pspec)
+gthree_light_get_property (GObject *self, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeLight *light = GTHREE_LIGHT (self);
   GthreeLightPrivate *priv = gthree_light_get_instance_private (light);
@@ -98,8 +86,7 @@ gthree_light_init (GthreeLight *light)
 {
   GthreeLightPrivate *priv = gthree_light_get_instance_private (light);
 
-  graphene_vec3_init (&priv->color,
-                      1.0, 1.0, 1.0);
+  graphene_vec3_init (&priv->color, 1.0, 1.0, 1.0);
   priv->intensity = 1.0;
 }
 
@@ -123,15 +110,12 @@ gthree_light_class_init (GthreeLightClass *klass)
 
   klass->setup = gthree_light_real_setup;
 
-  obj_props[PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Light color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Light color", GRAPHENE_TYPE_VEC3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_INTENSITY] =
-    g_param_spec_float ("intensity", "Intensity", "Intensity",
-                        0.0, G_MAXFLOAT, 1.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("intensity", "Intensity", "Intensity", 0.0, G_MAXFLOAT, 1.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, LAST_PROP, obj_props);
 }
@@ -151,8 +135,7 @@ gthree_light_get_intensity (GthreeLight *light)
 }
 
 void
-gthree_light_set_intensity (GthreeLight *light,
-                            float intensity)
+gthree_light_set_intensity (GthreeLight *light, float intensity)
 {
   GthreeLightPrivate *priv = gthree_light_get_instance_private (light);
 
@@ -164,7 +147,6 @@ gthree_light_set_intensity (GthreeLight *light,
   g_object_notify_by_pspec (G_OBJECT (light), obj_props[PROP_INTENSITY]);
 }
 
-
 const graphene_vec3_t *
 gthree_light_get_color (GthreeLight *light)
 {
@@ -174,8 +156,7 @@ gthree_light_get_color (GthreeLight *light)
 }
 
 void
-gthree_light_set_color (GthreeLight *light,
-                        const graphene_vec3_t *color)
+gthree_light_set_color (GthreeLight *light, const graphene_vec3_t *color)
 {
   GthreeLightPrivate *priv = gthree_light_get_instance_private (light);
 
@@ -192,11 +173,9 @@ gthree_light_set_color (GthreeLight *light,
  * material light uniforms as necessary.
  */
 void
-gthree_light_setup (GthreeLight *light,
-                    GthreeCamera  *camera,
-                    GthreeLightSetup *setup)
+gthree_light_setup (GthreeLight *light, GthreeCamera *camera, GthreeLightSetup *setup)
 {
-  GthreeLightClass *class = GTHREE_LIGHT_GET_CLASS(light);
+  GthreeLightClass *class = GTHREE_LIGHT_GET_CLASS (light);
 
   class->setup (light, camera, setup);
 }
@@ -206,8 +185,8 @@ gthree_light_setup (GthreeLight *light,
  *
  * Returns: (transfer none):
  */
-GthreeLightShadow  *
-gthree_light_get_shadow (GthreeLight   *light)
+GthreeLightShadow *
+gthree_light_get_shadow (GthreeLight *light)
 {
   GthreeLightPrivate *priv = gthree_light_get_instance_private (light);
 
@@ -215,8 +194,7 @@ gthree_light_get_shadow (GthreeLight   *light)
 }
 
 void
-gthree_light_set_shadow (GthreeLight   *light,
-                         GthreeLightShadow *shadow)
+gthree_light_set_shadow (GthreeLight *light, GthreeLightShadow *shadow)
 {
   GthreeLightPrivate *priv = gthree_light_get_instance_private (light);
 

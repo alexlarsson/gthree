@@ -23,10 +23,10 @@ typedef struct {
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeCubeTexture, gthree_cube_texture, GTHREE_TYPE_TEXTURE);
 
 GthreeCubeTexture *
-gthree_cube_texture_new_from_bytes (GBytes             *faces[6],
-                                    int                 size,
-                                    gsize               stride,
-                                    GthreeMemoryFormat  format)
+gthree_cube_texture_new_from_bytes (GBytes *faces[6],
+                                    int size,
+                                    gsize stride,
+                                    GthreeMemoryFormat format)
 {
   GthreeCubeTexture *cube;
   GthreeCubeTexturePrivate *priv;
@@ -73,8 +73,8 @@ gthree_cube_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer,
       guint gl_internal_format;
       gboolean needs_swizzle;
       gboolean expand_rgb = !epoxy_is_desktop_gl () &&
-        gthree_texture_get_encoding (texture) == GTHREE_ENCODING_FORMAT_SRGB &&
-        priv->format == GTHREE_MEMORY_FORMAT_R8G8B8;
+                            gthree_texture_get_encoding (texture) == GTHREE_ENCODING_FORMAT_SRGB &&
+                            priv->format == GTHREE_MEMORY_FORMAT_R8G8B8;
 
       gthree_memory_format_to_gl (priv->format, &gl_info);
 
@@ -92,7 +92,8 @@ gthree_cube_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer,
       needs_swizzle = gthree_memory_format_needs_bgra_swizzle (priv->format);
 
       glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
-      glPixelStorei (GL_UNPACK_ROW_LENGTH, priv->stride / gthree_memory_format_bytes_per_pixel (priv->format));
+      glPixelStorei (GL_UNPACK_ROW_LENGTH,
+                     priv->stride / gthree_memory_format_bytes_per_pixel (priv->format));
 
       for (int i = 0; i < 6; i++)
         {
@@ -103,16 +104,17 @@ gthree_cube_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer,
             {
               swizzled = g_malloc (priv->size * priv->size * 4);
               if (expand_rgb)
-                gthree_expand_rgb_to_rgba (swizzled, data, priv->size, priv->size, priv->stride, FALSE);
+                gthree_expand_rgb_to_rgba (swizzled, data, priv->size, priv->size, priv->stride,
+                                           FALSE);
               else
-                gthree_swizzle_bgra_to_rgba (swizzled, data, priv->size, priv->size, priv->stride, FALSE);
+                gthree_swizzle_bgra_to_rgba (swizzled, data, priv->size, priv->size, priv->stride,
+                                             FALSE);
               data = swizzled;
               glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
             }
 
-          glTexImage2D (GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl_internal_format,
-                        priv->size, priv->size, 0,
-                        gl_info.gl_format, gl_info.gl_type, data);
+          glTexImage2D (GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl_internal_format, priv->size,
+                        priv->size, 0, gl_info.gl_format, gl_info.gl_type, data);
 
           g_free (swizzled);
         }

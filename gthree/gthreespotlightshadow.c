@@ -10,7 +10,9 @@ typedef struct {
   int dummy;
 } GthreeSpotLightShadowPrivate;
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeSpotLightShadow, gthree_spot_light_shadow, GTHREE_TYPE_LIGHT_SHADOW)
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeSpotLightShadow,
+                            gthree_spot_light_shadow,
+                            GTHREE_TYPE_LIGHT_SHADOW)
 
 GthreeSpotLightShadow *
 gthree_spot_light_shadow_new (void)
@@ -43,14 +45,14 @@ gthree_spot_light_shadow_class_init (GthreeSpotLightShadowClass *klass)
 }
 
 void
-gthree_spot_light_shadow_update (GthreeSpotLightShadow *shadow,
-                                 GthreeSpotLight *light)
+gthree_spot_light_shadow_update (GthreeSpotLightShadow *shadow, GthreeSpotLight *light)
 {
   GthreeCamera *camera = gthree_light_shadow_get_camera (GTHREE_LIGHT_SHADOW (shadow));
   float angle = gthree_spot_light_get_angle (light);
 
   float fov = 180.0 / G_PI * 2 * angle;
-  float aspect = gthree_light_shadow_get_map_width (GTHREE_LIGHT_SHADOW (shadow)) / (float) gthree_light_shadow_get_map_height (GTHREE_LIGHT_SHADOW (shadow));
+  float aspect = gthree_light_shadow_get_map_width (GTHREE_LIGHT_SHADOW (shadow)) /
+                 (float) gthree_light_shadow_get_map_height (GTHREE_LIGHT_SHADOW (shadow));
   float far = gthree_spot_light_get_distance (light);
   if (far == 0)
     far = gthree_camera_get_far (camera);

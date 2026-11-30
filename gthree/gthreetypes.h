@@ -24,7 +24,9 @@ typedef struct _GthreeMeshNormalMaterial GthreeMeshNormalMaterial;
 typedef struct _GthreeMeshDepthMaterial GthreeMeshDepthMaterial;
 typedef struct _GthreeMeshDistanceMaterial GthreeMeshDistanceMaterial;
 typedef struct _GthreeShaderMaterial GthreeShaderMaterial;
+#ifndef __GI_SCANNER__
 typedef struct _GthreeProgram GthreeProgram;
+#endif
 typedef struct _GthreeAmbientLight GthreeAmbientLight;
 typedef struct _GthreePointLight GthreePointLight;
 typedef struct _GthreeSpotLight GthreeSpotLight;
@@ -48,10 +50,10 @@ typedef struct _GthreePMREMGenerator GthreePMREMGenerator;
 typedef struct _GthreeFog GthreeFog;
 typedef int GthreeAttributeName;
 
-#if defined (_MSC_VER) && defined (GTHREE_COMPILATION)
-# define GTHREE_API __declspec(dllexport)
+#if defined(_MSC_VER) && defined(GTHREE_COMPILATION)
+#define GTHREE_API __declspec (dllexport)
 #else
-# define GTHREE_API
+#define GTHREE_API
 #endif
 
 #endif /* __GTHREE_TYPES_H__ */

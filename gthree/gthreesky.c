@@ -41,7 +41,9 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeSky, gthree_sky, GTHREE_TYPE_MESH)
 
@@ -76,7 +78,8 @@ gthree_sky_constructor (GType type,
   g_autoptr(GthreeShaderMaterial) material = NULL;
   g_autoptr(GPtrArray) materials = NULL;
 
-  obj = G_OBJECT_CLASS (gthree_sky_parent_class)->constructor (type, n_construct_params, construct_params);
+  obj = G_OBJECT_CLASS (gthree_sky_parent_class)
+            ->constructor (type, n_construct_params, construct_params);
   sky = GTHREE_SKY (obj);
   priv = gthree_sky_get_instance_private (sky);
 
@@ -90,10 +93,7 @@ gthree_sky_constructor (GType type,
   materials = g_ptr_array_new_with_free_func (g_object_unref);
   g_ptr_array_add (materials, g_object_ref (material));
 
-  g_object_set (obj,
-                "geometry", geometry,
-                "materials", materials,
-                NULL);
+  g_object_set (obj, "geometry", geometry, "materials", materials, NULL);
 
   gthree_object_set_is_frustum_culled (GTHREE_OBJECT (obj), FALSE);
 
@@ -112,10 +112,7 @@ gthree_sky_finalize (GObject *obj)
 }
 
 static void
-gthree_sky_set_property (GObject *obj,
-                         guint prop_id,
-                         const GValue *value,
-                         GParamSpec *pspec)
+gthree_sky_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeSky *sky = GTHREE_SKY (obj);
 
@@ -160,10 +157,7 @@ gthree_sky_set_property (GObject *obj,
 }
 
 static void
-gthree_sky_get_property (GObject *obj,
-                         guint prop_id,
-                         GValue *value,
-                         GParamSpec *pspec)
+gthree_sky_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeSky *sky = GTHREE_SKY (obj);
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
@@ -209,31 +203,35 @@ gthree_sky_get_property (GObject *obj,
 }
 
 static void
-gthree_sky_set_direct_uniforms (GthreeObject   *object,
-                                GthreeProgram  *program,
+gthree_sky_set_direct_uniforms (GthreeObject *object,
+                                GthreeProgram *program,
                                 GthreeRenderer *renderer)
 {
   GthreeSky *sky = GTHREE_SKY (object);
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
-  const struct { const char *name; float value; } uniforms[] = {
-    { "turbidity", priv->turbidity },
-    { "rayleigh", priv->rayleigh },
-    { "mieCoefficient", priv->mie_coefficient },
-    { "mieDirectionalG", priv->mie_directional_g },
-    { "cloudScale", priv->cloud_scale },
-    { "cloudSpeed", priv->cloud_speed },
-    { "cloudCoverage", priv->cloud_coverage },
-    { "cloudDensity", priv->cloud_density },
-    { "cloudElevation", priv->cloud_elevation },
-    { "time", priv->time }
-  };
+  const struct {
+    const char *name;
+    float value;
+  } uniforms[] = { { "turbidity", priv->turbidity },
+                   { "rayleigh", priv->rayleigh },
+                   { "mieCoefficient", priv->mie_coefficient },
+                   { "mieDirectionalG", priv->mie_directional_g },
+                   { "cloudScale", priv->cloud_scale },
+                   { "cloudSpeed", priv->cloud_speed },
+                   { "cloudCoverage", priv->cloud_coverage },
+                   { "cloudDensity", priv->cloud_density },
+                   { "cloudElevation", priv->cloud_elevation },
+                   { "time", priv->time } };
 
   for (guint i = 0; i < G_N_ELEMENTS (uniforms); i++)
-    glUniform1f (gthree_program_lookup_uniform_location_from_string (program, uniforms[i].name), uniforms[i].value);
+    glUniform1f (gthree_program_lookup_uniform_location_from_string (program, uniforms[i].name),
+                 uniforms[i].value);
   glUniform3f (gthree_program_lookup_uniform_location_from_string (program, "sunPosition"),
-               graphene_vec3_get_x (&priv->sun_position), graphene_vec3_get_y (&priv->sun_position), graphene_vec3_get_z (&priv->sun_position));
+               graphene_vec3_get_x (&priv->sun_position), graphene_vec3_get_y (&priv->sun_position),
+               graphene_vec3_get_z (&priv->sun_position));
   glUniform3f (gthree_program_lookup_uniform_location_from_string (program, "up"),
-               graphene_vec3_get_x (&priv->up), graphene_vec3_get_y (&priv->up), graphene_vec3_get_z (&priv->up));
+               graphene_vec3_get_x (&priv->up), graphene_vec3_get_y (&priv->up),
+               graphene_vec3_get_z (&priv->up));
 
   GTHREE_OBJECT_CLASS (gthree_sky_parent_class)->set_direct_uniforms (object, program, renderer);
 }
@@ -250,50 +248,36 @@ gthree_sky_class_init (GthreeSkyClass *klass)
   gobject_class->get_property = gthree_sky_get_property;
   object_class->set_direct_uniforms = gthree_sky_set_direct_uniforms;
 
-  obj_props[PROP_TURBIDITY] =
-    g_param_spec_float ("turbidity", "Turbidity", "Turbidity",
-                        0.f, 100.f, 2.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_RAYLEIGH] =
-    g_param_spec_float ("rayleigh", "Rayleigh", "Rayleigh",
-                        0.f, 100.f, 1.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_TURBIDITY] = g_param_spec_float ("turbidity", "Turbidity", "Turbidity", 0.f, 100.f,
+                                                  2.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_RAYLEIGH] = g_param_spec_float ("rayleigh", "Rayleigh", "Rayleigh", 0.f, 100.f,
+                                                 1.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MIE_COEFFICIENT] =
-    g_param_spec_float ("mie-coefficient", "Mie Coefficient", "Mie Coefficient",
-                        0.f, 1.f, 0.005f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("mie-coefficient", "Mie Coefficient", "Mie Coefficient", 0.f, 1.f, 0.005f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MIE_DIRECTIONAL_G] =
-    g_param_spec_float ("mie-directional-g", "Mie Directional G", "Mie Directional G",
-                        0.f, 1.f, 0.8f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("mie-directional-g", "Mie Directional G", "Mie Directional G", 0.f, 1.f,
+                          0.8f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SUN_POSITION] =
-    g_param_spec_boxed ("sun-position", "Sun Position", "Sun Position",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("sun-position", "Sun Position", "Sun Position", GRAPHENE_TYPE_VEC3,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_SCALE] =
-    g_param_spec_float ("cloud-scale", "Cloud Scale", "Cloud Scale",
-                        0.f, 1.f, 0.0002f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("cloud-scale", "Cloud Scale", "Cloud Scale", 0.f, 1.f, 0.0002f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_SPEED] =
-    g_param_spec_float ("cloud-speed", "Cloud Speed", "Cloud Speed",
-                        0.f, 1.f, 0.0001f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("cloud-speed", "Cloud Speed", "Cloud Speed", 0.f, 1.f, 0.0001f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_COVERAGE] =
-    g_param_spec_float ("cloud-coverage", "Cloud Coverage", "Cloud Coverage",
-                        0.f, 1.f, 0.4f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("cloud-coverage", "Cloud Coverage", "Cloud Coverage", 0.f, 1.f, 0.4f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_DENSITY] =
-    g_param_spec_float ("cloud-density", "Cloud Density", "Cloud Density",
-                        0.f, 1.f, 0.4f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("cloud-density", "Cloud Density", "Cloud Density", 0.f, 1.f, 0.4f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_ELEVATION] =
-    g_param_spec_float ("cloud-elevation", "Cloud Elevation", "Cloud Elevation",
-                        0.f, 1.f, 0.5f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_TIME] =
-    g_param_spec_float ("time", "Time", "Time",
-                        -G_MAXFLOAT, G_MAXFLOAT, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("cloud-elevation", "Cloud Elevation", "Cloud Elevation", 0.f, 1.f, 0.5f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_TIME] = g_param_spec_float ("time", "Time", "Time", -G_MAXFLOAT, G_MAXFLOAT, 0.f,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -305,8 +289,7 @@ gthree_sky_new (void)
 }
 
 void
-gthree_sky_set_turbidity (GthreeSky *sky,
-                          float      turbidity)
+gthree_sky_set_turbidity (GthreeSky *sky, float turbidity)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -322,8 +305,7 @@ gthree_sky_get_turbidity (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_rayleigh (GthreeSky *sky,
-                         float      rayleigh)
+gthree_sky_set_rayleigh (GthreeSky *sky, float rayleigh)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -339,8 +321,7 @@ gthree_sky_get_rayleigh (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_mie_coefficient (GthreeSky *sky,
-                                float      mie_coefficient)
+gthree_sky_set_mie_coefficient (GthreeSky *sky, float mie_coefficient)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -356,8 +337,7 @@ gthree_sky_get_mie_coefficient (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_mie_directional_g (GthreeSky *sky,
-                                  float      mie_directional_g)
+gthree_sky_set_mie_directional_g (GthreeSky *sky, float mie_directional_g)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -373,8 +353,7 @@ gthree_sky_get_mie_directional_g (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_sun_position (GthreeSky             *sky,
-                             const graphene_vec3_t  *sun_position)
+gthree_sky_set_sun_position (GthreeSky *sky, const graphene_vec3_t *sun_position)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -390,8 +369,7 @@ gthree_sky_get_sun_position (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_up (GthreeSky             *sky,
-                   const graphene_vec3_t  *up)
+gthree_sky_set_up (GthreeSky *sky, const graphene_vec3_t *up)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -399,8 +377,7 @@ gthree_sky_set_up (GthreeSky             *sky,
 }
 
 void
-gthree_sky_set_cloud_scale (GthreeSky *sky,
-                            float      cloud_scale)
+gthree_sky_set_cloud_scale (GthreeSky *sky, float cloud_scale)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -416,8 +393,7 @@ gthree_sky_get_cloud_scale (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_cloud_speed (GthreeSky *sky,
-                            float      cloud_speed)
+gthree_sky_set_cloud_speed (GthreeSky *sky, float cloud_speed)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -433,8 +409,7 @@ gthree_sky_get_cloud_speed (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_cloud_coverage (GthreeSky *sky,
-                               float      cloud_coverage)
+gthree_sky_set_cloud_coverage (GthreeSky *sky, float cloud_coverage)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -450,8 +425,7 @@ gthree_sky_get_cloud_coverage (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_cloud_density (GthreeSky *sky,
-                              float      cloud_density)
+gthree_sky_set_cloud_density (GthreeSky *sky, float cloud_density)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -467,8 +441,7 @@ gthree_sky_get_cloud_density (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_cloud_elevation (GthreeSky *sky,
-                                float      cloud_elevation)
+gthree_sky_set_cloud_elevation (GthreeSky *sky, float cloud_elevation)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 
@@ -484,8 +457,7 @@ gthree_sky_get_cloud_elevation (GthreeSky *sky)
 }
 
 void
-gthree_sky_set_time (GthreeSky *sky,
-                     float      time)
+gthree_sky_set_time (GthreeSky *sky, float time)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
 

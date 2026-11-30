@@ -29,7 +29,9 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 static GQuark q_color;
 static GQuark q_uv;
@@ -40,9 +42,20 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeShaderMaterial, gthree_shader_material, GTHREE
 GthreeShaderMaterial *
 gthree_shader_material_new (GthreeShader *shader)
 {
-  return g_object_new (gthree_shader_material_get_type (),
-                       "shader", shader,
-                       NULL);
+  return g_object_new (gthree_shader_material_get_type (), "shader", shader, NULL);
+}
+
+/**
+ * gthree_shader_material_get_shader:
+ * @material: a shader material
+ *
+ * Returns: (transfer none): the application's source shader
+ */
+GthreeShader *
+gthree_shader_material_get_shader (GthreeShaderMaterial *material)
+{
+  GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (material);
+  return priv->shader;
 }
 
 static void
@@ -68,8 +81,7 @@ gthree_shader_material_finalize (GObject *obj)
 }
 
 static void
-gthree_shader_material_real_set_params (GthreeMaterial *material,
-                                       GthreeProgramParameters *params)
+gthree_shader_material_real_set_params (GthreeMaterial *material, GthreeProgramParameters *params)
 {
   GthreeShaderMaterial *shader = GTHREE_SHADER_MATERIAL (material);
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
@@ -82,10 +94,11 @@ gthree_shader_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_shader_material_real_set_uniforms (GthreeMaterial *material,
                                           GthreeUniforms *uniforms,
-                                          GthreeCamera   *camera,
+                                          GthreeCamera *camera,
                                           GthreeRenderer *renderer)
 {
-  GTHREE_MATERIAL_CLASS (gthree_shader_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_shader_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 }
 
 static gboolean
@@ -110,18 +123,18 @@ gthree_shader_material_needs_camera_pos (GthreeMaterial *material)
 }
 
 static void
-gthree_shader_material_real_load_default_attribute (GthreeMaterial       *material,
-                                                    int                   attribute_location,
-                                                    GQuark                attribute)
+gthree_shader_material_real_load_default_attribute (GthreeMaterial *material,
+                                                    int attribute_location,
+                                                    GQuark attribute)
 {
   if (attribute == q_color)
     {
-      float default_color[3] = {1,1,1};
+      float default_color[3] = { 1, 1, 1 };
       glVertexAttrib3fv (attribute_location, default_color);
     }
   else if (attribute == q_uv || attribute == q_uv2)
     {
-      float default_uv[2] = {0,0};
+      float default_uv[2] = { 0, 0 };
       glVertexAttrib2fv (attribute_location, default_uv);
     }
 }
@@ -168,10 +181,7 @@ gthree_shader_material_set_property (GObject *obj,
 }
 
 static void
-gthree_shader_material_get_property (GObject *obj,
-                                     guint prop_id,
-                                     GValue *value,
-                                     GParamSpec *pspec)
+gthree_shader_material_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeShaderMaterial *shader = GTHREE_SHADER_MATERIAL (obj);
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
@@ -219,29 +229,23 @@ gthree_shader_material_class_init (GthreeShaderMaterialClass *klass)
   material_class->needs_camera_pos = gthree_shader_material_needs_camera_pos;
 
   obj_props[PROP_SHADER] =
-    g_param_spec_object ("shader", "Shader", "Shader",
-                         GTHREE_TYPE_SHADER,
-                         G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("shader", "Shader", "Shader", GTHREE_TYPE_SHADER,
+                           G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHADING_TYPE] =
-    g_param_spec_enum ("shading-type", "Shading Type", "Shading Type",
-                       GTHREE_TYPE_SHADING_TYPE,
-                       GTHREE_SHADING_SMOOTH,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_enum ("shading-type", "Shading Type", "Shading Type", GTHREE_TYPE_SHADING_TYPE,
+                         GTHREE_SHADING_SMOOTH, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_VERTEX_COLORS] =
-    g_param_spec_boolean ("vertex-colors", "Vertex Colors", "Vertex Colors",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_USE_LIGHTS] =
-    g_param_spec_boolean ("use-lights", "Use Lights", "Use Lights",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boolean ("vertex-colors", "Vertex Colors", "Vertex Colors", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_USE_LIGHTS] = g_param_spec_boolean (
+      "use-lights", "Use Lights", "Use Lights", FALSE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 
 #define INIT_QUARK(name) q_##name = g_quark_from_static_string (#name)
-  INIT_QUARK(color);
-  INIT_QUARK(uv);
-  INIT_QUARK(uv2);
+  INIT_QUARK (color);
+  INIT_QUARK (uv);
+  INIT_QUARK (uv2);
 }
 
 GthreeShadingType
@@ -254,7 +258,7 @@ gthree_shader_material_get_shading_type (GthreeShaderMaterial *shader)
 
 void
 gthree_shader_material_set_shading_type (GthreeShaderMaterial *shader,
-                                         GthreeShadingType     shading_type)
+                                         GthreeShadingType shading_type)
 {
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 
@@ -269,8 +273,7 @@ gthree_shader_material_set_shading_type (GthreeShaderMaterial *shader,
 }
 
 void
-gthree_shader_material_set_vertex_colors (GthreeShaderMaterial *shader,
-                                          gboolean  vertex_colors)
+gthree_shader_material_set_vertex_colors (GthreeShaderMaterial *shader, gboolean vertex_colors)
 {
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 
@@ -294,8 +297,7 @@ gthree_shader_material_get_vertex_colors (GthreeShaderMaterial *shader)
 }
 
 void
-gthree_shader_material_set_use_lights (GthreeShaderMaterial *shader,
-                                       gboolean use_lights)
+gthree_shader_material_set_use_lights (GthreeShaderMaterial *shader, gboolean use_lights)
 {
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 

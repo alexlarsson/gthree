@@ -1,4 +1,9 @@
 private_headers = [
+  'gthreepmremgeneratorprivate.h',
+  'gthreerawtexture.h',
+  'gthreedraco.h',
+  'gthreeprogramprivate.h',
+  'gthreeresourceprivate.h',
   'gthreeresourcegroupprivate.h',
   'gthreegtkresourcegroupprivate.h',
   'gthreeobjectprivate.h',
@@ -25,12 +30,14 @@ gtk3_headers = [
 content_files = [
   'overview.xml',
   'resources.xml',
+  'api-usage.xml',
   'versioning.xml',
   'renderer-state.xml',
 ]
 
 expand_content_files = [
   'resources.xml',
+  'api-usage.xml',
   'versioning.xml',
   'renderer-state.xml',
 ]

@@ -15,11 +15,10 @@ static GthreeGeometry *geometries[16] = { NULL };
 static int n_materials = 0;
 static int anim_material1, anim_material2;
 
-
 GList *objects;
 
 static GdkPixbuf *
-generate_texture()
+generate_texture ()
 {
   GdkPixbuf *pixbuf;
   int width, height, rowstride, x, y;
@@ -138,14 +137,15 @@ init_scene (void)
   material_basic = gthree_mesh_basic_material_new ();
   gthree_mesh_basic_material_set_color (material_basic, orange ());
   gthree_material_set_is_transparent (GTHREE_MATERIAL (material_basic), TRUE);
-  gthree_material_set_blend_mode (GTHREE_MATERIAL (material_basic), GTHREE_BLEND_ADDITIVE, 0, 0 , 0);
+  gthree_material_set_blend_mode (GTHREE_MATERIAL (material_basic), GTHREE_BLEND_ADDITIVE, 0, 0, 0);
   geometries[n_materials] = geometry;
   materials[n_materials++] = GTHREE_MATERIAL (material_basic);
 
   material_basic = gthree_mesh_basic_material_new ();
   gthree_mesh_basic_material_set_color (material_basic, red ());
   gthree_material_set_is_transparent (GTHREE_MATERIAL (material_basic), TRUE);
-  gthree_material_set_blend_mode (GTHREE_MATERIAL (material_basic), GTHREE_BLEND_SUBTRACTIVE, 0, 0 , 0);
+  gthree_material_set_blend_mode (GTHREE_MATERIAL (material_basic), GTHREE_BLEND_SUBTRACTIVE, 0, 0,
+                                  0);
   geometries[n_materials] = geometry;
   materials[n_materials++] = GTHREE_MATERIAL (material_basic);
 
@@ -182,7 +182,7 @@ init_scene (void)
   material_phong = gthree_mesh_phong_material_new ();
   gthree_mesh_phong_material_set_color (material_phong, black ());
   gthree_mesh_phong_material_set_specular_color (material_phong, medium_grey ());
-  gthree_mesh_phong_material_set_emissive_color(material_phong, red ());
+  gthree_mesh_phong_material_set_emissive_color (material_phong, red ());
   gthree_mesh_phong_material_set_shininess (material_phong, 10);
   gthree_material_set_is_transparent (GTHREE_MATERIAL (material_phong), TRUE);
   gthree_material_set_opacity (GTHREE_MATERIAL (material_phong), 0.9);
@@ -198,9 +198,7 @@ init_scene (void)
 
   n_faces = gthree_geometry_get_vertex_count (geometry) / 3;
   for (i = 0; i < n_faces; i += 2)
-    gthree_geometry_add_group (geometry, 3*i, 3*2,
-                               g_random_int_range (0, n_materials));
-
+    gthree_geometry_add_group (geometry, 3 * i, 3 * 2, g_random_int_range (0, n_materials));
 
   multi_materials = g_ptr_array_new_with_free_func (g_object_unref);
   for (i = 0; i < n_materials; i++)
@@ -209,8 +207,7 @@ init_scene (void)
   geometries[n_materials] = geometry;
   materials[n_materials++] = NULL; // Multi materials
 
-  floor_geometry = gthree_geometry_new_box (1000, 10, 1000,
-                                            40, 1, 40);
+  floor_geometry = gthree_geometry_new_box (1000, 10, 1000, 40, 1, 40);
 
   material_wireframe = gthree_mesh_basic_material_new ();
   gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (material_wireframe), TRUE);
@@ -221,18 +218,14 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (floor));
   gthree_object_set_position_xyz (GTHREE_OBJECT (floor), 0, -75, 0);
 
-
   for (i = 0; i < n_materials; i++)
     {
       GthreeMesh *sphere = gthree_mesh_new (geometries[i], materials[i]);
       if (materials[i] == NULL)
         gthree_mesh_set_materials (sphere, multi_materials);
-      gthree_object_set_position_xyz (GTHREE_OBJECT (sphere),
-                                      (i % 4 ) * 200 - 400,
-                                      0,
+      gthree_object_set_position_xyz (GTHREE_OBJECT (sphere), (i % 4) * 200 - 400, 0,
                                       (i / 4) * 200 - 200);
-      gthree_object_set_rotation_xyz (GTHREE_OBJECT (sphere),
-                                      g_random_double_range (0, 360),
+      gthree_object_set_rotation_xyz (GTHREE_OBJECT (sphere), g_random_double_range (0, 360),
                                       g_random_double_range (0, 360),
                                       g_random_double_range (0, 360));
 
@@ -256,15 +249,12 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (point_light), GTHREE_OBJECT (particle_light));
 
   directional_light = gthree_directional_light_new (white (), 0.125 * G_PI);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light),
-                                  1, 1, -1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 1, 1, -1);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   const graphene_euler_t *old_rot;
   graphene_euler_t rot;
@@ -284,9 +274,7 @@ tick (GtkWidget     *widget,
     first_frame_time = frame_time;
   angle = (frame_time - first_frame_time) / 4000000.0;
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  cos (angle) * 1000,
-                                  200,
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), cos (angle) * 1000, 200,
                                   sin (angle) * 1000);
   gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
 
@@ -295,34 +283,29 @@ tick (GtkWidget     *widget,
       GthreeObject *object = l->data;
       old_rot = gthree_object_get_rotation (object);
 
-      graphene_euler_init (&rot,
-                           graphene_euler_get_x (old_rot) + 1.0,
-                           graphene_euler_get_y (old_rot) + 0.5,
-                           0);
+      graphene_euler_init (&rot, graphene_euler_get_x (old_rot) + 1.0,
+                           graphene_euler_get_y (old_rot) + 0.5, 0);
       gthree_object_set_rotation (object, &rot);
     }
 
   if (anim_material1)
     {
-      gtk_hsv_to_rgb (0.54, 1, 0.35 * (0.5 + 0.5 * sin (35 * angle)),
-                      &r, &g, &b);
+      gtk_hsv_to_rgb (0.54, 1, 0.35 * (0.5 + 0.5 * sin (35 * angle)), &r, &g, &b);
       graphene_vec3_init (&color, r, g, b);
-      gthree_mesh_lambert_material_set_emissive_color (GTHREE_MESH_LAMBERT_MATERIAL (materials[anim_material1]), &color);
+      gthree_mesh_lambert_material_set_emissive_color (
+          GTHREE_MESH_LAMBERT_MATERIAL (materials[anim_material1]), &color);
     }
 
   if (anim_material2)
     {
-      gtk_hsv_to_rgb (0.04, 1, 0.35 * (0.5 + 0.5 * cos (35 * angle)),
-                      &r, &g, &b);
+      gtk_hsv_to_rgb (0.04, 1, 0.35 * (0.5 + 0.5 * cos (35 * angle)), &r, &g, &b);
       graphene_vec3_init (&color, r, g, b);
-      gthree_mesh_phong_material_set_emissive_color (GTHREE_MESH_PHONG_MATERIAL (materials[anim_material2]), &color);
+      gthree_mesh_phong_material_set_emissive_color (
+          GTHREE_MESH_PHONG_MATERIAL (materials[anim_material2]), &color);
     }
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light),
-                                  sin (angle * 7) * 300,
-                                  cos (angle * 5) * 400,
-                                  cos (angle * 3) * 300);
-
+  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light), sin (angle * 7) * 300,
+                                  cos (angle * 5) * 400, cos (angle * 3) * 300);
 
   gtk_widget_queue_draw (widget);
 
@@ -330,11 +313,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height)
+resize_area (GthreeArea *area, gint width, gint height)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int

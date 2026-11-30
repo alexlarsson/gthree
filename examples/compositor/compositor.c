@@ -88,20 +88,20 @@
 
 /* SHM formats we support */
 static const uint32_t shm_formats[] = {
-  DRM_FORMAT_ARGB8888,
-  DRM_FORMAT_XRGB8888,
-  DRM_FORMAT_ABGR8888,
-  DRM_FORMAT_XBGR8888,
-  DRM_FORMAT_RGB888,
-  DRM_FORMAT_BGR888,
+  DRM_FORMAT_ARGB8888, DRM_FORMAT_XRGB8888, DRM_FORMAT_ABGR8888,
+  DRM_FORMAT_XBGR8888, DRM_FORMAT_RGB888,   DRM_FORMAT_BGR888,
 };
 
-typedef enum { PAPER_FALLING, PAPER_SETTLING, PAPER_RESTING, PAPER_GRABBED } PaperState;
+typedef enum {
+  PAPER_FALLING,
+  PAPER_SETTLING,
+  PAPER_RESTING,
+  PAPER_GRABBED
+} PaperState;
 
 typedef struct CompositorToplevel CompositorToplevel;
 
-typedef struct
-{
+typedef struct {
   GtkWidget *area;
   GthreeScene *scene;
   GthreePerspectiveCamera *camera;
@@ -173,8 +173,7 @@ typedef struct
   gboolean debug;
 } CompositorState;
 
-struct CompositorToplevel
-{
+struct CompositorToplevel {
   CompositorState *state;
   struct wlr_xdg_toplevel *xdg_toplevel;
 
@@ -215,8 +214,7 @@ struct CompositorToplevel
   struct wl_listener request_fullscreen;
 };
 
-typedef struct
-{
+typedef struct {
   CompositorState *state;
   struct wlr_xdg_popup *xdg_popup;
   CompositorToplevel *toplevel;
@@ -236,8 +234,7 @@ typedef struct
   struct wl_listener new_subsurface;
 } CompositorPopup;
 
-typedef struct
-{
+typedef struct {
   CompositorState *state;
   struct wlr_subsurface *wlr_subsurface;
   CompositorToplevel *toplevel;
@@ -263,8 +260,11 @@ static void on_subsurface_map (struct wl_listener *listener, void *data);
 static void on_subsurface_unmap (struct wl_listener *listener, void *data);
 static void on_subsurface_commit (struct wl_listener *listener, void *data);
 static void on_subsurface_destroy (struct wl_listener *listener, void *data);
-static gboolean import_buffer_to_texture (CompositorState *state, struct wlr_buffer *buffer, GthreeTexture *texture);
-static gboolean ray_plane_intersect (CompositorState *state, float plane_y, float *out_x, float *out_z);
+static gboolean import_buffer_to_texture (CompositorState *state,
+                                          struct wlr_buffer *buffer,
+                                          GthreeTexture *texture);
+static gboolean
+ray_plane_intersect (CompositorState *state, float plane_y, float *out_x, float *out_z);
 static void render_heightmap (CompositorState *state);
 static GthreeMesh *create_subsurface_mesh (CompositorSubsurface *sub, GthreeGeometry *geom);
 static void position_subsurface_mesh (CompositorSubsurface *sub);
@@ -316,23 +316,23 @@ static float
 get_heightmap_pixel (CompositorState *state, int px, int py)
 {
   int idx = (py * HEIGHTMAP_SIZE + px) * 4;
-  float r = state->heightmap_data[idx]     / 255.0f;
+  float r = state->heightmap_data[idx] / 255.0f;
   float g = state->heightmap_data[idx + 1] / 255.0f;
   float b = state->heightmap_data[idx + 2] / 255.0f;
   float a = state->heightmap_data[idx + 3] / 255.0f;
   const float unpack_downscale = 255.0f / 256.0f;
-  float depth_val = r * unpack_downscale
-                  + g * (unpack_downscale / 256.0f)
-                  + b * (unpack_downscale / 65536.0f)
-                  + a * (1.0f / 16777216.0f);
+  float depth_val = r * unpack_downscale + g * (unpack_downscale / 256.0f) +
+                    b * (unpack_downscale / 65536.0f) + a * (1.0f / 16777216.0f);
   float dist = state->hm_near + depth_val * (state->hm_far - state->hm_near);
   return state->hm_cam_y - dist;
 }
 
 static float
 get_max_height_under_rect (CompositorState *state,
-                           float center_x, float center_z,
-                           float half_w, float half_h,
+                           float center_x,
+                           float center_z,
+                           float half_w,
+                           float half_h,
                            float rotation_deg)
 {
   if (!state->heightmap_data)
@@ -342,8 +342,8 @@ get_max_height_under_rect (CompositorState *state,
   float cs = cosf (rot), sn = sinf (rot);
 
   /* Compute the four corners in world space */
-  float lx[4] = {-half_w,  half_w, half_w, -half_w};
-  float lz[4] = {-half_h, -half_h, half_h,  half_h};
+  float lx[4] = { -half_w, half_w, half_w, -half_w };
+  float lz[4] = { -half_h, -half_h, half_h, half_h };
   float wx[4], wz[4];
   float min_wx = G_MAXFLOAT, max_wx = -G_MAXFLOAT;
   float min_wz = G_MAXFLOAT, max_wz = -G_MAXFLOAT;
@@ -351,19 +351,23 @@ get_max_height_under_rect (CompositorState *state,
     {
       wx[i] = center_x + lx[i] * cs - lz[i] * sn;
       wz[i] = center_z + lx[i] * sn + lz[i] * cs;
-      if (wx[i] < min_wx) min_wx = wx[i];
-      if (wx[i] > max_wx) max_wx = wx[i];
-      if (wz[i] < min_wz) min_wz = wz[i];
-      if (wz[i] > max_wz) max_wz = wz[i];
+      if (wx[i] < min_wx)
+        min_wx = wx[i];
+      if (wx[i] > max_wx)
+        max_wx = wx[i];
+      if (wz[i] < min_wz)
+        min_wz = wz[i];
+      if (wz[i] > max_wz)
+        max_wz = wz[i];
     }
 
   /* Convert world AABB to heightmap pixel range */
   float inv_w = 1.0f / (state->hm_x_max - state->hm_x_min);
   float inv_h = 1.0f / (state->hm_z_max - state->hm_z_min);
-  int px0 = (int)((min_wx - state->hm_x_min) * inv_w * (HEIGHTMAP_SIZE - 1));
-  int px1 = (int)((max_wx - state->hm_x_min) * inv_w * (HEIGHTMAP_SIZE - 1));
-  int py0 = (int)((min_wz - state->hm_z_min) * inv_h * (HEIGHTMAP_SIZE - 1));
-  int py1 = (int)((max_wz - state->hm_z_min) * inv_h * (HEIGHTMAP_SIZE - 1));
+  int px0 = (int) ((min_wx - state->hm_x_min) * inv_w * (HEIGHTMAP_SIZE - 1));
+  int px1 = (int) ((max_wx - state->hm_x_min) * inv_w * (HEIGHTMAP_SIZE - 1));
+  int py0 = (int) ((min_wz - state->hm_z_min) * inv_h * (HEIGHTMAP_SIZE - 1));
+  int py1 = (int) ((max_wz - state->hm_z_min) * inv_h * (HEIGHTMAP_SIZE - 1));
   px0 = CLAMP (px0, 0, HEIGHTMAP_SIZE - 1);
   px1 = CLAMP (px1, 0, HEIGHTMAP_SIZE - 1);
   py0 = CLAMP (py0, 0, HEIGHTMAP_SIZE - 1);
@@ -374,8 +378,10 @@ get_max_height_under_rect (CompositorState *state,
   for (int py = py0; py <= py1; py++)
     for (int px = px0; px <= px1; px++)
       {
-        float world_x = state->hm_x_min + (float)px / (HEIGHTMAP_SIZE - 1) * (state->hm_x_max - state->hm_x_min);
-        float world_z = state->hm_z_min + (float)py / (HEIGHTMAP_SIZE - 1) * (state->hm_z_max - state->hm_z_min);
+        float world_x = state->hm_x_min +
+                        (float) px / (HEIGHTMAP_SIZE - 1) * (state->hm_x_max - state->hm_x_min);
+        float world_z = state->hm_z_min +
+                        (float) py / (HEIGHTMAP_SIZE - 1) * (state->hm_z_max - state->hm_z_min);
 
         /* Rotate into paper-local space to test containment */
         float dx = world_x - center_x;
@@ -383,11 +389,11 @@ get_max_height_under_rect (CompositorState *state,
         float local_x = dx * cs + dz * sn;
         float local_z = -dx * sn + dz * cs;
 
-        if (local_x >= -half_w && local_x <= half_w &&
-            local_z >= -half_h && local_z <= half_h)
+        if (local_x >= -half_w && local_x <= half_w && local_z >= -half_h && local_z <= half_h)
           {
             float h = get_heightmap_pixel (state, px, py);
-            if (h > max_h) max_h = h;
+            if (h > max_h)
+              max_h = h;
           }
       }
 
@@ -395,8 +401,16 @@ get_max_height_under_rect (CompositorState *state,
 }
 
 static gboolean
-oriented_rects_overlap (float ax, float az, float ahw, float ahh, float arot_deg,
-                        float bx, float bz, float bhw, float bhh, float brot_deg)
+oriented_rects_overlap (float ax,
+                        float az,
+                        float ahw,
+                        float ahh,
+                        float arot_deg,
+                        float bx,
+                        float bz,
+                        float bhw,
+                        float bhh,
+                        float brot_deg)
 {
   float ar = arot_deg * (G_PI / 180.0f);
   float br = brot_deg * (G_PI / 180.0f);
@@ -404,8 +418,8 @@ oriented_rects_overlap (float ax, float az, float ahw, float ahh, float arot_deg
   float bcs = cosf (br), bsn = sinf (br);
 
   /* Corners of both rects in world space */
-  float lx[4] = {-1, 1, 1, -1};
-  float lz[4] = {-1, -1, 1, 1};
+  float lx[4] = { -1, 1, 1, -1 };
+  float lz[4] = { -1, -1, 1, 1 };
   float ca[4][2], cb[4][2];
   for (int i = 0; i < 4; i++)
     {
@@ -417,8 +431,10 @@ oriented_rects_overlap (float ax, float az, float ahw, float ahh, float arot_deg
 
   /* SAT with 4 edge normals (2 per rect) */
   float axes[4][2] = {
-    { acs, asn }, { -asn, acs },
-    { bcs, bsn }, { -bsn, bcs },
+    { acs, asn },
+    { -asn, acs },
+    { bcs, bsn },
+    { -bsn, bcs },
   };
 
   for (int a = 0; a < 4; a++)
@@ -430,10 +446,14 @@ oriented_rects_overlap (float ax, float az, float ahw, float ahh, float arot_deg
         {
           float pa = ca[i][0] * nx + ca[i][1] * nz;
           float pb = cb[i][0] * nx + cb[i][1] * nz;
-          if (pa < a_min) a_min = pa;
-          if (pa > a_max) a_max = pa;
-          if (pb < b_min) b_min = pb;
-          if (pb > b_max) b_max = pb;
+          if (pa < a_min)
+            a_min = pa;
+          if (pa > a_max)
+            a_max = pa;
+          if (pb < b_min)
+            b_min = pb;
+          if (pb > b_max)
+            b_max = pb;
         }
       if (a_max < b_min || b_max < a_min)
         return FALSE;
@@ -445,9 +465,11 @@ oriented_rects_overlap (float ax, float az, float ahw, float ahh, float arot_deg
 static float
 get_target_height_for_rect (CompositorState *state,
                             CompositorToplevel *exclude,
-                            float cx, float cz,
+                            float cx,
+                            float cz,
                             float paper_y,
-                            float hw, float hh,
+                            float hw,
+                            float hh,
                             float rotation_y)
 {
   float max_h = get_max_height_under_rect (state, cx, cz, hw, hh, rotation_y);
@@ -457,20 +479,16 @@ get_target_height_for_rect (CompositorState *state,
       CompositorToplevel *other = l->data;
       if (other == exclude || !other->group)
         continue;
-      if (other->paper_state != PAPER_RESTING &&
-          other->paper_state != PAPER_SETTLING)
+      if (other->paper_state != PAPER_RESTING && other->paper_state != PAPER_SETTLING)
         continue;
 
-      const graphene_vec3_t *pos =
-        gthree_object_get_position (GTHREE_OBJECT (other->group));
+      const graphene_vec3_t *pos = gthree_object_get_position (GTHREE_OBJECT (other->group));
       float other_y = graphene_vec3_get_y (pos);
       if (other_y >= paper_y)
         continue;
 
-      if (oriented_rects_overlap (cx, cz, hw, hh, rotation_y,
-                                  other->rest_x, other->rest_z,
-                                  other->quad_width * 0.5f,
-                                  other->quad_height * 0.5f,
+      if (oriented_rects_overlap (cx, cz, hw, hh, rotation_y, other->rest_x, other->rest_z,
+                                  other->quad_width * 0.5f, other->quad_height * 0.5f,
                                   other->rest_rotation_y))
         {
           float h = other_y + 1.0f;
@@ -513,10 +531,8 @@ focus_toplevel (CompositorState *state, CompositorToplevel *toplevel)
   if (toplevel)
     {
       wlr_xdg_toplevel_set_activated (toplevel->xdg_toplevel, true);
-      wlr_seat_keyboard_notify_enter (state->seat,
-                                      toplevel->xdg_toplevel->base->surface,
-                                      state->keyboard.keycodes,
-                                      state->keyboard.num_keycodes,
+      wlr_seat_keyboard_notify_enter (state->seat, toplevel->xdg_toplevel->base->surface,
+                                      state->keyboard.keycodes, state->keyboard.num_keycodes,
                                       &state->keyboard.modifiers);
     }
 }
@@ -544,17 +560,16 @@ set_uniform_scale (GthreeObject *object, float s)
 
 static void
 create_surface_material (GthreeMeshBasicMaterial **out_material,
-                         GthreeTexture           **out_texture,
-                         gboolean                  transparent)
+                         GthreeTexture **out_texture,
+                         gboolean transparent)
 {
   GthreeMeshBasicMaterial *material = gthree_mesh_basic_material_new ();
   gthree_material_set_side (GTHREE_MATERIAL (material), GTHREE_SIDE_DOUBLE);
   if (transparent)
     gthree_material_set_is_transparent (GTHREE_MATERIAL (material), TRUE);
 
-  GthreeTexture *texture =
-    gthree_texture_new_from_bytes (g_bytes_new (NULL, 0), 1, 1, 4,
-                                   GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+  GthreeTexture *texture = gthree_texture_new_from_bytes (g_bytes_new (NULL, 0), 1, 1, 4,
+                                                          GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
   gthree_mesh_basic_material_set_map (material, texture);
 
   *out_material = material;
@@ -567,7 +582,7 @@ static void
 surface_notify_scale (struct wlr_surface *surface, float scale)
 {
   wlr_fractional_scale_v1_notify_scale (surface, scale);
-  wlr_surface_set_preferred_buffer_scale (surface, (int32_t)ceilf (scale));
+  wlr_surface_set_preferred_buffer_scale (surface, (int32_t) ceilf (scale));
 }
 
 static gboolean
@@ -582,29 +597,25 @@ buffer_has_alpha (struct wlr_buffer *buffer)
     {
       void *tmp;
       size_t stride;
-      if (wlr_buffer_begin_data_ptr_access (buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ,
-                                             &tmp, &fmt, &stride))
+      if (wlr_buffer_begin_data_ptr_access (buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ, &tmp, &fmt,
+                                            &stride))
         wlr_buffer_end_data_ptr_access (buffer);
     }
 
-  return fmt != DRM_FORMAT_XRGB8888 && fmt != DRM_FORMAT_XBGR8888 &&
-         fmt != DRM_FORMAT_RGB888 && fmt != DRM_FORMAT_BGR888;
+  return fmt != DRM_FORMAT_XRGB8888 && fmt != DRM_FORMAT_XBGR8888 && fmt != DRM_FORMAT_RGB888 &&
+         fmt != DRM_FORMAT_BGR888;
 }
 
 static void
-setup_skin_weights_for_child (GthreeGeometry *geom,
-                              float           local_x,
-                              float           parent_pixel_width)
+setup_skin_weights_for_child (GthreeGeometry *geom, float local_x, float parent_pixel_width)
 {
   GthreeAttribute *position = gthree_geometry_get_position (geom);
   int n_vert = gthree_attribute_get_count (position);
 
-  GthreeAttribute *skin_indices = gthree_attribute_new ("skinIndex",
-                                                         GTHREE_ATTRIBUTE_TYPE_UINT16,
-                                                         n_vert, 4, FALSE);
-  GthreeAttribute *skin_weights = gthree_attribute_new ("skinWeight",
-                                                         GTHREE_ATTRIBUTE_TYPE_FLOAT,
-                                                         n_vert, 4, FALSE);
+  GthreeAttribute *skin_indices =
+      gthree_attribute_new ("skinIndex", GTHREE_ATTRIBUTE_TYPE_UINT16, n_vert, 4, FALSE);
+  GthreeAttribute *skin_weights =
+      gthree_attribute_new ("skinWeight", GTHREE_ATTRIBUTE_TYPE_FLOAT, n_vert, 4, FALSE);
 
   float segment = parent_pixel_width / BONE_COUNT;
 
@@ -613,7 +624,7 @@ setup_skin_weights_for_child (GthreeGeometry *geom,
       graphene_point3d_t vertex;
       gthree_attribute_get_point3d (position, i, &vertex);
       float toplevel_x = vertex.x + local_x + parent_pixel_width / 2.0f;
-      int bone_idx = (int)(toplevel_x / segment);
+      int bone_idx = (int) (toplevel_x / segment);
       float weight = toplevel_x / segment - bone_idx;
       if (bone_idx < 0)
         {
@@ -646,8 +657,8 @@ setup_skin_weights_for_child (GthreeGeometry *geom,
 static void
 build_toplevel_skinned_mesh (CompositorToplevel *ct)
 {
-  g_autoptr (GthreeGeometry) geom =
-    gthree_geometry_new_plane (ct->pixel_width, ct->pixel_height, BONE_COUNT, 6);
+  g_autoptr(GthreeGeometry) geom =
+                gthree_geometry_new_plane (ct->pixel_width, ct->pixel_height, BONE_COUNT, 6);
   flip_plane_uvs_y (geom);
   setup_skin_weights_for_child (geom, 0, ct->pixel_width);
 
@@ -656,15 +667,13 @@ build_toplevel_skinned_mesh (CompositorToplevel *ct)
     {
       ct->bones[i] = gthree_bone_new ();
       if (i == 0)
-        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]),
-                                        -ct->pixel_width / 2.0f, 0, 0);
+        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]), -ct->pixel_width / 2.0f, 0,
+                                        0);
       else
-        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]),
-                                        bone_spacing, 0, 0);
+        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]), bone_spacing, 0, 0);
 
       if (i > 0)
-        gthree_object_add_child (GTHREE_OBJECT (ct->bones[i - 1]),
-                                 GTHREE_OBJECT (ct->bones[i]));
+        gthree_object_add_child (GTHREE_OBJECT (ct->bones[i - 1]), GTHREE_OBJECT (ct->bones[i]));
     }
   ct->root_bone = ct->bones[0];
 
@@ -699,13 +708,12 @@ on_toplevel_map (struct wl_listener *listener, G_GNUC_UNUSED void *data)
 
   struct wlr_surface *surface = ct->xdg_toplevel->base->surface;
   struct wlr_buffer *buffer = surface->current.buffer;
-  ct->pixel_width = buffer ? (float)buffer->width : DEFAULT_WIDTH;
-  ct->pixel_height = buffer ? (float)buffer->height : DEFAULT_HEIGHT;
+  ct->pixel_width = buffer ? (float) buffer->width : DEFAULT_WIDTH;
+  ct->pixel_height = buffer ? (float) buffer->height : DEFAULT_HEIGHT;
   ct->quad_width = ct->pixel_width * PAPER_SCALE;
   ct->quad_height = ct->pixel_height * PAPER_SCALE;
 
-  create_surface_material (&ct->material, &ct->texture,
-                           buffer && buffer_has_alpha (buffer));
+  create_surface_material (&ct->material, &ct->texture, buffer && buffer_has_alpha (buffer));
   gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (ct->material), TRUE);
 
   ct->group = gthree_group_new ();
@@ -722,8 +730,8 @@ on_toplevel_map (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   ct->paper_state = PAPER_FALLING;
   ct->fall_time = 0;
   ct->fall_start_y = FALL_START_Y;
-  gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group),
-                                  ct->rest_x, ct->fall_start_y, ct->rest_z);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group), ct->rest_x, ct->fall_start_y,
+                                  ct->rest_z);
   gthree_object_add_child (GTHREE_OBJECT (state->scene), GTHREE_OBJECT (ct->group));
 
   state->toplevels = g_list_append (state->toplevels, ct);
@@ -735,9 +743,8 @@ on_toplevel_map (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   gtk_widget_queue_draw (state->area);
 
   if (state->debug)
-    g_print ("TOPLEVEL map: size=%.0fx%.0f paper=%.0fx%.0f buffer=%p\n",
-             ct->pixel_width, ct->pixel_height,
-             ct->quad_width, ct->quad_height, (void *)buffer);
+    g_print ("TOPLEVEL map: size=%.0fx%.0f paper=%.0fx%.0f buffer=%p\n", ct->pixel_width,
+             ct->pixel_height, ct->quad_width, ct->quad_height, (void *) buffer);
 }
 
 static void
@@ -779,16 +786,12 @@ import_buffer_to_texture (CompositorState *state, struct wlr_buffer *buffer, Gth
     {
       gtk_gl_area_make_current (GTK_GL_AREA (state->area));
       GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (state->area));
-      g_autoptr (GError) error = NULL;
+      g_autoptr(GError) error = NULL;
 
-      if (gthree_texture_set_from_dmabuf (texture, renderer,
-                                          dmabuf_attrs.fd[0],
-                                          dmabuf_attrs.format,
-                                          dmabuf_attrs.modifier,
+      if (gthree_texture_set_from_dmabuf (texture, renderer, dmabuf_attrs.fd[0],
+                                          dmabuf_attrs.format, dmabuf_attrs.modifier,
                                           dmabuf_attrs.width, dmabuf_attrs.height,
-                                          dmabuf_attrs.offset[0],
-                                          dmabuf_attrs.stride[0],
-                                          &error))
+                                          dmabuf_attrs.offset[0], dmabuf_attrs.stride[0], &error))
         return TRUE;
 
       if (state->debug)
@@ -798,17 +801,16 @@ import_buffer_to_texture (CompositorState *state, struct wlr_buffer *buffer, Gth
   void *buf_data;
   uint32_t fmt;
   size_t stride;
-  if (!wlr_buffer_begin_data_ptr_access (buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ,
-                                          &buf_data, &fmt, &stride))
+  if (!wlr_buffer_begin_data_ptr_access (buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ, &buf_data, &fmt,
+                                         &stride))
     {
       if (state->debug)
-        g_print ("BUFFER SHM access failed for %dx%d buffer\n",
-                 buffer->width, buffer->height);
+        g_print ("BUFFER SHM access failed for %dx%d buffer\n", buffer->width, buffer->height);
       return FALSE;
     }
 
   GthreeMemoryFormat gfmt = drm_to_gthree_format (fmt);
-  g_autoptr (GBytes) bytes = g_bytes_new (buf_data, stride * buffer->height);
+  g_autoptr(GBytes) bytes = g_bytes_new (buf_data, stride * buffer->height);
   gthree_texture_set_from_bytes (texture, bytes, buffer->width, buffer->height, stride, gfmt);
   gthree_texture_set_needs_update (texture);
   wlr_buffer_end_data_ptr_access (buffer);
@@ -831,21 +833,21 @@ on_toplevel_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   if (!buffer || !ct->texture)
     {
       if (ct->state->debug)
-        g_print ("TOPLEVEL commit: skipped (buffer=%p texture=%p)\n",
-                 (void *)buffer, (void *)ct->texture);
+        g_print ("TOPLEVEL commit: skipped (buffer=%p texture=%p)\n", (void *) buffer,
+                 (void *) ct->texture);
       return;
     }
 
   if (!import_buffer_to_texture (ct->state, buffer, ct->texture))
     {
       if (ct->state->debug)
-        g_print ("TOPLEVEL commit: import failed for %dx%d buffer\n",
-                 buffer->width, buffer->height);
+        g_print ("TOPLEVEL commit: import failed for %dx%d buffer\n", buffer->width,
+                 buffer->height);
       return;
     }
 
-  float new_pw = (float)buffer->width;
-  float new_ph = (float)buffer->height;
+  float new_pw = (float) buffer->width;
+  float new_ph = (float) buffer->height;
   if (new_pw != ct->pixel_width || new_ph != ct->pixel_height)
     {
       ct->pixel_width = new_pw;
@@ -865,8 +867,8 @@ on_toplevel_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
           gthree_object_remove_child (GTHREE_OBJECT (ct->group), GTHREE_OBJECT (sub->mesh));
           g_clear_object (&sub->mesh);
 
-          g_autoptr (GthreeGeometry) sgeom =
-            gthree_geometry_new_plane (sub->quad_width, sub->quad_height, 1, 1);
+          g_autoptr(GthreeGeometry) sgeom =
+                        gthree_geometry_new_plane (sub->quad_width, sub->quad_height, 1, 1);
           flip_plane_uvs_y (sgeom);
           sub->mesh = create_subsurface_mesh (sub, sgeom);
           gthree_object_add_child (GTHREE_OBJECT (ct->group), GTHREE_OBJECT (sub->mesh));
@@ -899,19 +901,18 @@ on_toplevel_destroy (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   g_clear_object (&ct->material);
 
   for (GList *l = ct->subsurfaces; l; l = l->next)
-    ((CompositorSubsurface *)l->data)->toplevel = NULL;
+    ((CompositorSubsurface *) l->data)->toplevel = NULL;
   g_list_free (ct->subsurfaces);
 
   for (GList *l = ct->popups; l; l = l->next)
-    ((CompositorPopup *)l->data)->toplevel = NULL;
+    ((CompositorPopup *) l->data)->toplevel = NULL;
   g_list_free (ct->popups);
 
   g_free (ct);
 }
 
 static void
-on_toplevel_request_noop (G_GNUC_UNUSED struct wl_listener *listener,
-                          G_GNUC_UNUSED void *data)
+on_toplevel_request_noop (G_GNUC_UNUSED struct wl_listener *listener, G_GNUC_UNUSED void *data)
 {
 }
 
@@ -975,8 +976,8 @@ position_popup_mesh (CompositorPopup *popup)
   if (popup->state->debug)
     g_print ("POPUP position: geo=(%d,%d) tgeo=(%d,%d %dx%d) quad=%.0fx%.0f "
              "local=(%.0f,%.0f)\n",
-             geo.x, geo.y, tgeo.x, tgeo.y, tgeo.width, tgeo.height,
-             ct->quad_width, ct->quad_height, local_x, local_y);
+             geo.x, geo.y, tgeo.x, tgeo.y, tgeo.width, tgeo.height, ct->quad_width, ct->quad_height,
+             local_x, local_y);
 }
 
 static void
@@ -989,11 +990,11 @@ on_popup_map (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   CompositorState *state = popup->state;
   struct wlr_box geo = popup->xdg_popup->current.geometry;
 
-  popup->quad_width = geo.width > 0 ? (float)geo.width : DEFAULT_WIDTH;
-  popup->quad_height = geo.height > 0 ? (float)geo.height : DEFAULT_HEIGHT;
+  popup->quad_width = geo.width > 0 ? (float) geo.width : DEFAULT_WIDTH;
+  popup->quad_height = geo.height > 0 ? (float) geo.height : DEFAULT_HEIGHT;
 
-  g_autoptr (GthreeGeometry) geom =
-    gthree_geometry_new_plane (popup->quad_width, popup->quad_height, 1, 1);
+  g_autoptr(GthreeGeometry) geom =
+                gthree_geometry_new_plane (popup->quad_width, popup->quad_height, 1, 1);
   flip_plane_uvs_y (geom);
   create_surface_material (&popup->material, &popup->texture, TRUE);
 
@@ -1011,10 +1012,8 @@ on_popup_map (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   if (state->debug)
     {
       struct wlr_box dgeo = popup->xdg_popup->current.geometry;
-      g_print ("POPUP map: size=%.0fx%.0f geo=(%d,%d %dx%d) buffer=%p\n",
-               popup->quad_width, popup->quad_height,
-               dgeo.x, dgeo.y, dgeo.width, dgeo.height,
-               (void *)buffer);
+      g_print ("POPUP map: size=%.0fx%.0f geo=(%d,%d %dx%d) buffer=%p\n", popup->quad_width,
+               popup->quad_height, dgeo.x, dgeo.y, dgeo.width, dgeo.height, (void *) buffer);
     }
 }
 
@@ -1047,8 +1046,8 @@ on_popup_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   if (popup->xdg_popup->base->initial_commit)
     {
       CompositorToplevel *ct = popup->toplevel;
-      int tw = ct ? (int)ct->pixel_width : (int)DEFAULT_WIDTH;
-      int th = ct ? (int)ct->pixel_height : (int)DEFAULT_HEIGHT;
+      int tw = ct ? (int) ct->pixel_width : (int) DEFAULT_WIDTH;
+      int th = ct ? (int) ct->pixel_height : (int) DEFAULT_HEIGHT;
       struct wlr_box box = { .x = 0, .y = 0, .width = tw, .height = th };
       wlr_xdg_popup_unconstrain_from_box (popup->xdg_popup, &box);
 
@@ -1057,8 +1056,7 @@ on_popup_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
           struct wlr_box geo = popup->xdg_popup->scheduled.geometry;
           g_print ("POPUP initial_commit: constraint_box=(%d,%d %dx%d) "
                    "scheduled_geo=(%d,%d %dx%d)\n",
-                   box.x, box.y, box.width, box.height,
-                   geo.x, geo.y, geo.width, geo.height);
+                   box.x, box.y, box.width, box.height, geo.x, geo.y, geo.width, geo.height);
         }
       return;
     }
@@ -1068,8 +1066,8 @@ on_popup_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   if (!buffer || !popup->texture)
     {
       if (popup->state->debug)
-        g_print ("POPUP commit: skipped (buffer=%p texture=%p)\n",
-                 (void *)buffer, (void *)popup->texture);
+        g_print ("POPUP commit: skipped (buffer=%p texture=%p)\n", (void *) buffer,
+                 (void *) popup->texture);
       return;
     }
 
@@ -1078,8 +1076,8 @@ on_popup_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
       void *peek_data;
       uint32_t peek_fmt;
       size_t peek_stride;
-      if (wlr_buffer_begin_data_ptr_access (buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ,
-                                             &peek_data, &peek_fmt, &peek_stride))
+      if (wlr_buffer_begin_data_ptr_access (buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ, &peek_data,
+                                            &peek_fmt, &peek_stride))
         {
           uint32_t *pixels = peek_data;
           g_print ("POPUP buffer peek: fmt=0x%x stride=%zu first_pixels=[%08x %08x %08x %08x]\n",
@@ -1093,8 +1091,8 @@ on_popup_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   if (!import_buffer_to_texture (popup->state, buffer, popup->texture))
     return;
 
-  float new_w = (float)buffer->width;
-  float new_h = (float)buffer->height;
+  float new_w = (float) buffer->width;
+  float new_h = (float) buffer->height;
   if (popup->mesh && (new_w != popup->quad_width || new_h != popup->quad_height))
     {
       popup->quad_width = new_w;
@@ -1104,7 +1102,7 @@ on_popup_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
       gthree_object_remove_child (parent, GTHREE_OBJECT (popup->mesh));
       g_clear_object (&popup->mesh);
 
-      g_autoptr (GthreeGeometry) geom = gthree_geometry_new_plane (new_w, new_h, 1, 1);
+      g_autoptr(GthreeGeometry) geom = gthree_geometry_new_plane (new_w, new_h, 1, 1);
       flip_plane_uvs_y (geom);
       popup->mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (popup->material));
       gthree_object_add_child (parent, GTHREE_OBJECT (popup->mesh));
@@ -1116,10 +1114,9 @@ on_popup_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   if (popup->state->debug)
     {
       struct wlr_box geo = popup->xdg_popup->current.geometry;
-      g_print ("POPUP commit: buffer=%dx%d quad=%.0fx%.0f geo=(%d,%d %dx%d)\n",
-               buffer->width, buffer->height,
-               popup->quad_width, popup->quad_height,
-               geo.x, geo.y, geo.width, geo.height);
+      g_print ("POPUP commit: buffer=%dx%d quad=%.0fx%.0f geo=(%d,%d %dx%d)\n", buffer->width,
+               buffer->height, popup->quad_width, popup->quad_height, geo.x, geo.y, geo.width,
+               geo.height);
     }
 }
 
@@ -1151,7 +1148,7 @@ on_popup_destroy (struct wl_listener *listener, G_GNUC_UNUSED void *data)
   wl_list_remove (&popup->new_subsurface.link);
 
   for (GList *l = popup->subsurfaces; l; l = l->next)
-    ((CompositorSubsurface *)l->data)->popup = NULL;
+    ((CompositorSubsurface *) l->data)->popup = NULL;
   g_list_free (popup->subsurfaces);
 
   g_free (popup);
@@ -1207,11 +1204,9 @@ on_new_xdg_popup (G_GNUC_UNUSED struct wl_listener *listener, void *data)
       struct wlr_xdg_positioner_rules *rules = &xdg_popup->scheduled.rules;
       g_print ("POPUP new: toplevel=%p anchor_rect=(%d,%d %dx%d) size=(%dx%d) "
                "anchor=%d gravity=%d constraint=%d\n",
-               (void *)popup->toplevel,
-               rules->anchor_rect.x, rules->anchor_rect.y,
-               rules->anchor_rect.width, rules->anchor_rect.height,
-               rules->size.width, rules->size.height,
-               rules->anchor, rules->gravity, rules->constraint_adjustment);
+               (void *) popup->toplevel, rules->anchor_rect.x, rules->anchor_rect.y,
+               rules->anchor_rect.width, rules->anchor_rect.height, rules->size.width,
+               rules->size.height, rules->anchor, rules->gravity, rules->constraint_adjustment);
     }
 }
 
@@ -1240,8 +1235,8 @@ on_popup_new_subsurface (struct wl_listener *listener, void *data)
   surface_notify_scale (wlr_subsurface->surface, 1.0f);
 
   if (popup->state->debug)
-    g_print ("POPUP SUBSURFACE new: popup=%p subsurface=%p\n",
-             (void *)popup, (void *)wlr_subsurface);
+    g_print ("POPUP SUBSURFACE new: popup=%p subsurface=%p\n", (void *) popup,
+             (void *) wlr_subsurface);
 }
 
 /* --- Subsurface handling --- */
@@ -1288,8 +1283,7 @@ subsurface_get_parent_size (CompositorSubsurface *sub, float *w, float *h)
 }
 
 static GthreeMesh *
-create_subsurface_mesh (CompositorSubsurface *sub,
-                        GthreeGeometry       *geom)
+create_subsurface_mesh (CompositorSubsurface *sub, GthreeGeometry *geom)
 {
   CompositorToplevel *ct = sub->toplevel;
 
@@ -1298,8 +1292,8 @@ create_subsurface_mesh (CompositorSubsurface *sub,
       int sx = sub->wlr_subsurface->current.x;
       float local_x = (sx + sub->quad_width / 2.0f) - (ct->pixel_width / 2.0f);
 
-      g_autoptr (GthreeGeometry) skinned_geom =
-        gthree_geometry_new_plane (sub->quad_width, sub->quad_height, 8, 1);
+      g_autoptr(GthreeGeometry) skinned_geom =
+                    gthree_geometry_new_plane (sub->quad_width, sub->quad_height, 8, 1);
       flip_plane_uvs_y (skinned_geom);
 
       GthreeAttribute *position = gthree_geometry_get_position (skinned_geom);
@@ -1315,8 +1309,10 @@ create_subsurface_mesh (CompositorSubsurface *sub,
       setup_skin_weights_for_child (skinned_geom, 0, ct->pixel_width);
       gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (sub->material), TRUE);
 
-      GthreeSkinnedMesh *skinned = gthree_skinned_mesh_new (skinned_geom, GTHREE_MATERIAL (sub->material));
-      const graphene_matrix_t *bind = gthree_skinned_mesh_get_bind_matrix (GTHREE_SKINNED_MESH (ct->mesh));
+      GthreeSkinnedMesh *skinned =
+          gthree_skinned_mesh_new (skinned_geom, GTHREE_MATERIAL (sub->material));
+      const graphene_matrix_t *bind =
+          gthree_skinned_mesh_get_bind_matrix (GTHREE_SKINNED_MESH (ct->mesh));
       gthree_skinned_mesh_bind (skinned, ct->skeleton, bind);
       return GTHREE_MESH (skinned);
     }
@@ -1390,14 +1386,14 @@ on_subsurface_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
 
   if (!sub->texture)
     {
-      float w = (float)buffer->width;
-      float h = (float)buffer->height;
+      float w = (float) buffer->width;
+      float h = (float) buffer->height;
       sub->quad_width = w;
       sub->quad_height = h;
 
       create_surface_material (&sub->material, &sub->texture, buffer_has_alpha (buffer));
 
-      g_autoptr (GthreeGeometry) geom = gthree_geometry_new_plane (w, h, 1, 1);
+      g_autoptr(GthreeGeometry) geom = gthree_geometry_new_plane (w, h, 1, 1);
       flip_plane_uvs_y (geom);
       sub->mesh = create_subsurface_mesh (sub, geom);
       gthree_object_add_child (parent_obj, GTHREE_OBJECT (sub->mesh));
@@ -1406,15 +1402,15 @@ on_subsurface_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
         update_subsurface_polygon_offsets (sub->toplevel);
 
       if (state->debug)
-        g_print ("SUBSURFACE created mesh: size=%.0fx%.0f pos=(%d,%d)\n",
-                 w, h, sub->wlr_subsurface->current.x, sub->wlr_subsurface->current.y);
+        g_print ("SUBSURFACE created mesh: size=%.0fx%.0f pos=(%d,%d)\n", w, h,
+                 sub->wlr_subsurface->current.x, sub->wlr_subsurface->current.y);
     }
 
   if (!import_buffer_to_texture (state, buffer, sub->texture))
     return;
 
-  float new_w = (float)buffer->width;
-  float new_h = (float)buffer->height;
+  float new_w = (float) buffer->width;
+  float new_h = (float) buffer->height;
   if (sub->mesh && (new_w != sub->quad_width || new_h != sub->quad_height))
     {
       sub->quad_width = new_w;
@@ -1424,7 +1420,7 @@ on_subsurface_commit (struct wl_listener *listener, G_GNUC_UNUSED void *data)
       gthree_object_remove_child (parent, GTHREE_OBJECT (sub->mesh));
       g_clear_object (&sub->mesh);
 
-      g_autoptr (GthreeGeometry) geom = gthree_geometry_new_plane (new_w, new_h, 1, 1);
+      g_autoptr(GthreeGeometry) geom = gthree_geometry_new_plane (new_w, new_h, 1, 1);
       flip_plane_uvs_y (geom);
       sub->mesh = create_subsurface_mesh (sub, geom);
       gthree_object_add_child (parent, GTHREE_OBJECT (sub->mesh));
@@ -1493,7 +1489,7 @@ on_new_subsurface (struct wl_listener *listener, void *data)
   surface_notify_scale (wlr_subsurface->surface, 1.0f);
 
   if (ct->state->debug)
-    g_print ("SUBSURFACE new: toplevel=%p\n", (void *)ct);
+    g_print ("SUBSURFACE new: toplevel=%p\n", (void *) ct);
 }
 
 static void
@@ -1511,8 +1507,7 @@ on_request_activate (struct wl_listener *listener, void *data)
 }
 
 static void
-on_request_set_shape (G_GNUC_UNUSED struct wl_listener *listener,
-                      G_GNUC_UNUSED void *data)
+on_request_set_shape (G_GNUC_UNUSED struct wl_listener *listener, G_GNUC_UNUSED void *data)
 {
 }
 
@@ -1541,8 +1536,7 @@ backend_destroy (struct wlr_backend *b)
 }
 
 static bool
-output_commit (G_GNUC_UNUSED struct wlr_output *o,
-               G_GNUC_UNUSED const struct wlr_output_state *s)
+output_commit (G_GNUC_UNUSED struct wlr_output *o, G_GNUC_UNUSED const struct wlr_output_state *s)
 {
   return true;
 }
@@ -1557,8 +1551,8 @@ output_handle_bind (G_GNUC_UNUSED struct wl_listener *listener, void *data)
 {
   const struct wlr_output_event_bind *e = data;
   struct wlr_output *o = e->output;
-  wl_output_send_geometry (e->resource, 0, 0, o->phys_width, o->phys_height,
-                           o->subpixel, o->make, o->model, o->transform);
+  wl_output_send_geometry (e->resource, 0, 0, o->phys_width, o->phys_height, o->subpixel, o->make,
+                           o->model, o->transform);
 }
 
 static void
@@ -1593,7 +1587,8 @@ get_xkb_keymap (GdkDevice *gkeyboard)
     {
       G_GNUC_BEGIN_IGNORE_DEPRECATIONS
       struct xkb_context *ctx = xkb_context_new (XKB_CONTEXT_NO_FLAGS);
-      Display *dpy = gdk_x11_display_get_xdisplay (GDK_X11_DISPLAY (gdk_device_get_display (gkeyboard)));
+      Display *dpy =
+          gdk_x11_display_get_xdisplay (GDK_X11_DISPLAY (gdk_device_get_display (gkeyboard)));
       keymap = xkb_x11_keymap_new_from_device (ctx, XGetXCBConnection (dpy),
                                                gdk_x11_device_get_id (gkeyboard),
                                                XKB_KEYMAP_COMPILE_NO_FLAGS);
@@ -1636,7 +1631,7 @@ static dev_t
 find_used_drm_node (void)
 {
   dev_t result = 0;
-  char target[PATH_MAX] = {0};
+  char target[PATH_MAX] = { 0 };
   struct dirent *dp;
   struct stat st;
 
@@ -1669,9 +1664,9 @@ static void
 configure_dmabuf (struct wl_display *wl_display)
 {
   GdkDmabufFormats *gdk_formats = gdk_display_get_dmabuf_formats (gdk_display_get_default ());
-  struct wlr_linux_dmabuf_feedback_v1 feedback = {0};
+  struct wlr_linux_dmabuf_feedback_v1 feedback = { 0 };
   struct wlr_linux_dmabuf_feedback_v1_tranche *tranche =
-    wlr_linux_dmabuf_feedback_add_tranche (&feedback);
+      wlr_linux_dmabuf_feedback_add_tranche (&feedback);
   size_t n_formats = gdk_dmabuf_formats_get_n_formats (gdk_formats);
 
   for (size_t i = 0; i < n_formats; i++)
@@ -1718,7 +1713,8 @@ compositor_wlr_init (CompositorState *state)
   wl_signal_add (&activation->events.request_activate, &state->request_activate);
 
   /* Cursor shape */
-  struct wlr_cursor_shape_manager_v1 *csm = wlr_cursor_shape_manager_v1_create (state->wl_display, 2);
+  struct wlr_cursor_shape_manager_v1 *csm =
+      wlr_cursor_shape_manager_v1_create (state->wl_display, 2);
   state->request_set_shape.notify = on_request_set_shape;
   wl_signal_add (&csm->events.request_set_shape, &state->request_set_shape);
 
@@ -1739,10 +1735,10 @@ compositor_wlr_init (CompositorState *state)
 
   struct wlr_output_state os;
   wlr_output_state_init (&os);
-  wlr_output_state_set_custom_mode (&os, (int)DEFAULT_WIDTH, (int)DEFAULT_HEIGHT, 0);
+  wlr_output_state_set_custom_mode (&os, (int) DEFAULT_WIDTH, (int) DEFAULT_HEIGHT, 0);
 
   wlr_output_init (&state->output, &state->backend, &state->output_impl,
-                    wl_display_get_event_loop (state->wl_display), &os);
+                   wl_display_get_event_loop (state->wl_display), &os);
 
   state->output.make = g_strdup ("Gthree");
   state->output.model = g_strdup ("Compositor");
@@ -1760,7 +1756,7 @@ compositor_wlr_init (CompositorState *state)
 
   wlr_output_state_finish (&os);
 
-  set_output_resolution (state, (int)DEFAULT_WIDTH, (int)DEFAULT_HEIGHT);
+  set_output_resolution (state, (int) DEFAULT_WIDTH, (int) DEFAULT_HEIGHT);
 
   /* Keyboard */
   wlr_keyboard_init (&state->keyboard, NULL, "gthree-keyboard");
@@ -1785,10 +1781,12 @@ compositor_wlr_init (CompositorState *state)
 /* --- Input event handlers --- */
 
 static gboolean
-resolve_hit_input (CompositorState *state, GthreeRayIntersection *hit,
+resolve_hit_input (CompositorState *state,
+                   GthreeRayIntersection *hit,
                    CompositorToplevel **out_toplevel,
                    struct wlr_surface **out_surface,
-                   double *out_sx, double *out_sy)
+                   double *out_sx,
+                   double *out_sy)
 {
   GthreeObject *object = hit->object;
   float u = graphene_vec2_get_x (&hit->uv);
@@ -1821,9 +1819,8 @@ resolve_hit_input (CompositorState *state, GthreeRayIntersection *hit,
       if (toplevel_sx >= 0)
         {
           double sub_sx, sub_sy;
-          struct wlr_surface *target =
-            wlr_surface_surface_at (ct->xdg_toplevel->base->surface,
-                                    toplevel_sx, toplevel_sy, &sub_sx, &sub_sy);
+          struct wlr_surface *target = wlr_surface_surface_at (
+              ct->xdg_toplevel->base->surface, toplevel_sx, toplevel_sy, &sub_sx, &sub_sy);
           if (target)
             {
               *out_toplevel = ct;
@@ -1842,9 +1839,8 @@ resolve_hit_input (CompositorState *state, GthreeRayIntersection *hit,
               double popup_sx = u * popup->quad_width;
               double popup_sy = v * popup->quad_height;
               double sub_sx, sub_sy;
-              struct wlr_surface *target =
-                wlr_surface_surface_at (popup->xdg_popup->base->surface,
-                                        popup_sx, popup_sy, &sub_sx, &sub_sy);
+              struct wlr_surface *target = wlr_surface_surface_at (
+                  popup->xdg_popup->base->surface, popup_sx, popup_sy, &sub_sx, &sub_sy);
               if (target)
                 {
                   *out_toplevel = ct;
@@ -1867,8 +1863,8 @@ create_raycaster_from_cursor (CompositorState *state)
   if (w == 0 || h == 0)
     return NULL;
 
-  float nx = ((float)state->cursor_x / w) * 2 - 1;
-  float ny = -((float)state->cursor_y / h) * 2 + 1;
+  float nx = ((float) state->cursor_x / w) * 2 - 1;
+  float ny = -((float) state->cursor_y / h) * 2 + 1;
 
   gthree_object_update_matrix_world (GTHREE_OBJECT (state->scene), FALSE);
 
@@ -1883,12 +1879,12 @@ handle_raycast_input (CompositorState *state, uint32_t time_msec)
   if (!state->area)
     return;
 
-  g_autoptr (GthreeRaycaster) raycaster = create_raycaster_from_cursor (state);
+  g_autoptr(GthreeRaycaster) raycaster = create_raycaster_from_cursor (state);
   if (!raycaster)
     return;
 
-  g_autoptr (GPtrArray) hits = gthree_raycaster_intersect_object (
-    raycaster, GTHREE_OBJECT (state->scene), TRUE, NULL);
+  g_autoptr(GPtrArray) hits = gthree_raycaster_intersect_object (
+      raycaster, GTHREE_OBJECT (state->scene), TRUE, NULL);
 
   for (guint i = 0; i < hits->len; i++)
     {
@@ -1915,9 +1911,7 @@ handle_raycast_input (CompositorState *state, uint32_t time_msec)
 }
 
 static void
-on_motion (GtkEventControllerMotion *controller,
-           double x, double y,
-           gpointer user_data)
+on_motion (GtkEventControllerMotion *controller, double x, double y, gpointer user_data)
 {
   CompositorState *state = user_data;
   state->cursor_x = x;
@@ -1931,17 +1925,15 @@ on_motion (GtkEventControllerMotion *controller,
           float target_x = hit_x + state->grab_offset_x;
           float target_z = hit_z + state->grab_offset_z;
           CompositorToplevel *ct = state->grabbed_toplevel;
-          const graphene_vec3_t *cur_pos =
-            gthree_object_get_position (GTHREE_OBJECT (ct->group));
-          float min_y = get_target_height_for_rect (state, ct,
-                               target_x, target_z,
-                               graphene_vec3_get_y (cur_pos),
-                               ct->quad_width * 0.5f, ct->quad_height * 0.5f,
-                               ct->rest_rotation_y) + GRAB_LIFT_HEIGHT;
+          const graphene_vec3_t *cur_pos = gthree_object_get_position (GTHREE_OBJECT (ct->group));
+          float min_y = get_target_height_for_rect (
+                            state, ct, target_x, target_z, graphene_vec3_get_y (cur_pos),
+                            ct->quad_width * 0.5f, ct->quad_height * 0.5f, ct->rest_rotation_y) +
+                        GRAB_LIFT_HEIGHT;
           float cur_y = graphene_vec3_get_y (cur_pos);
           float target_y = cur_y > min_y ? cur_y : min_y;
-          gthree_object_set_position_xyz (GTHREE_OBJECT (state->grabbed_toplevel->group),
-                                          target_x, target_y, target_z);
+          gthree_object_set_position_xyz (GTHREE_OBJECT (state->grabbed_toplevel->group), target_x,
+                                          target_y, target_z);
           gtk_widget_queue_draw (state->area);
         }
       return;
@@ -1956,8 +1948,8 @@ on_motion (GtkEventControllerMotion *controller,
 
       if (state->camera_drag_button == 1)
         {
-          state->cam_theta -= (float)dx * CAM_ORBIT_SPEED;
-          state->cam_phi -= (float)dy * CAM_ORBIT_SPEED;
+          state->cam_theta -= (float) dx * CAM_ORBIT_SPEED;
+          state->cam_phi -= (float) dy * CAM_ORBIT_SPEED;
           state->cam_phi = CLAMP (state->cam_phi, CAM_PHI_MIN, CAM_PHI_MAX);
         }
       else if (state->camera_drag_button == 3)
@@ -1978,9 +1970,9 @@ on_motion (GtkEventControllerMotion *controller,
           float ty = graphene_vec3_get_y (&state->cam_target);
           float tz = graphene_vec3_get_z (&state->cam_target);
 
-          tx -= (float)dx * CAM_PAN_SPEED * rx + (float)dy * CAM_PAN_SPEED * ux;
-          ty -= (float)dy * CAM_PAN_SPEED * uy;
-          tz -= (float)dx * CAM_PAN_SPEED * rz + (float)dy * CAM_PAN_SPEED * uz;
+          tx -= (float) dx * CAM_PAN_SPEED * rx + (float) dy * CAM_PAN_SPEED * ux;
+          ty -= (float) dy * CAM_PAN_SPEED * uy;
+          tz -= (float) dx * CAM_PAN_SPEED * rz + (float) dy * CAM_PAN_SPEED * uz;
           graphene_vec3_init (&state->cam_target, tx, ty, tz);
         }
 
@@ -1990,8 +1982,7 @@ on_motion (GtkEventControllerMotion *controller,
 }
 
 static void
-on_motion_leave (G_GNUC_UNUSED GtkEventControllerMotion *controller,
-                 gpointer user_data)
+on_motion_leave (G_GNUC_UNUSED GtkEventControllerMotion *controller, gpointer user_data)
 {
   CompositorState *state = user_data;
   wlr_seat_pointer_clear_focus (state->seat);
@@ -2002,22 +1993,26 @@ gdk_to_linux_button (guint button)
 {
   switch (button)
     {
-    case 1: return BTN_LEFT;
-    case 2: return BTN_MIDDLE;
-    case 3: return BTN_RIGHT;
-    default: return BTN_LEFT + button - 1;
+    case 1:
+      return BTN_LEFT;
+    case 2:
+      return BTN_MIDDLE;
+    case 3:
+      return BTN_RIGHT;
+    default:
+      return BTN_LEFT + button - 1;
     }
 }
 
 static CompositorToplevel *
 raycast_find_toplevel (CompositorState *state)
 {
-  g_autoptr (GthreeRaycaster) raycaster = create_raycaster_from_cursor (state);
+  g_autoptr(GthreeRaycaster) raycaster = create_raycaster_from_cursor (state);
   if (!raycaster)
     return NULL;
 
-  g_autoptr (GPtrArray) hits = gthree_raycaster_intersect_object (
-    raycaster, GTHREE_OBJECT (state->scene), TRUE, NULL);
+  g_autoptr(GPtrArray) hits = gthree_raycaster_intersect_object (
+      raycaster, GTHREE_OBJECT (state->scene), TRUE, NULL);
 
   for (guint i = 0; i < hits->len; i++)
     {
@@ -2033,10 +2028,9 @@ raycast_find_toplevel (CompositorState *state)
 }
 
 static gboolean
-ray_plane_intersect (CompositorState *state, float plane_y,
-                     float *out_x, float *out_z)
+ray_plane_intersect (CompositorState *state, float plane_y, float *out_x, float *out_z)
 {
-  g_autoptr (GthreeRaycaster) raycaster = create_raycaster_from_cursor (state);
+  g_autoptr(GthreeRaycaster) raycaster = create_raycaster_from_cursor (state);
   if (!raycaster)
     return FALSE;
 
@@ -2062,7 +2056,8 @@ ray_plane_intersect (CompositorState *state, float plane_y,
 static void
 on_click_pressed (GtkGestureClick *gesture,
                   G_GNUC_UNUSED int n_press,
-                  double x, double y,
+                  double x,
+                  double y,
                   gpointer user_data)
 {
   CompositorState *state = user_data;
@@ -2080,8 +2075,7 @@ on_click_pressed (GtkGestureClick *gesture,
           if (ct)
             {
               state->grabbed_toplevel = ct;
-              const graphene_vec3_t *pos =
-                gthree_object_get_position (GTHREE_OBJECT (ct->group));
+              const graphene_vec3_t *pos = gthree_object_get_position (GTHREE_OBJECT (ct->group));
               float orig_y = graphene_vec3_get_y (pos);
               state->grab_rest_y = orig_y;
 
@@ -2097,10 +2091,8 @@ on_click_pressed (GtkGestureClick *gesture,
               ct->paper_state = PAPER_GRABBED;
               ct->fall_time = 0;
               float grab_y = orig_y + GRAB_LIFT_HEIGHT;
-              gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group),
-                                              graphene_vec3_get_x (pos),
-                                              grab_y,
-                                              graphene_vec3_get_z (pos));
+              gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group), graphene_vec3_get_x (pos),
+                                              grab_y, graphene_vec3_get_z (pos));
               gtk_widget_queue_draw (state->area);
             }
           else
@@ -2123,8 +2115,7 @@ on_click_pressed (GtkGestureClick *gesture,
 
   handle_raycast_input (state, time);
 
-  wlr_seat_pointer_notify_button (state->seat, time,
-                                  gdk_to_linux_button (button),
+  wlr_seat_pointer_notify_button (state->seat, time, gdk_to_linux_button (button),
                                   WL_POINTER_BUTTON_STATE_PRESSED);
   wlr_seat_pointer_notify_frame (state->seat);
 }
@@ -2141,7 +2132,7 @@ on_click_released (GtkGestureClick *gesture,
   GdkEvent *event = gtk_event_controller_get_current_event (GTK_EVENT_CONTROLLER (gesture));
   uint32_t time = gdk_event_get_time (event);
 
-  if (state->camera_dragging && (int)button == state->camera_drag_button)
+  if (state->camera_dragging && (int) button == state->camera_drag_button)
     {
       state->camera_dragging = FALSE;
       return;
@@ -2152,8 +2143,7 @@ on_click_released (GtkGestureClick *gesture,
       CompositorToplevel *ct = state->grabbed_toplevel;
       state->grabbed_toplevel = NULL;
 
-      const graphene_vec3_t *pos =
-        gthree_object_get_position (GTHREE_OBJECT (ct->group));
+      const graphene_vec3_t *pos = gthree_object_get_position (GTHREE_OBJECT (ct->group));
       ct->rest_x = graphene_vec3_get_x (pos);
       ct->rest_z = graphene_vec3_get_z (pos);
       ct->paper_state = PAPER_FALLING;
@@ -2166,23 +2156,20 @@ on_click_released (GtkGestureClick *gesture,
   if (state->meta_held)
     return;
 
-  wlr_seat_pointer_notify_button (state->seat, time,
-                                  gdk_to_linux_button (button),
+  wlr_seat_pointer_notify_button (state->seat, time, gdk_to_linux_button (button),
                                   WL_POINTER_BUTTON_STATE_RELEASED);
   wlr_seat_pointer_notify_frame (state->seat);
 }
 
 static gboolean
-on_scroll (GtkEventControllerScroll *controller,
-           double dx, double dy,
-           gpointer user_data)
+on_scroll (GtkEventControllerScroll *controller, double dx, double dy, gpointer user_data)
 {
   CompositorState *state = user_data;
 
   if (state->grabbed_toplevel && state->meta_held)
     {
       CompositorToplevel *ct = state->grabbed_toplevel;
-      ct->rest_rotation_y += (float)dy * 5.0f;
+      ct->rest_rotation_y += (float) dy * 5.0f;
       graphene_euler_t mesh_rot;
       graphene_euler_init (&mesh_rot, -90, ct->rest_rotation_y, 0);
       gthree_object_set_rotation (GTHREE_OBJECT (ct->group), &mesh_rot);
@@ -2192,7 +2179,7 @@ on_scroll (GtkEventControllerScroll *controller,
 
   if (state->meta_held)
     {
-      state->cam_distance += (float)dy * CAM_ZOOM_SPEED;
+      state->cam_distance += (float) dy * CAM_ZOOM_SPEED;
       state->cam_distance = CLAMP (state->cam_distance, CAM_DISTANCE_MIN, CAM_DISTANCE_MAX);
       update_camera_from_spherical (state);
       gtk_widget_queue_draw (state->area);
@@ -2204,18 +2191,14 @@ on_scroll (GtkEventControllerScroll *controller,
 
   if (dy != 0)
     {
-      wlr_seat_pointer_notify_axis (state->seat, time,
-                                    WL_POINTER_AXIS_VERTICAL_SCROLL,
-                                    dy * 15.0, (int32_t)(dy * 120),
-                                    WL_POINTER_AXIS_SOURCE_WHEEL,
+      wlr_seat_pointer_notify_axis (state->seat, time, WL_POINTER_AXIS_VERTICAL_SCROLL, dy * 15.0,
+                                    (int32_t) (dy * 120), WL_POINTER_AXIS_SOURCE_WHEEL,
                                     WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL);
     }
   if (dx != 0)
     {
-      wlr_seat_pointer_notify_axis (state->seat, time,
-                                    WL_POINTER_AXIS_HORIZONTAL_SCROLL,
-                                    dx * 15.0, (int32_t)(dx * 120),
-                                    WL_POINTER_AXIS_SOURCE_WHEEL,
+      wlr_seat_pointer_notify_axis (state->seat, time, WL_POINTER_AXIS_HORIZONTAL_SCROLL, dx * 15.0,
+                                    (int32_t) (dx * 120), WL_POINTER_AXIS_SOURCE_WHEEL,
                                     WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL);
     }
   wlr_seat_pointer_notify_frame (state->seat);
@@ -2231,7 +2214,8 @@ is_meta_key (guint keyval)
 
 static gboolean
 on_key_pressed (GtkEventControllerKey *controller,
-                guint keyval, guint keycode,
+                guint keyval,
+                guint keycode,
                 GdkModifierType mods,
                 gpointer user_data)
 {
@@ -2251,7 +2235,8 @@ on_key_pressed (GtkEventControllerKey *controller,
 
 static void
 on_key_released (GtkEventControllerKey *controller,
-                 guint keyval, guint keycode,
+                 guint keyval,
+                 guint keycode,
                  GdkModifierType mods,
                  gpointer user_data)
 {
@@ -2277,10 +2262,14 @@ on_key_modifiers (G_GNUC_UNUSED GtkEventControllerKey *controller,
 
   struct wlr_keyboard_modifiers wlr_mods = { 0 };
 
-  if (mods & GDK_SHIFT_MASK)   wlr_mods.depressed |= (1 << 0);
-  if (mods & GDK_LOCK_MASK)    wlr_mods.depressed |= (1 << 1);
-  if (mods & GDK_CONTROL_MASK) wlr_mods.depressed |= (1 << 2);
-  if (mods & GDK_ALT_MASK)     wlr_mods.depressed |= (1 << 3);
+  if (mods & GDK_SHIFT_MASK)
+    wlr_mods.depressed |= (1 << 0);
+  if (mods & GDK_LOCK_MASK)
+    wlr_mods.depressed |= (1 << 1);
+  if (mods & GDK_CONTROL_MASK)
+    wlr_mods.depressed |= (1 << 2);
+  if (mods & GDK_ALT_MASK)
+    wlr_mods.depressed |= (1 << 3);
 
   wlr_mods.group = state->keyboard.modifiers.group;
   wlr_seat_keyboard_notify_modifiers (state->seat, &wlr_mods);
@@ -2307,11 +2296,10 @@ set_bone_curl (CompositorToplevel *ct, float curl_height)
       float dz = h - prev_h;
       prev_h = h;
       if (i == 0)
-        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]),
-                                        -ct->pixel_width / 2.0f, 0, dz);
+        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]), -ct->pixel_width / 2.0f, 0,
+                                        dz);
       else
-        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]),
-                                        bone_spacing, 0, dz);
+        gthree_object_set_position_xyz (GTHREE_OBJECT (ct->bones[i]), bone_spacing, 0, dz);
     }
 }
 
@@ -2327,17 +2315,17 @@ compare_toplevel_by_y (gconstpointer a, gconstpointer b)
   float ya = graphene_vec3_get_y (pa);
   float yb = graphene_vec3_get_y (pb);
 
-  if (ya < yb) return -1;
-  if (ya > yb) return 1;
+  if (ya < yb)
+    return -1;
+  if (ya > yb)
+    return 1;
   return 0;
 }
 
 /* --- Tick / frame callback --- */
 
 static gboolean
-tick_cb (GtkWidget *widget,
-         GdkFrameClock *frame_clock,
-         gpointer user_data)
+tick_cb (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   CompositorState *state = user_data;
 
@@ -2367,34 +2355,31 @@ tick_cb (GtkWidget *widget,
         {
           ct->fall_time += dt;
 
-          float target_y = get_target_height_for_rect (state, ct,
-                              ct->rest_x, ct->rest_z,
-                              ct->fall_start_y,
-                              ct->quad_width * 0.5f, ct->quad_height * 0.5f,
-                              ct->rest_rotation_y);
+          float target_y = get_target_height_for_rect (state, ct, ct->rest_x, ct->rest_z,
+                                                       ct->fall_start_y, ct->quad_width * 0.5f,
+                                                       ct->quad_height * 0.5f, ct->rest_rotation_y);
           float fall_distance = fabsf (ct->fall_start_y - target_y);
           float fall_duration = fall_distance / FALL_SPEED;
-          if (fall_duration < 0.1f) fall_duration = 0.1f;
+          if (fall_duration < 0.1f)
+            fall_duration = 0.1f;
           float t = ct->fall_time / fall_duration;
           float y = ct->fall_start_y + (target_y - ct->fall_start_y) * smoothstep (0, 1, t);
 
-          gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group),
-                                          ct->rest_x, y, ct->rest_z);
+          gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group), ct->rest_x, y, ct->rest_z);
           set_bone_curl (ct, ct->pixel_width * 0.04f);
 
           /* Yaw rotation */
           graphene_euler_t mesh_rot;
           float yaw_flutter = sinf (ct->fall_time * 3.0f + ct->bend_phase) * 5.0f;
-          graphene_euler_init (&mesh_rot, -90,
-                               ct->rest_rotation_y + yaw_flutter, 0);
+          graphene_euler_init (&mesh_rot, -90, ct->rest_rotation_y + yaw_flutter, 0);
           gthree_object_set_rotation (GTHREE_OBJECT (ct->group), &mesh_rot);
 
           if (t >= 1.0f)
             {
               ct->paper_state = PAPER_SETTLING;
               ct->settle_time = 0;
-              gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group),
-                                              ct->rest_x, target_y, ct->rest_z);
+              gthree_object_set_position_xyz (GTHREE_OBJECT (ct->group), ct->rest_x, target_y,
+                                              ct->rest_z);
               graphene_euler_init (&mesh_rot, -90, ct->rest_rotation_y, 0);
               gthree_object_set_rotation (GTHREE_OBJECT (ct->group), &mesh_rot);
             }
@@ -2469,7 +2454,7 @@ tick_cb (GtkWidget *widget,
   /* Raycast for pointer tracking */
   struct timespec now;
   clock_gettime (CLOCK_MONOTONIC, &now);
-  uint32_t time_msec = (uint32_t)(now.tv_sec * 1000 + now.tv_nsec / 1000000);
+  uint32_t time_msec = (uint32_t) (now.tv_sec * 1000 + now.tv_nsec / 1000000);
 
   if (!state->meta_held)
     handle_raycast_input (state, time_msec);
@@ -2552,9 +2537,9 @@ get_examples_data_dir (void)
 static GthreeObject *
 load_glb_model (const char *filename, GthreeLoader **out_loader)
 {
-  g_autoptr (GBytes) bytes = NULL;
+  g_autoptr(GBytes) bytes = NULL;
   g_autofree char *res_path =
-    g_build_filename ("/org/gnome/gthree-examples/models/", filename, NULL);
+      g_build_filename ("/org/gnome/gthree-examples/models/", filename, NULL);
   bytes = g_resources_lookup_data (res_path, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
 
   g_autofree char *file_path = NULL;
@@ -2562,7 +2547,7 @@ load_glb_model (const char *filename, GthreeLoader **out_loader)
     {
       char *data;
       gsize size;
-      g_autoptr (GError) error = NULL;
+      g_autoptr(GError) error = NULL;
       file_path = g_build_filename (get_examples_data_dir (), "models", filename, NULL);
       if (!g_file_get_contents (file_path, &data, &size, &error))
         {
@@ -2572,7 +2557,7 @@ load_glb_model (const char *filename, GthreeLoader **out_loader)
       bytes = g_bytes_new_take (data, size);
     }
 
-  g_autoptr (GError) error = NULL;
+  g_autoptr(GError) error = NULL;
   GthreeLoader *loader = gthree_loader_parse_gltf (bytes, NULL, &error);
   if (!loader)
     {
@@ -2626,23 +2611,22 @@ create_scene (CompositorState *state)
   /* Neutral environment map for PBR materials */
   guchar env_pixel[] = { 200, 200, 195, 255 };
   GBytes *env_face = g_bytes_new_static (env_pixel, 4);
-  GBytes *env_faces[6] = { env_face, env_face, env_face,
-                           env_face, env_face, env_face };
-  g_autoptr (GthreeCubeTexture) env_cube =
-    gthree_cube_texture_new_from_bytes (env_faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  GBytes *env_faces[6] = { env_face, env_face, env_face, env_face, env_face, env_face };
+  g_autoptr(GthreeCubeTexture) env_cube =
+                gthree_cube_texture_new_from_bytes (env_faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8);
   g_bytes_unref (env_face);
   gthree_scene_set_environment (scene, GTHREE_TEXTURE (env_cube));
 
   graphene_vec3_t ambient_color;
   graphene_vec3_init (&ambient_color, 0.7f, 0.7f, 0.7f);
-  g_autoptr (GthreeAmbientLight) ambient = gthree_ambient_light_new (&ambient_color);
+  g_autoptr(GthreeAmbientLight) ambient = gthree_ambient_light_new (&ambient_color);
   gthree_light_set_intensity (GTHREE_LIGHT (ambient), 1.0f * G_PI);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient));
 
   graphene_vec3_t light_color;
   graphene_vec3_init (&light_color, 1.0f, 1.0f, 0.95f);
-  g_autoptr (GthreeDirectionalLight) dir_light =
-    gthree_directional_light_new (&light_color, 2.0f * G_PI);
+  g_autoptr(GthreeDirectionalLight) dir_light =
+                gthree_directional_light_new (&light_color, 2.0f * G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (dir_light), 1000, 2500, 1500);
   gthree_object_set_cast_shadow (GTHREE_OBJECT (dir_light), TRUE);
 
@@ -2699,8 +2683,8 @@ create_scene (CompositorState *state)
       float bz0 = -1.0f * s, bz1 = 1.0f * s;
 
       if (state->debug)
-        g_print ("DESK approx bounds: (%.1f,%.1f,%.1f)-(%.1f,%.1f,%.1f)\n",
-                 bx0, by0, bz0, bx1, by1, bz1);
+        g_print ("DESK approx bounds: (%.1f,%.1f,%.1f)-(%.1f,%.1f,%.1f)\n", bx0, by0, bz0, bx1, by1,
+                 bz1);
 
       float margin = 50.0f;
       state->hm_x_min = bx0 - margin;
@@ -2710,16 +2694,17 @@ create_scene (CompositorState *state)
       state->hm_y_min = by0;
       state->hm_y_max = by1 + 50.0f;
 
-      graphene_vec3_init (&state->cam_target,
-                          bx0 + (bx1 - bx0) * 0.5,
-                          by0 + (by1 - by0) * 0.8,
+      graphene_vec3_init (&state->cam_target, bx0 + (bx1 - bx0) * 0.5, by0 + (by1 - by0) * 0.8,
                           bz0 + (bz1 - bz0) * 0.6);
     }
   else
     {
-      state->hm_x_min = -300; state->hm_x_max = 300;
-      state->hm_z_min = -200; state->hm_z_max = 200;
-      state->hm_y_min = 0; state->hm_y_max = 200;
+      state->hm_x_min = -300;
+      state->hm_x_max = 300;
+      state->hm_z_min = -200;
+      state->hm_z_max = 200;
+      state->hm_y_min = 0;
+      state->hm_y_max = 200;
       graphene_vec3_init (&state->cam_target, 0, 50, 0);
     }
 
@@ -2746,10 +2731,8 @@ create_scene (CompositorState *state)
         int n_anims = gthree_loader_get_n_animations (state->soldier_loader);
         if (n_anims > 0)
           {
-            GthreeAnimationAction *idle_action =
-              gthree_animation_mixer_clip_action (state->soldier_mixer,
-                                                  gthree_loader_get_animation (state->soldier_loader, 0),
-                                                  NULL);
+            GthreeAnimationAction *idle_action = gthree_animation_mixer_clip_action (
+                state->soldier_mixer, gthree_loader_get_animation (state->soldier_loader, 0), NULL);
             gthree_animation_action_set_loop_mode (idle_action, GTHREE_LOOP_MODE_REPEAT, -1);
             gthree_animation_action_play (idle_action);
           }
@@ -2767,7 +2750,7 @@ static void
 resize_cb (GthreeArea *area, int width, int height, gpointer user_data)
 {
   CompositorState *state = user_data;
-  gthree_perspective_camera_set_aspect (state->camera, (float)width / (float)height);
+  gthree_perspective_camera_set_aspect (state->camera, (float) width / (float) height);
 }
 
 /* --- Keyboard init (after widget is realized) --- */
@@ -2807,8 +2790,8 @@ render_heightmap (CompositorState *state)
       graphene_box_get_max (&bbox, &bmax);
 
       if (state->debug)
-        g_print ("DESK real extents: (%.1f,%.1f,%.1f)-(%.1f,%.1f,%.1f)\n",
-                 bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z);
+        g_print ("DESK real extents: (%.1f,%.1f,%.1f)-(%.1f,%.1f,%.1f)\n", bmin.x, bmin.y, bmin.z,
+                 bmax.x, bmax.y, bmax.z);
 
       float margin = 50.0f;
       state->hm_x_min = bmin.x - margin;
@@ -2831,8 +2814,8 @@ render_heightmap (CompositorState *state)
           state->desk_z_min = tmin.z;
           state->desk_z_max = tmax.z;
           if (state->debug)
-            g_print ("TABLE top bounds: x=[%.1f, %.1f] z=[%.1f, %.1f]\n",
-                     tmin.x, tmax.x, tmin.z, tmax.z);
+            g_print ("TABLE top bounds: x=[%.1f, %.1f] z=[%.1f, %.1f]\n", tmin.x, tmax.x, tmin.z,
+                     tmax.z);
         }
       else
         {
@@ -2849,28 +2832,20 @@ render_heightmap (CompositorState *state)
   state->hm_cam_y = state->hm_y_max + 50.0f;
   state->hm_near = 0.1f;
   state->hm_far = state->hm_cam_y - state->hm_y_min + 100.0f;
-  GthreeOrthographicCamera *ortho_cam =
-    gthree_orthographic_camera_new (-hm_half_x, hm_half_x,
-                                    hm_half_z, -hm_half_z,
-                                    state->hm_near, state->hm_far);
+  GthreeOrthographicCamera *ortho_cam = gthree_orthographic_camera_new (
+      -hm_half_x, hm_half_x, hm_half_z, -hm_half_z, state->hm_near, state->hm_far);
 
   float cx = (state->hm_x_min + state->hm_x_max) / 2.0f;
   float cz = (state->hm_z_min + state->hm_z_max) / 2.0f;
   gthree_object_add_child (GTHREE_OBJECT (state->scene), GTHREE_OBJECT (ortho_cam));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (ortho_cam),
-                                  cx, state->hm_cam_y, cz);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (ortho_cam), cx, state->hm_cam_y, cz);
   graphene_euler_t rot;
-  gthree_object_set_rotation (GTHREE_OBJECT (ortho_cam),
-                              graphene_euler_init (&rot, -90, 0, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (ortho_cam), graphene_euler_init (&rot, -90, 0, 0));
 
-  g_autoptr (GthreeMeshDepthMaterial) depth_mat = gthree_mesh_depth_material_new ();
-  gthree_mesh_depth_material_set_depth_packing_format (depth_mat,
-                                                        GTHREE_DEPTH_PACKING_FORMAT_RGBA);
-  gthree_material_set_blend_mode (GTHREE_MATERIAL (depth_mat),
-                                  GTHREE_BLEND_NO,
-                                  GL_FUNC_ADD,
-                                  GL_SRC_ALPHA,
-                                  GL_ONE_MINUS_SRC_ALPHA);
+  g_autoptr(GthreeMeshDepthMaterial) depth_mat = gthree_mesh_depth_material_new ();
+  gthree_mesh_depth_material_set_depth_packing_format (depth_mat, GTHREE_DEPTH_PACKING_FORMAT_RGBA);
+  gthree_material_set_blend_mode (GTHREE_MATERIAL (depth_mat), GTHREE_BLEND_NO, GL_FUNC_ADD,
+                                  GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
   /* Hide window meshes during depth pass */
   GList *hidden = NULL;
@@ -2888,15 +2863,17 @@ render_heightmap (CompositorState *state)
 
   GthreeRenderTarget *target = gthree_render_target_new (HEIGHTMAP_SIZE, HEIGHTMAP_SIZE);
   gthree_render_target_set_stencil_buffer (target, FALSE);
-  gthree_renderer_set_render_target (renderer, target, 0, 0);
-  gthree_renderer_render (renderer, state->scene, GTHREE_CAMERA (ortho_cam));
+  gthree_renderer_set_render_target (renderer, target, 0, 0, NULL);
+  gthree_renderer_render (renderer, state->scene, GTHREE_CAMERA (ortho_cam), NULL);
 
   /* Download while the render target FBO is still bound */
   state->heightmap_data = g_malloc (HEIGHTMAP_SIZE * HEIGHTMAP_SIZE * 4);
-  gthree_render_target_download (target, renderer,
-                                 state->heightmap_data, HEIGHTMAP_SIZE * 4, TRUE);
+  if (!gthree_render_target_read_pixels (
+          target, renderer, 0, 0, NULL, GTHREE_MEMORY_FORMAT_R8G8B8A8, state->heightmap_data,
+          HEIGHTMAP_SIZE * HEIGHTMAP_SIZE * 4, HEIGHTMAP_SIZE * 4, TRUE, NULL))
+    g_clear_pointer (&state->heightmap_data, g_free);
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0);
+  gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
   g_object_unref (target);
   gthree_scene_set_override_material (state->scene, NULL);
   gthree_object_remove_child (GTHREE_OBJECT (state->scene), GTHREE_OBJECT (ortho_cam));
@@ -2910,9 +2887,8 @@ render_heightmap (CompositorState *state)
   g_list_free (hidden);
 
   if (state->debug)
-    g_print ("HEIGHTMAP rendered: %dx%d y_range=[%.0f, %.0f] near=%.1f far=%.1f\n",
-             HEIGHTMAP_SIZE, HEIGHTMAP_SIZE, state->hm_y_min, state->hm_y_max,
-             state->hm_near, state->hm_far);
+    g_print ("HEIGHTMAP rendered: %dx%d y_range=[%.0f, %.0f] near=%.1f far=%.1f\n", HEIGHTMAP_SIZE,
+             HEIGHTMAP_SIZE, state->hm_y_min, state->hm_y_max, state->hm_near, state->hm_far);
 }
 
 static void
@@ -2940,10 +2916,10 @@ main (int argc, char *argv[])
     { NULL }
   };
 
-  g_autoptr (GOptionContext) ctx = g_option_context_new ("[-- COMMAND [ARGS...]]");
+  g_autoptr(GOptionContext) ctx = g_option_context_new ("[-- COMMAND [ARGS...]]");
   g_option_context_set_summary (ctx, "Launch a Wayland client as the initial program");
   g_option_context_add_main_entries (ctx, entries, NULL);
-  g_autoptr (GError) opt_error = NULL;
+  g_autoptr(GError) opt_error = NULL;
   if (!g_option_context_parse (ctx, &argc, &argv, &opt_error))
     {
       g_printerr ("%s\n", opt_error->message);
@@ -2989,8 +2965,8 @@ main (int argc, char *argv[])
   g_signal_connect (click, "released", G_CALLBACK (on_click_released), state);
   gtk_widget_add_controller (state->area, GTK_EVENT_CONTROLLER (click));
 
-  GtkEventController *scroll = gtk_event_controller_scroll_new (
-    GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
+  GtkEventController *scroll =
+      gtk_event_controller_scroll_new (GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
   g_signal_connect (scroll, "scroll", G_CALLBACK (on_scroll), state);
   gtk_widget_add_controller (state->area, scroll);
 
@@ -3017,16 +2993,16 @@ main (int argc, char *argv[])
       merged_env = g_environ_unsetenv (merged_env, "QT_SCALE_FACTOR");
       merged_env = g_environ_unsetenv (merged_env, "QT_SCREEN_SCALE_FACTORS");
       merged_env = g_environ_unsetenv (merged_env, "DISPLAY");
-      g_autoptr (GError) error = NULL;
+      g_autoptr(GError) error = NULL;
 
       if (!g_spawn_async (NULL, argv + 1, merged_env,
-                          G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
-                          NULL, NULL, &child_pid, &error))
+                          G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &child_pid,
+                          &error))
         g_warning ("Failed to launch client: %s", error->message);
       else
         {
-          g_child_watch_add (child_pid, (GChildWatchFunc)g_spawn_close_pid, NULL);
-          g_print ("Launched client (pid %d): %s\n", (int)child_pid, argv[1]);
+          g_child_watch_add (child_pid, (GChildWatchFunc) g_spawn_close_pid, NULL);
+          g_print ("Launched client (pid %d): %s\n", (int) child_pid, argv[1]);
         }
     }
   else

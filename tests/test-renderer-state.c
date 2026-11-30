@@ -9,17 +9,21 @@ typedef struct {
 } NestedRender;
 
 static void
-render_nested (GthreeObject *object, GthreeScene *scene, GthreeCamera *camera)
+render_nested (GthreeObject *object,
+               GthreeRenderer *renderer,
+               GthreeScene *scene,
+               GthreeCamera *camera,
+               gpointer user_data)
 {
-  NestedRender *nested = g_object_get_data (G_OBJECT (object), "nested-render");
+  NestedRender *nested = user_data;
   g_autoptr(GthreeRenderTarget) saved = NULL;
   int face = gthree_renderer_get_active_cube_face (nested->renderer);
   int mip = gthree_renderer_get_active_mipmap_level (nested->renderer);
   g_set_object (&saved, gthree_renderer_get_render_target (nested->renderer));
   nested->calls++;
-  gthree_renderer_set_render_target (nested->renderer, nested->target, 0, 0);
-  gthree_renderer_render (nested->renderer, nested->scene, nested->camera);
-  gthree_renderer_set_render_target (nested->renderer, saved, face, mip);
+  g_assert_true (gthree_renderer_set_render_target (nested->renderer, nested->target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (nested->renderer, nested->scene, nested->camera, NULL));
+  g_assert_true (gthree_renderer_set_render_target (nested->renderer, saved, face, mip, NULL));
 }
 
 static void
@@ -58,16 +62,16 @@ nested_blending (Fixture *fixture, gconstpointer data)
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0.2, 0, 0));
   target = gthree_render_target_new (32, 32);
   nested_target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, outer, camera);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, outer, camera, NULL));
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, expected);
   g_assert_cmpint (expected[0], ==, 0);
   g_assert_cmpint (expected[1], >, 0);
 
   NestedRender nested = { fixture->renderer, inner, camera, nested_target, 0 };
-  g_object_set_data (G_OBJECT (outer_mesh), "nested-render", &nested);
-  gthree_object_set_before_render_callback (GTHREE_OBJECT (outer_mesh), render_nested);
-  gthree_renderer_render (fixture->renderer, outer, camera);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (outer_mesh), render_nested, &nested,
+                                            NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, outer, camera, NULL));
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpuint (nested.calls, ==, 1);
   g_assert_cmpmem (actual, sizeof actual, expected, sizeof expected);
@@ -103,7 +107,8 @@ solid_background (const guint8 color[4], gboolean cube)
   if (cube)
     {
       GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
-      return GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
+      return GTHREE_TEXTURE (
+          gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
     }
   return gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
 }
@@ -142,15 +147,14 @@ nested_background (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (outer), GTHREE_OBJECT (trigger));
   target = gthree_render_target_new (32, 32);
   nested_target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, outer, camera);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, outer, camera, NULL));
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, expected);
   g_assert_cmpmem (expected, sizeof expected, red_pixel, sizeof red_pixel);
 
   NestedRender nested = { fixture->renderer, inner, camera, nested_target, 0 };
-  g_object_set_data (G_OBJECT (trigger), "nested-render", &nested);
-  gthree_object_set_before_render_callback (GTHREE_OBJECT (trigger), render_nested);
-  gthree_renderer_render (fixture->renderer, outer, camera);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (trigger), render_nested, &nested, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, outer, camera, NULL));
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpuint (nested.calls, ==, 2);
   g_assert_cmpmem (actual, sizeof actual, expected, sizeof expected);
@@ -176,20 +180,20 @@ transmission_target (Fixture *fixture, gconstpointer data)
   gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
   for (int i = 0; i < 6; i++)
     {
-      gthree_renderer_set_render_target (fixture->renderer, target, i, 0);
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, i, 0, NULL));
       gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
     }
   gthree_render_target_update_mipmap (target, fixture->renderer);
   gthree_texture_set_generate_mipmaps (texture, FALSE);
-  gthree_renderer_set_render_target (fixture->renderer, target, 4, mip);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 4, mip, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
   g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
   g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, mip);
   glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
+                                         GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
   glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
+                                         GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
   g_assert_cmphex (face, ==, GL_TEXTURE_CUBE_MAP_POSITIVE_Z);
   g_assert_cmpint (level, ==, mip);
   g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
@@ -215,17 +219,20 @@ transmission_override (Fixture *fixture, gconstpointer data)
   gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&red, 1, 0, 0));
   gthree_scene_set_override_material (scene, GTHREE_MATERIAL (material));
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpmem (actual, sizeof actual, expected, sizeof expected);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
 static void
-try_shutdown_during_render (GthreeObject *object, GthreeScene *scene, GthreeCamera *camera)
+try_shutdown_during_render (GthreeObject *object,
+                            GthreeRenderer *renderer,
+                            GthreeScene *scene,
+                            GthreeCamera *camera,
+                            gpointer user_data)
 {
-  GthreeRenderer *renderer = g_object_get_data (G_OBJECT (object), "renderer");
   g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*render_nesting_depth == 0*");
   gthree_renderer_unrealize (renderer);
   g_test_assert_expected_messages ();
@@ -254,11 +261,11 @@ reentrant_shutdown (Fixture *fixture, gconstpointer data)
   material = gthree_mesh_basic_material_new ();
   mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
-  g_object_set_data (G_OBJECT (mesh), "renderer", fixture->renderer);
-  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), try_shutdown_during_render);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), try_shutdown_during_render, NULL,
+                                            NULL);
   target = gthree_render_target_new (16, 16);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpmem (actual, sizeof actual, white, sizeof white);
   g_assert_true (gthree_renderer_is_active (fixture->renderer));
@@ -267,16 +274,94 @@ reentrant_shutdown (Fixture *fixture, gconstpointer data)
   g_assert_false (gthree_renderer_is_active (fixture->renderer));
 }
 
+typedef struct {
+  GthreeRenderer *renderer;
+  GthreeScene *scene;
+  GthreeCamera *camera;
+  int calls;
+  int destroyed;
+  gboolean clear;
+} CallbackData;
+
+static void
+callback_data_destroy (gpointer data)
+{
+  ((CallbackData *) data)->destroyed++;
+}
+
+static void
+before_render_context (GthreeObject *object,
+                       GthreeRenderer *renderer,
+                       GthreeScene *scene,
+                       GthreeCamera *camera,
+                       gpointer user_data)
+{
+  CallbackData *data = user_data;
+  g_assert_true (renderer == data->renderer);
+  g_assert_true (scene == data->scene);
+  g_assert_true (camera == data->camera);
+  g_assert_cmpint (data->destroyed, ==, 0);
+  data->calls++;
+  if (data->clear)
+    gthree_object_set_before_render_callback (object, NULL, NULL, NULL);
+  g_assert_cmpint (data->destroyed, ==, 0);
+}
+
+static void
+callback_lifetime (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMaterial) material = GTHREE_MATERIAL (gthree_mesh_basic_material_new ());
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, material);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (4, 4);
+
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeRenderer) other = gthree_renderer_new (NULL);
+  CallbackData first = { fixture->renderer, scene, camera, 0, 0, TRUE };
+  CallbackData second = { other, scene, camera, 0, 0, FALSE };
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), before_render_context, &first,
+                                            callback_data_destroy);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  g_assert_cmpint (first.calls, ==, 1);
+  g_assert_cmpint (first.destroyed, ==, 1);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), before_render_context, &second,
+                                            callback_data_destroy);
+  g_assert_true (gthree_renderer_set_render_target (other, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (other, scene, camera, NULL));
+  g_assert_cmpint (second.calls, ==, 1);
+  gthree_object_remove_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_clear_object (&mesh);
+  g_assert_cmpint (second.destroyed, ==, 1);
+  gthree_renderer_unrealize (other);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add ("/renderer-state/callback-lifetime", Fixture, NULL, setup, callback_lifetime,
+              teardown);
   g_test_add ("/renderer-state/nested-blending", Fixture, NULL, setup, nested_blending, teardown);
-  g_test_add ("/renderer-state/nested-background-2d", Fixture, GINT_TO_POINTER (FALSE), setup, nested_background, teardown);
-  g_test_add ("/renderer-state/nested-background-cube", Fixture, GINT_TO_POINTER (TRUE), setup, nested_background, teardown);
-  g_test_add ("/renderer-state/transmission-face", Fixture, GINT_TO_POINTER (0), setup, transmission_target, teardown);
-  g_test_add ("/renderer-state/transmission-mip", Fixture, GINT_TO_POINTER (1), setup, transmission_target, teardown);
-  g_test_add ("/renderer-state/transmission-override", Fixture, NULL, setup, transmission_override, teardown);
-  g_test_add ("/renderer-state/reentrant-shutdown", Fixture, NULL, setup, reentrant_shutdown, teardown);
+  g_test_add ("/renderer-state/nested-background-2d", Fixture, GINT_TO_POINTER (FALSE), setup,
+              nested_background, teardown);
+  g_test_add ("/renderer-state/nested-background-cube", Fixture, GINT_TO_POINTER (TRUE), setup,
+              nested_background, teardown);
+  g_test_add ("/renderer-state/transmission-face", Fixture, GINT_TO_POINTER (0), setup,
+              transmission_target, teardown);
+  g_test_add ("/renderer-state/transmission-mip", Fixture, GINT_TO_POINTER (1), setup,
+              transmission_target, teardown);
+  g_test_add ("/renderer-state/transmission-override", Fixture, NULL, setup, transmission_override,
+              teardown);
+  g_test_add ("/renderer-state/reentrant-shutdown", Fixture, NULL, setup, reentrant_shutdown,
+              teardown);
   return g_test_run ();
 }

@@ -17,16 +17,14 @@ typedef struct {
   GthreeFog *fog;
 } GthreeScenePrivate;
 
-
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeScene, gthree_scene, GTHREE_TYPE_OBJECT);
 
 GthreeScene *
-gthree_scene_new ()
+gthree_scene_new (void)
 {
   GthreeScene *scene;
 
-  scene = g_object_new (gthree_scene_get_type (),
-                         NULL);
+  scene = g_object_new (gthree_scene_get_type (), NULL);
 
   return scene;
 }
@@ -66,8 +64,7 @@ gthree_scene_get_background_color (GthreeScene *scene)
 }
 
 void
-gthree_scene_set_background_color (GthreeScene   *scene,
-                                   const graphene_vec3_t *color)
+gthree_scene_set_background_color (GthreeScene *scene, const graphene_vec3_t *color)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
   if (color != NULL)
@@ -90,8 +87,7 @@ gthree_scene_get_background_alpha (GthreeScene *scene)
 
 /* negative alpha means unset */
 void
-gthree_scene_set_background_alpha (GthreeScene   *scene,
-                                   float alpha)
+gthree_scene_set_background_alpha (GthreeScene *scene, float alpha)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
   priv->bg_alpha = alpha;
@@ -103,7 +99,7 @@ gthree_scene_set_background_alpha (GthreeScene   *scene,
  * Returns: (transfer none):
  */
 GthreeTexture *
-gthree_scene_get_background_texture (GthreeScene   *scene)
+gthree_scene_get_background_texture (GthreeScene *scene)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
 
@@ -111,8 +107,7 @@ gthree_scene_get_background_texture (GthreeScene   *scene)
 }
 
 void
-gthree_scene_set_background_texture (GthreeScene   *scene,
-                                     GthreeTexture *texture)
+gthree_scene_set_background_texture (GthreeScene *scene, GthreeTexture *texture)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
 
@@ -133,8 +128,7 @@ gthree_scene_get_environment (GthreeScene *scene)
 }
 
 void
-gthree_scene_set_environment (GthreeScene   *scene,
-                              GthreeTexture *texture)
+gthree_scene_set_environment (GthreeScene *scene, GthreeTexture *texture)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
 
@@ -153,8 +147,7 @@ gthree_scene_get_environment_intensity (GthreeScene *scene)
 }
 
 void
-gthree_scene_set_environment_intensity (GthreeScene *scene,
-                                        float        intensity)
+gthree_scene_set_environment_intensity (GthreeScene *scene, float intensity)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
 
@@ -175,8 +168,7 @@ gthree_scene_get_override_material (GthreeScene *scene)
 }
 
 void
-gthree_scene_set_override_material (GthreeScene *scene,
-                                    GthreeMaterial *material)
+gthree_scene_set_override_material (GthreeScene *scene, GthreeMaterial *material)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
 
@@ -200,8 +192,7 @@ gthree_scene_get_fog (GthreeScene *scene)
 }
 
 void
-gthree_scene_set_fog (GthreeScene *scene,
-                      GthreeFog *fog)
+gthree_scene_set_fog (GthreeScene *scene, GthreeFog *fog)
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
 

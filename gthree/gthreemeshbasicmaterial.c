@@ -33,9 +33,13 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshBasicMaterial, gthree_mesh_basic_material, GTHREE_TYPE_MESH_MATERIAL)
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshBasicMaterial,
+                            gthree_mesh_basic_material,
+                            GTHREE_TYPE_MESH_MATERIAL)
 
 static void
 gthree_mesh_basic_material_finalize (GObject *obj)
@@ -70,7 +74,7 @@ gthree_mesh_basic_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_mesh_basic_material_real_set_uniforms (GthreeMaterial *material,
                                               GthreeUniforms *uniforms,
-                                              GthreeCamera   *camera,
+                                              GthreeCamera *camera,
                                               GthreeRenderer *renderer)
 {
   GthreeMeshBasicMaterial *basic = GTHREE_MESH_BASIC_MATERIAL (material);
@@ -78,7 +82,8 @@ gthree_mesh_basic_material_real_set_uniforms (GthreeMaterial *material,
   GthreeTexture *scale_map;
   GthreeUniform *uni;
 
-  GTHREE_MATERIAL_CLASS (gthree_mesh_basic_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_mesh_basic_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
   if (uni != NULL)
@@ -252,31 +257,22 @@ gthree_mesh_basic_material_class_init (GthreeMeshBasicMaterialClass *klass)
   material_class->set_uniforms = gthree_mesh_basic_material_real_set_uniforms;
   material_class->needs_camera_pos = gthree_mesh_basic_material_needs_camera_pos;
 
-  obj_props[PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_COMBINE] =
-    g_param_spec_enum ("combine", "Combine", "Combine",
-                       GTHREE_TYPE_OPERATION,
-                       GTHREE_OPERATION_MULTIPLY,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_enum ("combine", "Combine", "Combine", GTHREE_TYPE_OPERATION,
+                         GTHREE_OPERATION_MULTIPLY, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_REFRACTION_RATIO] =
-    g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio",
-                        0.f, 1.f, 0.98f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio", 0.f, 1.f,
+                          0.98f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_REFLECTIVITY] =
-    g_param_spec_float ("reflectivity", "Reflectivity", "Reflectivity",
-                        0.f, 1.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_MAP] =
-    g_param_spec_object ("map", "Map", "Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("reflectivity", "Reflectivity", "Reflectivity", 0.f, 1.f, 1.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_MAP] = g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ENV_MAP] =
-    g_param_spec_object ("env-map", "Env Map", "Env Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("env-map", "Env Map", "Env Map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -286,8 +282,7 @@ gthree_mesh_basic_material_init (GthreeMeshBasicMaterial *basic)
 {
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
 
-  graphene_vec3_init (&priv->color,
-                      1.0, 1.0, 1.0);
+  graphene_vec3_init (&priv->color, 1.0, 1.0, 1.0);
 
   priv->combine = GTHREE_OPERATION_MULTIPLY;
 
@@ -310,8 +305,7 @@ gthree_mesh_basic_material_get_color (GthreeMeshBasicMaterial *basic)
 }
 
 void
-gthree_mesh_basic_material_set_color (GthreeMeshBasicMaterial *basic,
-                                      const graphene_vec3_t *color)
+gthree_mesh_basic_material_set_color (GthreeMeshBasicMaterial *basic, const graphene_vec3_t *color)
 {
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
 
@@ -334,8 +328,7 @@ gthree_mesh_basic_material_get_refraction_ratio (GthreeMeshBasicMaterial *basic)
 }
 
 void
-gthree_mesh_basic_material_set_refraction_ratio (GthreeMeshBasicMaterial *basic,
-                                                 float                ratio)
+gthree_mesh_basic_material_set_refraction_ratio (GthreeMeshBasicMaterial *basic, float ratio)
 {
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
 
@@ -355,8 +348,7 @@ gthree_mesh_basic_material_get_reflectivity (GthreeMeshBasicMaterial *basic)
 }
 
 void
-gthree_mesh_basic_material_set_reflectivity (GthreeMeshBasicMaterial *basic,
-                                             float  reflectivity)
+gthree_mesh_basic_material_set_reflectivity (GthreeMeshBasicMaterial *basic, float reflectivity)
 {
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
 
@@ -368,8 +360,7 @@ gthree_mesh_basic_material_set_reflectivity (GthreeMeshBasicMaterial *basic,
 }
 
 void
-gthree_mesh_basic_material_set_map (GthreeMeshBasicMaterial *basic,
-                                    GthreeTexture *texture)
+gthree_mesh_basic_material_set_map (GthreeMeshBasicMaterial *basic, GthreeTexture *texture)
 {
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
 
@@ -395,8 +386,7 @@ gthree_mesh_basic_material_get_map (GthreeMeshBasicMaterial *basic)
 }
 
 void
-gthree_mesh_basic_material_set_env_map (GthreeMeshBasicMaterial *basic,
-                                        GthreeTexture *texture)
+gthree_mesh_basic_material_set_env_map (GthreeMeshBasicMaterial *basic, GthreeTexture *texture)
 {
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
 
@@ -422,8 +412,7 @@ gthree_mesh_basic_material_get_env_map (GthreeMeshBasicMaterial *basic)
 }
 
 void
-gthree_mesh_basic_material_set_combine (GthreeMeshBasicMaterial *basic,
-                                        GthreeOperation combine)
+gthree_mesh_basic_material_set_combine (GthreeMeshBasicMaterial *basic, GthreeOperation combine)
 {
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
 

@@ -26,24 +26,15 @@ init_scene (void)
   GthreeAttributeArray *pos_values;
   GthreeAttributeArray *rot_values;
   GthreeAttributeArray *scale_values;
-  float times_data[] = {  0, 5, 7, 10 };
+  float times_data[] = { 0, 5, 7, 10 };
   float pos_data[] = {
-    0,  0,  0,
-    -40, 40, 0,
-    40, 40,  0,
-    40, -40, 0,
+    0, 0, 0, -40, 40, 0, 40, 40, 0, 40, -40, 0,
   };
   float rot_data[] = {
-    0,  0,  0,
-    90, 0 , 0,
-    0, 90,  0,
-    0, 0,  90,
+    0, 0, 0, 90, 0, 0, 0, 90, 0, 0, 0, 90,
   };
   float scale_data[] = {
-    1.0, 1.0, 1.0,
-    2.0, 1.0, 1.0,
-    0.5, 1.0, 1.0,
-    1.0, 1.0, 0.2,
+    1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 0.5, 1.0, 1.0, 1.0, 1.0, 0.2,
   };
 
   scene = gthree_scene_new ();
@@ -53,8 +44,7 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient_light));
 
   directional_light = gthree_directional_light_new (blue (), 1.2 * G_PI);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light),
-                                  1, 1, -1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 1, 1, -1);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
 
   geometry = gthree_geometry_new_box (60, 60, 60, 1, 1, 1);
@@ -91,9 +81,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 last_frame_time = 0;
   gint64 frame_time;
@@ -114,12 +102,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int
@@ -136,8 +121,7 @@ main (int argc, char *argv[])
   camera = gthree_perspective_camera_new (30, 1, 1, 10000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 0, 400);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 400);
 
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);

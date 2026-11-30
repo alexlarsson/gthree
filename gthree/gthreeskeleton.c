@@ -5,7 +5,6 @@
 #include "gthreeattribute.h"
 #include "gthreerawtexture.h"
 
-
 typedef struct {
   GPtrArray *bones;
   graphene_matrix_t *bone_inverses;
@@ -46,9 +45,7 @@ gthree_skeleton_class_init (GthreeSkeletonClass *klass)
 }
 
 GthreeSkeleton *
-gthree_skeleton_new  (GthreeBone **bones,
-                      int n_bones,
-                      graphene_matrix_t *bone_inverses)
+gthree_skeleton_new (GthreeBone **bones, int n_bones, graphene_matrix_t *bone_inverses)
 {
   GthreeSkeleton *skeleton;
   GthreeSkeletonPrivate *priv;
@@ -77,7 +74,7 @@ gthree_skeleton_new  (GthreeBone **bones,
 }
 
 int
-gthree_skeleton_get_n_bones  (GthreeSkeleton *skeleton)
+gthree_skeleton_get_n_bones (GthreeSkeleton *skeleton)
 {
   GthreeSkeletonPrivate *priv = gthree_skeleton_get_instance_private (skeleton);
 
@@ -98,8 +95,7 @@ gthree_skeleton_get_bone_inverse (GthreeSkeleton *skeleton, int index)
  * Returns: (transfer none):
  */
 GthreeBone *
-gthree_skeleton_get_bone (GthreeSkeleton *skeleton,
-                          int           index)
+gthree_skeleton_get_bone (GthreeSkeleton *skeleton, int index)
 {
   GthreeSkeletonPrivate *priv = gthree_skeleton_get_instance_private (skeleton);
 
@@ -112,8 +108,7 @@ gthree_skeleton_get_bone (GthreeSkeleton *skeleton,
  * Returns: (transfer none):
  */
 GthreeBone *
-gthree_skeleton_get_bone_by_name (GthreeSkeleton *skeleton,
-                                  const char *name)
+gthree_skeleton_get_bone_by_name (GthreeSkeleton *skeleton, const char *name)
 {
   GthreeSkeletonPrivate *priv = gthree_skeleton_get_instance_private (skeleton);
   int i;
@@ -129,7 +124,7 @@ gthree_skeleton_get_bone_by_name (GthreeSkeleton *skeleton,
 }
 
 void
-gthree_skeleton_calculate_inverses  (GthreeSkeleton *skeleton)
+gthree_skeleton_calculate_inverses (GthreeSkeleton *skeleton)
 {
   GthreeSkeletonPrivate *priv = gthree_skeleton_get_instance_private (skeleton);
   int i;
@@ -143,7 +138,7 @@ gthree_skeleton_calculate_inverses  (GthreeSkeleton *skeleton)
 }
 
 void
-gthree_skeleton_pose  (GthreeSkeleton *skeleton)
+gthree_skeleton_pose (GthreeSkeleton *skeleton)
 {
   GthreeSkeletonPrivate *priv = gthree_skeleton_get_instance_private (skeleton);
   int i;
@@ -162,11 +157,12 @@ gthree_skeleton_pose  (GthreeSkeleton *skeleton)
     {
       GthreeBone *bone = g_ptr_array_index (priv->bones, i);
       GthreeObject *parent = gthree_object_get_parent (GTHREE_OBJECT (bone));
-      const graphene_matrix_t *bone_matrix_world = gthree_object_get_world_matrix (GTHREE_OBJECT (bone));
+      const graphene_matrix_t *bone_matrix_world =
+          gthree_object_get_world_matrix (GTHREE_OBJECT (bone));
       if (parent != NULL && GTHREE_IS_BONE (parent))
         {
           const graphene_matrix_t *parent_matrix_world =
-            gthree_object_get_world_matrix (GTHREE_OBJECT (parent));
+              gthree_object_get_world_matrix (GTHREE_OBJECT (parent));
           graphene_matrix_t parent_matrix_world_inv, m;
 
           graphene_matrix_inverse (parent_matrix_world, &parent_matrix_world_inv);
@@ -196,7 +192,7 @@ next_power_of_two (int n)
 }
 
 void
-gthree_skeleton_update  (GthreeSkeleton *skeleton)
+gthree_skeleton_update (GthreeSkeleton *skeleton)
 {
   GthreeSkeletonPrivate *priv = gthree_skeleton_get_instance_private (skeleton);
   int i;
@@ -214,23 +210,20 @@ gthree_skeleton_update  (GthreeSkeleton *skeleton)
   if (priv->bone_texture == NULL)
     {
       int n_bones = priv->bones->len;
-      int size = next_power_of_two ((int)ceil (sqrt (n_bones * 4)));
+      int size = next_power_of_two ((int) ceil (sqrt (n_bones * 4)));
 
       priv->bone_texture_size = size;
       priv->bone_matrices = g_renew (float, priv->bone_matrices, size * size * 4);
       memset (priv->bone_matrices + n_bones * 16, 0,
               (size * size * 4 - n_bones * 16) * sizeof (float));
 
-      priv->bone_texture = gthree_raw_texture_new_2d (size, size,
-                                                      GL_RGBA32F, GL_RGBA,
-                                                      priv->bone_matrices);
+      priv->bone_texture =
+          gthree_raw_texture_new_2d (size, size, GL_RGBA32F, GL_RGBA, priv->bone_matrices);
     }
   else
     {
-      gthree_raw_texture_set_data (priv->bone_texture,
-                                   priv->bone_texture_size, priv->bone_texture_size,
-                                   0,
-                                   priv->bone_matrices);
+      gthree_raw_texture_set_data (priv->bone_texture, priv->bone_texture_size,
+                                   priv->bone_texture_size, 0, priv->bone_matrices);
     }
 }
 

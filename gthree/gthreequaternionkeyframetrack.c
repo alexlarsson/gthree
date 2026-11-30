@@ -2,7 +2,9 @@
 #include "gthreeprivate.h"
 #include "gthreequaternioninterpolant.h"
 
-G_DEFINE_TYPE (GthreeQuaternionKeyframeTrack, gthree_quaternion_keyframe_track, GTHREE_TYPE_KEYFRAME_TRACK)
+G_DEFINE_TYPE (GthreeQuaternionKeyframeTrack,
+               gthree_quaternion_keyframe_track,
+               GTHREE_TYPE_KEYFRAME_TRACK)
 
 GthreeKeyframeTrack *
 gthree_quaternion_keyframe_track_new (const char *name,
@@ -11,8 +13,7 @@ gthree_quaternion_keyframe_track_new (const char *name,
 {
   GthreeKeyframeTrack *track;
 
-  track = gthree_keyframe_track_create (GTHREE_TYPE_QUATERNION_KEYFRAME_TRACK,
-                                        name, times, values);
+  track = gthree_keyframe_track_create (GTHREE_TYPE_QUATERNION_KEYFRAME_TRACK, name, times, values);
   return track;
 }
 
@@ -39,6 +40,6 @@ gthree_quaternion_keyframe_track_class_init (GthreeQuaternionKeyframeTrackClass 
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_quaternion_keyframe_track_finalize;
 
-  GTHREE_KEYFRAME_TRACK_CLASS(klass)->create_linear_interpolant = create_linear_interpolant;
-  GTHREE_KEYFRAME_TRACK_CLASS(klass)->value_type = GTHREE_VALUE_TYPE_QUATERNION;
+  GTHREE_KEYFRAME_TRACK_CLASS (klass)->create_linear_interpolant = create_linear_interpolant;
+  GTHREE_KEYFRAME_TRACK_CLASS (klass)->value_type = GTHREE_VALUE_TYPE_QUATERNION;
 }

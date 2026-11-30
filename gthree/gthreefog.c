@@ -38,9 +38,7 @@ gthree_fog_class_init (GthreeFogClass *klass)
 }
 
 GthreeFog *
-gthree_fog_new_linear (const graphene_vec3_t *color,
-                       float near,
-                       float far)
+gthree_fog_new_linear (const graphene_vec3_t *color, float near, float far)
 {
   GthreeFog *fog = g_object_new (gthree_fog_get_type (), NULL);
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
@@ -54,8 +52,7 @@ gthree_fog_new_linear (const graphene_vec3_t *color,
 }
 
 GthreeFog *
-gthree_fog_new_exp2 (const graphene_vec3_t *color,
-                     float density)
+gthree_fog_new_exp2 (const graphene_vec3_t *color, float density)
 {
   GthreeFog *fog = g_object_new (gthree_fog_get_type (), NULL);
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
@@ -67,7 +64,6 @@ gthree_fog_new_exp2 (const graphene_vec3_t *color,
   return fog;
 }
 
-
 GthreeFogStyle
 gthree_fog_get_style (GthreeFog *fog)
 {
@@ -77,8 +73,7 @@ gthree_fog_get_style (GthreeFog *fog)
 }
 
 void
-gthree_fog_set_style (GthreeFog *fog,
-                      GthreeFogStyle style)
+gthree_fog_set_style (GthreeFog *fog, GthreeFogStyle style)
 {
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
 
@@ -86,7 +81,7 @@ gthree_fog_set_style (GthreeFog *fog,
 }
 
 const graphene_vec3_t *
-gthree_fog_get_color (GthreeFog             *fog)
+gthree_fog_get_color (GthreeFog *fog)
 {
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
 
@@ -94,14 +89,12 @@ gthree_fog_get_color (GthreeFog             *fog)
 }
 
 void
-gthree_fog_set_color (GthreeFog             *fog,
-                      const graphene_vec3_t *color)
+gthree_fog_set_color (GthreeFog *fog, const graphene_vec3_t *color)
 {
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
 
   priv->color = *color;
 }
-
 
 float
 gthree_fog_get_near (GthreeFog *fog)
@@ -112,8 +105,7 @@ gthree_fog_get_near (GthreeFog *fog)
 }
 
 void
-gthree_fog_set_near (GthreeFog *fog,
-                     float near)
+gthree_fog_set_near (GthreeFog *fog, float near)
 {
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
 
@@ -129,8 +121,7 @@ gthree_fog_get_far (GthreeFog *fog)
 }
 
 void
-gthree_fog_set_far (GthreeFog *fog,
-                    float far)
+gthree_fog_set_far (GthreeFog *fog, float far)
 {
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
 
@@ -146,8 +137,7 @@ gthree_fog_get_density (GthreeFog *fog)
 }
 
 void
-gthree_fog_set_density (GthreeFog *fog,
-                        float density)
+gthree_fog_set_density (GthreeFog *fog, float density)
 {
   GthreeFogPrivate *priv = gthree_fog_get_instance_private (fog);
 

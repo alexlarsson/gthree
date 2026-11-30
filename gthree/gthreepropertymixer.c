@@ -5,7 +5,6 @@
 
 typedef void (*BufferMixFunc) (float *buffer, int dst_offset, int src_offset, float t, int stride);
 
-
 typedef struct {
   GthreePropertyBinding *binding;
   GthreeValueType value_type;
@@ -75,23 +74,21 @@ mix_buffer_region_quat (float *buffer, int dst_offset, int src_offset, float t, 
   graphene_vec4_t res;
 
   g_assert (stride == 4);
-  graphene_quaternion_init (&src,
-                            buffer[src_offset + 0],
-                            buffer[src_offset + 1],
-                            buffer[src_offset + 2],
-                            buffer[src_offset + 3]);
-  graphene_quaternion_init (&dst,
-                            buffer[dst_offset + 0],
-                            buffer[dst_offset + 1],
-                            buffer[dst_offset + 2],
-                            buffer[dst_offset + 3]);
+  graphene_quaternion_init (&src, buffer[src_offset + 0], buffer[src_offset + 1],
+                            buffer[src_offset + 2], buffer[src_offset + 3]);
+  graphene_quaternion_init (&dst, buffer[dst_offset + 0], buffer[dst_offset + 1],
+                            buffer[dst_offset + 2], buffer[dst_offset + 3]);
   graphene_quaternion_slerp (&dst, &src, t, &dst);
   graphene_quaternion_to_vec4 (&dst, &res);
   graphene_vec4_to_float (&res, &buffer[dst_offset]);
 }
 
 static void
-mix_buffer_region_linear_general (float *buffer, int dst_offset, int src_offset, float t, int stride)
+mix_buffer_region_linear_general (float *buffer,
+                                  int dst_offset,
+                                  int src_offset,
+                                  float t,
+                                  int stride)
 {
   // Linear interpolation
   float s = 1 - t;
@@ -120,7 +117,10 @@ mix_buffer_region_linear_vec3 (float *buffer, int dst_offset, int src_offset, fl
 
 // accumulate data in the 'incoming' region into 'accu<i>'
 void
-gthree_property_mixer_accumulate (GthreePropertyMixer *mixer, GthreeAttributeArray *values, int accu_index, float weight)
+gthree_property_mixer_accumulate (GthreePropertyMixer *mixer,
+                                  GthreeAttributeArray *values,
+                                  int accu_index,
+                                  float weight)
 {
   GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);
   int stride = priv->value_size;
@@ -215,12 +215,13 @@ gthree_property_mixer_restore_original_state (GthreePropertyMixer *mixer)
   float *buffer = priv->buffer;
   int original_value_offset = stride * 3;
 
- ghtree_property_binding_set_value (priv->binding,
-                                    buffer, original_value_offset);
+  ghtree_property_binding_set_value (priv->binding, buffer, original_value_offset);
 }
 
 GthreePropertyMixer *
-gthree_property_mixer_new (GthreePropertyBinding *binding, GthreeValueType value_type, int value_size)
+gthree_property_mixer_new (GthreePropertyBinding *binding,
+                           GthreeValueType value_type,
+                           int value_size)
 {
   GthreePropertyMixer *mixer = g_object_new (GTHREE_TYPE_PROPERTY_MIXER, NULL);
   GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);

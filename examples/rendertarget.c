@@ -33,10 +33,8 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
 
   camera = gthree_perspective_camera_new (30, 1, 1, 10000);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 0, 400);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 400);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
-
 
   scene2 = gthree_scene_new ();
 
@@ -48,22 +46,18 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (scene2), GTHREE_OBJECT (mesh2));
 
   camera2 = gthree_perspective_camera_new (30, 1, 1, 10000);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera2),
-                                  0, 0, 400);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera2), 0, 0, 400);
   gthree_object_add_child (GTHREE_OBJECT (scene2), GTHREE_OBJECT (camera2));
 
   // Ensure it is large so we hit mipmaps
   render_target = gthree_render_target_new (1024, 1024);
-  gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (render_target),
-                                       TRUE);
+  gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (render_target), TRUE);
   gthree_texture_set_min_filter (gthree_render_target_get_texture (render_target),
                                  GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -77,14 +71,10 @@ tick (GtkWidget     *widget,
      can use some nice numbers when defining animation speed below */
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh),
-                                  0.0 * relative_time,
-                                  2.0 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh), 0.0 * relative_time, 2.0 * relative_time,
                                   1.0 * relative_time);
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh2),
-                                  2.0 * relative_time,
-                                  0.0 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh2), 2.0 * relative_time, 0.0 * relative_time,
                                   1.0 * relative_time);
 
   gtk_widget_queue_draw (widget);
@@ -93,36 +83,30 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static gboolean
-render_area (GtkGLArea    *gl_area,
-             GdkGLContext *context)
+render_area (GtkGLArea *gl_area, GdkGLContext *context)
 {
   gthree_renderer_set_clear_color (gthree_area_get_renderer (GTHREE_AREA (gl_area)), red ());
 
   gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)),
-                                     render_target, 0, 0);
-  gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)),
-                          scene2,
-                          GTHREE_CAMERA (camera2));
+                                     render_target, 0, 0, NULL);
+  gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)), scene2,
+                          GTHREE_CAMERA (camera2), NULL);
 
   gthree_mesh_basic_material_set_map (material, gthree_render_target_get_texture (render_target));
 
   gthree_renderer_set_clear_color (gthree_area_get_renderer (GTHREE_AREA (gl_area)), green ());
 
-  gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)),
-                                     NULL, 0, 0);
+  gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)), NULL, 0, 0,
+                                     NULL);
 
-  gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)),
-                          scene,
-                          GTHREE_CAMERA (camera));
+  gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)), scene,
+                          GTHREE_CAMERA (camera), NULL);
   return TRUE;
 }
 

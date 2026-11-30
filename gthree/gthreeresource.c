@@ -12,7 +12,6 @@ typedef struct {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeResource, gthree_resource, G_TYPE_OBJECT);
 
-
 static void
 gthree_resource_init (GthreeResource *resource)
 {
@@ -20,16 +19,16 @@ gthree_resource_init (GthreeResource *resource)
 
 /* Assumes the data exists */
 static GthreeResourceRealizeData *
-gthree_resource_peek_data_at (GthreeResource  *resource, guint32 id)
+gthree_resource_peek_data_at (GthreeResource *resource, guint32 id)
 {
   GthreeResourcePrivate *priv = gthree_resource_get_instance_private (resource);
-  GthreeResourceClass *klass = GTHREE_RESOURCE_GET_CLASS(resource);
+  GthreeResourceClass *klass = GTHREE_RESOURCE_GET_CLASS (resource);
 
-  return (GthreeResourceRealizeData *)(priv->realize_data->data + id * klass->realize_data_size);
+  return (GthreeResourceRealizeData *) (priv->realize_data->data + id * klass->realize_data_size);
 }
 
 static guint32
-gthree_resource_get_n_realize_data (GthreeResource  *resource)
+gthree_resource_get_n_realize_data (GthreeResource *resource)
 {
   GthreeResourcePrivate *priv = gthree_resource_get_instance_private (resource);
 
@@ -41,14 +40,12 @@ gthree_resource_get_n_realize_data (GthreeResource  *resource)
 
 /* returns NULL if not exists */
 static GthreeResourceRealizeData *
-gthree_resource_peek_data_for (GthreeResource  *resource,
-                               GthreeRenderer   *renderer)
+gthree_resource_peek_data_for (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeResourcePrivate *priv = gthree_resource_get_instance_private (resource);
   guint32 id = gthree_renderer_get_resource_id (renderer);
 
-  if (priv->realize_data == NULL ||
-      priv->realize_data->len < id + 1)
+  if (priv->realize_data == NULL || priv->realize_data->len < id + 1)
     return NULL;
 
   return gthree_resource_peek_data_at (resource, id);
@@ -56,12 +53,13 @@ gthree_resource_peek_data_for (GthreeResource  *resource,
 
 /* Creates data if needed */
 static GthreeResourceRealizeData *
-gthree_resource_get_data_at (GthreeResource  *resource, guint32 id)
+gthree_resource_get_data_at (GthreeResource *resource, guint32 id)
 {
   GthreeResourcePrivate *priv = gthree_resource_get_instance_private (resource);
 
   if (priv->realize_data == NULL)
-    priv->realize_data = g_array_new (FALSE, TRUE, GTHREE_RESOURCE_GET_CLASS(resource)->realize_data_size);
+    priv->realize_data =
+        g_array_new (FALSE, TRUE, GTHREE_RESOURCE_GET_CLASS (resource)->realize_data_size);
 
   if (priv->realize_data->len < id + 1)
     g_array_set_size (priv->realize_data, id + 1);
@@ -70,8 +68,7 @@ gthree_resource_get_data_at (GthreeResource  *resource, guint32 id)
 }
 
 gpointer
-gthree_resource_get_data_for (GthreeResource  *resource,
-                              GthreeRenderer   *renderer)
+gthree_resource_get_data_for (GthreeResource *resource, GthreeRenderer *renderer)
 {
   return gthree_resource_get_data_at (resource, gthree_renderer_get_resource_id (renderer));
 }
@@ -89,7 +86,6 @@ gthree_resource_unrealize_all (GthreeResource *resource)
       if (data->realized_for)
         gthree_resource_unrealize (resource, data->realized_for);
     }
-
 }
 
 static void
@@ -112,8 +108,7 @@ gthree_resource_finalize (GObject *obj)
 }
 
 static void
-gthree_resource_real_set_used (GthreeResource *resource,
-                               gboolean used)
+gthree_resource_real_set_used (GthreeResource *resource, gboolean used)
 {
   GthreeResourcePrivate *priv = gthree_resource_get_instance_private (resource);
   priv->used = used;
@@ -132,8 +127,7 @@ gthree_resource_class_init (GthreeResourceClass *klass)
 }
 
 gboolean
-gthree_resource_is_realized_for (GthreeResource  *resource,
-                                 GthreeRenderer   *renderer)
+gthree_resource_is_realized_for (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
 
@@ -141,8 +135,7 @@ gthree_resource_is_realized_for (GthreeResource  *resource,
 }
 
 void
-gthree_resource_set_realized_for (GthreeResource *resource,
-                                  GthreeRenderer *renderer)
+gthree_resource_set_realized_for (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeResourceRealizeData *data;
 
@@ -193,8 +186,7 @@ gthree_resource_mark_dirty (GthreeResource *resource)
 }
 
 void
-gthree_resource_mark_clean_for (GthreeResource *resource,
-                                GthreeRenderer *renderer)
+gthree_resource_mark_clean_for (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
 
@@ -203,17 +195,12 @@ gthree_resource_mark_clean_for (GthreeResource *resource,
 }
 
 gboolean
-gthree_resource_get_dirty_for (GthreeResource  *resource,
-                               GthreeRenderer   *renderer)
+gthree_resource_get_dirty_for (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
 
-  return
-    data != NULL &&
-    data->realized_for != NULL &&
-    data->dirty;
+  return data != NULL && data->realized_for != NULL && data->dirty;
 }
-
 
 /**
  * gthree_resource_unrealize:
@@ -222,10 +209,9 @@ gthree_resource_get_dirty_for (GthreeResource  *resource,
  * context is not current. Does nothing if the resource is already unrealized.
  */
 void
-gthree_resource_unrealize (GthreeResource *resource,
-                           GthreeRenderer *renderer)
+gthree_resource_unrealize (GthreeResource *resource, GthreeRenderer *renderer)
 {
-  GthreeResourceClass *class = GTHREE_RESOURCE_GET_CLASS(resource);
+  GthreeResourceClass *class = GTHREE_RESOURCE_GET_CLASS (resource);
   GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
 
   if (data == NULL || data->realized_for == NULL)
@@ -248,10 +234,9 @@ gthree_resource_get_used (GthreeResource *resource)
 }
 
 void
-gthree_resource_set_used (GthreeResource *resource,
-                          gboolean used)
+gthree_resource_set_used (GthreeResource *resource, gboolean used)
 {
 
-  GthreeResourceClass *class = GTHREE_RESOURCE_GET_CLASS(resource);
+  GthreeResourceClass *class = GTHREE_RESOURCE_GET_CLASS (resource);
   class->set_used (resource, used);
 }

@@ -3,24 +3,24 @@
 
 #define EPS 0.000001
 
-enum
-{
+enum {
   CHANGED,
 
   LAST_SIGNAL
 };
 
-static guint object_signals[LAST_SIGNAL] = { 0, };
-
-enum {
-      STATE_NONE,
-      STATE_ROTATE,
-      STATE_DOLLY,
-      STATE_PAN,
-      STATE_TOUCH_ROTATE,
-      STATE_TOUCH_DOLLY_PAN
+static guint object_signals[LAST_SIGNAL] = {
+  0,
 };
 
+enum {
+  STATE_NONE,
+  STATE_ROTATE,
+  STATE_DOLLY,
+  STATE_PAN,
+  STATE_TOUCH_ROTATE,
+  STATE_TOUCH_DOLLY_PAN
+};
 
 struct _GthreeOrbitControlsClass {
   GObjectClass parent_class;
@@ -72,7 +72,7 @@ struct _GthreeOrbitControls {
   gboolean enablePan;
   float panSpeed;
   gboolean screenSpacePanning; // if true, pan in screen-space
-  float keyPanSpeed;	// pixels moved per arrow key push
+  float keyPanSpeed;           // pixels moved per arrow key push
 
   // Set to true to automatically rotate around the target
   gboolean autoRotate;
@@ -111,10 +111,7 @@ G_DEFINE_TYPE (GthreeOrbitControls, gthree_orbit_controls, G_TYPE_OBJECT)
 gboolean gthree_orbit_controls_update (GthreeOrbitControls *orbit);
 
 static void
-drag_begin_cb (GtkGestureDrag *gesture,
-               gdouble         start_x,
-               gdouble         start_y,
-               gpointer        user_data)
+drag_begin_cb (GtkGestureDrag *gesture, gdouble start_x, gdouble start_y, gpointer user_data)
 {
   GthreeOrbitControls *orbit = user_data;
   double x, y;
@@ -135,9 +132,7 @@ drag_begin_cb (GtkGestureDrag *gesture,
 #ifdef USE_GTK4
   mask = gdk_device_get_modifier_state (device);
 #else
-  gdk_device_get_state (device,
-                        gtk_widget_get_window (orbit->darea),
-                        NULL, &mask);
+  gdk_device_get_state (device, gtk_widget_get_window (orbit->darea), NULL, &mask);
 #endif
 
   button = gtk_gesture_single_get_current_button (GTK_GESTURE_SINGLE (gesture));
@@ -145,8 +140,7 @@ drag_begin_cb (GtkGestureDrag *gesture,
   switch (button)
     {
     case 1:
-      if ((mask & GDK_SHIFT_MASK) != 0 ||
-          (mask & GDK_CONTROL_MASK) != 0 ||
+      if ((mask & GDK_SHIFT_MASK) != 0 || (mask & GDK_CONTROL_MASK) != 0 ||
           (mask & GDK_META_MASK) != 0)
         {
           if (!orbit->enablePan)
@@ -186,23 +180,21 @@ drag_begin_cb (GtkGestureDrag *gesture,
 }
 
 static void
-gthree_orbit_controls_rotate_left (GthreeOrbitControls *orbit,
-                            float angle)
+gthree_orbit_controls_rotate_left (GthreeOrbitControls *orbit, float angle)
 {
   orbit->sphericalDelta.theta -= angle;
 }
 
 static void
-gthree_orbit_controls_rotate_up (GthreeOrbitControls *orbit,
-                            float angle)
+gthree_orbit_controls_rotate_up (GthreeOrbitControls *orbit, float angle)
 {
   orbit->sphericalDelta.phi -= angle;
 }
 
 static void
 gthree_orbit_controls_pan_left (GthreeOrbitControls *orbit,
-                         float distance,
-                         const graphene_matrix_t *object_matrix)
+                                float distance,
+                                const graphene_matrix_t *object_matrix)
 {
   graphene_vec4_t row;
   graphene_vec3_t v;
@@ -215,8 +207,8 @@ gthree_orbit_controls_pan_left (GthreeOrbitControls *orbit,
 
 static void
 gthree_orbit_controls_pan_up (GthreeOrbitControls *orbit,
-                       float distance,
-                       const graphene_matrix_t *object_matrix)
+                              float distance,
+                              const graphene_matrix_t *object_matrix)
 {
   graphene_vec4_t row;
   graphene_vec3_t v;
@@ -240,8 +232,7 @@ gthree_orbit_controls_pan_up (GthreeOrbitControls *orbit,
 
 // deltaX and deltaY are in pixels; right and down are positive
 static void
-gthree_orbit_controls_pan (GthreeOrbitControls *orbit,
-                    float deltaX, float deltaY)
+gthree_orbit_controls_pan (GthreeOrbitControls *orbit, float deltaX, float deltaY)
 {
   if (GTHREE_IS_PERSPECTIVE_CAMERA (orbit->object))
     {
@@ -258,8 +249,10 @@ gthree_orbit_controls_pan (GthreeOrbitControls *orbit,
       targetDistance *= tanf ((fov / 2) * G_PI / 180.0);
 
       // we use only clientHeight here so aspect ratio does not distort speed
-      gthree_orbit_controls_pan_left (orbit, 2 * deltaX * targetDistance / height, gthree_object_get_matrix (orbit->object));
-      gthree_orbit_controls_pan_up (orbit, 2 * deltaY * targetDistance / height, gthree_object_get_matrix (orbit->object));
+      gthree_orbit_controls_pan_left (orbit, 2 * deltaX * targetDistance / height,
+                                      gthree_object_get_matrix (orbit->object));
+      gthree_orbit_controls_pan_up (orbit, 2 * deltaY * targetDistance / height,
+                                    gthree_object_get_matrix (orbit->object));
     }
   else if (GTHREE_IS_ORTHOGRAPHIC_CAMERA (orbit->object))
     {
@@ -268,11 +261,17 @@ gthree_orbit_controls_pan (GthreeOrbitControls *orbit,
       int height = gtk_widget_get_height (orbit->darea);
       float object_zoom = 1.0; // TODO: orbit->object.zoom
       gthree_orbit_controls_pan_left (orbit,
-                               deltaX * (gthree_orthographic_camera_get_right (orthographic) - gthree_orthographic_camera_get_left (orthographic)) / object_zoom / width,
-                               gthree_object_get_matrix (orbit->object));
+                                      deltaX *
+                                          (gthree_orthographic_camera_get_right (orthographic) -
+                                           gthree_orthographic_camera_get_left (orthographic)) /
+                                          object_zoom / width,
+                                      gthree_object_get_matrix (orbit->object));
       gthree_orbit_controls_pan_left (orbit,
-                               deltaY * (gthree_orthographic_camera_get_top (orthographic) - gthree_orthographic_camera_get_bottom (orthographic)) / object_zoom / height,
-                               gthree_object_get_matrix (orbit->object));
+                                      deltaY *
+                                          (gthree_orthographic_camera_get_top (orthographic) -
+                                           gthree_orthographic_camera_get_bottom (orthographic)) /
+                                          object_zoom / height,
+                                      gthree_object_get_matrix (orbit->object));
     }
   else
     {
@@ -283,8 +282,7 @@ gthree_orbit_controls_pan (GthreeOrbitControls *orbit,
 }
 
 static void
-gthree_orbit_controls_dolly_in (GthreeOrbitControls *orbit,
-                         float dollyScale)
+gthree_orbit_controls_dolly_in (GthreeOrbitControls *orbit, float dollyScale)
 {
   if (GTHREE_IS_PERSPECTIVE_CAMERA (orbit->object))
     {
@@ -302,18 +300,17 @@ gthree_orbit_controls_dolly_in (GthreeOrbitControls *orbit,
   else
     {
       // camera neither orthographic nor perspective
-      g_warning ("WARNING: GthreeOrbitControls encountered an unknown camera type - dolly disabled.");
+      g_warning (
+          "WARNING: GthreeOrbitControls encountered an unknown camera type - dolly disabled.");
       orbit->enableZoom = FALSE;
     }
 }
 
 static void
-gthree_orbit_controls_dolly_out (GthreeOrbitControls *orbit,
-                          float dollyScale)
+gthree_orbit_controls_dolly_out (GthreeOrbitControls *orbit, float dollyScale)
 {
   gthree_orbit_controls_dolly_in (orbit, 1.0 / dollyScale);
 }
-
 
 static float
 get_zoom_scale (GthreeOrbitControls *orbit)
@@ -322,10 +319,7 @@ get_zoom_scale (GthreeOrbitControls *orbit)
 }
 
 static void
-drag_update_cb (GtkGestureDrag *gesture,
-                gdouble         offset_x,
-                gdouble         offset_y,
-                gpointer        user_data)
+drag_update_cb (GtkGestureDrag *gesture, gdouble offset_x, gdouble offset_y, gpointer user_data)
 {
   GthreeOrbitControls *orbit = user_data;
   int height = gtk_widget_get_height (orbit->darea);
@@ -359,8 +353,9 @@ drag_update_cb (GtkGestureDrag *gesture,
 
       graphene_vec2_subtract (&dragEnd, &orbit->dragStart, &delta);
       graphene_vec2_scale (&delta, orbit->rotateSpeed, &delta);
-      gthree_orbit_controls_rotate_left (orbit, 2 * G_PI * graphene_vec2_get_x (&delta) / height ); // yes, height
-      gthree_orbit_controls_rotate_up (orbit, 2 * G_PI * graphene_vec2_get_y (&delta) / height );
+      gthree_orbit_controls_rotate_left (orbit, 2 * G_PI * graphene_vec2_get_x (&delta) /
+                                                    height); // yes, height
+      gthree_orbit_controls_rotate_up (orbit, 2 * G_PI * graphene_vec2_get_y (&delta) / height);
 
       break;
 
@@ -371,9 +366,9 @@ drag_update_cb (GtkGestureDrag *gesture,
       graphene_vec2_subtract (&dragEnd, &orbit->dragStart, &delta);
       graphene_vec2_scale (&delta, orbit->rotateSpeed, &delta);
 
-      if (graphene_vec2_get_y (&delta) > 0 )
+      if (graphene_vec2_get_y (&delta) > 0)
         gthree_orbit_controls_dolly_in (orbit, get_zoom_scale (orbit));
-      else if (graphene_vec2_get_y (&delta) < 0 )
+      else if (graphene_vec2_get_y (&delta) < 0)
         gthree_orbit_controls_dolly_out (orbit, get_zoom_scale (orbit));
 
       break;
@@ -384,7 +379,7 @@ drag_update_cb (GtkGestureDrag *gesture,
 
       graphene_vec2_subtract (&dragEnd, &orbit->dragStart, &delta);
       graphene_vec2_scale (&delta, orbit->panSpeed, &delta);
-      gthree_orbit_controls_pan (orbit, graphene_vec2_get_x (&delta),graphene_vec2_get_y (&delta));
+      gthree_orbit_controls_pan (orbit, graphene_vec2_get_x (&delta), graphene_vec2_get_y (&delta));
       break;
     }
 
@@ -395,10 +390,7 @@ drag_update_cb (GtkGestureDrag *gesture,
 }
 
 static void
-drag_end_cb (GtkGestureDrag *gesture,
-             gdouble         offset_x,
-             gdouble         offset_y,
-             gpointer        user_data)
+drag_end_cb (GtkGestureDrag *gesture, gdouble offset_x, gdouble offset_y, gpointer user_data)
 {
   GthreeOrbitControls *orbit = user_data;
 
@@ -412,10 +404,7 @@ drag_end_cb (GtkGestureDrag *gesture,
 
 #ifdef USE_GTK4
 static void
-scroll_cb (GtkEventControllerScroll *controller,
-           gdouble                   dx,
-           gdouble                   dy,
-           gpointer                  user_data)
+scroll_cb (GtkEventControllerScroll *controller, gdouble dx, gdouble dy, gpointer user_data)
 {
   GthreeOrbitControls *orbit = user_data;
 
@@ -437,9 +426,7 @@ scroll_cb (GtkEventControllerScroll *controller,
 }
 #else
 static gboolean
-scroll_event_cb (GtkWidget   *widget,
-                 GdkEvent    *event,
-                 gpointer     user_data)
+scroll_event_cb (GtkWidget *widget, GdkEvent *event, gpointer user_data)
 {
   GthreeOrbitControls *orbit = user_data;
   GdkScrollDirection direction;
@@ -474,14 +461,14 @@ gthree_orbit_controls_finalize (GObject *obj)
       orbit->tick_id = 0;
     }
 
-  g_signal_handlers_disconnect_by_func (orbit->drag, (GCallback)drag_begin_cb, orbit);
-  g_signal_handlers_disconnect_by_func (orbit->drag, (GCallback)drag_update_cb, orbit);
-  g_signal_handlers_disconnect_by_func (orbit->drag, (GCallback)drag_end_cb, orbit);
+  g_signal_handlers_disconnect_by_func (orbit->drag, (GCallback) drag_begin_cb, orbit);
+  g_signal_handlers_disconnect_by_func (orbit->drag, (GCallback) drag_update_cb, orbit);
+  g_signal_handlers_disconnect_by_func (orbit->drag, (GCallback) drag_end_cb, orbit);
 
 #ifdef USE_GTK4
-  g_signal_handlers_disconnect_by_func (orbit->scroll, (GCallback)scroll_cb, orbit);
+  g_signal_handlers_disconnect_by_func (orbit->scroll, (GCallback) scroll_cb, orbit);
 #else
-  g_signal_handlers_disconnect_by_func (orbit->darea, (GCallback)scroll_event_cb, orbit);
+  g_signal_handlers_disconnect_by_func (orbit->darea, (GCallback) scroll_event_cb, orbit);
 #endif
 
   g_object_unref (orbit->object);
@@ -498,13 +485,8 @@ gthree_orbit_controls_class_init (GthreeOrbitControlsClass *klass)
   gobject_class->finalize = gthree_orbit_controls_finalize;
 
   object_signals[CHANGED] =
-    g_signal_new ("changed",
-                  G_TYPE_FROM_CLASS (gobject_class),
-                  G_SIGNAL_RUN_LAST,
-                  0,
-                  NULL, NULL,
-                  g_cclosure_marshal_VOID__VOID,
-                  G_TYPE_NONE, 0);
+      g_signal_new ("changed", G_TYPE_FROM_CLASS (gobject_class), G_SIGNAL_RUN_LAST, 0, NULL, NULL,
+                    g_cclosure_marshal_VOID__VOID, G_TYPE_NONE, 0);
 }
 
 static void
@@ -567,23 +549,19 @@ gthree_orbit_controls_new (GthreeObject *object, GtkWidget *darea)
   orbit->drag = drag = drag_controller_for (darea);
   gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (drag), 0);
 
-  g_signal_connect (drag, "drag-begin", (GCallback)drag_begin_cb, orbit);
-  g_signal_connect (drag, "drag-update", (GCallback)drag_update_cb, orbit);
-  g_signal_connect (drag, "drag-end", (GCallback)drag_end_cb, orbit);
+  g_signal_connect (drag, "drag-begin", (GCallback) drag_begin_cb, orbit);
+  g_signal_connect (drag, "drag-update", (GCallback) drag_update_cb, orbit);
+  g_signal_connect (drag, "drag-end", (GCallback) drag_end_cb, orbit);
 
 #ifdef USE_GTK4
   orbit->scroll = scroll = scroll_controller_for (GTK_WIDGET (darea));
-  g_signal_connect (scroll, "scroll", (GCallback)scroll_cb, orbit);
+  g_signal_connect (scroll, "scroll", (GCallback) scroll_cb, orbit);
 #else
   /* TODO: For whatever reason the scroll controller doesn't seem to work for gtk3 */
-  gtk_widget_add_events (orbit->darea,
-                         GDK_SCROLL_MASK
-                         | GDK_BUTTON_PRESS_MASK
-                         | GDK_BUTTON_RELEASE_MASK
-                         | GDK_POINTER_MOTION_MASK);
+  gtk_widget_add_events (orbit->darea, GDK_SCROLL_MASK | GDK_BUTTON_PRESS_MASK |
+                                           GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
 
-  g_signal_connect (orbit->darea, "scroll-event",
-                    G_CALLBACK (scroll_event_cb), orbit);
+  g_signal_connect (orbit->darea, "scroll-event", G_CALLBACK (scroll_event_cb), orbit);
 #endif
 
   gthree_orbit_controls_update (orbit);
@@ -592,8 +570,7 @@ gthree_orbit_controls_new (GthreeObject *object, GtkWidget *darea)
 }
 
 static float
-distanceToSquared (const graphene_vec3_t *a,
-                   const graphene_vec3_t *b)
+distanceToSquared (const graphene_vec3_t *a, const graphene_vec3_t *b)
 {
   graphene_vec3_t diff;
   graphene_vec3_subtract (a, b, &diff);
@@ -670,7 +647,9 @@ gthree_orbit_controls_update (GthreeOrbitControls *orbit)
   // using small-angle approximation cos(x/2) = 1 - x^2 / 8
   if (orbit->zoomChanged ||
       distanceToSquared (&orbit->last_position, gthree_object_get_position (orbit->object)) > EPS ||
-      8 * ( 1 - graphene_quaternion_dot (&orbit->last_quaternion, gthree_object_get_quaternion (orbit->object)) ) > EPS )
+      8 * (1 - graphene_quaternion_dot (&orbit->last_quaternion,
+                                        gthree_object_get_quaternion (orbit->object))) >
+          EPS)
     {
       orbit->last_position = *gthree_object_get_position (orbit->object);
       orbit->last_quaternion = *gthree_object_get_quaternion (orbit->object);
@@ -685,9 +664,7 @@ gthree_orbit_controls_update (GthreeOrbitControls *orbit)
 }
 
 static gboolean
-tick_cb (GtkWidget     *widget,
-         GdkFrameClock *frame_clock,
-         gpointer       user_data)
+tick_cb (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   GthreeOrbitControls *orbit = user_data;
 
@@ -718,116 +695,101 @@ gthree_orbit_controls_update_tick (GthreeOrbitControls *orbit)
 }
 
 void
-gthree_orbit_controls_set_enable_damping (GthreeOrbitControls *orbit,
-                                          gboolean enable_damping)
+gthree_orbit_controls_set_enable_damping (GthreeOrbitControls *orbit, gboolean enable_damping)
 {
   orbit->enableDamping = enable_damping;
   gthree_orbit_controls_update_tick (orbit);
 }
 
 void
-gthree_orbit_controls_set_auto_rotate (GthreeOrbitControls *orbit,
-                                       gboolean auto_rotate)
+gthree_orbit_controls_set_auto_rotate (GthreeOrbitControls *orbit, gboolean auto_rotate)
 {
   orbit->autoRotate = auto_rotate;
   gthree_orbit_controls_update_tick (orbit);
 }
 
 void
-gthree_orbit_controls_set_auto_rotate_speed (GthreeOrbitControls *orbit,
-                                             float speed)
+gthree_orbit_controls_set_auto_rotate_speed (GthreeOrbitControls *orbit, float speed)
 {
   orbit->autoRotateSpeed = speed;
 }
 
 void
-gthree_orbit_controls_set_damping_factor (GthreeOrbitControls *orbit,
-                                          float damping_factor)
+gthree_orbit_controls_set_damping_factor (GthreeOrbitControls *orbit, float damping_factor)
 {
   orbit->dampingFactor = damping_factor;
 }
 
 void
-gthree_orbit_controls_set_target (GthreeOrbitControls    *orbit,
-                                  const graphene_vec3_t *target)
+gthree_orbit_controls_set_target (GthreeOrbitControls *orbit, const graphene_vec3_t *target)
 {
   orbit->target = *target;
 }
 
 void
-gthree_orbit_controls_set_min_distance (GthreeOrbitControls    *orbit,
-                                        float                  min)
+gthree_orbit_controls_set_min_distance (GthreeOrbitControls *orbit, float min)
 {
   orbit->minDistance = min;
 }
 
 void
-gthree_orbit_controls_set_max_distance (GthreeOrbitControls    *orbit,
-                                        float                  max)
+gthree_orbit_controls_set_max_distance (GthreeOrbitControls *orbit, float max)
 {
   orbit->maxDistance = max;
 }
 
 void
-gthree_orbit_controls_set_min_zoom (GthreeOrbitControls    *orbit,
-                                    float                  min)
+gthree_orbit_controls_set_min_zoom (GthreeOrbitControls *orbit, float min)
 {
   orbit->minZoom = min;
 }
 
 void
-gthree_orbit_controls_set_max_zoom (GthreeOrbitControls    *orbit,
-                                    float                  max)
+gthree_orbit_controls_set_max_zoom (GthreeOrbitControls *orbit, float max)
 {
   orbit->maxZoom = max;
 }
 
 void
-gthree_orbit_controls_set_min_polar_angle (GthreeOrbitControls    *orbit,
-                                           float                  min)
+gthree_orbit_controls_set_min_polar_angle (GthreeOrbitControls *orbit, float min)
 {
   orbit->minPolarAngle = min;
 }
 
 void
-gthree_orbit_controls_set_max_polar_angle (GthreeOrbitControls    *orbit,
-                                           float                  max)
+gthree_orbit_controls_set_max_polar_angle (GthreeOrbitControls *orbit, float max)
 {
   orbit->maxPolarAngle = max;
 }
 
 void
-gthree_orbit_controls_set_enable_zoom (GthreeOrbitControls    *orbit,
-                                       gboolean               enable)
+gthree_orbit_controls_set_enable_zoom (GthreeOrbitControls *orbit, gboolean enable)
 {
   orbit->enableZoom = enable;
 }
 
 void
-gthree_orbit_controls_set_enable_rotate (GthreeOrbitControls    *orbit,
-                                         gboolean               enable)
+gthree_orbit_controls_set_enable_rotate (GthreeOrbitControls *orbit, gboolean enable)
 {
   orbit->enableRotate = enable;
 }
 
 void
-gthree_orbit_controls_set_enable_pan (GthreeOrbitControls    *orbit,
-                                      gboolean               enable)
+gthree_orbit_controls_set_enable_pan (GthreeOrbitControls *orbit, gboolean enable)
 {
   orbit->enablePan = enable;
 }
 
 void
-gthree_orbit_controls_set_screen_space_panning (GthreeOrbitControls    *orbit,
-                                                gboolean               screen_space_panning)
+gthree_orbit_controls_set_screen_space_panning (GthreeOrbitControls *orbit,
+                                                gboolean screen_space_panning)
 {
   orbit->screenSpacePanning = screen_space_panning;
 }
 
 /* This is sort of a hack, because gtk doesn't seem to cancel other gestures as it should */
 void
-gthree_orbit_controls_add_other_gesture (GthreeOrbitControls    *orbit,
-                                         GtkGesture *gesture)
+gthree_orbit_controls_add_other_gesture (GthreeOrbitControls *orbit, GtkGesture *gesture)
 {
   orbit->other_gestures = g_list_prepend (orbit->other_gestures, gesture);
 }

@@ -44,7 +44,7 @@ update_surface (float u, float v)
 static void
 init_texture (void)
 {
-  texture_surface =  cairo_image_surface_create (CAIRO_FORMAT_RGB24, 256, 256);
+  texture_surface = cairo_image_surface_create (CAIRO_FORMAT_RGB24, 256, 256);
 
   cairo_t *cr = cairo_create (texture_surface);
   cairo_set_source_rgb (cr, 0, 1, 0);
@@ -72,28 +72,19 @@ init_scene (void)
   for (i = 0; i < 2000; i++)
     {
       g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, NULL);
-      g_object_set_data (G_OBJECT (mesh), "index", GINT_TO_POINTER(i));
+      g_object_set_data (G_OBJECT (mesh), "index", GINT_TO_POINTER (i));
 
-      graphene_vec3_init (&color,
-                          g_random_double (),
-                          g_random_double (),
-                          g_random_double ());
-      graphene_vec3_init (&pos,
-                          g_random_double_range (-400, 400),
-                          g_random_double_range (-400, 400),
-                          g_random_double_range (-400, 400));
-      graphene_euler_init (&rotation,
-                           g_random_double_range (0, 360),
-                           g_random_double_range (0, 360),
-                           g_random_double_range (0, 360));
-      graphene_vec3_init (&scale,
-                          g_random_double_range (0.5, 1.5),
-                          g_random_double_range (0.5, 1.5),
-                          g_random_double_range (0.5, 1.5));
+      graphene_vec3_init (&color, g_random_double (), g_random_double (), g_random_double ());
+      graphene_vec3_init (&pos, g_random_double_range (-400, 400),
+                          g_random_double_range (-400, 400), g_random_double_range (-400, 400));
+      graphene_euler_init (&rotation, g_random_double_range (0, 360),
+                           g_random_double_range (0, 360), g_random_double_range (0, 360));
+      graphene_vec3_init (&scale, g_random_double_range (0.5, 1.5),
+                          g_random_double_range (0.5, 1.5), g_random_double_range (0.5, 1.5));
 
       for (int j = 0; j < 6; j++)
         {
-          g_autoptr(GthreeMeshLambertMaterial) material =  gthree_mesh_lambert_material_new ();
+          g_autoptr(GthreeMeshLambertMaterial) material = gthree_mesh_lambert_material_new ();
 
           gthree_mesh_lambert_material_set_color (material, &color);
 
@@ -122,19 +113,14 @@ init_scene (void)
 static int cursor_x, cursor_y;
 
 static void
-motion_cb (GtkEventControllerMotion *controller,
-           gdouble                   x,
-           gdouble                   y,
-           gpointer                  user_data)
+motion_cb (GtkEventControllerMotion *controller, gdouble x, gdouble y, gpointer user_data)
 {
   cursor_x = x;
   cursor_y = y;
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -152,18 +138,17 @@ tick (GtkWidget     *widget,
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
   float radius = 100;
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  radius * sinf (relative_time / 200),
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), radius * sinf (relative_time / 200),
                                   radius * sinf (relative_time / 200),
                                   radius * cosf (relative_time / 200));
 
   gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
   gthree_object_update_matrix_world (GTHREE_OBJECT (scene), FALSE);
 
-  x = ((float)cursor_x / gtk_widget_get_width (widget)) * 2 - 1;
-  y = -((float)cursor_y / gtk_widget_get_height (widget)) * 2 + 1;
+  x = ((float) cursor_x / gtk_widget_get_width (widget)) * 2 - 1;
+  y = -((float) cursor_y / gtk_widget_get_height (widget)) * 2 + 1;
 
-  gthree_raycaster_set_from_camera  (raycaster, GTHREE_CAMERA (camera), x, y);
+  gthree_raycaster_set_from_camera (raycaster, GTHREE_CAMERA (camera), x, y);
 
   intersections = gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (scene), TRUE, NULL);
   if (intersected)
@@ -171,7 +156,8 @@ tick (GtkWidget     *widget,
       for (int j = 0; j < 6; j++)
         {
           GthreeMaterial *material = gthree_mesh_get_material (GTHREE_MESH (intersected), j);
-          gthree_mesh_lambert_material_set_color (GTHREE_MESH_LAMBERT_MATERIAL (material), &intersected_color);
+          gthree_mesh_lambert_material_set_color (GTHREE_MESH_LAMBERT_MATERIAL (material),
+                                                  &intersected_color);
           gthree_mesh_lambert_material_set_map (GTHREE_MESH_LAMBERT_MATERIAL (material), NULL);
         }
       intersected = NULL;
@@ -185,18 +171,22 @@ tick (GtkWidget     *widget,
       update_surface (graphene_vec2_get_x (&intersection->uv),
                       graphene_vec2_get_y (&intersection->uv));
 
-      intersected_color = *gthree_mesh_lambert_material_get_color (GTHREE_MESH_LAMBERT_MATERIAL (gthree_mesh_get_material (GTHREE_MESH (intersected), 0)));
+      intersected_color = *gthree_mesh_lambert_material_get_color (
+          GTHREE_MESH_LAMBERT_MATERIAL (gthree_mesh_get_material (GTHREE_MESH (intersected), 0)));
       for (int j = 0; j < 6; j++)
         {
           GthreeMaterial *material = gthree_mesh_get_material (GTHREE_MESH (intersected), j);
           if (j == intersection->material_index)
             {
-              gthree_mesh_lambert_material_set_color (GTHREE_MESH_LAMBERT_MATERIAL (material), white ());
-              gthree_mesh_lambert_material_set_map (GTHREE_MESH_LAMBERT_MATERIAL (material), texture);
+              gthree_mesh_lambert_material_set_color (GTHREE_MESH_LAMBERT_MATERIAL (material),
+                                                      white ());
+              gthree_mesh_lambert_material_set_map (GTHREE_MESH_LAMBERT_MATERIAL (material),
+                                                    texture);
             }
           else
             {
-              gthree_mesh_lambert_material_set_color (GTHREE_MESH_LAMBERT_MATERIAL (material), red ());
+              gthree_mesh_lambert_material_set_color (GTHREE_MESH_LAMBERT_MATERIAL (material),
+                                                      red ());
               gthree_mesh_lambert_material_set_map (GTHREE_MESH_LAMBERT_MATERIAL (material), NULL);
             }
         }
@@ -208,12 +198,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int
@@ -239,7 +226,7 @@ main (int argc, char *argv[])
   gtk_box_append (GTK_BOX (box), area);
 
   motion = motion_controller_for (GTK_WIDGET (area));
-  g_signal_connect (motion, "motion", (GCallback)motion_cb, NULL);
+  g_signal_connect (motion, "motion", (GCallback) motion_cb, NULL);
 
   gtk_widget_add_tick_callback (GTK_WIDGET (area), tick, area, NULL);
 
