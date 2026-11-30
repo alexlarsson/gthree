@@ -429,6 +429,71 @@ read_buffer_first (GLuint buffer)
 }
 
 static void
+attribute_update_ranges (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr(GthreeAttributeArray) array =
+                gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 4, 1);
+  g_autoptr(GthreeAttribute) attribute = gthree_attribute_new_with_array ("value", array, FALSE);
+  GthreeRenderer *other;
+  GLuint buffers[2];
+  float sentinel = 99;
+  float values[4];
+
+  if (!fixture->renderer)
+    return;
+
+  other = gthree_renderer_new ();
+  GthreeRenderer *renderers[] = { fixture->renderer, other };
+  gthree_attribute_array_set_dynamic (array, TRUE);
+  g_assert_true (gthree_attribute_get_dynamic (attribute));
+  for (int i = 0; i < 2; i++)
+    {
+      gthree_attribute_update (attribute, renderers[i], GL_ARRAY_BUFFER);
+      buffers[i] = gthree_attribute_get_gl_buffer (attribute, renderers[i]);
+      glBufferSubData (GL_ARRAY_BUFFER, 3 * sizeof (float), sizeof sentinel, &sentinel);
+    }
+
+  gthree_attribute_array_peek_float (array)[0] = 1;
+  gthree_attribute_array_set_needs_update_range (array, 0, 1);
+  gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
+  gthree_attribute_array_peek_float (array)[2] = 2;
+  gthree_attribute_array_set_needs_update_range (array, 2, 1);
+  for (int i = 0; i < 2; i++)
+    {
+      gthree_attribute_update (attribute, renderers[i], GL_ARRAY_BUFFER);
+      glGetBufferSubData (GL_ARRAY_BUFFER, 0, sizeof values, values);
+      g_assert_cmpfloat (values[0], ==, 1);
+      g_assert_cmpfloat (values[2], ==, 2);
+      g_assert_cmpfloat (values[3], ==, sentinel);
+    }
+
+  gthree_attribute_array_peek_float (array)[3] = 5;
+  gthree_attribute_array_set_needs_update (array);
+  gthree_attribute_array_peek_float (array)[0] = 3;
+  gthree_attribute_array_set_needs_update_range (array, 0, 1);
+  for (int i = 0; i < 2; i++)
+    {
+      gthree_attribute_update (attribute, renderers[i], GL_ARRAY_BUFFER);
+      glGetBufferSubData (GL_ARRAY_BUFFER, 0, sizeof values, values);
+      g_assert_cmpfloat (values[0], ==, 3);
+      g_assert_cmpfloat (values[3], ==, 5);
+    }
+  gthree_attribute_set_dynamic (attribute, FALSE);
+  g_assert_false (gthree_attribute_array_get_dynamic (array));
+  for (int i = 0; i < 2; i++)
+    {
+      GLint usage;
+      gthree_attribute_update (attribute, renderers[i], GL_ARRAY_BUFFER);
+      glGetBufferParameteriv (GL_ARRAY_BUFFER, GL_BUFFER_USAGE, &usage);
+      g_assert_cmpint (usage, ==, GL_STATIC_DRAW);
+      g_assert_cmpuint (gthree_attribute_get_gl_buffer (attribute, renderers[i]), ==, buffers[i]);
+    }
+  gthree_renderer_unrealize (other);
+  g_object_unref (other);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 attribute_content_versions (Fixture *fixture, gconstpointer data)
 {
   GthreeAttributeArray *array;
@@ -1412,6 +1477,8 @@ main (int argc, char **argv)
               renderer_resource_id_reuse, teardown);
   g_test_add ("/resources/attributes/content-versions", Fixture, NULL, setup,
               attribute_content_versions, teardown);
+  g_test_add ("/resources/attributes/update-ranges", Fixture, NULL, setup, attribute_update_ranges,
+              teardown);
   g_test_add ("/resources/attributes/replace-array", Fixture, NULL, setup, attribute_replace_array,
               teardown);
   g_test_add ("/resources/vao/binding-versions", Fixture, NULL, setup, vertex_binding_versions,

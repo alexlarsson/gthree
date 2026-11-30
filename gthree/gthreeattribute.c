@@ -28,6 +28,7 @@ typedef struct {
   guint gl_buffer;
   guint64 uploaded_version;
   guint64 allocation_id;
+  gboolean dynamic;
   int update_range_offset;
   int update_range_count;
 } GthreeAttributeArrayRealizeData;
@@ -1077,7 +1078,67 @@ gthree_attribute_set_needs_update (GthreeAttribute *attribute)
 void
 gthree_attribute_array_set_needs_update (GthreeAttributeArray *array)
 {
+  for (guint i = 0; array->realize_data && i < array->realize_data->len; i++)
+    g_array_index (array->realize_data, GthreeAttributeArrayRealizeData, i).update_range_count = -1;
   array->version++;
+}
+
+/**
+ * gthree_attribute_array_set_needs_update_range:
+ * @array: an attribute array
+ * @offset: first changed scalar element, including interleaved fields
+ * @count: number of changed scalar elements
+ *
+ * Publishes batched writes. Pending ranges are merged separately for each
+ * renderer, so a renderer that missed updates still receives every change.
+ * Dynamic arrays upload the merged range; static and first uploads are complete.
+ */
+void
+gthree_attribute_array_set_needs_update_range (GthreeAttributeArray *array,
+                                               guint offset,
+                                               guint count)
+{
+  guint len = gthree_attribute_array_get_len (array);
+  g_return_if_fail (offset <= len && count <= len - offset);
+  if (count == 0)
+    return;
+
+  for (guint i = 0; array->realize_data && i < array->realize_data->len; i++)
+    {
+      GthreeAttributeArrayRealizeData *data =
+          &g_array_index (array->realize_data, GthreeAttributeArrayRealizeData, i);
+      if (data->realize_count == 0 || data->uploaded_version == 0)
+        continue;
+      if (data->uploaded_version == array->version)
+        {
+          data->update_range_offset = offset;
+          data->update_range_count = count;
+        }
+      else if (data->update_range_count != -1)
+        {
+          guint start = MIN (offset, data->update_range_offset);
+          guint end = MAX (offset + count, data->update_range_offset + data->update_range_count);
+          data->update_range_offset = start;
+          data->update_range_count = end - start;
+        }
+    }
+  array->version++;
+}
+
+gboolean
+gthree_attribute_array_get_dynamic (GthreeAttributeArray *array)
+{
+  return array->dynamic;
+}
+
+void
+gthree_attribute_array_set_dynamic (GthreeAttributeArray *array, gboolean dynamic)
+{
+  dynamic = !!dynamic;
+  if (array->dynamic == dynamic)
+    return;
+  array->dynamic = dynamic;
+  gthree_attribute_array_set_needs_update (array);
 }
 
 guint64
@@ -1152,13 +1213,13 @@ gthree_attribute_get_normalized (GthreeAttribute *attribute)
 gboolean
 gthree_attribute_get_dynamic (GthreeAttribute *attribute)
 {
-  return attribute->array->dynamic;
+  return gthree_attribute_array_get_dynamic (attribute->array);
 }
 
 void
 gthree_attribute_set_dynamic (GthreeAttribute *attribute, gboolean dynamic)
 {
-  attribute->array->dynamic = !!dynamic;
+  gthree_attribute_array_set_dynamic (attribute->array, dynamic);
 }
 
 void
@@ -1556,7 +1617,7 @@ gthree_attribute_array_update (GthreeAttributeArray *array,
   int element_size = attribute_type_size[array->type];
 
   glBindBuffer (buffer_type, data->gl_buffer);
-  if (allocate || !array->dynamic)
+  if (allocate || !array->dynamic || data->dynamic != array->dynamic)
     {
       glBufferData (buffer_type, gthree_attribute_array_get_len (array) * element_size,
                     &array->data[0], usage);
@@ -1574,6 +1635,8 @@ gthree_attribute_array_update (GthreeAttributeArray *array,
                        ((guint8 *) &array->data[0]) + data->update_range_offset * element_size);
       data->update_range_count = -1; // reset range
     }
+  data->dynamic = array->dynamic;
+  data->update_range_count = -1;
 }
 
 void
