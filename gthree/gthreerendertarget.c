@@ -751,11 +751,11 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
 }
 
 gboolean
-gthree_render_target_bind (GthreeRenderTarget *target,
-                           GthreeRenderer *renderer,
-                           int face,
-                           int level,
-                           GError **error)
+gthree_render_target_prepare (GthreeRenderTarget *target,
+                              GthreeRenderer *renderer,
+                              int face,
+                              int level,
+                              GError **error)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
   if (face < 0 || face >= (priv->is_cube ? 6 : 1) || level < 0 || level > 30 ||
@@ -776,10 +776,10 @@ gthree_render_target_bind (GthreeRenderTarget *target,
     }
   GthreeRenderTargetRealizeData *data =
       gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
-  glBindFramebuffer (GL_FRAMEBUFFER,
-                     priv->is_cube ? data->gl_cube_framebuffers[face] : data->gl_framebuffer);
   if (data->attachment_levels[face] != level)
     {
+      glBindFramebuffer (GL_FRAMEBUFFER,
+                         priv->is_cube ? data->gl_cube_framebuffers[face] : data->gl_framebuffer);
       glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                               priv->is_cube ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : GL_TEXTURE_2D,
                               gthree_texture_get_gl_texture (priv->texture, renderer), level);

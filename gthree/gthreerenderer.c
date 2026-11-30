@@ -1157,8 +1157,8 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
     g_object_ref (render_target);
 
   g_autoptr(GError) target_error = NULL;
-  if ((render_target && !gthree_render_target_bind (render_target, renderer, active_cube_target,
-                                                    active_mipmap_level, &target_error)) ||
+  if ((render_target && !gthree_render_target_prepare (render_target, renderer, active_cube_target,
+                                                       active_mipmap_level, &target_error)) ||
       (!render_target && (active_cube_target != 0 || active_mipmap_level != 0)))
     {
       if (!target_error)
@@ -1171,7 +1171,7 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
       int level = priv->current_active_mipmap_level;
       if (restore && !gthree_resource_is_realized_for (GTHREE_RESOURCE (restore), renderer))
         restore = NULL;
-      if (restore && !gthree_render_target_bind (restore, renderer, face, level, NULL))
+      if (restore && !gthree_render_target_prepare (restore, renderer, face, level, NULL))
         restore = NULL;
       gthree_renderer_set_render_target (renderer, restore, restore ? face : 0, restore ? level : 0,
                                          NULL);

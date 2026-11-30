@@ -294,11 +294,11 @@ guint gthree_render_target_get_gl_framebuffer_for_face (GthreeRenderTarget *targ
                                                         int face);
 gboolean
 gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *renderer, GError **error);
-gboolean gthree_render_target_bind (GthreeRenderTarget *target,
-                                    GthreeRenderer *renderer,
-                                    int face,
-                                    int level,
-                                    GError **error);
+gboolean gthree_render_target_prepare (GthreeRenderTarget *target,
+                                       GthreeRenderer *renderer,
+                                       int face,
+                                       int level,
+                                       GError **error);
 
 void gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry);
 GthreeRawTexture *gthree_geometry_get_morph_texture (GthreeGeometry *geometry);
