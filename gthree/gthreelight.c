@@ -10,8 +10,8 @@ gthree_light_setup_hash_equal (GthreeLightSetupHash *a, GthreeLightSetupHash *b)
 {
   return a->num_directional == b->num_directional && a->num_point == b->num_point &&
          a->num_spot == b->num_spot && a->num_hemi == b->num_hemi &&
-         a->num_shadow == b->num_shadow && a->num_dir_shadows == b->num_dir_shadows &&
-         a->num_spot_shadows == b->num_spot_shadows &&
+         a->num_rect_area == b->num_rect_area && a->num_shadow == b->num_shadow &&
+         a->num_dir_shadows == b->num_dir_shadows && a->num_spot_shadows == b->num_spot_shadows &&
          a->num_point_shadows == b->num_point_shadows &&
          a->obj_receive_shadow == b->obj_receive_shadow;
 }

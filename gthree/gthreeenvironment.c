@@ -25,6 +25,7 @@ struct _GthreeEnvironment {
   GthreePMREMGenerator *generator;
   GHashTable *cache;
   GthreeTexture *dfg_lut;
+  GthreeTexture *ltc[2];
 };
 
 static gboolean should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer);
@@ -48,6 +49,8 @@ gthree_environment_free (GthreeEnvironment *environment)
     gthree_pmrem_generator_unrealize (environment->generator);
   g_clear_object (&environment->generator);
   g_clear_object (&environment->dfg_lut);
+  for (guint i = 0; i < G_N_ELEMENTS (environment->ltc); i++)
+    g_clear_object (&environment->ltc[i]);
   g_free (environment);
 }
 
@@ -121,6 +124,33 @@ gthree_environment_get_dfg_lut (GthreeEnvironment *environment)
   return environment->dfg_lut;
 }
 
+GthreeTexture *
+gthree_environment_get_ltc (GthreeEnvironment *environment, guint index)
+{
+  g_return_val_if_fail (index < G_N_ELEMENTS (environment->ltc), NULL);
+  if (!environment->ltc[index])
+    {
+      g_autofree char *path = g_strdup_printf ("/org/gnome/gthree/ltc/ltc_%u.bin", index + 1);
+      g_autoptr(GBytes) bytes = g_resources_lookup_data (path, 0, NULL);
+#if G_BYTE_ORDER == G_BIG_ENDIAN
+      gsize size = g_bytes_get_size (bytes);
+      guint16 *native = g_malloc (size);
+      memcpy (native, g_bytes_get_data (bytes, NULL), size);
+      for (gsize i = 0; i < size / sizeof (guint16); i++)
+        native[i] = GUINT16_FROM_LE (native[i]);
+      g_bytes_unref (bytes);
+      bytes = g_bytes_new_take (native, size);
+#endif
+      GthreeTexture *texture = gthree_texture_new_from_bytes (
+          bytes, 64, 64, 64 * 8, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT, 0);
+      gthree_texture_set_generate_mipmaps (texture, FALSE);
+      gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR);
+      gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
+      environment->ltc[index] = texture;
+    }
+  return environment->ltc[index];
+}
+
 static int
 get_cube_texture_size (GthreeTexture *texture)
 {
@@ -141,6 +171,8 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
   GthreeRenderer *renderer = environment->renderer;
   if (was_regenerated)
     *was_regenerated = FALSE;
+  if (gthree_texture_get_is_pmrem (cube_tex))
+    return cube_tex;
   if (!should_pmrem_convert (cube_tex, renderer))
     return NULL;
 
@@ -168,23 +200,23 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
   int cube_size = get_cube_texture_size (cube_tex);
 
   GthreeProgram *saved_program = environment->state->program;
-  GthreeTexture *cubeuv =
+  GthreeTexture *pmrem =
       gthree_pmrem_generator_from_cubemap (environment->generator, cube_tex, cube_size);
   gthree_gl_state_use_program (environment->state, saved_program);
-  if (cubeuv == NULL)
+  if (pmrem == NULL)
     return NULL;
 
   if (entry)
     {
       g_object_unref (entry->pmrem_texture);
-      entry->pmrem_texture = cubeuv;
+      entry->pmrem_texture = pmrem;
       entry->source_image_version = current_version;
       entry->source_allocation = allocation;
     }
   else
     {
       entry = g_new (PmremCacheEntry, 1);
-      entry->pmrem_texture = cubeuv;
+      entry->pmrem_texture = pmrem;
       entry->source_image_version = current_version;
       entry->source_allocation = allocation;
       g_hash_table_insert (environment->cache, cube_tex, entry);
@@ -193,7 +225,7 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
   if (was_regenerated)
     *was_regenerated = TRUE;
 
-  return cubeuv;
+  return pmrem;
 }
 
 static gboolean

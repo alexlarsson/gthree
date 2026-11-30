@@ -43,7 +43,8 @@ typedef struct {
 
   char *name;
   char *uuid;
-  GArray *mipmaps;
+  int mip_levels;
+  gboolean is_pmrem;
   GthreeMapping mapping;
   GthreeWrapping wrap_s;
   GthreeWrapping wrap_t;
@@ -58,6 +59,7 @@ typedef struct {
   graphene_vec2_t repeat;
 
   gboolean generate_mipmaps;
+  gboolean mipmaps_auto_update;
   gboolean premultiply_alpha;
   GthreeTextureDataFlags flags;
   int unpack_alignment;
@@ -458,6 +460,7 @@ gthree_texture_init (GthreeTexture *texture)
   priv->anisotropy = 1;
   priv->unpack_alignment = 4;
   priv->generate_mipmaps = TRUE;
+  priv->mipmaps_auto_update = TRUE;
   priv->wrap_s = GTHREE_WRAPPING_CLAMP;
   priv->wrap_t = GTHREE_WRAPPING_CLAMP;
   priv->mag_filter = GTHREE_FILTER_LINEAR;
@@ -488,6 +491,9 @@ gthree_texture_copy_settings (GthreeTexture *texture, GthreeTexture *source)
   priv->offset = source_priv->offset;
   priv->repeat = source_priv->repeat;
   priv->generate_mipmaps = source_priv->generate_mipmaps;
+  priv->mipmaps_auto_update = source_priv->mipmaps_auto_update;
+  priv->mip_levels = source_priv->mip_levels;
+  priv->is_pmrem = source_priv->is_pmrem;
   priv->premultiply_alpha = source_priv->premultiply_alpha;
   priv->unpack_alignment = source_priv->unpack_alignment;
   priv->channel = source_priv->channel;
@@ -832,6 +838,43 @@ gthree_texture_set_generate_mipmaps (GthreeTexture *texture, gboolean generate_m
     }
 }
 
+/**
+ * gthree_texture_get_mipmaps_auto_update:
+ * @texture: a #GthreeTexture
+ *
+ * Returns: whether mipmaps are regenerated automatically, initially %TRUE
+ */
+gboolean
+gthree_texture_get_mipmaps_auto_update (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+
+  return priv->mipmaps_auto_update;
+}
+
+/**
+ * gthree_texture_set_mipmaps_auto_update:
+ * @texture: a #GthreeTexture
+ * @auto_update: whether to regenerate mipmaps automatically
+ *
+ * Controls mipmap regeneration after image uploads and rendering to level zero.
+ * Requires gthree_texture_set_generate_mipmaps() to be enabled. Disabling updates
+ * preserves existing mip levels and does not prevent render-target mip-chain
+ * allocation or explicit gthree_render_target_update_mipmap() calls.
+ */
+void
+gthree_texture_set_mipmaps_auto_update (GthreeTexture *texture, gboolean auto_update)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+
+  auto_update = !!auto_update;
+  if (priv->mipmaps_auto_update != auto_update)
+    {
+      priv->mipmaps_auto_update = auto_update;
+      priv->sampler_version++;
+    }
+}
+
 void
 gthree_texture_set_repeat (GthreeTexture *texture, const graphene_vec2_t *repeat)
 {
@@ -933,7 +976,8 @@ gthree_texture_update_parameters (GthreeTexture *texture,
       data->sampler_version = priv->sampler_version;
     }
 
-  if ((changed || uploaded) && priv->generate_mipmaps && data->image_version > 0)
+  if ((changed || uploaded) && priv->generate_mipmaps && priv->mipmaps_auto_update &&
+      data->image_version > 0)
     {
       glGenerateMipmap (target);
       gthree_texture_set_max_mip_level (texture, log2 (MAX (priv->width, priv->height)));
@@ -1328,6 +1372,34 @@ gthree_texture_set_max_mip_level (GthreeTexture *texture, int level)
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
   priv->max_mip_level = level;
+}
+
+void
+gthree_texture_set_mip_levels (GthreeTexture *texture, int levels)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  priv->mip_levels = levels;
+}
+
+int
+gthree_texture_get_mip_levels (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  return priv->mip_levels;
+}
+
+void
+gthree_texture_set_is_pmrem (GthreeTexture *texture, gboolean is_pmrem)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  priv->is_pmrem = is_pmrem;
+}
+
+gboolean
+gthree_texture_get_is_pmrem (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  return priv->is_pmrem;
 }
 
 int

@@ -106,6 +106,26 @@
       queries.
     </para>
     <para>
+      Generated PMREMs use native half-float cubemaps. Mip zero stores the mirror
+      reflection; the last prefiltered mip is an 8 by 8 cube face at roughness one.
+      Face sizes are powers of two and at least 256. Sharp levels use GGX visible
+      normal sampling with source mip selection by sample solid angle; rough
+      levels integrate a low-resolution source mip to reduce sampling noise.
+      Shader sampling maps roughness to hardware LOD as
+      <literal>maxLod * roughness * (2 - roughness)</literal>.
+      The output allocates only its prefiltered levels and disables automatic
+      mipmap updates. Desktop GL enables seamless cube filtering, matching GLES.
+      The legacy CubeUV mapping remains available for existing atlas textures.
+    </para>
+    <para>
+      Rectangular area lights use LTC lookup tables embedded in the library,
+      initialized lazily as half-float textures by the environment service.
+      No application initialization is required. Each render call snapshots
+      area-light color, position and half-axis vectors independently, including
+      nested renders with different cameras. Renderer shutdown releases the
+      lookup allocations along with the other environment resources.
+    </para>
+    <para>
       Renderer unrealization unbinds the program/framebuffer and destroys binding
       states first, removing their weak callbacks before cached meshes, materials
       or programs can disappear. It then releases environment generation/cache,

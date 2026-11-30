@@ -423,6 +423,9 @@ gthree_program_new (GthreeShader *shader,
         }
     }
 
+  if (parameters->envmap_pmrem)
+    env_map_type_define = "ENVMAP_TYPE_PMREM";
+
   gl_program = glCreateProgram ();
   if (gl_program == 0)
     {
@@ -742,6 +745,13 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (fragment, "#define USE_MAP\n");
       if (parameters->matcap)
         g_string_append (fragment, "#define USE_MATCAP\n");
+      if (parameters->envmap_pmrem)
+        {
+          char buf[G_ASCII_DTOSTR_BUF_SIZE];
+          g_string_append_printf (
+              fragment, "#define ENVMAP_MAX_LOD %s\n",
+              g_ascii_formatd (buf, sizeof (buf), "%f", parameters->envmap_max_lod));
+        }
       if (parameters->env_map)
         {
           g_string_append_printf (fragment,

@@ -172,10 +172,12 @@ gthree_instanced_mesh_get_color_at (GthreeInstancedMesh *mesh, int index, graphe
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
 
-  g_return_if_fail (priv->instance_color != NULL);
   g_return_if_fail (index >= 0 && index < priv->allocated_count);
 
-  gthree_attribute_get_vec3 (priv->instance_color, index, color);
+  if (priv->instance_color)
+    gthree_attribute_get_vec3 (priv->instance_color, index, color);
+  else
+    graphene_vec3_init (color, 1, 1, 1);
 }
 
 /**

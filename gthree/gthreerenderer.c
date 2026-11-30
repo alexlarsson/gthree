@@ -645,10 +645,12 @@ gthree_renderer_get_viewport (GthreeRenderer *renderer)
 /**
  * gthree_renderer_set_viewport:
  * @renderer: an active renderer with its context current
- * @x: left coordinate in logical pixels
- * @y: bottom coordinate in logical pixels
- * @width: width in logical pixels
- * @height: height in logical pixels
+ * @x: left coordinate
+ * @y: bottom coordinate
+ * @width: viewport width
+ * @height: viewport height
+ *
+ * Uses logical pixels for the window and physical pixels for a render target.
  */
 void
 gthree_renderer_set_viewport (GthreeRenderer *renderer, float x, float y, float width, float height)
@@ -658,7 +660,8 @@ gthree_renderer_set_viewport (GthreeRenderer *renderer, float x, float y, float 
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   graphene_rect_init (&priv->viewport, x, y, width, height);
-  gthree_gl_state_set_viewport (&priv->gl_state, &priv->viewport, priv->pixel_ratio);
+  gthree_gl_state_set_viewport (&priv->gl_state, &priv->viewport,
+                                priv->current_render_target ? 1 : priv->pixel_ratio);
 }
 
 /**
@@ -681,7 +684,8 @@ gthree_renderer_set_scissor (GthreeRenderer *renderer, float x, float y, float w
   graphene_rect_t physical;
   g_return_if_fail (gthree_renderer_is_active (renderer));
   graphene_rect_init (&priv->scissor, x, y, width, height);
-  graphene_rect_scale (&priv->scissor, priv->pixel_ratio, priv->pixel_ratio, &physical);
+  int pixel_ratio = priv->current_render_target ? 1 : priv->pixel_ratio;
+  graphene_rect_scale (&priv->scissor, pixel_ratio, pixel_ratio, &physical);
   gthree_gl_state_set_scissor_rect (&priv->gl_state, &physical);
 }
 
@@ -1450,17 +1454,20 @@ init_material (GthreeRenderer *renderer,
       parameters.env_map_mode = gthree_texture_get_mapping (effective_env);
     }
 
-  /* If the material's env map has a PMREM version in cache, use CUBE_UV mapping.
-     For lambert/phong, PMREM is only used for the scene environment (no per-material
-     env map), so we check via material_get_pmrem_env_map which returns NULL for those. */
-  if (parameters.env_map && parameters.env_map_mode != GTHREE_MAPPING_CUBE_UV_REFLECTION)
+  GthreeTexture *pmrem_env = NULL;
+  if (parameters.env_map)
     {
-      GthreeTexture *env_tex = material_get_pmrem_env_map (material);
-      if (env_tex && gthree_environment_get_pmrem (priv->environment, env_tex, NULL))
-        parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
-      else if (!env_tex && !material_uses_env_map (material) &&
-               get_scene_environment_pmrem (renderer))
-        parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
+      pmrem_env = material_get_pmrem_env_map (material);
+      if (pmrem_env)
+        pmrem_env = gthree_environment_get_pmrem (priv->environment, pmrem_env, NULL);
+      else if (!material_uses_env_map (material))
+        pmrem_env = get_scene_environment_pmrem (renderer);
+    }
+  if (pmrem_env && gthree_texture_get_is_pmrem (pmrem_env))
+    {
+      parameters.envmap_pmrem = TRUE;
+      parameters.envmap_max_lod = gthree_texture_get_max_mip_level (pmrem_env);
+      parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
     }
 
   if (parameters.env_map && parameters.env_map_mode == GTHREE_MAPPING_CUBE_UV_REFLECTION)
@@ -1498,6 +1505,7 @@ init_material (GthreeRenderer *renderer,
   parameters.num_point_lights = priv->render_state->lighting.setup.point->len;
   parameters.num_spot_lights = priv->render_state->lighting.setup.spot->len;
   parameters.num_hemi_lights = priv->render_state->lighting.setup.hemi->len;
+  parameters.num_rect_area_lights = priv->render_state->lighting.setup.rect_area->len;
   parameters.num_dir_light_shadows =
       priv->render_state->lighting.setup.directional_light_shadows->len;
   parameters.num_point_light_shadows = priv->render_state->lighting.setup.point_light_shadows->len;
@@ -1523,7 +1531,8 @@ init_material (GthreeRenderer *renderer,
   GthreeAttribute *color = gthree_geometry_get_attribute (geometry, "color");
   parameters.vertex_alphas =
       parameters.vertex_colors && color && gthree_attribute_get_item_size (color) == 4;
-  parameters.vertex_tangents = gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
+  parameters.vertex_tangents = !parameters.flat_shading &&
+                               gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
                                (parameters.normal_map || parameters.anisotropy);
   parameters.points_uvs = GTHREE_IS_POINTS (object) &&
                           gthree_geometry_get_attribute (geometry, "uv") != NULL &&
@@ -2030,6 +2039,22 @@ set_program (GthreeRenderer *renderer,
         glUniform1i (dfg_location, unit);
       }
   }
+
+  if (priv->render_state->lighting.setup.rect_area->len > 0)
+    {
+      const char *names[] = { "ltc_1", "ltc_2" };
+      for (guint i = 0; i < G_N_ELEMENTS (names); i++)
+        {
+          gint location = gthree_program_lookup_uniform_location_from_string (program, names[i]);
+          if (location >= 0)
+            {
+              guint unit = gthree_renderer_allocate_texture_unit (renderer);
+              gthree_texture_load (gthree_environment_get_ltc (priv->environment, i), renderer,
+                                   unit);
+              glUniform1i (location, unit);
+            }
+        }
+    }
 
   return program;
 }
@@ -2625,8 +2650,10 @@ render_scene (GthreeRenderer *renderer,
   if (!preparing && priv->current_render_target != NULL)
     {
       mark_render_target_changed (renderer, TRUE, TRUE);
-      // Generate mipmap if we're using any kind of mipmap filtering
-      gthree_render_target_update_mipmap (priv->current_render_target, renderer);
+      if (priv->current_active_mipmap_level == 0 &&
+          gthree_texture_get_mipmaps_auto_update (
+              gthree_render_target_get_texture (priv->current_render_target)))
+        gthree_render_target_update_mipmap (priv->current_render_target, renderer);
       // resolve multisample renderbuffers to a single-sample texture if necessary
       update_multisample_render_target (renderer, priv->current_render_target);
     }

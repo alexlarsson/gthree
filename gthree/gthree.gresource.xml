@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/org/gnome/gthree">
+    <file compressed="true">ltc/ltc_1.bin</file>
+    <file compressed="true">ltc/ltc_2.bin</file>
     <file>shader_chunks/alphahash_fragment.glsl</file>
     <file>shader_chunks/alphahash_pars_fragment.glsl</file>
     <file>shader_chunks/alphamap_fragment.glsl</file>
@@ -145,6 +147,7 @@
     <file>shader_lib/pmrem_cubemap_frag.glsl</file>
     <file>shader_lib/pmrem_cubemap_vert.glsl</file>
     <file>shader_lib/pmrem_ggx_frag.glsl</file>
+    <file>shader_lib/pmrem_integration_frag.glsl</file>
     <file>shader_lib/points_frag.glsl</file>
     <file>shader_lib/points_vert.glsl</file>
     <file>shader_lib/sky_frag.glsl</file>

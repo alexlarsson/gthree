@@ -1,0 +1,129 @@
+#include <gthree/gthree.h>
+
+static void
+resized_normals (void)
+{
+  const float vertices[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+  const int counts[] = { 3, 6, 3 };
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+
+  for (guint i = 0; i < G_N_ELEMENTS (counts); i++)
+    {
+      g_autoptr(GthreeAttribute) position =
+                    gthree_attribute_new_from_float ("position", vertices, counts[i], 3);
+      gthree_geometry_add_attribute (geometry, "position", position);
+      gthree_geometry_compute_vertex_normals (geometry);
+      GthreeAttribute *normal = gthree_geometry_get_normal (geometry);
+      g_assert_cmpint (gthree_attribute_get_count (normal), ==, counts[i]);
+      for (int j = 0; j < counts[i]; j++)
+        {
+          graphene_vec3_t value;
+          gthree_attribute_get_vec3 (normal, j, &value);
+          g_assert_true (graphene_vec3_equal (&value, graphene_vec3_z_axis ()));
+        }
+    }
+}
+
+static void
+reverse_ping_pong (void)
+{
+  const float t[] = { 0, 1 };
+  const float v[] = { 0, 0, 0, 1, 0, 0 };
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GthreeAnimationClip) clip = gthree_animation_clip_new ("reverse", 1);
+  g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (t, 2, 1);
+  g_autoptr(GthreeAttributeArray) values = gthree_attribute_array_new_from_float (v, 2, 3);
+  g_autoptr(GthreeKeyframeTrack) track =
+                gthree_vector_keyframe_track_new (".position", times, values);
+  gthree_animation_clip_add_track (clip, track);
+  GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_set_loop_mode (action, GTHREE_LOOP_MODE_PINGPONG, -1);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 0.25);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (gthree_object_get_position (root)), 0.25,
+                                  0.00001);
+  gthree_animation_action_set_effective_time_scale (action, -1);
+  gthree_animation_mixer_update (mixer, 0.05);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (gthree_object_get_position (root)), 0.2,
+                                  0.00001);
+  gthree_animation_mixer_update (mixer, 0.3);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (gthree_object_get_position (root)), 0.1,
+                                  0.00001);
+}
+
+static void
+cross_fade_time_scale (void)
+{
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GthreeAnimationClip) first = gthree_animation_clip_new ("first", 4);
+  g_autoptr(GthreeAnimationClip) second = gthree_animation_clip_new ("second", 2);
+  GthreeAnimationAction *a = gthree_animation_mixer_clip_action (mixer, first, NULL);
+  GthreeAnimationAction *b = gthree_animation_mixer_clip_action (mixer, second, NULL);
+  gthree_animation_action_set_effective_time_scale (a, 0.75);
+  gthree_animation_action_set_effective_time_scale (b, 0.5);
+  gthree_animation_action_play (a);
+  gthree_animation_action_play (b);
+  gthree_animation_action_cross_fade_from (b, a, 1, TRUE);
+  for (int i = 0; i < 12; i++)
+    gthree_animation_mixer_update (mixer, 0.1);
+  g_assert_cmpfloat (gthree_animation_action_get_time_scale (a), ==, 0.75);
+  g_assert_cmpfloat (gthree_animation_action_get_time_scale (b), ==, 0.5);
+
+  gthree_animation_action_warp (b, 0.5, 0.25, 1);
+  gthree_animation_mixer_update (mixer, 1.1);
+  g_assert_cmpfloat (gthree_animation_action_get_time_scale (b), ==, 0.25);
+  gthree_animation_action_halt (b, 1);
+  gthree_animation_mixer_update (mixer, 1.1);
+  g_assert_true (gthree_animation_action_get_paused (b));
+}
+
+static void
+skinned_morph_targets (void)
+{
+  const float positions[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_from_float ("position", positions, 3, 3);
+  g_autoptr(GthreeAttribute) morph = gthree_attribute_new_from_float ("target", positions, 3, 3);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  gthree_geometry_add_attribute (geometry, "position", position);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph);
+  g_autoptr(GthreeSkinnedMesh) mesh =
+                gthree_skinned_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_assert_true (gthree_mesh_has_morph_targets (GTHREE_MESH (mesh)));
+  GArray *influences = gthree_mesh_get_morph_targets (GTHREE_MESH (mesh));
+  g_assert_cmpuint (influences->len, ==, 1);
+  g_assert_cmpfloat (g_array_index (influences, float, 0), ==, 0);
+}
+
+static void
+instance_colors (void)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeInstancedMesh) mesh =
+                gthree_instanced_mesh_new (geometry, GTHREE_MATERIAL (material), 2);
+  graphene_vec3_t color, expected;
+  graphene_vec3_init (&expected, 1, 1, 1);
+  gthree_instanced_mesh_get_color_at (mesh, 0, &color);
+  g_assert_true (graphene_vec3_equal (&color, &expected));
+  gthree_instanced_mesh_set_color_at (mesh, 1, graphene_vec3_x_axis ());
+  gthree_instanced_mesh_get_color_at (mesh, 0, &color);
+  g_assert_true (graphene_vec3_equal (&color, &expected));
+  gthree_instanced_mesh_get_color_at (mesh, 1, &color);
+  g_assert_true (graphene_vec3_equal (&color, graphene_vec3_x_axis ()));
+}
+
+int
+main (int argc, char **argv)
+{
+  g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/geometry/resized-normals", resized_normals);
+  g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
+  g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
+  g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
+  g_test_add_func ("/mesh/instance-colors", instance_colors);
+  return g_test_run ();
+}

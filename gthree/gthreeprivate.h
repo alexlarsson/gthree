@@ -51,6 +51,7 @@ typedef struct {
   guint8 num_spot;
   guint8 num_shadow;
   guint8 num_hemi;
+  guint8 num_rect_area;
   guint8 num_dir_shadows;
   guint8 num_spot_shadows;
   guint8 num_point_shadows;
@@ -75,6 +76,7 @@ struct _GthreeLightSetup {
   GPtrArray *spot_light_shadows;
   GPtrArray *shadow;
   GPtrArray *hemi;
+  GPtrArray *rect_area;
 
   GthreeLightSetupHash hash;
 };
@@ -182,6 +184,8 @@ struct _GthreeProgramParameters {
   float cubeuv_texel_width;
   float cubeuv_texel_height;
   float cubeuv_max_mip;
+  float envmap_max_lod;
+  guint envmap_pmrem : 1;
 
   guint16 num_dir_lights;
   guint16 num_point_lights;
@@ -281,6 +285,10 @@ void gthree_texture_setup_framebuffer (GthreeTexture *texture,
 
 void gthree_texture_set_max_mip_level (GthreeTexture *texture, int level);
 int gthree_texture_get_max_mip_level (GthreeTexture *texture);
+void gthree_texture_set_mip_levels (GthreeTexture *texture, int levels);
+int gthree_texture_get_mip_levels (GthreeTexture *texture);
+void gthree_texture_set_is_pmrem (GthreeTexture *texture, gboolean is_pmrem);
+gboolean gthree_texture_get_is_pmrem (GthreeTexture *texture);
 void gthree_texture_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot);
 gboolean gthree_texture_get_needs_update (GthreeTexture *texture, GthreeRenderer *renderer);
 void gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer);

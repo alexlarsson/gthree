@@ -29,6 +29,8 @@ typedef struct {
 
   float time_scale;
   float effective_time_scale;
+  float restore_time_scale;
+  gboolean restore_time_scale_set;
 
   float weight;
   float effective_weight;
@@ -331,6 +333,11 @@ gthree_animation_action_cross_fade_from (GthreeAnimationAction *action,
       float start_end_ratio = fade_out_duration / fade_in_duration;
       float end_start_ratio = fade_in_duration / fade_out_duration;
 
+      fade_out_priv->restore_time_scale = fade_out_priv->time_scale;
+      fade_out_priv->restore_time_scale_set = TRUE;
+      priv->restore_time_scale = priv->time_scale;
+      priv->restore_time_scale_set = TRUE;
+
       gthree_animation_action_warp (fade_out_action, 1.0, start_end_ratio, duration);
       gthree_animation_action_warp (action, end_start_ratio, 1.0, duration);
     }
@@ -457,6 +464,7 @@ gthree_animation_action_stop_warping (GthreeAnimationAction *action)
       priv->time_scale_interpolant = NULL;
       _gthree_animation_mixer_take_back_control_interpolant (priv->mixer, time_scale_interpolant);
     }
+  priv->restore_time_scale_set = FALSE;
 }
 
 /**
@@ -614,11 +622,15 @@ _gthree_animation_action_update_time_scale (GthreeAnimationAction *action, float
 
           if (time > gthree_attribute_array_get_float_at (parameter_positions, 1, 0))
             {
-              gthree_animation_action_stop_warping (action);
               if (time_scale == 0)
                 priv->paused = TRUE; // motion has halted, pause
               else
-                priv->time_scale = time_scale; // warp done - apply final time scale
+                {
+                  if (priv->restore_time_scale_set)
+                    time_scale = priv->restore_time_scale;
+                  priv->time_scale = time_scale;
+                }
+              gthree_animation_action_stop_warping (action);
             }
         }
     }
@@ -752,6 +764,7 @@ _gthree_animation_action_update_time (GthreeAnimationAction *action, float delta
         }
       else
         {
+          priv->loop_count = loop_count;
           priv->time = time;
         }
 

@@ -189,19 +189,19 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   g_assert_cmpint (location, >=, 0);
   glGetUniformiv (program, location, &unit);
   glActiveTexture (GL_TEXTURE0 + unit);
-  glGetIntegerv (GL_TEXTURE_BINDING_2D, &pmrem);
+  glGetIntegerv (GL_TEXTURE_BINDING_CUBE_MAP, &pmrem);
   gthree_texture_begin_pmrem_update (GTHREE_TEXTURE (environment), fixture->renderer);
   gthree_texture_set_needs_update (GTHREE_TEXTURE (environment));
   g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetUniformiv (program, location, &unit);
   glActiveTexture (GL_TEXTURE0 + unit);
-  glGetIntegerv (GL_TEXTURE_BINDING_2D, &updated_pmrem);
+  glGetIntegerv (GL_TEXTURE_BINDING_CUBE_MAP, &updated_pmrem);
   g_assert_cmpint (updated_pmrem, ==, pmrem);
   gthree_texture_set_needs_pmrem_update (GTHREE_TEXTURE (environment), fixture->renderer);
   g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetUniformiv (program, location, &unit);
   glActiveTexture (GL_TEXTURE0 + unit);
-  glGetIntegerv (GL_TEXTURE_BINDING_2D, &updated_pmrem);
+  glGetIntegerv (GL_TEXTURE_BINDING_CUBE_MAP, &updated_pmrem);
   g_assert_cmpint (updated_pmrem, !=, pmrem);
 
   gthree_renderer_unrealize (fixture->renderer);

@@ -29,6 +29,7 @@ typedef struct _GthreeProgram GthreeProgram;
 #endif
 typedef struct _GthreeAmbientLight GthreeAmbientLight;
 typedef struct _GthreePointLight GthreePointLight;
+typedef struct _GthreeRectAreaLight GthreeRectAreaLight;
 typedef struct _GthreeSpotLight GthreeSpotLight;
 typedef struct _GthreeDirectionalLight GthreeDirectionalLight;
 typedef struct _GthreeHemisphereLight GthreeHemisphereLight;

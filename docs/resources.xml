@@ -167,6 +167,25 @@
       </para>
     </refsect2>
 
+    <refsect2 id="resources-mipmap-updates">
+      <title>Controlling mipmap updates</title>
+      <para>
+        Textures regenerate mipmaps automatically by default when mipmap
+        generation is enabled. Use gthree_texture_set_mipmaps_auto_update() to
+        pause regeneration during image uploads and rendering. Render targets
+        still allocate their mip chain, allowing individual levels to be rendered
+        without overwriting the others. Rendering to a nonzero mip level never
+        triggers automatic regeneration.
+      </para>
+      <para>
+        Call gthree_render_target_update_mipmap() to regenerate a realized
+        target's mipmaps explicitly, even while automatic updates are paused.
+        The texture must enable mipmap generation and use a mipmap minification
+        filter. Cube-camera capture preserves this setting and, when enabled,
+        regenerates mipmaps after rendering the last face.
+      </para>
+    </refsect2>
+
     <refsect2 id="resources-widget-contract">
       <title>Using GthreeArea</title>
       <para>

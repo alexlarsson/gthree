@@ -845,7 +845,7 @@ gthree_geometry_compute_vertex_normals (GthreeGeometry *geometry)
   vertex_count = gthree_attribute_get_count (position);
 
   normal = gthree_geometry_get_normal (geometry);
-  if (normal == NULL)
+  if (normal == NULL || gthree_attribute_get_count (normal) != vertex_count)
     {
       normal = gthree_attribute_new ("normal", GTHREE_ATTRIBUTE_TYPE_FLOAT, vertex_count, 3, FALSE);
       gthree_geometry_add_attribute (geometry, "normal", normal);

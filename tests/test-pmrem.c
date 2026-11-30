@@ -45,7 +45,8 @@ face_boundaries (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeRenderTarget) target = NULL;
   GthreeProgramParameters parameters = { 0 };
   int size = GPOINTER_TO_INT (data);
-  int max_mip = log2 (size);
+  int output_size = MAX (256, size);
+  int max_mip = log2 (output_size) - 3;
   GLint handle, position, direction_location, mip_location;
   GLuint vao, buffer;
   const float triangle[] = { -1, -1, 0, 3, -1, 0, -1, 3, 0 };
@@ -56,18 +57,23 @@ face_boundaries (Fixture *fixture, gconstpointer data)
   source = direction_cube (size);
   generator = gthree_pmrem_generator_new (fixture->renderer);
   filtered = gthree_pmrem_generator_from_cubemap (generator, GTHREE_TEXTURE (source), size);
+  g_assert_nonnull (filtered);
+  g_assert_true (gthree_texture_get_is_pmrem (filtered));
+  g_assert_cmpint (gthree_texture_get_mapping (filtered), ==, GTHREE_MAPPING_CUBE_REFLECTION);
+  g_assert_cmpint (gthree_texture_get_width (filtered), ==, output_size);
+  g_assert_cmpint (gthree_texture_get_height (filtered), ==, output_size);
+  g_assert_cmpint (gthree_texture_get_max_mip_level (filtered), ==, max_mip);
+  g_assert_false (gthree_texture_get_generate_mipmaps (filtered));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   shader = gthree_shader_new (
       NULL, NULL, "void main() { gl_Position = vec4(position, 1.0); }",
-      "uniform sampler2D envMap;\nuniform vec3 direction;\nuniform float mip;\n"
-      "#include <cube_uv_reflection_fragment>\n"
-      "void main() { gl_FragColor = vec4(bilinearCubeUV(envMap, direction, mip), 1.0); }");
+      "uniform samplerCube envMap;\nuniform vec3 direction;\nuniform float mip;\n"
+      "void main() { gl_FragColor = vec4(textureLod(envMap, direction, mip).rgb, 1.0); }");
   parameters.precision = GTHREE_PRECISION_HIGH;
   parameters.env_map = TRUE;
-  parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
-  parameters.cubeuv_max_mip = max_mip;
-  parameters.cubeuv_texel_width = 1.f / gthree_texture_get_width (filtered);
-  parameters.cubeuv_texel_height = 1.f / gthree_texture_get_height (filtered);
+  parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
+  parameters.envmap_pmrem = TRUE;
+  parameters.envmap_max_lod = max_mip;
   program = gthree_program_new (shader, &parameters, fixture->renderer, NULL);
   gthree_program_use (program);
   glGetIntegerv (GL_CURRENT_PROGRAM, &handle);
@@ -82,6 +88,23 @@ face_boundaries (Fixture *fixture, gconstpointer data)
   gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
   g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   gthree_texture_load (filtered, fixture->renderer, 0);
+  GLint last_level;
+  glGetTexParameteriv (GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, &last_level);
+  g_assert_cmpint (last_level, ==, max_mip);
+  if (epoxy_is_desktop_gl ())
+    for (int face = 0; face < 6; face++)
+      {
+        GLint width, format;
+        glGetTexLevelParameteriv (GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, max_mip, GL_TEXTURE_WIDTH,
+                                  &width);
+        glGetTexLevelParameteriv (GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, max_mip,
+                                  GL_TEXTURE_INTERNAL_FORMAT, &format);
+        g_assert_cmpint (width, ==, 8);
+        g_assert_cmpint (format, ==, GL_RGBA16F);
+        glGetTexLevelParameteriv (GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, max_mip + 1,
+                                  GL_TEXTURE_WIDTH, &width);
+        g_assert_cmpint (width, ==, 0);
+      }
   glGenVertexArrays (1, &vao);
   glBindVertexArray (vao);
   glGenBuffers (1, &buffer);
@@ -91,8 +114,9 @@ face_boundaries (Fixture *fixture, gconstpointer data)
   glVertexAttribPointer (position, 3, GL_FLOAT, FALSE, 0, NULL);
   glDisable (GL_DEPTH_TEST);
 
-  for (int mip = max_mip; mip >= -2; mip--)
+  for (int step = 0; step <= 2 * max_mip; step++)
     {
+      float mip = 0.5f * step;
       float max_difference = 0;
       float max_deviation = 0;
       float response = 0;
@@ -135,8 +159,8 @@ face_boundaries (Fixture *fixture, gconstpointer data)
                   max_difference = MAX (max_difference, fabsf (pixels[0][c] - pixels[1][c]));
                 }
             }
-      g_test_message ("mip %d: maximum seam difference %g", mip, max_difference);
-      g_test_message ("mip %d: response %g, maximum directional error %g", mip, response,
+      g_test_message ("mip %g: maximum seam difference %g", mip, max_difference);
+      g_test_message ("mip %g: response %g, maximum directional error %g", mip, response,
                       max_deviation);
       g_assert_cmpfloat (response, >, 0.05f);
       g_assert_cmpfloat (max_difference, <, 0.02f);
@@ -148,6 +172,55 @@ face_boundaries (Fixture *fixture, gconstpointer data)
   g_object_unref (program);
 }
 
+static void
+constant_environment (Fixture *fixture, gconstpointer data)
+{
+  const int sizes[] = { 16, 512, 16 };
+  const float color[] = { 4, 2, 0.5, 0.25 };
+  g_autoptr(GthreePMREMGenerator) generator = NULL;
+  GLuint framebuffer;
+
+  if (!fixture->renderer)
+    return;
+
+  generator = gthree_pmrem_generator_new (fixture->renderer);
+  glGenFramebuffers (1, &framebuffer);
+  for (guint pass = 0; pass < G_N_ELEMENTS (sizes); pass++)
+    {
+      int size = sizes[pass];
+      g_autofree float *pixels = g_new (float, size * size * 4);
+      for (int i = 0; i < size * size; i++)
+        memcpy (pixels + 4 * i, color, sizeof color);
+      g_autoptr(GBytes) bytes = g_bytes_new (pixels, size * size * sizeof color);
+      GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
+      g_autoptr(GthreeCubeTexture) source = gthree_cube_texture_new_from_bytes (
+          faces, size, size * sizeof color, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+      g_autoptr(GthreeTexture) filtered =
+                    gthree_pmrem_generator_from_cubemap (generator, GTHREE_TEXTURE (source), size);
+      g_assert_nonnull (filtered);
+      g_assert_cmpint (gthree_texture_get_width (filtered), ==, MAX (256, size));
+      gthree_texture_load (filtered, fixture->renderer, 0);
+      glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+      for (int face = 0; face < 6; face++)
+        for (int lod = 0; lod <= gthree_texture_get_max_mip_level (filtered); lod++)
+          {
+            float pixel[4];
+            glFramebufferTexture2D (
+                GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
+                gthree_texture_get_gl_texture (filtered, fixture->renderer), lod);
+            g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==,
+                             GL_FRAMEBUFFER_COMPLETE);
+            glReadPixels (0, 0, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+            for (int c = 0; c < 3; c++)
+              g_assert_cmpfloat_with_epsilon (pixel[c], color[c], 0.005);
+            g_assert_cmpfloat (pixel[3], ==, 1);
+          }
+      glBindFramebuffer (GL_FRAMEBUFFER, 0);
+    }
+  glDeleteFramebuffers (1, &framebuffer);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -156,5 +229,6 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/pmrem/face-boundaries/512", Fixture, GINT_TO_POINTER (512), setup, face_boundaries,
               teardown);
+  g_test_add ("/pmrem/constant-environment", Fixture, NULL, setup, constant_environment, teardown);
   return g_test_run ();
 }

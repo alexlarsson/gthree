@@ -87,6 +87,7 @@
       <xi:include href="xml/gthreeambientlight.xml" />
       <xi:include href="xml/gthreedirectionallight.xml" />
       <xi:include href="xml/gthreepointlight.xml" />
+      <xi:include href="xml/gthreerectarealight.xml" />
     </chapter>
 
     <chapter>

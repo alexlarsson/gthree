@@ -167,6 +167,161 @@ framebuffer_errors (Fixture *fixture, gconstpointer unused)
 }
 
 static void
+assert_target_mip (Fixture *fixture, GthreeRenderTarget *target, int face, const guint8 *expected)
+{
+  const cairo_rectangle_int_t area = { 0, 0, 1, 1 };
+  guint8 pixel[4];
+
+  g_assert_true (gthree_render_target_read_pixels (target, fixture->renderer, face, 1, &area,
+                                                   GTHREE_MEMORY_FORMAT_R8G8B8A8, pixel,
+                                                   sizeof pixel, 0, FALSE, NULL));
+  g_test_message ("Face %d mip 1: %u,%u,%u,%u; expected %u,%u,%u,%u", face, pixel[0], pixel[1],
+                  pixel[2], pixel[3], expected[0], expected[1], expected[2], expected[3]);
+  g_assert_cmpmem (pixel, sizeof pixel, expected, 4);
+}
+
+static void
+mipmap_updates (Fixture *fixture, gconstpointer data)
+{
+  gboolean cube = GPOINTER_TO_INT (data);
+  g_autoptr(GthreeRenderTarget) target =
+                cube ? gthree_render_target_new_cube (8) : gthree_render_target_new (8, 8);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  GthreeTexture *texture = gthree_render_target_get_texture (target);
+  const guint8 green[] = { 0, 255, 0, 255 };
+  const guint8 red[] = { 255, 0, 0, 255 };
+  const guint8 blue[] = { 0, 0, 255, 255 };
+  graphene_vec3_t color;
+
+  if (!fixture->renderer)
+    return;
+
+  g_assert_true (gthree_texture_get_mipmaps_auto_update (texture));
+  gthree_texture_set_generate_mipmaps (texture, TRUE);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  gthree_texture_set_mipmaps_auto_update (texture, FALSE);
+  g_autoptr(GthreeRenderTarget) clone = gthree_render_target_clone (target);
+  g_assert_false (
+      gthree_texture_get_mipmaps_auto_update (gthree_render_target_get_texture (clone)));
+
+  for (int face = 0; face < (cube ? 6 : 1); face++)
+    {
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, face, 1, NULL));
+      gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 0, 1, 0));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 1, 0, 0));
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, face, 0, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      gthree_texture_load (texture, fixture->renderer, 0);
+      assert_target_mip (fixture, target, face, green);
+    }
+
+  gthree_render_target_update_mipmap (target, fixture->renderer);
+  for (int face = 0; face < (cube ? 6 : 1); face++)
+    assert_target_mip (fixture, target, face, red);
+
+  gthree_texture_set_mipmaps_auto_update (texture, TRUE);
+  for (int face = 0; face < (cube ? 6 : 1); face++)
+    {
+      gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 0, 0, 1));
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, face, 1, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      assert_target_mip (fixture, target, face, blue);
+      gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 0, 1, 0));
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, face, 0, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      assert_target_mip (fixture, target, face, green);
+    }
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+texture_mipmap_updates (Fixture *fixture, gconstpointer data)
+{
+  gboolean cube = GPOINTER_TO_INT (data);
+  guint8 pixels[8 * 8 * 4];
+  const guint8 red[] = { 255, 0, 0, 255 };
+  const guint8 green[] = { 0, 255, 0, 255 };
+  g_autoptr(GthreeTexture) texture = NULL;
+  GLuint framebuffer;
+  guint8 pixel[4];
+
+  if (!fixture->renderer)
+    return;
+
+  for (guint i = 0; i < sizeof pixels; i += 4)
+    memcpy (pixels + i, red, 4);
+  g_autoptr(GBytes) bytes = g_bytes_new (pixels, sizeof pixels);
+  if (cube)
+    {
+      GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
+      texture = GTHREE_TEXTURE (
+          gthree_cube_texture_new_from_bytes (faces, 8, 32, GTHREE_MEMORY_FORMAT_R8G8B8A8));
+    }
+  else
+    texture = gthree_texture_new_from_bytes (bytes, 8, 8, 32, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  glGenFramebuffers (1, &framebuffer);
+  glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+  glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                          cube ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D,
+                          gthree_texture_get_gl_texture (texture, fixture->renderer), 1);
+  g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+  glClearColor (0, 1, 0, 1);
+  glClear (GL_COLOR_BUFFER_BIT);
+
+  gthree_texture_set_mipmaps_auto_update (texture, FALSE);
+  gthree_texture_set_needs_update (texture);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  glReadPixels (0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, sizeof pixel, green, sizeof green);
+  gthree_texture_set_mipmaps_auto_update (texture, TRUE);
+  gthree_texture_load (texture, fixture->renderer, 0);
+  glReadPixels (0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, sizeof pixel, red, sizeof red);
+  glBindFramebuffer (GL_FRAMEBUFFER, 0);
+  glDeleteFramebuffers (1, &framebuffer);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+cube_camera_mipmap_updates (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new_cube (8);
+  g_autoptr(GthreeCubeCamera) camera = gthree_cube_camera_new (0.1, 10, target);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  GthreeTexture *texture = gthree_render_target_get_texture (target);
+  const guint8 red[] = { 255, 0, 0, 255 };
+  const guint8 green[] = { 0, 255, 0, 255 };
+  graphene_vec3_t color;
+
+  if (!fixture->renderer)
+    return;
+
+  gthree_texture_set_generate_mipmaps (texture, TRUE);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_true (gthree_texture_get_generate_mipmaps (texture));
+  g_assert_true (gthree_texture_get_mipmaps_auto_update (texture));
+  for (int face = 0; face < 6; face++)
+    assert_target_mip (fixture, target, face, red);
+
+  gthree_texture_set_mipmaps_auto_update (texture, FALSE);
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 0, 1, 0));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_true (gthree_texture_get_generate_mipmaps (texture));
+  g_assert_false (gthree_texture_get_mipmaps_auto_update (texture));
+  for (int face = 0; face < 6; face++)
+    assert_target_mip (fixture, target, face, red);
+  gthree_render_target_update_mipmap (target, fixture->renderer);
+  for (int face = 0; face < 6; face++)
+    assert_target_mip (fixture, target, face, green);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 readback_validation (Fixture *fixture, gconstpointer unused)
 {
   g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (4, 4);
@@ -349,11 +504,14 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   if (epoxy_is_desktop_gl ())
     {
       glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
+      glDisable (GL_TEXTURE_CUBE_MAP_SEAMLESS);
       glPixelStorei (GL_PACK_SWAP_BYTES, GL_TRUE);
       glPixelStorei (GL_UNPACK_SWAP_BYTES, GL_TRUE);
     }
 
   gthree_renderer_reset_state (fixture->renderer);
+  if (epoxy_is_desktop_gl ())
+    g_assert_true (glIsEnabled (GL_TEXTURE_CUBE_MAP_SEAMLESS));
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &viewport[0]);
   g_assert_cmpint (viewport[0], ==, framebuffer);
   glGetIntegerv (GL_VIEWPORT, viewport);
@@ -562,11 +720,13 @@ shader_variant (Fixture *fixture, gconstpointer data)
       parameters.skinning = TRUE;
       parameters.num_dir_lights = 1;
     }
-  else if (g_str_equal (name, "shadow"))
+  else if (g_str_equal (name, "shadow") || g_str_equal (name, "point-shadow"))
     {
       library = "phong";
-      parameters.num_dir_lights = 1;
-      parameters.num_dir_light_shadows = 1;
+      if (g_str_equal (name, "point-shadow"))
+        parameters.num_point_lights = parameters.num_point_light_shadows = 1;
+      else
+        parameters.num_dir_lights = parameters.num_dir_light_shadows = 1;
       parameters.shadow_map_enabled = TRUE;
       parameters.shadow_map_type = GTHREE_SHADOW_MAP_TYPE_PCF;
     }
@@ -576,6 +736,19 @@ shader_variant (Fixture *fixture, gconstpointer data)
       parameters.normal_map = parameters.normal_map_tangent_space = TRUE;
       parameters.map = TRUE;
       parameters.num_dir_lights = 1;
+    }
+  else if (g_str_equal (name, "iridescence") || g_str_equal (name, "standard-indirect") ||
+           g_str_equal (name, "physical-indirect"))
+    {
+      library = g_str_equal (name, "standard-indirect") ? "standard" : "physical";
+      parameters.iridescence = !g_str_equal (name, "standard-indirect");
+      parameters.clearcoat = parameters.sheen = g_str_equal (name, "physical-indirect");
+      parameters.env_map = TRUE;
+      parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
+      parameters.envmap_pmrem = TRUE;
+      parameters.envmap_max_lod = 5;
+      parameters.num_dir_lights = g_str_equal (name, "iridescence") ? 1 : 0;
+      parameters.num_hemi_lights = g_str_equal (name, "physical-indirect") ? 1 : 0;
     }
   else if (g_str_equal (name, "displacement"))
     parameters.displacement_map = TRUE;
@@ -915,8 +1088,17 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
 int
 main (int argc, char **argv)
 {
-  const char *variants[] = { "basic",  "morph",      "instanced-morph", "skinning",
-                             "shadow", "normal-map", "displacement" };
+  const char *variants[] = { "basic",
+                             "morph",
+                             "instanced-morph",
+                             "skinning",
+                             "shadow",
+                             "point-shadow",
+                             "normal-map",
+                             "displacement",
+                             "iridescence",
+                             "standard-indirect",
+                             "physical-indirect" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/readback-validation", Fixture, NULL, setup, readback_validation, teardown);
   g_test_add ("/gl-api/readback-cube-mips", Fixture, NULL, setup, readback_cube_mips, teardown);
@@ -924,6 +1106,16 @@ main (int argc, char **argv)
   g_test_add ("/gl-api/framebuffer-errors", Fixture, NULL, setup, framebuffer_errors, teardown);
   g_test_add ("/gl-api/shader-errors", Fixture, NULL, setup, shader_errors, teardown);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
+  g_test_add ("/gl-api/mipmap-updates/2d", Fixture, GINT_TO_POINTER (FALSE), setup, mipmap_updates,
+              teardown);
+  g_test_add ("/gl-api/mipmap-updates/cube", Fixture, GINT_TO_POINTER (TRUE), setup, mipmap_updates,
+              teardown);
+  g_test_add ("/gl-api/mipmap-updates/upload-2d", Fixture, GINT_TO_POINTER (FALSE), setup,
+              texture_mipmap_updates, teardown);
+  g_test_add ("/gl-api/mipmap-updates/upload-cube", Fixture, GINT_TO_POINTER (TRUE), setup,
+              texture_mipmap_updates, teardown);
+  g_test_add ("/gl-api/mipmap-updates/cube-camera", Fixture, NULL, setup,
+              cube_camera_mipmap_updates, teardown);
   g_test_add ("/gl-api/target-download", Fixture, NULL, setup, target_download, teardown);
   g_test_add ("/gl-api/external-texture", Fixture, NULL, setup, external_texture, teardown);
   g_test_add ("/gl-api/external-state-reset", Fixture, NULL, setup, external_state_reset, teardown);

@@ -59,6 +59,7 @@ gthree_gl_state_init (GthreeGLState *state, int texture_units)
       glPixelStorei (GL_PACK_SWAP_BYTES, GL_FALSE);
       glPixelStorei (GL_UNPACK_SWAP_BYTES, GL_FALSE);
       glEnable (GL_PROGRAM_POINT_SIZE);
+      glEnable (GL_TEXTURE_CUBE_MAP_SEAMLESS);
       glDisable (GL_FRAMEBUFFER_SRGB);
       glDisable (GL_COLOR_LOGIC_OP);
       glDisable (GL_DEPTH_CLAMP);

@@ -607,6 +607,36 @@ generate_mipmap (guint target, GthreeTexture *texture, int width, int height)
   gthree_texture_set_max_mip_level (texture, log2 (MAX (width, height)));
 }
 
+static void
+allocate_mipmaps (guint target, GthreeTexture *texture, int width, int height)
+{
+  int levels = gthree_texture_get_mip_levels (texture);
+
+  if (levels > 0)
+    {
+      GthreeGLFormatInfo info;
+      gthree_memory_format_to_gl (gthree_texture_get_memory_format (texture), &info);
+      for (int face = 0; face < (target == GL_TEXTURE_CUBE_MAP ? 6 : 1); face++)
+        for (int level = 1; level < levels; level++)
+          glTexImage2D (target == GL_TEXTURE_CUBE_MAP ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face
+                                                      : GL_TEXTURE_2D,
+                        level, info.gl_internal_format, MAX (1, width >> level),
+                        MAX (1, height >> level), 0, info.gl_format, info.gl_type, NULL);
+      glTexParameteri (target, GL_TEXTURE_MAX_LEVEL, levels - 1);
+      gthree_texture_set_max_mip_level (texture, levels - 1);
+    }
+  else if (texture_needs_generate_mipmaps (texture))
+    generate_mipmap (target, texture, width, height);
+}
+
+/**
+ * gthree_render_target_update_mipmap:
+ * @target: a #GthreeRenderTarget already realized for @renderer
+ * @renderer: the renderer with its context current
+ *
+ * Regenerates mipmaps when the target texture enables mipmap generation and uses
+ * a mipmap minification filter, regardless of gthree_texture_get_mipmaps_auto_update().
+ */
 void
 gthree_render_target_update_mipmap (GthreeRenderTarget *target, GthreeRenderer *renderer)
 {
@@ -689,8 +719,7 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
                                   gthree_texture_get_gl_texture (texture, renderer), 0);
         }
 
-      if (texture_needs_generate_mipmaps (texture))
-        generate_mipmap (GL_TEXTURE_CUBE_MAP, texture, priv->width, priv->height);
+      allocate_mipmaps (GL_TEXTURE_CUBE_MAP, texture, priv->width, priv->height);
 
       glBindTexture (GL_TEXTURE_CUBE_MAP, 0);
       glBindFramebuffer (GL_FRAMEBUFFER, 0);
@@ -709,8 +738,7 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
       gthree_texture_set_parameters (GL_TEXTURE_2D, texture);
       gthree_texture_setup_framebuffer (texture, renderer, priv->width, priv->height,
                                         data->gl_framebuffer, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D);
-      if (texture_needs_generate_mipmaps (texture))
-        generate_mipmap (GL_TEXTURE_2D, texture, priv->width, priv->height);
+      allocate_mipmaps (GL_TEXTURE_2D, texture, priv->width, priv->height);
       glBindTexture (GL_TEXTURE_2D, 0);
     }
 

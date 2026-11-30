@@ -111,6 +111,10 @@ gboolean gthree_texture_get_generate_mipmaps (GthreeTexture *texture);
 GTHREE_API
 void gthree_texture_set_generate_mipmaps (GthreeTexture *texture, gboolean generate_mipmaps);
 GTHREE_API
+gboolean gthree_texture_get_mipmaps_auto_update (GthreeTexture *texture);
+GTHREE_API
+void gthree_texture_set_mipmaps_auto_update (GthreeTexture *texture, gboolean auto_update);
+GTHREE_API
 void gthree_texture_set_mapping (GthreeTexture *texture, GthreeMapping mapping);
 GTHREE_API
 GthreeMapping gthree_texture_get_mapping (GthreeTexture *texture);
