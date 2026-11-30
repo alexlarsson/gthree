@@ -99,6 +99,24 @@ skinned_morph_targets (void)
   g_assert_cmpfloat (g_array_index (influences, float, 0), ==, 0);
 }
 
+static void
+instance_colors (void)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeInstancedMesh) mesh =
+      gthree_instanced_mesh_new (geometry, GTHREE_MATERIAL (material), 2);
+  graphene_vec3_t color, expected;
+  graphene_vec3_init (&expected, 1, 1, 1);
+  gthree_instanced_mesh_get_color_at (mesh, 0, &color);
+  g_assert_true (graphene_vec3_equal (&color, &expected));
+  gthree_instanced_mesh_set_color_at (mesh, 1, graphene_vec3_x_axis ());
+  gthree_instanced_mesh_get_color_at (mesh, 0, &color);
+  g_assert_true (graphene_vec3_equal (&color, &expected));
+  gthree_instanced_mesh_get_color_at (mesh, 1, &color);
+  g_assert_true (graphene_vec3_equal (&color, graphene_vec3_x_axis ()));
+}
+
 int
 main (int argc, char **argv)
 {
@@ -107,5 +125,6 @@ main (int argc, char **argv)
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
+  g_test_add_func ("/mesh/instance-colors", instance_colors);
   return g_test_run ();
 }
