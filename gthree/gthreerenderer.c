@@ -2630,8 +2630,10 @@ render_scene (GthreeRenderer *renderer,
   if (!preparing && priv->current_render_target != NULL)
     {
       mark_render_target_changed (renderer, TRUE, TRUE);
-      // Generate mipmap if we're using any kind of mipmap filtering
-      gthree_render_target_update_mipmap (priv->current_render_target, renderer);
+      if (priv->current_active_mipmap_level == 0 &&
+          gthree_texture_get_mipmaps_auto_update (
+              gthree_render_target_get_texture (priv->current_render_target)))
+        gthree_render_target_update_mipmap (priv->current_render_target, renderer);
       // resolve multisample renderbuffers to a single-sample texture if necessary
       update_multisample_render_target (renderer, priv->current_render_target);
     }

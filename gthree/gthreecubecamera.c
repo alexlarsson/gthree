@@ -98,27 +98,23 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
                            GthreeScene *scene)
 {
   GthreeCubeCameraPrivate *priv = gthree_cube_camera_get_instance_private (cube_camera);
-  gboolean generate_mipmaps;
+  GthreeTexture *texture = gthree_render_target_get_texture (priv->render_target);
+  gboolean mipmaps_auto_update;
   int i;
 
   gthree_object_update_matrix_world (GTHREE_OBJECT (cube_camera), FALSE);
 
-  generate_mipmaps =
-      gthree_texture_get_generate_mipmaps (gthree_render_target_get_texture (priv->render_target));
+  mipmaps_auto_update = gthree_texture_get_mipmaps_auto_update (texture);
 
-  gthree_texture_begin_pmrem_update (gthree_render_target_get_texture (priv->render_target),
-                                     renderer);
+  gthree_texture_begin_pmrem_update (texture, renderer);
 
-  /* Disable mipmap generation for the first 5 faces, enable for the last
-     so mipmaps are generated once after all faces are rendered */
-  gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (priv->render_target),
-                                       FALSE);
+  /* Defer automatic mipmap updates until the last face. */
+  gthree_texture_set_mipmaps_auto_update (texture, FALSE);
 
   for (i = 0; i < 6; i++)
     {
       if (i == 5)
-        gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (priv->render_target),
-                                             generate_mipmaps);
+        gthree_texture_set_mipmaps_auto_update (texture, mipmaps_auto_update);
 
       if (!gthree_renderer_set_render_target (renderer, priv->render_target, i, 0, NULL) ||
           !gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]), NULL))
@@ -126,11 +122,9 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
     }
 
   gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
-  gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (priv->render_target),
-                                       generate_mipmaps);
+  gthree_texture_set_mipmaps_auto_update (texture, mipmaps_auto_update);
 
-  gthree_texture_set_needs_pmrem_update (gthree_render_target_get_texture (priv->render_target),
-                                         renderer);
+  gthree_texture_set_needs_pmrem_update (texture, renderer);
 }
 
 /**

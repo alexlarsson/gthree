@@ -607,6 +607,14 @@ generate_mipmap (guint target, GthreeTexture *texture, int width, int height)
   gthree_texture_set_max_mip_level (texture, log2 (MAX (width, height)));
 }
 
+/**
+ * gthree_render_target_update_mipmap:
+ * @target: a #GthreeRenderTarget already realized for @renderer
+ * @renderer: the renderer with its context current
+ *
+ * Regenerates mipmaps when the target texture enables mipmap generation and uses
+ * a mipmap minification filter, regardless of gthree_texture_get_mipmaps_auto_update().
+ */
 void
 gthree_render_target_update_mipmap (GthreeRenderTarget *target, GthreeRenderer *renderer)
 {
