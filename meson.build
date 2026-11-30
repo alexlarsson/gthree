@@ -81,8 +81,9 @@ gthree_conf = configuration_data()
 gthree_conf.set_quoted('VERSION', meson.project_version())
 gthree_conf.set_quoted('DATADIR', gthree_datadir)
 
-gthree_packages = ' '.join([ 'glib-2.0', 'gobject-2.0', 'graphene-gobject-1.0' ])
-gthree_private_packages = ' '.join([ 'epoxy', 'json-glib-1.0' ])
+gthree_packages = ' '.join([ 'glib-2.0', 'gobject-2.0', 'gio-2.0', 'graphene-gobject-1.0',
+                            'gdk-pixbuf-2.0', 'cairo-gobject', 'json-glib-1.0' ])
+gthree_private_packages = ' '.join([ 'epoxy' ])
 gthree_gtk3_packages = ' '.join([ 'gthree-1.0', 'gtk+-3.0' ])
 gthree_gtk4_packages = ' '.join([ 'gthree-1.0', 'gtk4 >= 4.4' ])
 
