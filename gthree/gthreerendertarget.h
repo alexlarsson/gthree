@@ -93,18 +93,17 @@ void gthree_render_target_set_depth_texture (GthreeRenderTarget *target, GthreeT
 GTHREE_API
 void gthree_render_target_update_mipmap (GthreeRenderTarget *target, GthreeRenderer *renderer);
 GTHREE_API
-void gthree_render_target_download (GthreeRenderTarget *target,
-                                    GthreeRenderer *renderer,
-                                    guchar *data,
-                                    gsize stride,
-                                    gboolean flip_y);
-GTHREE_API
-void gthree_render_target_download_area (GthreeRenderTarget *target,
-                                         GthreeRenderer *renderer,
-                                         const cairo_rectangle_int_t *area,
-                                         guchar *data,
-                                         gsize stride,
-                                         gboolean flip_y);
+gboolean gthree_render_target_read_pixels (GthreeRenderTarget *target,
+                                           GthreeRenderer *renderer,
+                                           int face,
+                                           int level,
+                                           const cairo_rectangle_int_t *area,
+                                           GthreeMemoryFormat format,
+                                           guint8 *data,
+                                           gsize size,
+                                           gsize stride,
+                                           gboolean flip_y,
+                                           GError **error);
 
 G_END_DECLS
 

@@ -167,6 +167,128 @@ framebuffer_errors (Fixture *fixture, gconstpointer unused)
 }
 
 static void
+readback_validation (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (4, 4);
+  g_autoptr(GError) error = NULL;
+  guint8 pixels[64];
+  cairo_rectangle_int_t region = { 0, 0, 4, 4 };
+  if (!fixture->renderer)
+    return;
+  g_assert_false (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                    GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                    sizeof pixels, 0, FALSE, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK);
+  g_clear_error (&error);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, &error));
+  for (int test = 0; test < 7; test++)
+    {
+      region.x = test == 0 ? -1 : test == 1 ? G_MAXINT : 0;
+      region.width = test == 2 ? 5 : 4;
+      g_assert_false (gthree_render_target_read_pixels (
+          target, fixture->renderer, test == 3 ? 1 : 0, test == 4 ? 1 : 0, &region,
+          GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels, test == 5 ? sizeof pixels - 1 : sizeof pixels,
+          test == 6 ? 15 : 0, FALSE, &error));
+      g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK);
+      g_clear_error (&error);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+  gthree_render_target_set_size (target, 2, 2);
+  g_assert_false (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                    GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                    sizeof pixels, 0, FALSE, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK);
+  g_clear_error (&error);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, &error));
+  g_assert_true (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                   GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                   sizeof pixels, 0, FALSE, &error));
+  g_assert_no_error (error);
+}
+
+static void
+readback_cube_mips (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr(GthreeRenderTarget) cube = gthree_render_target_new_cube (8);
+  g_autoptr(GthreeRenderTarget) other = gthree_render_target_new (8, 8);
+  g_autoptr(GError) error = NULL;
+  guint8 pixels[8 * 8 * 4];
+  if (!fixture->renderer)
+    return;
+  GthreeTexture *texture = gthree_render_target_get_texture (cube);
+  gthree_texture_set_generate_mipmaps (texture, TRUE);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  for (int face = 0; face < 6; face++)
+    {
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, cube, face, 0, &error));
+      glClearColor (face / 5.0f, 1 - face / 5.0f, 0, 1);
+      glClear (GL_COLOR_BUFFER_BIT);
+    }
+  gthree_render_target_update_mipmap (cube, fixture->renderer);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, cube, 4, 2, &error));
+  for (int face = 0; face < 6; face++)
+    for (int level = 0; level <= 3; level++)
+      {
+        GLint draw, read, restored;
+        glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+        glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &read);
+        g_assert_true (gthree_render_target_read_pixels (cube, fixture->renderer, face, level, NULL,
+                                                         GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                         sizeof pixels, 0, FALSE, &error));
+        g_assert_no_error (error);
+        for (int i = 0; i < (8 >> level) * (8 >> level); i++)
+          {
+            g_assert_cmpint (ABS (pixels[4 * i] - face * 51), <=, 1);
+            g_assert_cmpint (ABS (pixels[4 * i + 1] - (255 - face * 51)), <=, 1);
+            g_assert_cmpint (pixels[4 * i + 3], ==, 255);
+          }
+        glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &restored);
+        g_assert_cmpint (restored, ==, draw);
+        glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &restored);
+        g_assert_cmpint (restored, ==, read);
+        g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
+        g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, 2);
+        GLint attachment_level;
+        glGetFramebufferAttachmentParameteriv (GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                               GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL,
+                                               &attachment_level);
+        g_assert_cmpint (attachment_level, ==, 2);
+      }
+  gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (other), TRUE);
+  gthree_texture_set_min_filter (gthree_render_target_get_texture (other),
+                                 GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, other, 0, 1, &error));
+  glClearColor (1, 0, 0, 1);
+  glClear (GL_COLOR_BUFFER_BIT);
+  g_assert_true (gthree_render_target_read_pixels (other, fixture->renderer, 0, 1, NULL,
+                                                   GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                   sizeof pixels, 0, FALSE, &error));
+  g_assert_cmpint (pixels[0], ==, 255);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+readback_float (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (2, 2);
+  g_autoptr(GError) error = NULL;
+  float pixels[16];
+  if (!fixture->renderer)
+    return;
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, &error));
+  glClearColor (0.25, 0.5, 0.75, 1);
+  glClear (GL_COLOR_BUFFER_BIT);
+  g_assert_true (gthree_render_target_read_pixels (
+      target, fixture->renderer, 0, 0, NULL, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
+      (guint8 *) pixels, sizeof pixels, 0, TRUE, &error));
+  g_assert_no_error (error);
+  for (int i = 0; i < G_N_ELEMENTS (pixels); i++)
+    g_assert_cmpfloat_with_epsilon (pixels[i], (i % 4 + 1) * 0.25, 0.00001);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 external_state_reset (Fixture *fixture, gconstpointer unused)
 {
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
@@ -319,8 +441,9 @@ target_download (Fixture *fixture, gconstpointer data)
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 1, 0));
   gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
 
-  for (int pass = 0; pass < 2; pass++)
+  for (int pass = 0; pass < 4; pass++)
     {
+      int stride = pass < 2 ? 12 : 11;
       GthreeRenderTarget *current = pass == 0 ? other : NULL;
       GLint read_fbo, draw_fbo, restored;
       guint8 pixels[24];
@@ -328,21 +451,56 @@ target_download (Fixture *fixture, gconstpointer data)
       gthree_renderer_set_render_target (fixture->renderer, current, 0, 0, NULL);
       glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
       glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+      GLuint buffer;
+      glGenBuffers (1, &buffer);
+      glBindBuffer (GL_PIXEL_PACK_BUFFER, buffer);
+      glBufferData (GL_PIXEL_PACK_BUFFER, 256, NULL, GL_STREAM_READ);
+      glPixelStorei (GL_PACK_ALIGNMENT, 8);
+      glPixelStorei (GL_PACK_ROW_LENGTH, 9);
+      glPixelStorei (GL_PACK_SKIP_PIXELS, 2);
+      glPixelStorei (GL_PACK_SKIP_ROWS, 3);
+      if (epoxy_is_desktop_gl ())
+        glPixelStorei (GL_PACK_SWAP_BYTES, GL_TRUE);
       memset (pixels, 0x5a, sizeof pixels);
-      gthree_render_target_download_area (source, fixture->renderer, &area, pixels, 12, pass != 0);
+      g_assert_true (gthree_render_target_read_pixels (source, fixture->renderer, 0, 0, &area,
+                                                       GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                       stride + 8, stride, pass % 2 != 0, NULL));
+      GLint pack;
+      glGetIntegerv (GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+      g_assert_cmpuint (pack, ==, buffer);
+      glGetIntegerv (GL_PACK_ALIGNMENT, &pack);
+      g_assert_cmpint (pack, ==, 8);
+      glGetIntegerv (GL_PACK_ROW_LENGTH, &pack);
+      g_assert_cmpint (pack, ==, 9);
+      glGetIntegerv (GL_PACK_SKIP_PIXELS, &pack);
+      g_assert_cmpint (pack, ==, 2);
+      glGetIntegerv (GL_PACK_SKIP_ROWS, &pack);
+      g_assert_cmpint (pack, ==, 3);
+      glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
+      glDeleteBuffers (1, &buffer);
+      glPixelStorei (GL_PACK_ALIGNMENT, 4);
+      glPixelStorei (GL_PACK_ROW_LENGTH, 0);
+      glPixelStorei (GL_PACK_SKIP_PIXELS, 0);
+      glPixelStorei (GL_PACK_SKIP_ROWS, 0);
+      if (epoxy_is_desktop_gl ())
+        {
+          glGetIntegerv (GL_PACK_SWAP_BYTES, &pack);
+          g_assert_cmpint (pack, ==, GL_TRUE);
+          glPixelStorei (GL_PACK_SWAP_BYTES, GL_FALSE);
+        }
       for (int y = 0; y < 2; y++)
         {
-          gboolean red = (y == 0) == (pass == 0);
+          gboolean red = (y == 0) == (pass % 2 == 0);
           for (int x = 0; x < 2; x++)
             {
-              guint8 *pixel = pixels + y * 12 + x * 4;
+              guint8 *pixel = pixels + y * stride + x * 4;
               g_assert_cmpint (pixel[0], ==, red ? 255 : 0);
               g_assert_cmpint (pixel[1], ==, 0);
               g_assert_cmpint (pixel[2], ==, red ? 0 : 255);
               g_assert_cmpint (pixel[3], ==, 255);
             }
-          for (int x = 8; x < 12; x++)
-            g_assert_cmpint (pixels[y * 12 + x], ==, 0x5a);
+          for (int x = 8; x < stride; x++)
+            g_assert_cmpint (pixels[y * stride + x], ==, 0x5a);
         }
       g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == current);
       glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &restored);
@@ -742,6 +900,9 @@ main (int argc, char **argv)
   const char *variants[] = { "basic",  "morph",      "instanced-morph", "skinning",
                              "shadow", "normal-map", "displacement" };
   g_test_init (&argc, &argv, NULL);
+  g_test_add ("/gl-api/readback-validation", Fixture, NULL, setup, readback_validation, teardown);
+  g_test_add ("/gl-api/readback-cube-mips", Fixture, NULL, setup, readback_cube_mips, teardown);
+  g_test_add ("/gl-api/readback-float", Fixture, NULL, setup, readback_float, teardown);
   g_test_add ("/gl-api/framebuffer-errors", Fixture, NULL, setup, framebuffer_errors, teardown);
   g_test_add ("/gl-api/shader-errors", Fixture, NULL, setup, shader_errors, teardown);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);

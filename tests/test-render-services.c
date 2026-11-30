@@ -203,7 +203,9 @@ assert_target_box (Fixture *fixture,
   glReadPixels (size / 2, size / 2, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
   g_assert_cmpfloat (depth, >, 0);
   g_assert_cmpfloat (depth, <, 1);
-  gthree_render_target_download (target, fixture->renderer, pixels, size * 4, FALSE);
+  g_assert_true (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                   GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                   size * size * 4, size * 4, FALSE, NULL));
   guint offset = ((size / 2) * size + size / 2) * 4;
   g_assert_cmpint (pixels[offset], ==, 255);
   g_assert_cmpint (pixels[offset + 1], ==, 0);

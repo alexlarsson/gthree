@@ -35,6 +35,7 @@ typedef struct {
   guint64 color_allocation;
   guint64 depth_allocation;
   guint gl_framebuffer;
+  guint gl_read_framebuffer;
   guint gl_depthbuffer;
   guint gl_cube_framebuffers[6];
   guint gl_cube_depthbuffers[6];
@@ -121,6 +122,13 @@ gthree_render_target_unrealize (GthreeResource *resource, GthreeRenderer *render
       gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_FRAMEBUFFER,
                                    data->gl_framebuffer);
       data->gl_framebuffer = 0;
+    }
+
+  if (data->gl_read_framebuffer)
+    {
+      gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_FRAMEBUFFER,
+                                   data->gl_read_framebuffer);
+      data->gl_read_framebuffer = 0;
     }
 
   if (data->gl_depthbuffer)
@@ -783,56 +791,167 @@ gthree_render_target_bind (GthreeRenderTarget *target,
   return TRUE;
 }
 
-void
-gthree_render_target_download (GthreeRenderTarget *target,
-                               GthreeRenderer *renderer,
-                               guchar *data,
-                               gsize stride,
-                               gboolean flip_y)
+/**
+ * gthree_render_target_read_pixels:
+ * @target: a target with current storage realized by @renderer
+ * @renderer: an active renderer with its context current
+ * @face: cube face 0..5, or zero for 2D targets
+ * @level: allocated mip level
+ * @area: (nullable): region in mip pixels, measured from the lower left; %NULL for the whole mip
+ * @format: output format: R8G8B8A8 bytes or R32G32B32A32_FLOAT native floats
+ * @data: (array length=size) (out caller-allocates): destination bytes
+ * @size: destination capacity in bytes
+ * @stride: bytes per row, or zero for tightly packed rows
+ * @flip_y: whether to return the top row first
+ * @error: return location for a validation or GL failure
+ *
+ * Reads color values without color-space conversion or premultiplication.
+ * The GL implementation must support the requested read format for this
+ * attachment. Row padding is untouched. Restores read/draw framebuffer bindings,
+ * pixel-pack state and the pack buffer, and preserves the selected render target
+ * and its attachments. Does not allocate target image storage or generate mips.
+ * On failure the destination may contain partial output.
+ *
+ * Returns: whether the download succeeded
+ */
+gboolean
+gthree_render_target_read_pixels (GthreeRenderTarget *target,
+                                  GthreeRenderer *renderer,
+                                  int face,
+                                  int level,
+                                  const cairo_rectangle_int_t *area,
+                                  GthreeMemoryFormat format,
+                                  guint8 *data,
+                                  gsize size,
+                                  gsize stride,
+                                  gboolean flip_y,
+                                  GError **error)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
-  cairo_rectangle_int_t all = { 0, 0, priv->width, priv->height };
-
-  gthree_render_target_download_area (target, renderer, &all, data, stride, flip_y);
-}
-
-void
-gthree_render_target_download_area (GthreeRenderTarget *target,
-                                    GthreeRenderer *renderer,
-                                    const cairo_rectangle_int_t *area,
-                                    guchar *data,
-                                    gsize stride,
-                                    gboolean flip_y)
-{
-  g_return_if_fail (gthree_renderer_is_active (renderer));
-
-  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
-  GLint previous_read_framebuffer;
-
-  g_return_if_fail (!priv->is_cube);
-  g_return_if_fail (gthree_resource_is_realized_for (GTHREE_RESOURCE (target), renderer));
-
-  glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &previous_read_framebuffer);
-  glBindFramebuffer (GL_READ_FRAMEBUFFER,
-                     gthree_render_target_get_gl_framebuffer (target, renderer));
-  glPixelStorei (GL_PACK_ALIGNMENT, 4);
-  glPixelStorei (GL_PACK_ROW_LENGTH, stride / 4);
-
-  glReadPixels (area->x, area->y, area->width, area->height, GL_RGBA, GL_UNSIGNED_BYTE, data);
-
-  if (flip_y)
+  g_return_val_if_fail (error == NULL || *error == NULL, FALSE);
+  if (!gthree_renderer_is_active (renderer))
     {
-      g_autofree guchar *row = g_malloc (stride);
-      for (int i = 0; i < area->height / 2; i++)
-        {
-          guchar *top_row = data + i * stride;
-          guchar *bottom_row = data + (area->height - 1 - i) * stride;
-          memcpy (row, top_row, stride);
-          memcpy (top_row, bottom_row, stride);
-          memcpy (bottom_row, row, stride);
-        }
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
+                           "The renderer has been unrealized");
+      return FALSE;
+    }
+  if (face < 0 || face >= (priv->is_cube ? 6 : 1) || level < 0 || level > 30 ||
+      level > gthree_texture_get_max_mip_level (priv->texture) || priv->width <= 0 ||
+      priv->height <= 0 ||
+      (format != GTHREE_MEMORY_FORMAT_R8G8B8A8 &&
+       format != GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK,
+                           "Invalid readback face, mip level, dimensions or output format");
+      return FALSE;
+    }
+  int width = MAX (1, priv->width >> level);
+  int height = MAX (1, priv->height >> level);
+  cairo_rectangle_int_t full = { 0, 0, width, height };
+  if (!area)
+    area = &full;
+  if (area->x < 0 || area->y < 0 || area->width <= 0 || area->height <= 0 || area->x > width ||
+      area->width > width - area->x || area->y > height || area->height > height - area->y)
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK,
+                           "Readback region lies outside the requested mip level");
+      return FALSE;
+    }
+  gsize pixel_size = format == GTHREE_MEMORY_FORMAT_R8G8B8A8 ? 4 : 4 * sizeof (float);
+  if ((gsize) area->width > G_MAXSIZE / pixel_size)
+    goto invalid_buffer;
+  gsize row_bytes = area->width * pixel_size;
+  if (stride == 0)
+    stride = row_bytes;
+  if (!data || stride < row_bytes ||
+      (gsize) (area->height - 1) > (G_MAXSIZE - row_bytes) / stride ||
+      size < (area->height - 1) * stride + row_bytes)
+    goto invalid_buffer;
+
+  if (!gthree_resource_is_realized_for (GTHREE_RESOURCE (target), renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK,
+                           "Render target has no realized image storage for this renderer");
+      return FALSE;
+    }
+  GthreeRenderTargetRealizeData *realized =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
+  if (realized->configuration_version != priv->configuration_version ||
+      realized->color_allocation !=
+          gthree_resource_get_allocation_id (GTHREE_RESOURCE (priv->texture), renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK,
+                           "Render target storage is no longer current");
+      return FALSE;
     }
 
-  glPixelStorei (GL_PACK_ROW_LENGTH, 0);
+  GLint previous_read_framebuffer, pack_buffer, alignment, row_length, skip_pixels, skip_rows;
+  glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &previous_read_framebuffer);
+  glGetIntegerv (GL_PIXEL_PACK_BUFFER_BINDING, &pack_buffer);
+  glGetIntegerv (GL_PACK_ALIGNMENT, &alignment);
+  glGetIntegerv (GL_PACK_ROW_LENGTH, &row_length);
+  glGetIntegerv (GL_PACK_SKIP_PIXELS, &skip_pixels);
+  glGetIntegerv (GL_PACK_SKIP_ROWS, &skip_rows);
+  GLint swap_bytes = 0;
+  if (epoxy_is_desktop_gl ())
+    {
+      glGetIntegerv (GL_PACK_SWAP_BYTES, &swap_bytes);
+      glPixelStorei (GL_PACK_SWAP_BYTES, GL_FALSE);
+    }
+  if (!realized->gl_read_framebuffer)
+    glGenFramebuffers (1, &realized->gl_read_framebuffer);
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, realized->gl_read_framebuffer);
+  glFramebufferTexture2D (GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                          priv->is_cube ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : GL_TEXTURE_2D,
+                          gthree_texture_get_gl_texture (priv->texture, renderer), level);
+  GLenum status = glCheckFramebufferStatus (GL_READ_FRAMEBUFFER);
+  glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
+  glPixelStorei (GL_PACK_ALIGNMENT, 1);
+  glPixelStorei (GL_PACK_SKIP_PIXELS, 0);
+  glPixelStorei (GL_PACK_SKIP_ROWS, 0);
+  gboolean whole_rows = stride % pixel_size == 0 && stride / pixel_size <= G_MAXINT;
+  glPixelStorei (GL_PACK_ROW_LENGTH, whole_rows ? stride / pixel_size : 0);
+  GLenum type = format == GTHREE_MEMORY_FORMAT_R8G8B8A8 ? GL_UNSIGNED_BYTE : GL_FLOAT;
+  if (status == GL_FRAMEBUFFER_COMPLETE)
+    {
+      if (whole_rows)
+        glReadPixels (area->x, area->y, area->width, area->height, GL_RGBA, type, data);
+      else
+        for (int y = 0; y < area->height; y++)
+          glReadPixels (area->x, area->y + y, area->width, 1, GL_RGBA, type, data + y * stride);
+    }
+  GLenum gl_error = glGetError ();
+  glPixelStorei (GL_PACK_ALIGNMENT, alignment);
+  glPixelStorei (GL_PACK_ROW_LENGTH, row_length);
+  glPixelStorei (GL_PACK_SKIP_PIXELS, skip_pixels);
+  glPixelStorei (GL_PACK_SKIP_ROWS, skip_rows);
+  if (epoxy_is_desktop_gl ())
+    glPixelStorei (GL_PACK_SWAP_BYTES, swap_bytes);
+  glBindBuffer (GL_PIXEL_PACK_BUFFER, pack_buffer);
   glBindFramebuffer (GL_READ_FRAMEBUFFER, previous_read_framebuffer);
+  if (status != GL_FRAMEBUFFER_COMPLETE || gl_error != GL_NO_ERROR)
+    {
+      g_set_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK,
+                   "Unable to read target pixels (framebuffer 0x%x, GL error 0x%x)", status,
+                   gl_error);
+      return FALSE;
+    }
+  if (flip_y)
+    {
+      g_autofree guint8 *row = g_malloc (row_bytes);
+      for (int y = 0; y < area->height / 2; y++)
+        {
+          guint8 *top = data + y * stride;
+          guint8 *bottom = data + (area->height - 1 - y) * stride;
+          memcpy (row, top, row_bytes);
+          memcpy (top, bottom, row_bytes);
+          memcpy (bottom, row, row_bytes);
+        }
+    }
+  return TRUE;
+
+invalid_buffer:
+  g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK,
+                       "Readback buffer capacity or row stride is insufficient");
+  return FALSE;
 }

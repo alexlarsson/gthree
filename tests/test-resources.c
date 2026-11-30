@@ -378,8 +378,11 @@ renderer_context_lifetime (Fixture *fixture, gconstpointer data)
   gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
   g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*gthree_renderer_is_active*");
   g_assert_null (gthree_program_new (shader, &parameters, fixture->renderer, NULL));
-  g_test_expect_message (NULL, G_LOG_LEVEL_CRITICAL, "*gthree_renderer_is_active*");
-  gthree_render_target_download (target, fixture->renderer, pixels, 4, FALSE);
+  g_clear_error (&error);
+  g_assert_false (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                    GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                    sizeof pixels, 4, FALSE, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE);
   g_test_assert_expected_messages ();
 
   g_object_unref (shader);

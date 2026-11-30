@@ -2868,7 +2868,10 @@ render_heightmap (CompositorState *state)
 
   /* Download while the render target FBO is still bound */
   state->heightmap_data = g_malloc (HEIGHTMAP_SIZE * HEIGHTMAP_SIZE * 4);
-  gthree_render_target_download (target, renderer, state->heightmap_data, HEIGHTMAP_SIZE * 4, TRUE);
+  if (!gthree_render_target_read_pixels (
+          target, renderer, 0, 0, NULL, GTHREE_MEMORY_FORMAT_R8G8B8A8, state->heightmap_data,
+          HEIGHTMAP_SIZE * HEIGHTMAP_SIZE * 4, HEIGHTMAP_SIZE * 4, TRUE, NULL))
+    g_clear_pointer (&state->heightmap_data, g_free);
 
   gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
   g_object_unref (target);
