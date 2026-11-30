@@ -1100,8 +1100,7 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
       pixel_ratio = priv->pixel_ratio;
     }
 
-  /* We always set the framebuffer, because something other than the renderer may have changed it
-     inbetween. For instance, a gthree_render_target_download() will do so */
+  /* GTK and render-target realization can change the framebuffer binding. */
   gthree_gl_state_bind_framebuffer (&priv->gl_state, framebuffer);
 
   gthree_gl_state_set_viewport (&priv->gl_state, &viewport, pixel_ratio);

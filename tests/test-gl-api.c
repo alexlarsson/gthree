@@ -15,6 +15,72 @@ context_version (Fixture *fixture, gconstpointer data)
 }
 
 static void
+target_download (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeRenderTarget) source = NULL;
+  g_autoptr(GthreeRenderTarget) other = NULL;
+  const cairo_rectangle_int_t area = { 1, 1, 2, 2 };
+  graphene_vec3_t color;
+
+  if (!fixture->renderer)
+    return;
+
+  source = gthree_render_target_new (4, 4);
+  other = gthree_render_target_new (4, 4);
+  gthree_renderer_set_render_target (fixture->renderer, source, 0, 0);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+  gthree_render_target_set_scissor (source, 0, 2, 4, 2);
+  gthree_render_target_set_scissor_test (source, TRUE);
+  gthree_renderer_set_render_target (fixture->renderer, source, 0, 0);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 0, 1));
+  gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+  gthree_render_target_set_scissor_test (source, FALSE);
+  gthree_renderer_set_render_target (fixture->renderer, other, 0, 0);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 1, 0));
+  gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+
+  for (int pass = 0; pass < 2; pass++)
+    {
+      GthreeRenderTarget *current = pass == 0 ? other : NULL;
+      GLint read_fbo, draw_fbo, restored;
+      guint8 pixels[24];
+
+      gthree_renderer_set_render_target (fixture->renderer, current, 0, 0);
+      glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+      glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+      memset (pixels, 0x5a, sizeof pixels);
+      gthree_render_target_download_area (source, fixture->renderer, &area, pixels, 12, pass != 0);
+      for (int y = 0; y < 2; y++)
+        {
+          gboolean red = (y == 0) == (pass == 0);
+          for (int x = 0; x < 2; x++)
+            {
+              guint8 *pixel = pixels + y * 12 + x * 4;
+              g_assert_cmpint (pixel[0], ==, red ? 255 : 0);
+              g_assert_cmpint (pixel[1], ==, 0);
+              g_assert_cmpint (pixel[2], ==, red ? 0 : 255);
+              g_assert_cmpint (pixel[3], ==, 255);
+            }
+          for (int x = 8; x < 12; x++)
+            g_assert_cmpint (pixels[y * 12 + x], ==, 0x5a);
+        }
+      g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == current);
+      glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &restored);
+      g_assert_cmpint (restored, ==, read_fbo);
+      glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &restored);
+      g_assert_cmpint (restored, ==, draw_fbo);
+    }
+  gthree_renderer_set_render_target (fixture->renderer, other, 0, 0);
+  guint8 pixel[4];
+  glReadPixels (2, 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (pixel[0], ==, 0);
+  g_assert_cmpint (pixel[1], ==, 255);
+  g_assert_cmpint (pixel[2], ==, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 shader_variant (Fixture *fixture, gconstpointer data)
 {
   const char *name = data;
@@ -385,6 +451,7 @@ main (int argc, char **argv)
   const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow", "normal-map", "displacement" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
+  g_test_add ("/gl-api/target-download", Fixture, NULL, setup, target_download, teardown);
   for (guint i = 0; i < G_N_ELEMENTS (variants); i++)
     {
       g_autofree char *path = g_strdup_printf ("/gl-api/shaders/%s", variants[i]);

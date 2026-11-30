@@ -716,11 +716,13 @@ gthree_render_target_download_area (GthreeRenderTarget *target,
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  GLint previous_read_framebuffer;
 
-  gthree_texture_bind (priv->texture, renderer, 0, GL_TEXTURE_2D);
+  g_return_if_fail (!priv->is_cube);
+  g_return_if_fail (gthree_resource_is_realized_for (GTHREE_RESOURCE (target), renderer));
 
-  glFramebufferTexture2DEXT (GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT,
-                             GL_TEXTURE_2D, gthree_texture_get_gl_texture (priv->texture, renderer), 0);
+  glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &previous_read_framebuffer);
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, gthree_render_target_get_gl_framebuffer (target, renderer));
   glPixelStorei (GL_PACK_ALIGNMENT, 4);
   glPixelStorei (GL_PACK_ROW_LENGTH, stride / 4);
 
@@ -740,5 +742,5 @@ gthree_render_target_download_area (GthreeRenderTarget *target,
     }
 
   glPixelStorei (GL_PACK_ROW_LENGTH, 0);
-  glBindFramebufferEXT (GL_FRAMEBUFFER_EXT, 0);
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, previous_read_framebuffer);
 }
