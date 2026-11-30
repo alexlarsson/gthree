@@ -79,6 +79,26 @@ cross_fade_time_scale (void)
   g_assert_true (gthree_animation_action_get_paused (b));
 }
 
+static void
+skinned_morph_targets (void)
+{
+  const float positions[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position =
+      gthree_attribute_new_from_float ("position", positions, 3, 3);
+  g_autoptr(GthreeAttribute) morph =
+      gthree_attribute_new_from_float ("target", positions, 3, 3);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  gthree_geometry_add_attribute (geometry, "position", position);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph);
+  g_autoptr(GthreeSkinnedMesh) mesh =
+      gthree_skinned_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_assert_true (gthree_mesh_has_morph_targets (GTHREE_MESH (mesh)));
+  GArray *influences = gthree_mesh_get_morph_targets (GTHREE_MESH (mesh));
+  g_assert_cmpuint (influences->len, ==, 1);
+  g_assert_cmpfloat (g_array_index (influences, float, 0), ==, 0);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -86,5 +106,6 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
+  g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   return g_test_run ();
 }
