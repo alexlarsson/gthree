@@ -140,6 +140,67 @@ target_pixel_ratio (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+back_face_normals (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  gboolean flat = GPOINTER_TO_INT (data);
+  const char *vertex_chunks[] = { "normal_pars_vertex", NULL };
+  const char *fragment_chunks[] = { "common", "normal_pars_fragment", "normalmap_pars_fragment", NULL };
+  g_autofree char *vertex = shader_chunks (
+      vertex_chunks,
+      "varying vec3 vViewPosition; varying vec2 vNormalMapUv;\n"
+      "void main() {\n"
+      "#include <beginnormal_vertex>\n"
+      "#include <defaultnormal_vertex>\n"
+      "#include <normal_vertex>\n"
+      "vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);\n"
+      "vViewPosition = -mvPosition.xyz; vNormalMapUv = uv;\n"
+      "gl_Position = projectionMatrix * mvPosition; }");
+  g_autofree char *fragment = shader_chunks (
+      fragment_chunks,
+      "varying vec3 vViewPosition; varying vec2 vNormalMapUv;\n"
+      "void main() {\n"
+      "#include <normal_fragment_begin>\n"
+      "vec3 mapped = normalize(tbn * vec3(0.6, 0.8, 1.0));\n"
+      "gl_FragColor = vec4(mapped * 0.5 + 0.5, 1.0); }");
+  g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, NULL, vertex, fragment);
+  gthree_shader_set_define (shader, "USE_NORMALMAP_TANGENTSPACE", "");
+  gthree_shader_set_define (shader, flat ? "FLAT_SHADED" : "USE_TANGENT", "");
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  gthree_material_set_side (GTHREE_MATERIAL (material), flat ? GTHREE_SIDE_DOUBLE : GTHREE_SIDE_BACK);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeAttribute) tangent =
+      gthree_attribute_new ("tangent", GTHREE_ATTRIBUTE_TYPE_FLOAT,
+                            gthree_geometry_get_position_count (geometry), 4, FALSE);
+  for (int i = 0; i < gthree_attribute_get_count (tangent); i++)
+    gthree_attribute_set_xyzw (tangent, i, 1, 0, 0, 1);
+  gthree_geometry_add_attribute (geometry, "tangent", tangent);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  graphene_euler_t rotation;
+  gthree_object_set_rotation (GTHREE_OBJECT (mesh), graphene_euler_init (&rotation, 0, 180, 0));
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeCamera) camera =
+      GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_autoptr(GError) error = NULL;
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, &error));
+  gboolean rendered = gthree_renderer_render (fixture->renderer, scene, camera, &error);
+  if (error)
+    g_test_message ("%s", error->message);
+  g_assert_true (rendered);
+  guint8 pixel[4];
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  const guint8 expected[] = { flat ? 182 : 73, flat ? 55 : 200, 218, 255 };
+  for (int i = 0; i < 4; i++)
+    g_assert_cmpint (ABS (pixel[i] - expected[i]), <=, 1);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -147,6 +208,8 @@ main (int argc, char **argv)
   g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
   g_test_add ("/render-regressions/anisotropy-grazing", Fixture, NULL, setup, anisotropy_grazing,
               teardown);
+  g_test_add ("/render-regressions/back-face-tangents", Fixture, GINT_TO_POINTER (FALSE), setup,
+              back_face_normals, teardown);
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
   g_test_add ("/render-regressions/target-pixel-ratio", Fixture, NULL, setup, target_pixel_ratio,
               teardown);
