@@ -33,6 +33,18 @@ loader_tests = executable('gthree-loader-tests',
 )
 test('loader', loader_tests, protocol: 'tap')
 
+render_regression_tests = executable('gthree-render-regression-tests',
+  'test-render-regressions.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('render-regressions-' + api, render_regression_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
 context_error_tests = executable('gthree-context-error-tests',
   'test-context-errors.c',
   dependencies: [libgthree_dep, epoxy_dep],
