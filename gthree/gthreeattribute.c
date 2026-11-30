@@ -18,6 +18,11 @@ struct _GthreeAttributeArray {
   guint8 data[0];
 };
 
+G_DEFINE_BOXED_TYPE (GthreeAttributeArray,
+                     gthree_attribute_array,
+                     gthree_attribute_array_ref,
+                     gthree_attribute_array_unref)
+
 typedef struct {
   guint32 realize_count;
   guint gl_buffer;
@@ -39,8 +44,11 @@ gthree_attribute_type_length (GthreeAttributeType type)
 
 /**
  * gthree_attribute_array_new:
+ * @type: scalar storage type
+ * @count: number of items
+ * @stride: number of scalar elements per item, including interleaved fields
  *
- * Returns: (skip) (transfer full):
+ * Returns: (transfer full): a zero-initialized array
  */
 GthreeAttributeArray *
 gthree_attribute_array_new (GthreeAttributeType type, int count, int stride)
@@ -69,7 +77,7 @@ gthree_attribute_array_new (GthreeAttributeType type, int count, int stride)
  * Returns: (skip) (transfer full):
  */
 GthreeAttributeArray *
-gthree_attribute_array_new_from_float (float *data, int count, int item_size)
+gthree_attribute_array_new_from_float (const float *data, int count, int item_size)
 {
   GthreeAttributeArray *array;
 
@@ -84,7 +92,7 @@ gthree_attribute_array_new_from_float (float *data, int count, int item_size)
  * Returns: (skip) (transfer full):
  */
 GthreeAttributeArray *
-gthree_attribute_array_new_from_uint16 (guint16 *data, int count, int item_size)
+gthree_attribute_array_new_from_uint16 (const guint16 *data, int count, int item_size)
 {
   GthreeAttributeArray *array;
 
@@ -99,7 +107,7 @@ gthree_attribute_array_new_from_uint16 (guint16 *data, int count, int item_size)
  * Returns: (skip) (transfer full):
  */
 GthreeAttributeArray *
-gthree_attribute_array_new_from_uint32 (guint32 *data, int count, int item_size)
+gthree_attribute_array_new_from_uint32 (const guint32 *data, int count, int item_size)
 {
   GthreeAttributeArray *array;
 
@@ -752,13 +760,14 @@ static void
 gthree_attribute_array_copy_raw (GthreeAttributeArray *array,
                                  guint index,
                                  guint offset,
-                                 gpointer source,
+                                 gconstpointer source,
                                  guint source_stride,
                                  guint n_elements,
                                  guint n_items)
 {
   guint i;
-  guint8 *src, *dst;
+  const guint8 *src;
+  guint8 *dst;
   gsize copy_len_bytes, dst_stride_bytes, source_stride_bytes;
   gsize element_size;
 
@@ -769,7 +778,7 @@ gthree_attribute_array_copy_raw (GthreeAttributeArray *array,
   dst_stride_bytes = element_size * array->stride;
   dst = (guint8 *) &array->data[0] + index * dst_stride_bytes + offset * element_size;
 
-  src = (guint8 *) source;
+  src = source;
 
   if (source_stride_bytes == dst_stride_bytes && copy_len_bytes == source_stride_bytes)
     {
@@ -811,7 +820,7 @@ void
 gthree_attribute_array_copy_float (GthreeAttributeArray *array,
                                    guint index,
                                    guint offset,
-                                   float *source,
+                                   const float *source,
                                    guint source_stride,
                                    guint n_elements,
                                    guint n_items)
@@ -826,7 +835,7 @@ void
 gthree_attribute_array_copy_uint32 (GthreeAttributeArray *array,
                                     guint index,
                                     guint offset,
-                                    guint32 *source,
+                                    const guint32 *source,
                                     guint source_stride,
                                     guint n_elements,
                                     guint n_items)
@@ -841,7 +850,7 @@ void
 gthree_attribute_array_copy_uint16 (GthreeAttributeArray *array,
                                     guint index,
                                     guint offset,
-                                    guint16 *source,
+                                    const guint16 *source,
                                     guint source_stride,
                                     guint n_elements,
                                     guint n_items)
@@ -955,7 +964,7 @@ gthree_attribute_copy (const char *name, GthreeAttribute *source)
 }
 
 GthreeAttribute *
-gthree_attribute_new_from_float (const char *name, float *data, int count, int item_size)
+gthree_attribute_new_from_float (const char *name, const float *data, int count, int item_size)
 {
   GthreeAttribute *attribute;
   GthreeAttributeArray *array = gthree_attribute_array_new_from_float (data, count, item_size);
@@ -965,7 +974,7 @@ gthree_attribute_new_from_float (const char *name, float *data, int count, int i
 }
 
 GthreeAttribute *
-gthree_attribute_new_from_uint16 (const char *name, guint16 *data, int count, int item_size)
+gthree_attribute_new_from_uint16 (const char *name, const guint16 *data, int count, int item_size)
 {
   GthreeAttribute *attribute;
   GthreeAttributeArray *array = gthree_attribute_array_new_from_uint16 (data, count, item_size);
@@ -975,7 +984,7 @@ gthree_attribute_new_from_uint16 (const char *name, guint16 *data, int count, in
 }
 
 GthreeAttribute *
-gthree_attribute_new_from_uint32 (const char *name, guint32 *data, int count, int item_size)
+gthree_attribute_new_from_uint32 (const char *name, const guint32 *data, int count, int item_size)
 {
   GthreeAttribute *attribute;
   GthreeAttributeArray *array = gthree_attribute_array_new_from_uint32 (data, count, item_size);

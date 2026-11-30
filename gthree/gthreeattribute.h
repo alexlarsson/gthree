@@ -12,19 +12,25 @@
 
 G_BEGIN_DECLS
 
+#define GTHREE_TYPE_ATTRIBUTE_ARRAY (gthree_attribute_array_get_type ())
+
+GTHREE_API
+GType gthree_attribute_array_get_type (void) G_GNUC_CONST;
+
 GTHREE_API
 int gthree_attribute_type_length (GthreeAttributeType type);
 
 GTHREE_API
 GthreeAttributeArray *gthree_attribute_array_new (GthreeAttributeType type, int count, int stride);
 GTHREE_API
-GthreeAttributeArray *gthree_attribute_array_new_from_float (float *data, int count, int item_size);
+GthreeAttributeArray *
+gthree_attribute_array_new_from_float (const float *data, int count, int item_size);
 GTHREE_API
 GthreeAttributeArray *
-gthree_attribute_array_new_from_uint16 (guint16 *data, int count, int item_size);
+gthree_attribute_array_new_from_uint16 (const guint16 *data, int count, int item_size);
 GTHREE_API
 GthreeAttributeArray *
-gthree_attribute_array_new_from_uint32 (guint32 *data, int count, int item_size);
+gthree_attribute_array_new_from_uint32 (const guint32 *data, int count, int item_size);
 GTHREE_API
 GthreeAttributeArray *gthree_attribute_array_reshape (GthreeAttributeArray *array,
                                                       guint index,
@@ -36,6 +42,7 @@ GTHREE_API
 GthreeAttributeArray *gthree_attribute_array_ref (GthreeAttributeArray *array);
 GTHREE_API
 void gthree_attribute_array_unref (GthreeAttributeArray *array);
+
 GTHREE_API
 void gthree_attribute_array_set_needs_update (GthreeAttributeArray *array);
 GTHREE_API
@@ -98,7 +105,7 @@ GTHREE_API
 void gthree_attribute_array_copy_float (GthreeAttributeArray *array,
                                         guint index,
                                         guint offset,
-                                        float *source,
+                                        const float *source,
                                         guint source_stride,
                                         guint n_elements,
                                         guint n_items);
@@ -106,7 +113,7 @@ GTHREE_API
 void gthree_attribute_array_copy_uint16 (GthreeAttributeArray *array,
                                          guint index,
                                          guint offset,
-                                         guint16 *source,
+                                         const guint16 *source,
                                          guint source_stride,
                                          guint n_elements,
                                          guint n_items);
@@ -114,7 +121,7 @@ GTHREE_API
 void gthree_attribute_array_copy_uint32 (GthreeAttributeArray *array,
                                          guint index,
                                          guint offset,
-                                         guint32 *source,
+                                         const guint32 *source,
                                          guint source_stride,
                                          guint n_elements,
                                          guint n_items);
@@ -274,13 +281,13 @@ GTHREE_API
 GthreeAttribute *gthree_attribute_copy (const char *name, GthreeAttribute *source);
 GTHREE_API
 GthreeAttribute *
-gthree_attribute_new_from_float (const char *name, float *data, int count, int item_size);
+gthree_attribute_new_from_float (const char *name, const float *data, int count, int item_size);
 GTHREE_API
 GthreeAttribute *
-gthree_attribute_new_from_uint32 (const char *name, guint32 *data, int count, int item_size);
+gthree_attribute_new_from_uint32 (const char *name, const guint32 *data, int count, int item_size);
 GTHREE_API
 GthreeAttribute *
-gthree_attribute_new_from_uint16 (const char *name, guint16 *data, int count, int item_size);
+gthree_attribute_new_from_uint16 (const char *name, const guint16 *data, int count, int item_size);
 GTHREE_API
 GthreeAttribute *gthree_attribute_new_with_array (const char *name,
                                                   GthreeAttributeArray *array,

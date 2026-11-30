@@ -37,7 +37,7 @@ typedef struct {
 } GthreeGeometryGroup;
 
 GTHREE_API
-GthreeGeometry *gthree_geometry_new ();
+GthreeGeometry *gthree_geometry_new (void);
 
 GTHREE_API
 GType gthree_geometry_get_type (void) G_GNUC_CONST;

@@ -14,7 +14,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshDepthMaterial,
                             GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshDepthMaterial *
-gthree_mesh_depth_material_new ()
+gthree_mesh_depth_material_new (void)
 {
   GthreeMeshDepthMaterial *material;
 

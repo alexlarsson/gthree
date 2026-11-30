@@ -137,11 +137,13 @@ gthree_area_class_init (GthreeAreaClass *klass)
   glarea_class->resize = gthree_area_real_resize;
   glarea_class->render = gthree_area_render;
 
-  obj_props[PROP_SCENE] = g_param_spec_object ("scene", "Scene", "Scene", GTHREE_TYPE_SCENE,
-                                               G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SCENE] =
+      g_param_spec_object ("scene", "Scene", "Scene", GTHREE_TYPE_SCENE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_CAMERA] = g_param_spec_object ("camera", "Camera", "Camera", GTHREE_TYPE_CAMERA,
-                                                G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_CAMERA] =
+      g_param_spec_object ("camera", "Camera", "Camera", GTHREE_TYPE_CAMERA,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_RENDERER] =
       g_param_spec_object ("renderer", "Renderer", "Renderer", GTHREE_TYPE_RENDERER,
@@ -237,6 +239,13 @@ gthree_area_unrealize (GtkWidget *widget)
   GTK_WIDGET_CLASS (gthree_area_parent_class)->unrealize (widget);
 }
 
+/**
+ * gthree_area_new:
+ * @scene: (nullable): scene to render
+ * @camera: (nullable): camera used to render the scene
+ *
+ * Returns: (transfer none): a new area with a floating reference
+ */
 GtkWidget *
 gthree_area_new (GthreeScene *scene, GthreeCamera *camera)
 {
@@ -295,6 +304,11 @@ gthree_area_get_resource_group (GthreeArea *area)
   return priv->renderer ? gthree_renderer_get_resource_group (priv->renderer) : NULL;
 }
 
+/**
+ * gthree_area_set_scene:
+ * @area: a GthreeArea
+ * @scene: (nullable): the scene, retained by the area
+ */
 void
 gthree_area_set_scene (GthreeArea *area, GthreeScene *scene)
 {
@@ -307,7 +321,7 @@ gthree_area_set_scene (GthreeArea *area, GthreeScene *scene)
 /**
  * gthree_area_get_scene:
  *
- * Returns: (transfer none):
+ * Returns: (nullable) (transfer none): the area's scene
  */
 GthreeScene *
 gthree_area_get_scene (GthreeArea *area)
@@ -317,6 +331,11 @@ gthree_area_get_scene (GthreeArea *area)
   return priv->scene;
 }
 
+/**
+ * gthree_area_set_camera:
+ * @area: a GthreeArea
+ * @camera: (nullable): the camera, retained by the area
+ */
 void
 gthree_area_set_camera (GthreeArea *area, GthreeCamera *camera)
 {
@@ -329,7 +348,7 @@ gthree_area_set_camera (GthreeArea *area, GthreeCamera *camera)
 /**
  * gthree_area_get_camera:
  *
- * Returns: (transfer none):
+ * Returns: (nullable) (transfer none): the area's camera
  */
 GthreeCamera *
 gthree_area_get_camera (GthreeArea *area)

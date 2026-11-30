@@ -96,7 +96,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshPhysicalMaterial,
                             GTHREE_TYPE_MESH_STANDARD_MATERIAL);
 
 GthreeMeshPhysicalMaterial *
-gthree_mesh_physical_material_new ()
+gthree_mesh_physical_material_new (void)
 {
   GthreeMeshPhysicalMaterial *material;
 

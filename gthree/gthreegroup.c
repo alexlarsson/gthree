@@ -13,7 +13,7 @@ gthree_group_init (GthreeGroup *group)
 }
 
 GthreeGroup *
-gthree_group_new ()
+gthree_group_new (void)
 {
   return g_object_new (gthree_group_get_type (), NULL);
 }

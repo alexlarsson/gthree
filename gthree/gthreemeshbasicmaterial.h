@@ -28,7 +28,7 @@ typedef struct {
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeMeshBasicMaterial, g_object_unref)
 
 GTHREE_API
-GthreeMeshBasicMaterial *gthree_mesh_basic_material_new ();
+GthreeMeshBasicMaterial *gthree_mesh_basic_material_new (void);
 GTHREE_API
 GType gthree_mesh_basic_material_get_type (void) G_GNUC_CONST;
 

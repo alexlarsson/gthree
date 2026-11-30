@@ -47,6 +47,8 @@ typedef struct {
   GObject parent;
 } GthreeUniforms;
 
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeUniforms, g_object_unref)
+
 typedef struct {
   GObjectClass parent_class;
 
@@ -62,7 +64,7 @@ typedef struct {
 } GthreeUniformsDefinition;
 
 GTHREE_API
-GthreeUniforms *gthree_uniforms_new ();
+GthreeUniforms *gthree_uniforms_new (void);
 GTHREE_API
 GthreeUniforms *gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len);
 

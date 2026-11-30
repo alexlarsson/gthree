@@ -88,7 +88,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshStandardMaterial,
                             GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshStandardMaterial *
-gthree_mesh_standard_material_new ()
+gthree_mesh_standard_material_new (void)
 {
   GthreeMeshStandardMaterial *material;
 

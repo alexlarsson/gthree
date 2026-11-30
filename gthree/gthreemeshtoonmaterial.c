@@ -71,7 +71,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshToonMaterial,
                             GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshToonMaterial *
-gthree_mesh_toon_material_new ()
+gthree_mesh_toon_material_new (void)
 {
   GthreeMeshToonMaterial *material;
 

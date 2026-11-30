@@ -185,7 +185,7 @@ gthree_renderer_get_current (void)
  * Returns: (transfer full): a new renderer
  */
 GthreeRenderer *
-gthree_renderer_new ()
+gthree_renderer_new (void)
 {
   return g_object_new (gthree_renderer_get_type (), NULL);
 }

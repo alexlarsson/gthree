@@ -29,7 +29,7 @@ GTHREE_API
 GType gthree_scene_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-GthreeScene *gthree_scene_new ();
+GthreeScene *gthree_scene_new (void);
 
 GTHREE_API
 GthreeMaterial *gthree_scene_get_override_material (GthreeScene *scene);

@@ -29,7 +29,7 @@ typedef struct {
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeMeshLambertMaterial, g_object_unref)
 
 GTHREE_API
-GthreeMeshLambertMaterial *gthree_mesh_lambert_material_new ();
+GthreeMeshLambertMaterial *gthree_mesh_lambert_material_new (void);
 GTHREE_API
 GType gthree_mesh_lambert_material_get_type (void) G_GNUC_CONST;
 

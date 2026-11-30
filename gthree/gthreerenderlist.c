@@ -3,7 +3,7 @@
 #include "gthreemeshphysicalmaterial.h"
 
 GthreeRenderList *
-gthree_render_list_new ()
+gthree_render_list_new (void)
 {
   GthreeRenderList *list = g_new0 (GthreeRenderList, 1);
 

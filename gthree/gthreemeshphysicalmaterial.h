@@ -29,7 +29,7 @@ typedef struct {
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeMeshPhysicalMaterial, g_object_unref)
 
 GTHREE_API
-GthreeMeshPhysicalMaterial *gthree_mesh_physical_material_new ();
+GthreeMeshPhysicalMaterial *gthree_mesh_physical_material_new (void);
 GTHREE_API
 GType gthree_mesh_physical_material_get_type (void) G_GNUC_CONST;
 

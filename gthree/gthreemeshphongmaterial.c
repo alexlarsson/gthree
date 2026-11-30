@@ -58,7 +58,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshPhongMaterial,
                             GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshPhongMaterial *
-gthree_mesh_phong_material_new ()
+gthree_mesh_phong_material_new (void)
 {
   GthreeMeshPhongMaterial *material;
 

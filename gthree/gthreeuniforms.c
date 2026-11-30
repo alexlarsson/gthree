@@ -39,7 +39,7 @@ static GthreeUniform *gthree_uniform_clone (GthreeUniform *uniform);
 static void gthree_uniforms_init_libs ();
 
 GthreeUniforms *
-gthree_uniforms_new ()
+gthree_uniforms_new (void)
 {
   GthreeUniforms *uniforms;
 
@@ -109,7 +109,7 @@ gthree_uniforms_lookup (GthreeUniforms *uniforms, GQuark name)
 /**
  * gthree_uniforms_get_all:
  *
- * Returns: (transfer none) (element-type GthreeUniform):
+ * Returns: (transfer container) (element-type GthreeUniform): a new list of borrowed uniforms
  */
 GList *
 gthree_uniforms_get_all (GthreeUniforms *uniforms)
@@ -1266,7 +1266,7 @@ gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len
 }
 
 static void
-gthree_uniforms_init_libs ()
+gthree_uniforms_init_libs (void)
 {
   static gboolean initialized = FALSE;
 

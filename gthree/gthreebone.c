@@ -13,7 +13,7 @@ gthree_bone_init (GthreeBone *bone)
 }
 
 GthreeBone *
-gthree_bone_new ()
+gthree_bone_new (void)
 {
   return g_object_new (gthree_bone_get_type (), NULL);
 }

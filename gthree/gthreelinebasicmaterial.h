@@ -31,7 +31,7 @@ GTHREE_API
 GType gthree_line_basic_material_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-GthreeLineBasicMaterial *gthree_line_basic_material_new ();
+GthreeLineBasicMaterial *gthree_line_basic_material_new (void);
 
 GTHREE_API
 const graphene_vec3_t *gthree_line_basic_material_get_color (GthreeLineBasicMaterial *line_basic);

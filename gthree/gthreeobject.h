@@ -54,7 +54,7 @@ GTHREE_API
 GType gthree_object_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-GthreeObject *gthree_object_new ();
+GthreeObject *gthree_object_new (void);
 
 typedef void (*GthreeBeforeRenderCallback) (GthreeObject *object,
                                             GthreeScene *scene,

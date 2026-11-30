@@ -42,7 +42,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshLambertMaterial,
                             GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshLambertMaterial *
-gthree_mesh_lambert_material_new ()
+gthree_mesh_lambert_material_new (void)
 {
   GthreeMeshLambertMaterial *material;
 

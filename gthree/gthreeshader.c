@@ -659,7 +659,7 @@ static GthreeShader *basic, *lambert, *phong, *toon, *standard, *matcap, *points
 static GthreeShader *cube, *equirect, *distance, *shadow, *physical, *copy, *convolution, *sky;
 
 static void
-gthree_shader_init_libs ()
+gthree_shader_init_libs (void)
 {
   static gboolean initialized = FALSE;
 

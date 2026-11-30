@@ -126,7 +126,7 @@ gthree_geometry_class_init (GthreeGeometryClass *klass)
 }
 
 GthreeGeometry *
-gthree_geometry_new ()
+gthree_geometry_new (void)
 {
   GthreeGeometry *geometry;
 

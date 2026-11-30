@@ -19,7 +19,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshDistanceMaterial,
                             GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshDistanceMaterial *
-gthree_mesh_distance_material_new ()
+gthree_mesh_distance_material_new (void)
 {
   GthreeMeshDistanceMaterial *material;
 

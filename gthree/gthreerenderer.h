@@ -21,13 +21,15 @@ struct _GthreeRenderer {
   GObject parent;
 };
 
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeRenderer, g_object_unref)
+
 typedef struct {
   GObjectClass parent_class;
 
 } GthreeRendererClass;
 
 GTHREE_API
-GthreeRenderer *gthree_renderer_new ();
+GthreeRenderer *gthree_renderer_new (void);
 GTHREE_API
 GthreeRenderer *gthree_renderer_new_with_resource_group (GthreeResourceGroup *group);
 GTHREE_API

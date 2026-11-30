@@ -11,6 +11,13 @@ test_sources = [
 
 test_c_args = ['-DSRCDIR="@0@"'.format(meson.current_source_dir())]
 
+public_api_tests = executable('gthree-public-api-tests',
+  'test-public-api.c',
+  dependencies: [libgthree_dep],
+  install: false,
+)
+test('public-api', public_api_tests, protocol: 'tap')
+
 resource_tests = executable('gthree-resource-tests',
   'test-resources.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],

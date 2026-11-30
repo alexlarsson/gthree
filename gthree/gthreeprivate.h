@@ -195,7 +195,7 @@ guint64 gthree_shader_get_version (GthreeShader *shader);
 gboolean gthree_uniform_is_array (GthreeUniform *uniform);
 GthreeUniform *gthree_uniform_newq (GQuark name, GthreeUniformType type);
 
-GthreeRenderList *gthree_render_list_new ();
+GthreeRenderList *gthree_render_list_new (void);
 void gthree_render_list_free (GthreeRenderList *list);
 void gthree_render_list_init (GthreeRenderList *list);
 void gthree_render_list_push (GthreeRenderList *list,

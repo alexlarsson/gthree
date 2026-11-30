@@ -20,7 +20,7 @@ typedef struct {
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeScene, gthree_scene, GTHREE_TYPE_OBJECT);
 
 GthreeScene *
-gthree_scene_new ()
+gthree_scene_new (void)
 {
   GthreeScene *scene;
 

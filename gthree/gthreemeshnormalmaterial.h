@@ -30,7 +30,7 @@ GTHREE_API
 GType gthree_mesh_normal_material_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-GthreeMeshNormalMaterial *gthree_mesh_normal_material_new ();
+GthreeMeshNormalMaterial *gthree_mesh_normal_material_new (void);
 
 GTHREE_API
 GthreeShadingType gthree_mesh_normal_material_get_shading_type (GthreeMeshNormalMaterial *normal);

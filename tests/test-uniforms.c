@@ -1,7 +1,5 @@
 #include "resource-test-utils.h"
 
-G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeUniforms, g_object_unref)
-
 static GthreeUniforms *
 new_light_uniforms (guint count, float first, float second)
 {

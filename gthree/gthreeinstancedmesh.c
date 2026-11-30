@@ -178,6 +178,12 @@ gthree_instanced_mesh_get_color_at (GthreeInstancedMesh *mesh, int index, graphe
   gthree_attribute_get_vec3 (priv->instance_color, index, color);
 }
 
+/**
+ * gthree_instanced_mesh_get_instance_matrix:
+ * @mesh: an instanced mesh
+ *
+ * Returns: (transfer none): the per-instance matrix attribute
+ */
 GthreeAttribute *
 gthree_instanced_mesh_get_instance_matrix (GthreeInstancedMesh *mesh)
 {
@@ -185,6 +191,12 @@ gthree_instanced_mesh_get_instance_matrix (GthreeInstancedMesh *mesh)
   return priv->instance_matrix;
 }
 
+/**
+ * gthree_instanced_mesh_get_instance_color:
+ * @mesh: an instanced mesh
+ *
+ * Returns: (nullable) (transfer none): the optional per-instance color attribute
+ */
 GthreeAttribute *
 gthree_instanced_mesh_get_instance_color (GthreeInstancedMesh *mesh)
 {

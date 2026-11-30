@@ -96,7 +96,7 @@ static void gthree_object_real_set_direct_uniforms (GthreeObject *object,
                                                     GthreeRenderer *renderer);
 
 GthreeObject *
-gthree_object_new ()
+gthree_object_new (void)
 {
   return g_object_new (gthree_object_get_type (), NULL);
 }
