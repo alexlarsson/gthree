@@ -1527,7 +1527,8 @@ init_material (GthreeRenderer *renderer,
   GthreeAttribute *color = gthree_geometry_get_attribute (geometry, "color");
   parameters.vertex_alphas =
       parameters.vertex_colors && color && gthree_attribute_get_item_size (color) == 4;
-  parameters.vertex_tangents = gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
+  parameters.vertex_tangents = !parameters.flat_shading &&
+                               gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
                                (parameters.normal_map || parameters.anisotropy);
   parameters.points_uvs = GTHREE_IS_POINTS (object) &&
                           gthree_geometry_get_attribute (geometry, "uv") != NULL &&

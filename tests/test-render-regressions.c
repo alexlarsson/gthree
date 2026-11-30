@@ -167,6 +167,7 @@ back_face_normals (Fixture *fixture, gconstpointer data)
       "vec3 mapped = normalize(tbn * vec3(0.6, 0.8, 1.0));\n"
       "gl_FragColor = vec4(mapped * 0.5 + 0.5, 1.0); }");
   g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, NULL, vertex, fragment);
+  gthree_shader_set_define (shader, "USE_NORMALMAP", "");
   gthree_shader_set_define (shader, "USE_NORMALMAP_TANGENTSPACE", "");
   gthree_shader_set_define (shader, flat ? "FLAT_SHADED" : "USE_TANGENT", "");
   g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
@@ -209,6 +210,8 @@ main (int argc, char **argv)
   g_test_add ("/render-regressions/anisotropy-grazing", Fixture, NULL, setup, anisotropy_grazing,
               teardown);
   g_test_add ("/render-regressions/back-face-tangents", Fixture, GINT_TO_POINTER (FALSE), setup,
+              back_face_normals, teardown);
+  g_test_add ("/render-regressions/back-face-flat-normals", Fixture, GINT_TO_POINTER (TRUE), setup,
               back_face_normals, teardown);
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
   g_test_add ("/render-regressions/target-pixel-ratio", Fixture, NULL, setup, target_pixel_ratio,
