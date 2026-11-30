@@ -234,6 +234,35 @@ direct_multiscattering (Fixture *fixture, gconstpointer data)
     g_assert_cmpint (ABS (pixel[i] - 254), <=, 1);
 }
 
+static void
+diffuse_energy (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  const char *chunks[] = { "common", "bsdfs", "lights_physical_pars_fragment", NULL };
+  g_autofree char *fragment = shader_chunks (
+      chunks,
+      "void main() {\n"
+      "PhysicalMaterial m; m.specularColor = vec3(1.0); m.specularColorBlended = vec3(1.0);\n"
+      "m.specularF90 = 1.0; m.roughness = 1.0; m.diffuseContribution = vec3(1.0);\n"
+      "m.sheenColor = vec3(1.0); m.sheenRoughness = 0.5;\n"
+      "IncidentLight l = IncidentLight(vec3(1.0), vec3(0.0, 0.0, 1.0), true);\n"
+      "ReflectedLight r = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));\n"
+      "RE_Direct_Physical(l, vec3(0.0), l.direction, l.direction, l.direction, m, r);\n"
+      "RE_IndirectDiffuse_Physical(vec3(1.0), vec3(0.0), l.direction, l.direction, l.direction, m, r);\n"
+      "gl_FragColor = vec4(r.directDiffuse.r + r.indirectDiffuse.r,\n"
+      "sheenSpecularIndirect.r > 0.0 ? 1.0 : 0.0, 0.0, 1.0); }");
+  const guint8 lut_data[] = { 128, 127, 0, 255 };
+  g_autoptr(GBytes) bytes = g_bytes_new_static (lut_data, sizeof lut_data);
+  g_autoptr(GthreeTexture) lut =
+      gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+  guint8 pixel[4];
+  shader_pixel (fixture, fragment, "USE_SHEEN", lut, pixel);
+  const guint8 expected[] = { 0, 255, 0, 255 };
+  g_assert_cmpmem (pixel, sizeof pixel, expected, sizeof expected);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -243,6 +272,7 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/render-regressions/direct-multiscattering", Fixture, NULL, setup,
               direct_multiscattering, teardown);
+  g_test_add ("/render-regressions/diffuse-energy", Fixture, NULL, setup, diffuse_energy, teardown);
   g_test_add ("/render-regressions/back-face-tangents", Fixture, GINT_TO_POINTER (FALSE), setup,
               back_face_normals, teardown);
   g_test_add ("/render-regressions/back-face-flat-normals", Fixture, GINT_TO_POINTER (TRUE), setup,
