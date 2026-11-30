@@ -79,7 +79,7 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   assert_strength (program, 0, 0.25);
@@ -177,7 +177,7 @@ texture_array_upload (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
 
   for (guint iteration = 0; iteration < G_N_ELEMENTS (indices); iteration++)
     {
@@ -265,7 +265,7 @@ single_texture_upload (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
 
   for (guint i = 0; i < G_N_ELEMENTS (indices); i++)
     {

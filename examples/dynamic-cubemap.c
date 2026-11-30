@@ -110,7 +110,7 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
   gthree_cube_camera_update (cube_camera, renderer, scene);
   gthree_object_set_visible (GTHREE_OBJECT (sphere), sphere_visible);
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0);
+  gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
   gthree_renderer_render (renderer, scene, GTHREE_CAMERA (camera), NULL);
 
   return TRUE;

@@ -151,10 +151,11 @@ void gthree_renderer_remove_clipping_plane (GthreeRenderer *renderer, int index)
 GTHREE_API
 void gthree_renderer_remove_all_clipping_planes (GthreeRenderer *renderer);
 GTHREE_API
-void gthree_renderer_set_render_target (GthreeRenderer *renderer,
-                                        GthreeRenderTarget *target,
-                                        int active_cube_target,
-                                        int active_mipmap_level);
+gboolean gthree_renderer_set_render_target (GthreeRenderer *renderer,
+                                            GthreeRenderTarget *target,
+                                            int active_cube_target,
+                                            int active_mipmap_level,
+                                            GError **error);
 GTHREE_API
 GthreeRenderTarget *gthree_renderer_get_render_target (GthreeRenderer *renderer);
 GTHREE_API

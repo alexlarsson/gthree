@@ -120,11 +120,14 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
         gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (priv->render_target),
                                              generate_mipmaps);
 
-      gthree_renderer_set_render_target (renderer, priv->render_target, i, 0);
-      gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]), NULL);
+      if (!gthree_renderer_set_render_target (renderer, priv->render_target, i, 0, NULL) ||
+          !gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]), NULL))
+        break;
     }
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0);
+  gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
+  gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (priv->render_target),
+                                       generate_mipmaps);
 
   gthree_texture_set_needs_pmrem_update (gthree_render_target_get_texture (priv->render_target),
                                          renderer);

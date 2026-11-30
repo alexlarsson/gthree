@@ -44,7 +44,7 @@ vertex_layouts (Fixture *fixture, gconstpointer data)
       gthree_attribute_set_uint (small_index, i, i);
       gthree_attribute_set_uint (large_index, i, i);
     }
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
 
   for (guint i = 0; i < G_N_ELEMENTS (layouts); i++)
     {
@@ -125,7 +125,7 @@ instanced_bindings (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 2, -2, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   for (int pass = 0; pass < 3; pass++)
     {
       GthreeInstancedMesh *selected = pass == 1 ? first : second;

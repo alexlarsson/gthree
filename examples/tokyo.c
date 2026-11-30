@@ -56,7 +56,7 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
       gthree_scene_set_environment (scene, gthree_render_target_get_texture (cube_render_target));
     }
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0);
+  gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
   gthree_renderer_render (renderer, scene, GTHREE_CAMERA (camera), NULL);
 
   return TRUE;

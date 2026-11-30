@@ -722,7 +722,7 @@ gthree_renderer_reset_state (GthreeRenderer *renderer)
   gthree_gl_state_init (&priv->gl_state);
   gthree_renderer_set_render_target (renderer, priv->current_render_target,
                                      priv->current_active_cube_face,
-                                     priv->current_active_mipmap_level);
+                                     priv->current_active_mipmap_level, NULL);
   gthree_gl_state_set_viewport (&priv->gl_state, &viewport, 1);
   gthree_gl_state_set_scissor_rect (&priv->gl_state, &scissor);
   gthree_gl_state_set_scissor_test (&priv->gl_state, scissor_test);
@@ -1116,35 +1116,78 @@ update_multisample_render_target (GthreeRenderer *renderer, GthreeRenderTarget *
   // TODO
 }
 
-void
+/**
+ * gthree_renderer_set_render_target:
+ * @renderer: an active renderer with its context current
+ * @render_target: (nullable) (transfer none): target, or %NULL for the window
+ * @active_cube_target: cube face 0..5, or zero for a 2D target or window
+ * @active_mipmap_level: allocated mip level, or zero for the window
+ * @error: return location for a framebuffer failure
+ *
+ * Retains the selected target. Mip levels above zero require allocated mipmaps
+ * and cannot use a depth texture. Viewport and scissor remain caller controlled.
+ * On failure restores the preceding target, or the window if that target is no
+ * longer usable. Failures during rendering also fail the enclosing render call.
+ *
+ * Returns: whether the target is complete and was selected
+ */
+gboolean
 gthree_renderer_set_render_target (GthreeRenderer *renderer,
                                    GthreeRenderTarget *render_target,
                                    int active_cube_target,
-                                   int active_mipmap_level)
+                                   int active_mipmap_level,
+                                   GError **error)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  gboolean is_cube;
   int framebuffer;
   int pixel_ratio;
   graphene_rect_t viewport;
 
-  g_return_if_fail (gthree_renderer_is_active (renderer));
+  g_return_val_if_fail (error == NULL || *error == NULL, FALSE);
+  if (!gthree_renderer_is_active (renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
+                           "The renderer has been unrealized");
+      return FALSE;
+    }
 
   gthree_renderer_push_current (renderer);
 
   if (render_target)
     g_object_ref (render_target);
 
+  g_autoptr(GError) target_error = NULL;
+  if ((render_target && !gthree_render_target_bind (render_target, renderer, active_cube_target,
+                                                    active_mipmap_level, &target_error)) ||
+      (!render_target && (active_cube_target != 0 || active_mipmap_level != 0)))
+    {
+      if (!target_error)
+        target_error =
+            g_error_new_literal (GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+                                 "The window framebuffer has no cube face or mip selection");
+      g_clear_object (&render_target);
+      GthreeRenderTarget *restore = priv->current_render_target;
+      int face = priv->current_active_cube_face;
+      int level = priv->current_active_mipmap_level;
+      if (restore && !gthree_resource_is_realized_for (GTHREE_RESOURCE (restore), renderer))
+        restore = NULL;
+      if (restore && !gthree_render_target_bind (restore, renderer, face, level, NULL))
+        restore = NULL;
+      gthree_renderer_set_render_target (renderer, restore, restore ? face : 0, restore ? level : 0,
+                                         NULL);
+      if (priv->render_nesting_depth > 0 && priv->render_state->error == NULL)
+        priv->render_state->error = g_error_copy (target_error);
+      g_propagate_error (error, g_steal_pointer (&target_error));
+      gthree_renderer_pop_current (renderer);
+      return FALSE;
+    }
+
   g_clear_object (&priv->current_render_target);
   priv->current_render_target = render_target;
   priv->current_active_cube_face = active_cube_target;
   priv->current_active_mipmap_level = active_mipmap_level;
 
-  if (render_target != NULL)
-    gthree_render_target_realize (render_target, renderer);
-
   framebuffer = priv->window_framebuffer;
-  is_cube = FALSE;
 
   if (render_target)
     {
@@ -1152,7 +1195,6 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
         {
           framebuffer = gthree_render_target_get_gl_framebuffer_for_face (render_target, renderer,
                                                                           active_cube_target);
-          is_cube = TRUE;
         }
       else
         {
@@ -1190,15 +1232,8 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
       gthree_gl_state_set_scissor_test (&priv->gl_state, priv->scissor_test);
     }
 
-  if (is_cube)
-    {
-      GthreeTexture *texture = gthree_render_target_get_texture (render_target);
-      glFramebufferTexture2D (
-          GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + active_cube_target,
-          gthree_texture_get_gl_texture (texture, renderer), active_mipmap_level);
-    }
-
   gthree_renderer_pop_current (renderer);
+  return TRUE;
 }
 
 static void
@@ -2308,8 +2343,12 @@ render_transmission_pass (GthreeRenderer *renderer,
   if (saved_target)
     g_object_ref (saved_target);
 
-  gthree_renderer_set_render_target (renderer, priv->render_state->transmission_render_target, 0,
-                                     0);
+  if (!gthree_renderer_set_render_target (renderer, priv->render_state->transmission_render_target,
+                                          0, 0, NULL))
+    {
+      g_clear_object (&saved_target);
+      return;
+    }
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
 
   render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, FALSE,
@@ -2319,7 +2358,7 @@ render_transmission_pass (GthreeRenderer *renderer,
 
   gthree_render_target_update_mipmap (priv->render_state->transmission_render_target, renderer);
 
-  gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_mip);
+  gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_mip, NULL);
   g_clear_object (&saved_target);
 
   render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog, TRUE,
@@ -2523,9 +2562,10 @@ render_scene (GthreeRenderer *renderer,
   if (priv->render_state->clipping.enabled)
     gthree_clipping_set_shadows (&priv->render_state->clipping, FALSE);
 
-  gthree_renderer_set_render_target (renderer, priv->current_render_target,
-                                     priv->current_active_cube_face,
-                                     priv->current_active_mipmap_level);
+  if (!gthree_renderer_set_render_target (renderer, priv->current_render_target,
+                                          priv->current_active_cube_face,
+                                          priv->current_active_mipmap_level, NULL))
+    goto out;
 
   gthree_renderer_render_background (renderer, scene);
 
@@ -2591,6 +2631,7 @@ render_scene (GthreeRenderer *renderer,
       update_multisample_render_target (renderer, priv->current_render_target);
     }
 
+out:
   gthree_debug_pop ();
 
   GError *render_error = g_steal_pointer (&priv->render_state->error);

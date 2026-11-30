@@ -21,9 +21,9 @@ render_nested (GthreeObject *object,
   int mip = gthree_renderer_get_active_mipmap_level (nested->renderer);
   g_set_object (&saved, gthree_renderer_get_render_target (nested->renderer));
   nested->calls++;
-  gthree_renderer_set_render_target (nested->renderer, nested->target, 0, 0);
+  gthree_renderer_set_render_target (nested->renderer, nested->target, 0, 0, NULL);
   gthree_renderer_render (nested->renderer, nested->scene, nested->camera, NULL);
-  gthree_renderer_set_render_target (nested->renderer, saved, face, mip);
+  gthree_renderer_set_render_target (nested->renderer, saved, face, mip, NULL);
 }
 
 static void
@@ -62,7 +62,7 @@ nested_blending (Fixture *fixture, gconstpointer data)
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0.2, 0, 0));
   target = gthree_render_target_new (32, 32);
   nested_target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   gthree_renderer_render (fixture->renderer, outer, camera, NULL);
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, expected);
   g_assert_cmpint (expected[0], ==, 0);
@@ -147,7 +147,7 @@ nested_background (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (outer), GTHREE_OBJECT (trigger));
   target = gthree_render_target_new (32, 32);
   nested_target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   gthree_renderer_render (fixture->renderer, outer, camera, NULL);
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, expected);
   g_assert_cmpmem (expected, sizeof expected, red_pixel, sizeof red_pixel);
@@ -180,12 +180,12 @@ transmission_target (Fixture *fixture, gconstpointer data)
   gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
   for (int i = 0; i < 6; i++)
     {
-      gthree_renderer_set_render_target (fixture->renderer, target, i, 0);
+      gthree_renderer_set_render_target (fixture->renderer, target, i, 0, NULL);
       gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
     }
   gthree_render_target_update_mipmap (target, fixture->renderer);
   gthree_texture_set_generate_mipmaps (texture, FALSE);
-  gthree_renderer_set_render_target (fixture->renderer, target, 4, mip);
+  gthree_renderer_set_render_target (fixture->renderer, target, 4, mip, NULL);
   gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
   g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
@@ -219,7 +219,7 @@ transmission_override (Fixture *fixture, gconstpointer data)
   gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&red, 1, 0, 0));
   gthree_scene_set_override_material (scene, GTHREE_MATERIAL (material));
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpmem (actual, sizeof actual, expected, sizeof expected);
@@ -264,7 +264,7 @@ reentrant_shutdown (Fixture *fixture, gconstpointer data)
   gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), try_shutdown_during_render, NULL,
                                             NULL);
   target = gthree_render_target_new (16, 16);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpmem (actual, sizeof actual, white, sizeof white);
@@ -328,13 +328,13 @@ callback_lifetime (Fixture *fixture, gconstpointer unused)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), before_render_context, &first,
                                             callback_data_destroy);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   g_assert_cmpint (first.calls, ==, 1);
   g_assert_cmpint (first.destroyed, ==, 1);
   gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), before_render_context, &second,
                                             callback_data_destroy);
-  gthree_renderer_set_render_target (other, target, 0, 0);
+  gthree_renderer_set_render_target (other, target, 0, 0, NULL);
   gthree_renderer_render (other, scene, camera, NULL);
   g_assert_cmpint (second.calls, ==, 1);
   gthree_object_remove_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));

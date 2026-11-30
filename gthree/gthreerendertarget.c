@@ -3,6 +3,7 @@
 
 #include "gthreerendertarget.h"
 #include "gthreetexture.h"
+#include "gthreerenderer.h"
 #include "gthreeprivate.h"
 
 typedef struct {
@@ -37,6 +38,7 @@ typedef struct {
   guint gl_depthbuffer;
   guint gl_cube_framebuffers[6];
   guint gl_cube_depthbuffers[6];
+  int attachment_levels[6];
 } GthreeRenderTargetRealizeData;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderTarget, gthree_render_target, GTHREE_TYPE_RESOURCE)
@@ -367,7 +369,8 @@ gthree_render_target_set_depth_texture (GthreeRenderTarget *target, GthreeTextur
 static void
 setup_renderbuffer_storage (GthreeRenderTarget *render_target,
                             guint gl_renderbuffer,
-                            gboolean is_multisample)
+                            gboolean is_multisample,
+                            int level)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (render_target);
 
@@ -383,7 +386,8 @@ setup_renderbuffer_storage (GthreeRenderTarget *render_target,
 #endif
         }
       else
-        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, priv->width, priv->height);
+        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, MAX (1, priv->width >> level),
+                               MAX (1, priv->height >> level));
       glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
                                  gl_renderbuffer);
     }
@@ -398,7 +402,8 @@ setup_renderbuffer_storage (GthreeRenderTarget *render_target,
 #endif
         }
       else
-        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, priv->width, priv->height);
+        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, MAX (1, priv->width >> level),
+                               MAX (1, priv->height >> level));
 
       glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
                                  gl_renderbuffer);
@@ -477,7 +482,7 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
                                label);
               }
 #endif
-              setup_renderbuffer_storage (render_target, data->gl_cube_depthbuffers[i], FALSE);
+              setup_renderbuffer_storage (render_target, data->gl_cube_depthbuffers[i], FALSE, 0);
             }
         }
       else
@@ -491,7 +496,7 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
             glObjectLabel (GL_RENDERBUFFER, data->gl_depthbuffer, strlen (label), label);
           }
 #endif
-          setup_renderbuffer_storage (render_target, data->gl_depthbuffer, FALSE);
+          setup_renderbuffer_storage (render_target, data->gl_depthbuffer, FALSE, 0);
         }
     }
 
@@ -598,10 +603,11 @@ gthree_render_target_update_mipmap (GthreeRenderTarget *target, GthreeRenderer *
     }
 }
 
-void
-gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *renderer)
+gboolean
+gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *renderer, GError **error)
 {
-  g_return_if_fail (gthree_renderer_is_active (renderer));
+  g_return_val_if_fail (gthree_renderer_is_active (renderer), FALSE);
+  g_return_val_if_fail (error == NULL || *error == NULL, FALSE);
 
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
   GthreeRenderTargetRealizeData *data =
@@ -617,7 +623,16 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
 
   if (data->parent.realized_for && data->configuration_version == priv->configuration_version &&
       data->color_allocation == color_allocation && data->depth_allocation == depth_allocation)
-    return;
+    return TRUE;
+
+  if (priv->width <= 0 || priv->height <= 0 ||
+      (priv->is_cube && (priv->width != priv->height || priv->depth_texture)))
+    {
+      g_set_error_literal (
+          error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+          "Render target requires positive dimensions, square cube faces and no cube depth texture");
+      return FALSE;
+    }
 
   gthree_resource_unrealize (GTHREE_RESOURCE (target), renderer);
   gthree_resource_set_realized_for (GTHREE_RESOURCE (target), renderer);
@@ -683,6 +698,28 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
   if (priv->depth_buffer)
     setup_depth_renderbuffer (target, data, renderer);
 
+  GLenum status = GL_FRAMEBUFFER_COMPLETE;
+  for (int face = 0; face < (priv->is_cube ? 6 : 1); face++)
+    {
+      glBindFramebuffer (GL_FRAMEBUFFER,
+                         priv->is_cube ? data->gl_cube_framebuffers[face] : data->gl_framebuffer);
+      status = glCheckFramebufferStatus (GL_FRAMEBUFFER);
+      data->attachment_levels[face] = 0;
+      if (status != GL_FRAMEBUFFER_COMPLETE)
+        break;
+    }
+  GLenum gl_error = glGetError ();
+  if (status != GL_FRAMEBUFFER_COMPLETE || gl_error != GL_NO_ERROR)
+    {
+      g_set_error (error, GTHREE_RENDERER_ERROR,
+                   gl_error == GL_OUT_OF_MEMORY ? GTHREE_RENDERER_ERROR_ALLOCATION
+                                                : GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+                   "Unable to realize render target (framebuffer 0x%x, GL error 0x%x)", status,
+                   gl_error);
+      gthree_resource_unrealize (GTHREE_RESOURCE (target), renderer);
+      return FALSE;
+    }
+
   gthree_texture_mark_image_changed (texture, renderer);
   data->configuration_version = priv->configuration_version;
   data->color_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (texture), renderer);
@@ -690,6 +727,60 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
       priv->depth_texture
           ? gthree_resource_get_allocation_id (GTHREE_RESOURCE (priv->depth_texture), renderer)
           : 0;
+
+  return TRUE;
+}
+
+gboolean
+gthree_render_target_bind (GthreeRenderTarget *target,
+                           GthreeRenderer *renderer,
+                           int face,
+                           int level,
+                           GError **error)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  if (face < 0 || face >= (priv->is_cube ? 6 : 1) || level < 0 || level > 30 ||
+      (level > 0 && priv->depth_texture))
+    {
+      g_set_error_literal (
+          error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+          "Invalid render target face or mip level; depth textures require level zero");
+      return FALSE;
+    }
+  if (!gthree_render_target_realize (target, renderer, error))
+    return FALSE;
+  if (level > gthree_texture_get_max_mip_level (priv->texture))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+                           "The requested render target mip level is not allocated");
+      return FALSE;
+    }
+  GthreeRenderTargetRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
+  glBindFramebuffer (GL_FRAMEBUFFER,
+                     priv->is_cube ? data->gl_cube_framebuffers[face] : data->gl_framebuffer);
+  if (data->attachment_levels[face] != level)
+    {
+      glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                              priv->is_cube ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : GL_TEXTURE_2D,
+                              gthree_texture_get_gl_texture (priv->texture, renderer), level);
+      if (priv->depth_buffer)
+        setup_renderbuffer_storage (
+            target, priv->is_cube ? data->gl_cube_depthbuffers[face] : data->gl_depthbuffer, FALSE,
+            level);
+      GLenum status = glCheckFramebufferStatus (GL_FRAMEBUFFER);
+      GLenum gl_error = glGetError ();
+      if (status != GL_FRAMEBUFFER_COMPLETE || gl_error != GL_NO_ERROR)
+        {
+          g_set_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+                       "Unable to attach mip level %d (framebuffer 0x%x, GL error 0x%x)", level,
+                       status, gl_error);
+          gthree_resource_unrealize (GTHREE_RESOURCE (target), renderer);
+          return FALSE;
+        }
+      data->attachment_levels[face] = level;
+    }
+  return TRUE;
 }
 
 void

@@ -60,8 +60,8 @@ capture_renderer (GtkGLArea *area, GdkGLContext *context, gpointer data)
 
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &window_fbo);
-  gthree_renderer_set_render_target (current, target, 0, 0);
-  gthree_renderer_set_render_target (current, NULL, 0, 0);
+  gthree_renderer_set_render_target (current, target, 0, 0, NULL);
+  gthree_renderer_set_render_target (current, NULL, 0, 0, NULL);
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &restored_fbo);
   g_assert_cmpint (restored_fbo, ==, window_fbo);
   gthree_renderer_render (current, gthree_area_get_scene (gthree_area),

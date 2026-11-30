@@ -171,6 +171,8 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
   GthreeTexture *cubeuv =
       gthree_pmrem_generator_from_cubemap (environment->generator, cube_tex, cube_size);
   gthree_gl_state_use_program (environment->state, saved_program);
+  if (cubeuv == NULL)
+    return NULL;
 
   if (entry)
     {

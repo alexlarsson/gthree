@@ -323,6 +323,7 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   gboolean old_autoclear = gthree_renderer_get_autoclear (renderer);
   gthree_renderer_set_autoclear (renderer, FALSE);
 
+  gboolean success = FALSE;
   /* Initial full clears (no scissor) */
   graphene_vec3_t black;
   graphene_vec3_init (&black, 0, 0, 0);
@@ -330,11 +331,13 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   gthree_renderer_set_clear_alpha (renderer, 1.0f);
 
   gthree_render_target_set_scissor_test (cubeuv_target, FALSE);
-  gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0, NULL))
+    goto out;
   gthree_renderer_clear (renderer, TRUE, FALSE, FALSE);
 
   gthree_render_target_set_scissor_test (pingpong_target, FALSE);
-  gthree_renderer_set_render_target (renderer, pingpong_target, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, pingpong_target, 0, 0, NULL))
+    goto out;
   gthree_renderer_clear (renderer, TRUE, FALSE, FALSE);
 
   /* Ensure cube texture is uploaded */
@@ -356,8 +359,10 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
     gthree_render_target_set_viewport (cubeuv_target, 0, vp_y, 3 * size, 2 * size);
     gthree_render_target_set_scissor (cubeuv_target, 0, vp_y, 3 * size, 2 * size);
     gthree_render_target_set_scissor_test (cubeuv_target, TRUE);
-    gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
-    gthree_renderer_render (renderer, priv->scene, priv->camera, NULL);
+    if (!gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0, NULL))
+      goto out;
+    if (!gthree_renderer_render (renderer, priv->scene, priv->camera, NULL))
+      goto out;
   }
 
   /* Step 2: GGX filter for each subsequent LOD */
@@ -392,8 +397,10 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
       gthree_render_target_set_viewport (pingpong_target, x, y, vp_w, vp_h);
       gthree_render_target_set_scissor (pingpong_target, x, y, vp_w, vp_h);
       gthree_render_target_set_scissor_test (pingpong_target, TRUE);
-      gthree_renderer_set_render_target (renderer, pingpong_target, 0, 0);
-      gthree_renderer_render (renderer, priv->scene, priv->camera, NULL);
+      if (!gthree_renderer_set_render_target (renderer, pingpong_target, 0, 0, NULL))
+        goto out;
+      if (!gthree_renderer_render (renderer, priv->scene, priv->camera, NULL))
+        goto out;
 
       /* Pass 2: pingpong → cubeuv */
       gthree_uniforms_set_texture (priv->ggx_uniforms, "envMap", pingpong_tex);
@@ -403,15 +410,27 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
       gthree_render_target_set_viewport (cubeuv_target, x, y, vp_w, vp_h);
       gthree_render_target_set_scissor (cubeuv_target, x, y, vp_w, vp_h);
       gthree_render_target_set_scissor_test (cubeuv_target, TRUE);
-      gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
-      gthree_renderer_render (renderer, priv->scene, priv->camera, NULL);
+      if (!gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0, NULL))
+        goto out;
+      if (!gthree_renderer_render (renderer, priv->scene, priv->camera, NULL))
+        goto out;
     }
 
+  success = TRUE;
+
+out:
   /* Restore renderer state */
-  gthree_renderer_set_render_target (renderer, old_target, old_cube_face, old_mipmap_level);
+  gthree_renderer_set_render_target (renderer, old_target, old_cube_face, old_mipmap_level, NULL);
   gthree_renderer_set_clear_color (renderer, &old_clear_color);
   gthree_renderer_set_clear_alpha (renderer, old_clear_alpha);
   gthree_renderer_set_autoclear (renderer, old_autoclear);
+
+  if (!success)
+    {
+      g_object_unref (pingpong_target);
+      g_object_unref (cubeuv_target);
+      return NULL;
+    }
 
   /* Build output texture.
      We ref the render target's texture before freeing the target; the FBO is

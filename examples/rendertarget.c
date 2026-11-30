@@ -94,7 +94,7 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
   gthree_renderer_set_clear_color (gthree_area_get_renderer (GTHREE_AREA (gl_area)), red ());
 
   gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)),
-                                     render_target, 0, 0);
+                                     render_target, 0, 0, NULL);
   gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)), scene2,
                           GTHREE_CAMERA (camera2), NULL);
 
@@ -102,7 +102,8 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
 
   gthree_renderer_set_clear_color (gthree_area_get_renderer (GTHREE_AREA (gl_area)), green ());
 
-  gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)), NULL, 0, 0);
+  gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)), NULL, 0, 0,
+                                     NULL);
 
   gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)), scene,
                           GTHREE_CAMERA (camera), NULL);

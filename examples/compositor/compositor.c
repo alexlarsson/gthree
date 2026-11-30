@@ -2863,14 +2863,14 @@ render_heightmap (CompositorState *state)
 
   GthreeRenderTarget *target = gthree_render_target_new (HEIGHTMAP_SIZE, HEIGHTMAP_SIZE);
   gthree_render_target_set_stencil_buffer (target, FALSE);
-  gthree_renderer_set_render_target (renderer, target, 0, 0);
+  gthree_renderer_set_render_target (renderer, target, 0, 0, NULL);
   gthree_renderer_render (renderer, state->scene, GTHREE_CAMERA (ortho_cam), NULL);
 
   /* Download while the render target FBO is still bound */
   state->heightmap_data = g_malloc (HEIGHTMAP_SIZE * HEIGHTMAP_SIZE * 4);
   gthree_render_target_download (target, renderer, state->heightmap_data, HEIGHTMAP_SIZE * 4, TRUE);
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0);
+  gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
   g_object_unref (target);
   gthree_scene_set_override_material (state->scene, NULL);
   gthree_object_remove_child (GTHREE_OBJECT (state->scene), GTHREE_OBJECT (ortho_cam));

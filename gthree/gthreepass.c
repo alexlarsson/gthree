@@ -196,10 +196,9 @@ gthree_shader_pass_render (GthreePass *pass,
 
   gthree_uniforms_set_float (shader_pass->uniforms, "time", shader_pass->time);
 
-  if (render_to_screen)
-    gthree_renderer_set_render_target (renderer, NULL, 0, 0);
-  else
-    gthree_renderer_set_render_target (renderer, write_buffer, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : write_buffer, 0, 0,
+                                          NULL))
+    return;
 
   if (pass->clear)
     gthree_renderer_clear (renderer, gthree_renderer_get_autoclear_color (renderer),
@@ -311,7 +310,12 @@ gthree_render_pass_render (GthreePass *pass,
     }
 #endif
 
-  gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : read_buffer, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : read_buffer, 0, 0,
+                                          NULL))
+    {
+      gthree_renderer_set_autoclear (renderer, old_auto_clear);
+      return;
+    }
 
   if (render_pass->clipping_planes)
     {
@@ -425,7 +429,13 @@ gthree_clear_pass_render (GthreePass *pass,
       gthree_renderer_set_clear_color (renderer, &clear_pass->color);
     }
 
-  gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : read_buffer, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : read_buffer, 0, 0,
+                                          NULL))
+    {
+      if (clear_pass->color_set)
+        gthree_renderer_set_clear_color (renderer, &old_clear_color);
+      return;
+    }
 
   if (clear_pass->clear_depth)
     gthree_renderer_clear_depth (renderer);
@@ -546,7 +556,8 @@ gthree_bloom_pass_render (GthreePass *pass,
                                gthree_render_target_get_texture (read_buffer));
   gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms, "uImageIncrement", &blurX);
 
-  gthree_renderer_set_render_target (renderer, bloom_pass->render_target_x, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, bloom_pass->render_target_x, 0, 0, NULL))
+    return;
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
   gthree_pass_render (bloom_pass->fs_quad, renderer, write_buffer, read_buffer, delta_time, FALSE,
                       mask_active);
@@ -556,7 +567,8 @@ gthree_bloom_pass_render (GthreePass *pass,
                                gthree_render_target_get_texture (bloom_pass->render_target_x));
   gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms, "uImageIncrement", &blurY);
 
-  gthree_renderer_set_render_target (renderer, bloom_pass->render_target_y, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, bloom_pass->render_target_y, 0, 0, NULL))
+    return;
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
   gthree_pass_render (bloom_pass->fs_quad, renderer, write_buffer, read_buffer, delta_time, FALSE,
                       mask_active);
@@ -577,7 +589,8 @@ gthree_bloom_pass_render (GthreePass *pass,
 
   // Always render to read buffer, needs a final copy to screen because
   // we need to overdraw the last rendered thing
-  gthree_renderer_set_render_target (renderer, read_buffer, 0, 0);
+  if (!gthree_renderer_set_render_target (renderer, read_buffer, 0, 0, NULL))
+    return;
 
   if (pass->clear)
     gthree_renderer_clear (renderer, gthree_renderer_get_autoclear_color (renderer),

@@ -200,7 +200,7 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
                           delta_time, TRUE, mask_active);
     }
 
-  gthree_renderer_set_render_target (renderer, current_render_target, 0, 0);
+  gthree_renderer_set_render_target (renderer, current_render_target, 0, 0, NULL);
 }
 
 void

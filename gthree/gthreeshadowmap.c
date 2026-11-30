@@ -456,7 +456,11 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
                                     shadowMatrix, shadowMatrix);
         }
 
-      gthree_renderer_set_render_target (renderer, shadow_map, 0, 0);
+      if (!gthree_renderer_set_render_target (renderer, shadow_map, 0, 0, NULL))
+        {
+          gthree_debug_pop ();
+          continue;
+        }
       gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
 
       // render shadow map for each cube face (if omni-directional) or
@@ -502,7 +506,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
   shadows->needs_update = FALSE;
 
   gthree_renderer_set_render_target (renderer, current_render_target, current_active_cube_face,
-                                     current_active_mipmap_level);
+                                     current_active_mipmap_level, NULL);
 
   gthree_debug_pop ();
 }

@@ -112,7 +112,7 @@ pmrem_target_ownership (Fixture *fixture, gconstpointer data)
   create_pmrem_scene (&scene, &camera);
   target = gthree_render_target_new (32, 32);
   g_object_weak_ref (G_OBJECT (target), object_finalized, &finalized);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   g_object_unref (target);
   for (int i = 0; i < 2; i++)
     {
@@ -124,7 +124,7 @@ pmrem_target_ownership (Fixture *fixture, gconstpointer data)
                         gthree_render_target_get_gl_framebuffer (target, fixture->renderer));
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
     }
-  gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0, NULL);
   g_assert_true (finalized);
 }
 
@@ -151,12 +151,12 @@ pmrem_restore_state (Fixture *fixture, gconstpointer data)
       GthreeTexture *texture = gthree_render_target_get_texture (target);
       gthree_texture_set_generate_mipmaps (texture, TRUE);
       gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
-      gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+      gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
       gthree_render_target_update_mipmap (target, fixture->renderer);
       gthree_texture_set_generate_mipmaps (texture, FALSE);
     }
   gthree_render_target_set_viewport (target, 0, 0, 32 >> mipmap_level, 32 >> mipmap_level);
-  gthree_renderer_set_render_target (fixture->renderer, target, 4, mipmap_level);
+  gthree_renderer_set_render_target (fixture->renderer, target, 4, mipmap_level, NULL);
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&green, 0, 1, 0));
   gthree_renderer_set_clear_alpha (fixture->renderer, 0.25);
   gthree_renderer_set_autoclear (fixture->renderer, FALSE);
@@ -210,7 +210,7 @@ surviving_resource_id_reuse (Fixture *fixture, gconstpointer data)
   gthree_attribute_peek_float (attribute)[0] = 1;
   gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
   gthree_texture_load (texture, fixture->renderer, 0);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   old_buffer = gthree_attribute_get_gl_buffer (attribute, fixture->renderer);
   old_texture = gthree_texture_get_gl_texture (texture, fixture->renderer);
   old_framebuffer = gthree_render_target_get_gl_framebuffer (target, fixture->renderer);
@@ -235,7 +235,7 @@ surviving_resource_id_reuse (Fixture *fixture, gconstpointer data)
   gthree_texture_load (texture, fixture->renderer, 0);
   glGetTexImage (GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpmem (actual, sizeof actual, pixels, sizeof pixels);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
   graphene_vec3_t green;
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&green, 0, 1, 0));
   gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
