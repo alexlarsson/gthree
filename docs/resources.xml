@@ -57,6 +57,48 @@
         gtk_gl_area_get_error(). Applications providing their own contexts must
         meet the same requirements.
       </para>
+      <para>
+        The GL regression suites request desktop core contexts and GLES 3
+        contexts. On Mesa, the additional <literal>gl-api-gl33</literal> and
+        <literal>gl-api-gles30</literal> runs restrict the reported GL and GLSL
+        versions to these minimums. The desktop minimum run also disables
+        <literal>ARB_ES2_compatibility</literal>, so initialization must use
+        <literal>glClearDepth</literal> rather than relying on the newer desktop
+        <literal>glClearDepthf</literal> entry point.
+      </para>
+    </refsect2>
+
+    <refsect2 id="resources-gl-baseline-audit">
+      <title>Maintaining the GL baseline</title>
+      <para>
+        Shader generation shares its input/output and texture-function
+        definitions between the two APIs. Vertex texture sampling is always
+        enabled; there is no separate shader variant for its availability.
+        The <literal>VERTEX_TEXTURES</literal> definition remains available to
+        application shaders. Capability discovery retains the texture-unit and
+        texture-size limits used by the renderer, rather than querying unused
+        limits or checking extension names for features already in core.
+      </para>
+      <para>
+        API differences still matter. GLES requires sampler precision
+        declarations, while desktop GL controls programmable point sizes with
+        an enable state. BGRA uploads still use different paths, and GLES RGB
+        sRGB textures need RGBA storage for mipmap generation. Floating-point
+        texture sampling does not guarantee that every floating-point format
+        is renderable or supports linear filtering. Debug output, anisotropic
+        filtering and external-image import have their own capability
+        requirements; raising the GL minimum does not remove those requirements.
+      </para>
+      <para>
+        Larger changes should be justified independently. Uniform buffers and
+        sampler objects are available on both baseline APIs, but adopting them
+        changes upload or resource ownership policy. Immutable texture storage
+        is core in GLES 3.0 and requires desktop GL 4.2 or
+        <literal>ARB_texture_storage</literal>. Persistent buffer mapping requires
+        GL 4.4 or <literal>ARB_buffer_storage</literal>, and core direct state
+        access requires GL 4.5; neither is core in GLES 3.2. These are potential
+        future implementations, not assumptions of the current renderer.
+      </para>
     </refsect2>
 
     <refsect2 id="resources-renderer-contract">
@@ -113,6 +155,13 @@
         The driver may defer reclaiming storage until queued work completes;
         no glFinish() is required. Unexpected context loss is not a substitute
         for the explicit shutdown contract.
+      </para>
+      <para>
+        gthree_render_target_download() and gthree_render_target_download_area()
+        read an already-realized 2D target as RGBA bytes, independently of the
+        current draw target. They preserve the read and draw framebuffer bindings
+        and do not reattach textures to the caller's framebuffer. Readback uses
+        the core read-framebuffer API available on both supported GL APIs.
       </para>
     </refsect2>
 
