@@ -169,8 +169,8 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
 
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   location = glGetUniformLocation (program, "dfgLUT");
@@ -192,13 +192,13 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   glGetIntegerv (GL_TEXTURE_BINDING_2D, &pmrem);
   gthree_texture_begin_pmrem_update (GTHREE_TEXTURE (environment), fixture->renderer);
   gthree_texture_set_needs_update (GTHREE_TEXTURE (environment));
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetUniformiv (program, location, &unit);
   glActiveTexture (GL_TEXTURE0 + unit);
   glGetIntegerv (GL_TEXTURE_BINDING_2D, &updated_pmrem);
   g_assert_cmpint (updated_pmrem, ==, pmrem);
   gthree_texture_set_needs_pmrem_update (GTHREE_TEXTURE (environment), fixture->renderer);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetUniformiv (program, location, &unit);
   glActiveTexture (GL_TEXTURE0 + unit);
   glGetIntegerv (GL_TEXTURE_BINDING_2D, &updated_pmrem);
@@ -235,8 +235,8 @@ vao_shutdown (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_VERTEX_ARRAY_BINDING, &vao);
   g_assert_true (glIsVertexArray (vao));
 
@@ -348,7 +348,7 @@ renderer_context_lifetime (Fixture *fixture, gconstpointer data)
   attribute = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 3, FALSE);
   gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
   target = gthree_render_target_new (1, 1);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   gthree_renderer_unrealize (fixture->renderer);
   g_assert_false (gthree_renderer_is_active (fixture->renderer));
   g_assert_false (glIsProgram (handle));
@@ -605,20 +605,20 @@ vertex_binding_versions (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   location = glGetAttribLocation (program, "position");
   g_assert_cmpint (location, >=, 0);
   gthree_geometry_add_attribute (geometry, "position", b);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetVertexAttribPointerv (location, GL_VERTEX_ATTRIB_ARRAY_POINTER, &offset);
   g_assert_cmpuint (GPOINTER_TO_SIZE (offset), ==, 3 * sizeof (float));
 
   allocation = gthree_attribute_get_buffer_allocation (b, fixture->renderer);
   gthree_resource_unrealize (GTHREE_RESOURCE (a), fixture->renderer);
   gthree_resource_unrealize (GTHREE_RESOURCE (b), fixture->renderer);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_cmpuint (gthree_attribute_get_buffer_allocation (b, fixture->renderer), >, allocation);
   glGetVertexAttribiv (location, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &buffer);
   g_assert_cmpuint (buffer, ==, gthree_attribute_get_gl_buffer (b, fixture->renderer));
@@ -645,25 +645,25 @@ render_target_versions (Fixture *fixture, gconstpointer data)
 
   target = gthree_render_target_new (8, 8);
   other = gthree_renderer_new (NULL);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer);
-  gthree_renderer_set_render_target (other, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (other, target, 0, 0, NULL));
   other_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), other);
   texture = gthree_render_target_get_texture (target);
   guint64 other_image = gthree_texture_get_image_version (texture, other);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   guint64 image = gthree_texture_get_image_version (texture, fixture->renderer);
   gthree_renderer_clear_color (fixture->renderer);
   g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), >, image);
   g_assert_cmpuint (gthree_texture_get_image_version (texture, other), ==, other_image);
   gthree_render_target_set_viewport (target, 1, 1, 6, 6);
   gthree_render_target_set_scissor (target, 2, 2, 4, 4);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer),
                     ==, allocation);
 
   gthree_render_target_set_size (target, 16, 16);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer),
                     >, allocation);
   texture = gthree_render_target_get_texture (target);
@@ -673,7 +673,7 @@ render_target_versions (Fixture *fixture, gconstpointer data)
   gthree_texture_bind (texture, other, 0, GL_TEXTURE_2D);
   glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
   g_assert_cmpint (width, ==, 8);
-  gthree_renderer_set_render_target (other, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (other, target, 0, 0, NULL));
   g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), other), >,
                     other_allocation);
 
@@ -681,7 +681,7 @@ render_target_versions (Fixture *fixture, gconstpointer data)
   gthree_render_target_set_stencil_buffer (target, FALSE);
   depth = gthree_texture_new_empty (16, 16, GTHREE_MEMORY_FORMAT_R8);
   gthree_render_target_set_depth_texture (target, depth);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
   glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type);
@@ -693,12 +693,12 @@ render_target_versions (Fixture *fixture, gconstpointer data)
 
   allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer);
   gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer),
                     >, allocation);
   g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
   gthree_render_target_set_depth_buffer (target, FALSE);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type);
   g_assert_cmpint (type, ==, GL_NONE);
@@ -912,15 +912,15 @@ program_variants (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &plain);
   g_assert_cmpint (glGetAttribLocation (plain, "instanceMatrix"), ==, -1);
   GthreeUniforms *plain_bindings =
       gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms;
   gthree_object_set_visible (GTHREE_OBJECT (mesh), FALSE);
   gthree_object_set_visible (GTHREE_OBJECT (instanced), TRUE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &instance);
   g_assert_cmpint (instance, !=, plain);
   g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms !=
@@ -928,7 +928,7 @@ program_variants (Fixture *fixture, gconstpointer data)
   g_assert_cmpint (glGetAttribLocation (instance, "instanceMatrix"), >=, 0);
   gthree_object_set_visible (GTHREE_OBJECT (mesh), TRUE);
   gthree_object_set_visible (GTHREE_OBJECT (instanced), FALSE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &restored);
   g_assert_cmpint (restored, ==, plain);
   g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms ==
@@ -938,7 +938,7 @@ program_variants (Fixture *fixture, gconstpointer data)
   color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 4, FALSE);
   gthree_geometry_add_attribute (geometry, "color", color);
   gthree_material_set_vertex_colors (material, TRUE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &alpha);
   properties = gthree_renderer_get_material_properties (fixture->renderer, material);
   g_assert_true (properties->parameters.vertex_alphas);
@@ -948,10 +948,10 @@ program_variants (Fixture *fixture, gconstpointer data)
                                             NULL);
   gthree_mesh_basic_material_set_map (GTHREE_MESH_BASIC_MATERIAL (material), texture);
   gthree_geometry_add_attribute (geometry, "uv1", gthree_geometry_get_uv (geometry));
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &mapped);
   gthree_texture_set_channel (texture, 1);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &mapped_uv1);
   g_assert_cmpint (mapped_uv1, !=, mapped);
   g_assert_cmpint (glGetAttribLocation (mapped_uv1, "uv1"), >=, 0);
@@ -960,11 +960,11 @@ program_variants (Fixture *fixture, gconstpointer data)
   g_ptr_array_add (defines, g_strdup ("VERSION_TEST"));
   g_ptr_array_add (defines, g_strdup ("1"));
   gthree_shader_set_defines (shader, defines);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &defined);
   g_assert_cmpint (defined, !=, mapped_uv1);
   gthree_shader_set_defines (shader, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_CURRENT_PROGRAM, &restored);
   g_assert_cmpint (restored, ==, mapped_uv1);
 
@@ -972,32 +972,32 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_geometry_add_morph_attribute (geometry, "position", morph);
   gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), TRUE);
   gthree_mesh_update_morph_targets (mesh);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_cmpint (properties->parameters.morph_targets_count, ==, 1);
   gthree_geometry_add_morph_attribute (geometry, "position", morph);
   gthree_mesh_update_morph_targets (mesh);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_cmpint (properties->parameters.morph_targets_count, ==, 2);
   g_clear_object (&color);
   color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE);
   gthree_geometry_add_attribute (geometry, "color", color);
   gthree_geometry_add_morph_attribute (geometry, "color", color);
   gthree_geometry_add_morph_attribute (geometry, "color", color);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_true (properties->parameters.morph_colors);
   g_assert_false (properties->parameters.vertex_alphas);
   gthree_mesh_update_morph_targets (GTHREE_MESH (instanced));
   gthree_instanced_mesh_set_morph_at (instanced, 0, mesh);
   gthree_object_set_visible (GTHREE_OBJECT (mesh), FALSE);
   gthree_object_set_visible (GTHREE_OBJECT (instanced), TRUE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_true (properties->parameters.instancing_morph);
   gthree_geometry_add_morph_attribute (geometry, "position", morph);
   gthree_geometry_add_morph_attribute (geometry, "color", color);
   gthree_mesh_update_morph_targets (mesh);
   gthree_mesh_update_morph_targets (GTHREE_MESH (instanced));
   gthree_instanced_mesh_set_morph_at (instanced, 0, mesh);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_cmpint (properties->parameters.morph_targets_count, ==, 3);
   guint morph_handle = gthree_raw_texture_realize (
       gthree_instanced_mesh_get_morph_texture (instanced), fixture->renderer);
@@ -1006,16 +1006,16 @@ program_variants (Fixture *fixture, gconstpointer data)
   glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &morph_width);
   g_assert_cmpint (morph_width, ==, 4);
   gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), FALSE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_false (properties->parameters.instancing_morph);
   GthreeProgram *unrealized = properties->program;
   gthree_resource_unrealize (GTHREE_RESOURCE (unrealized), fixture->renderer);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_true (properties->program != unrealized);
   g_assert_true (
       gthree_resource_is_realized_for (GTHREE_RESOURCE (properties->program), fixture->renderer));
   gthree_resource_set_used (GTHREE_RESOURCE (properties->program), FALSE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_true (gthree_resource_get_used (GTHREE_RESOURCE (properties->program)));
 
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
@@ -1126,8 +1126,8 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   first = gthree_renderer_get_material_properties (fixture->renderer, material);
   g_assert_true (first->uniforms != uniforms);
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
@@ -1143,9 +1143,9 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_assert_true (
       eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
   other = gthree_renderer_new (NULL);
-  gthree_renderer_set_render_target (other, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (other, target, 0, 0, NULL));
   gthree_uniforms_set_float (uniforms, "gain", 0.5);
-  gthree_renderer_render (other, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (other, scene, camera, NULL));
   second = gthree_renderer_get_material_properties (other, material);
   g_assert_true (second != first);
   g_assert_true (second->uniforms != first->uniforms);
@@ -1164,7 +1164,7 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
       gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (uniforms, "testLight")), 0);
   gthree_uniforms_set_float (source_child, "strength", 1.0);
   GthreeUniforms *bindings = first->uniforms;
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material) == first);
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   location = glGetUniformLocation (program, "gain");
@@ -1180,7 +1180,7 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
       gthree_uniform_newq (g_quark_from_static_string ("strength"), GTHREE_UNIFORM_TYPE_FLOAT);
   gthree_uniform_set_float (replacement, 1.25);
   gthree_uniforms_add (source_child, replacement);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_cmpuint (first->uniforms_version, >, layout);
   glGetUniformfv (program, glGetUniformLocation (program, "testLight[0].strength"), &actual);
   g_assert_cmpfloat (actual, ==, 1.25);
@@ -1188,18 +1188,18 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   GthreeUniform *gain_uniform = gthree_uniforms_lookup_from_string (uniforms, "gain");
   gthree_uniform_set_needs_update (gain_uniform, FALSE);
   gthree_uniforms_set_float (uniforms, "gain", 0.875);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetUniformfv (program, location, &actual);
   g_assert_cmpfloat (actual, ==, 0.75);
   gthree_uniform_set_needs_update (gain_uniform, TRUE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetUniformfv (program, location, &actual);
   g_assert_cmpfloat (actual, ==, 0.875);
   gthree_renderer_unrealize (fixture->renderer);
 
   g_assert_true (
       eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
-  gthree_renderer_render (other, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (other, scene, camera, NULL));
   g_assert_true (gthree_renderer_get_material_properties (other, material) == second);
   g_object_weak_ref (G_OBJECT (material), object_finalized, &finalized);
   g_clear_object (&scene);
@@ -1240,16 +1240,18 @@ nested_render_callback (GthreeObject *object,
     return;
 
   GthreeRenderTarget *saved = g_object_ref (gthree_renderer_get_render_target (nested->renderer));
-  gthree_renderer_set_render_target (nested->renderer, nested->targets[nested->depth], 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (nested->renderer,
+                                                    nested->targets[nested->depth], 0, 0, NULL));
   nested->depth++;
-  gthree_renderer_render (nested->renderer, scene, nested->cameras[nested->depth], NULL);
+  g_assert_true (
+      gthree_renderer_render (nested->renderer, scene, nested->cameras[nested->depth], NULL));
   GLint program, location;
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   location = glGetUniformLocation (program, "directionalLights[0].direction");
   g_assert_cmpint (location, >=, 0);
   glGetUniformfv (program, location, nested->inner_direction);
   nested->depth--;
-  gthree_renderer_set_render_target (nested->renderer, saved, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (nested->renderer, saved, 0, 0, NULL));
   g_object_unref (saved);
 }
 
@@ -1295,8 +1297,8 @@ nested_render_state (Fixture *fixture, gconstpointer data)
   for (int i = 0; i < 2; i++)
     nested.targets[i] = gthree_render_target_new (16, 16);
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, nested.cameras[0], NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, nested.cameras[0], NULL));
   glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, baseline);
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   direction_location = glGetUniformLocation (program, "directionalLights[0].direction");
@@ -1308,7 +1310,7 @@ nested_render_state (Fixture *fixture, gconstpointer data)
 
   gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), nested_render_callback, &nested,
                                             NULL);
-  gthree_renderer_render (fixture->renderer, scene, nested.cameras[0], NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, nested.cameras[0], NULL));
   glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   glGetUniformfv (program, direction_location, final_direction);
   glGetUniformfv (program, clip_location, final_clip);
@@ -1320,7 +1322,7 @@ nested_render_state (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), NULL, NULL, NULL);
   gthree_renderer_remove_all_clipping_planes (fixture->renderer);
-  gthree_renderer_render (fixture->renderer, scene, nested.cameras[0], NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, nested.cameras[0], NULL));
   g_assert_cmpint (gthree_renderer_get_material_properties (fixture->renderer, material)
                        ->parameters.num_clipping_planes,
                    ==, 0);
@@ -1359,12 +1361,12 @@ background_service_shutdown (Fixture *fixture, gconstpointer data)
   scene = gthree_scene_new ();
   target = gthree_render_target_new (8, 8);
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   for (int i = 0; i < 2; i++)
     {
       g_object_weak_ref (G_OBJECT (textures[i]), object_finalized, &finalized[i]);
       gthree_scene_set_background_texture (scene, textures[i]);
-      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
       glGetIntegerv (GL_CURRENT_PROGRAM, &program);
       location = glGetUniformLocation (program, i == 0 ? "t2D" : "tCube");
       g_assert_cmpint (location, >=, 0);
@@ -1426,11 +1428,11 @@ shadow_target_ownership (Fixture *fixture, gconstpointer data)
   gthree_object_set_cast_shadow (GTHREE_OBJECT (mesh), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   target = gthree_render_target_new_cube (8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 4, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 4, 0, NULL));
   gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
   gthree_renderer_set_shadow_map_auto_update (fixture->renderer, FALSE);
   gthree_renderer_set_shadow_map_needs_update (fixture->renderer, TRUE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_false (gthree_renderer_get_shadow_map_needs_update (fixture->renderer));
   g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);

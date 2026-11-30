@@ -216,13 +216,13 @@ test_render_target (GthreeScene **scene, GthreeCamera **camera)
 static void
 render_target_pre_render (GthreeRenderer *renderer)
 {
-  gthree_renderer_set_render_target (renderer, rt_target, 0, 0, NULL);
-  gthree_renderer_render (renderer, rt_inner_scene, rt_inner_camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (renderer, rt_target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (renderer, rt_inner_scene, rt_inner_camera, NULL));
 
   gthree_mesh_basic_material_set_map (rt_cube_material,
                                       gthree_render_target_get_texture (rt_target));
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL));
 }
 
 /* Cairo texture test: creates a cairo surface with drawn shapes,

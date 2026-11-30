@@ -49,7 +49,7 @@ shader_errors (Fixture *fixture, gconstpointer unused)
   if (!fixture->renderer)
     return;
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   for (guint i = 0; i <= G_N_ELEMENTS (fragments); i++)
     {
       g_autoptr(GthreeShader) shader = gthree_shader_new (
@@ -309,9 +309,9 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&color, 1, 0, 0));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   gthree_renderer_set_viewport (fixture->renderer, 0, 0, 8, 8);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
   glClearColor (0, 1, 0, 1);
   glClear (GL_COLOR_BUFFER_BIT);
@@ -351,7 +351,7 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   g_assert_cmpfloat (graphene_rect_get_width (gthree_renderer_get_scissor (fixture->renderer)), ==,
                      4);
   gthree_renderer_set_scissor_test (fixture->renderer, FALSE);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   const guint8 red[] = { 255, 0, 0, 255 };
   g_assert_cmpmem (pixel, sizeof pixel, red, sizeof red);
@@ -404,8 +404,8 @@ external_texture (Fixture *fixture, gconstpointer data)
           g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), >,
                             version);
         }
-      gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
       glReadPixels (2, 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
       g_assert_cmpmem (pixel, 4, colors[pass == 1 ? 2 : 1], 4);
     }
@@ -428,16 +428,16 @@ target_download (Fixture *fixture, gconstpointer data)
 
   source = gthree_render_target_new (4, 4);
   other = gthree_render_target_new (4, 4);
-  gthree_renderer_set_render_target (fixture->renderer, source, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, source, 0, 0, NULL));
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 1, 0, 0));
   gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
   gthree_render_target_set_scissor (source, 0, 2, 4, 2);
   gthree_render_target_set_scissor_test (source, TRUE);
-  gthree_renderer_set_render_target (fixture->renderer, source, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, source, 0, 0, NULL));
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 0, 1));
   gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
   gthree_render_target_set_scissor_test (source, FALSE);
-  gthree_renderer_set_render_target (fixture->renderer, other, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, other, 0, 0, NULL));
   gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 1, 0));
   gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
 
@@ -448,7 +448,7 @@ target_download (Fixture *fixture, gconstpointer data)
       GLint read_fbo, draw_fbo, restored;
       guint8 pixels[24];
 
-      gthree_renderer_set_render_target (fixture->renderer, current, 0, 0, NULL);
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, current, 0, 0, NULL));
       glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
       glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
       GLuint buffer;
@@ -508,7 +508,7 @@ target_download (Fixture *fixture, gconstpointer data)
       glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &restored);
       g_assert_cmpint (restored, ==, draw_fbo);
     }
-  gthree_renderer_set_render_target (fixture->renderer, other, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, other, 0, 0, NULL));
   guint8 pixel[4];
   glReadPixels (2, 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmpint (pixel[0], ==, 0);
@@ -626,8 +626,8 @@ texture_pixels (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   for (int i = 0; i < 3; i++)
@@ -671,7 +671,7 @@ sky_cube_faces (Fixture *fixture, gconstpointer data)
   for (int face = 0; face < 6; face++)
     {
       guint8 pixel[4];
-      gthree_renderer_set_render_target (fixture->renderer, target, face, 0, NULL);
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, face, 0, NULL));
       glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
       g_test_message ("face %d: %u %u %u", face, pixel[0], pixel[1], pixel[2]);
       g_assert_cmpint (pixel[0] + pixel[1] + pixel[2], >, 0);
@@ -701,12 +701,12 @@ sprite_center (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 2, -2, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   for (int i = 0; i < 2; i++)
     {
       guint8 pixel[4];
       gthree_sprite_set_center (sprite, graphene_vec2_init (&center, i, i));
-      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
       int inside = i ? 8 : 24, outside = i ? 24 : 8;
       glReadPixels (inside, inside, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
@@ -743,9 +743,9 @@ depth_texture_sampling (Fixture *fixture, gconstpointer data)
   gthree_render_target_set_stencil_buffer (target, FALSE);
   scene = gthree_scene_new ();
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
-  gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0, NULL));
   gthree_texture_load (depth, fixture->renderer, 0);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 
@@ -760,8 +760,8 @@ depth_texture_sampling (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   output = gthree_render_target_new (8, 8);
-  gthree_renderer_set_render_target (fixture->renderer, output, 0, 0, NULL);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, output, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   g_assert_cmpint (pixel[0], ==, 255);
@@ -818,7 +818,7 @@ physical_environment_pixels (Fixture *fixture, gconstpointer data)
   target = gthree_render_target_new (size, size);
   gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
   gthree_renderer_set_clear_alpha (fixture->renderer, 0);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   for (int variant = 0; variant < 4; variant++)
     for (guint r = 0; r < G_N_ELEMENTS (roughness); r++)
       {
@@ -829,7 +829,7 @@ physical_environment_pixels (Fixture *fixture, gconstpointer data)
                                                      variant & 1);
         gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material),
                                                      roughness[r]);
-        gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+        g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
         glReadPixels (0, 0, size, size, GL_RGBA, GL_FLOAT, pixels);
         g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
         for (int i = 0; i < size * size; i++)
@@ -874,10 +874,10 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   target = gthree_render_target_new (8, 8);
   gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   gthree_renderer_set_tone_mapping (fixture->renderer, mapping);
   gthree_renderer_set_tone_mapping_exposure (fixture->renderer, 1.5);
-  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   for (int c = 0; c < 3; c++)

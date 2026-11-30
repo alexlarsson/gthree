@@ -80,7 +80,7 @@ face_boundaries (Fixture *fixture, gconstpointer data)
   glUniform1i (glGetUniformLocation (handle, "envMap"), 0);
   target = gthree_render_target_new (8, 8);
   gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   gthree_texture_load (filtered, fixture->renderer, 0);
   glGenVertexArrays (1, &vao);
   glBindVertexArray (vao);

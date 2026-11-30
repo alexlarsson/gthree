@@ -44,7 +44,7 @@ vertex_layouts (Fixture *fixture, gconstpointer data)
       gthree_attribute_set_uint (small_index, i, i);
       gthree_attribute_set_uint (large_index, i, i);
     }
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
 
   for (guint i = 0; i < G_N_ELEMENTS (layouts); i++)
     {
@@ -64,7 +64,7 @@ vertex_layouts (Fixture *fixture, gconstpointer data)
       gthree_geometry_add_attribute (geometry, "position", attribute);
       GthreeAttribute *index = i == 2 ? NULL : (i % 2 ? large_index : small_index);
       gthree_geometry_set_index (geometry, index);
-      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
       GLint program, location, value;
       guint8 pixel[4];
       glGetIntegerv (GL_CURRENT_PROGRAM, &program);
@@ -125,14 +125,14 @@ instanced_bindings (Fixture *fixture, gconstpointer data)
   camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 2, -2, 0.1, 10));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (32, 32);
-  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   for (int pass = 0; pass < 3; pass++)
     {
       GthreeInstancedMesh *selected = pass == 1 ? first : second;
       guint8 pixel[4];
       GLint program, location, value;
       gthree_object_set_visible (GTHREE_OBJECT (second), pass != 1);
-      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
       glReadPixels (12, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
       g_assert_cmpint (pixel[0], ==, 255);
       g_assert_cmpint (pixel[2], ==, 0);
