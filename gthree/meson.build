@@ -284,6 +284,7 @@ libgthree_dep = declare_dependency(sources: gthree_dep_sources,
 
 if get_option('gtk3')
   gthree_gtk3_sources = [
+    'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
 
@@ -342,6 +343,7 @@ endif
 
 if get_option('gtk4')
   gthree_gtk4_sources = [
+    'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
 

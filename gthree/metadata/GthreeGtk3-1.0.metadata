@@ -1,1 +1,2 @@
 *.* skip=false
+Area.resource_group nullable

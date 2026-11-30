@@ -4,11 +4,13 @@
 #include "gthreerenderer.h"
 #include "gthreemarshalers.h"
 #include "gthreeprivate.h"
+#include "gthreegtkresourcegroupprivate.h"
 
 typedef struct {
   GthreeRenderer *renderer;
   GthreeScene *scene;
   GthreeCamera *camera;
+  GthreeResourceGroup *resource_group;
 } GthreeAreaPrivate;
 
 enum {
@@ -17,6 +19,7 @@ enum {
   PROP_SCENE,
   PROP_CAMERA,
   PROP_RENDERER,
+  PROP_RESOURCE_GROUP,
 
   N_PROPS
 };
@@ -38,6 +41,7 @@ gthree_area_dispose (GObject *obj)
 
   g_clear_object (&priv->scene);
   g_clear_object (&priv->camera);
+  g_clear_object (&priv->resource_group);
 
   G_OBJECT_CLASS (gthree_area_parent_class)->dispose (obj);
 }
@@ -58,6 +62,10 @@ gthree_area_set_property (GObject *obj,
 
     case PROP_CAMERA:
       gthree_area_set_camera (area, g_value_get_object (value));
+      break;
+
+    case PROP_RESOURCE_GROUP:
+      gthree_area_set_resource_group (area, g_value_get_object (value));
       break;
 
     default:
@@ -86,6 +94,10 @@ gthree_area_get_property (GObject *obj,
 
     case PROP_RENDERER:
       g_value_set_object (value, priv->renderer);
+      break;
+
+    case PROP_RESOURCE_GROUP:
+      g_value_set_object (value, gthree_area_get_resource_group (area));
       break;
 
     default:
@@ -144,6 +156,11 @@ gthree_area_class_init (GthreeAreaClass *klass)
                          GTHREE_TYPE_RENDERER,
                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
+  obj_props[PROP_RESOURCE_GROUP] =
+    g_param_spec_object ("resource-group", "Resource group", "Shared resources for compatible GL contexts",
+                         GTHREE_TYPE_RESOURCE_GROUP,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
@@ -185,7 +202,18 @@ gthree_area_realize (GtkWidget *widget)
   if (gtk_gl_area_get_error (glarea) != NULL)
     return;
 
-  priv->renderer = gthree_renderer_new ();
+  GError *error = NULL;
+  GthreeResourceGroup *cache = gthree_gtk_resource_group_for_context (
+    gtk_gl_area_get_context (glarea), priv->resource_group, &error);
+  if (cache == NULL)
+    {
+      gtk_gl_area_set_error (glarea, error);
+      g_error_free (error);
+      return;
+    }
+  priv->renderer = gthree_renderer_new_with_resource_group (cache);
+  if (priv->resource_group == NULL)
+    g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RESOURCE_GROUP]);
 }
 
 static void
@@ -200,6 +228,8 @@ gthree_area_unrealize (GtkWidget *widget)
       gtk_gl_area_make_current (glarea);
       gthree_renderer_unrealize (priv->renderer);
       g_clear_object (&priv->renderer);
+      if (priv->resource_group == NULL)
+        g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RESOURCE_GROUP]);
     }
 
   GTK_WIDGET_CLASS (gthree_area_parent_class)->unrealize (widget);
@@ -228,6 +258,43 @@ gthree_area_get_renderer (GthreeArea *area)
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
   return priv->renderer;
+}
+
+/**
+ * gthree_area_set_resource_group:
+ * @area: a GthreeArea
+ * @group: (nullable): resources for the area's GL share group, or %NULL for automatic selection
+ *
+ * Selects a group while @area is unrealized. The area retains @group across
+ * realization cycles. The renderer manages its own realization hold. Automatic
+ * selection uses GTK's context sharing relationships. An explicit group already
+ * in use by incompatible GTK contexts causes realization to fail.
+ */
+void
+gthree_area_set_resource_group (GthreeArea *area, GthreeResourceGroup *group)
+{
+  GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
+  g_return_if_fail (!gtk_widget_get_realized (GTK_WIDGET (area)));
+  g_return_if_fail (group == NULL || GTHREE_IS_RESOURCE_GROUP (group));
+
+  if (g_set_object (&priv->resource_group, group))
+    g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RESOURCE_GROUP]);
+}
+
+/**
+ * gthree_area_get_resource_group:
+ * @area: a GthreeArea
+ *
+ * Returns: (nullable) (transfer none): the explicit group, or the automatically
+ *   selected group while realized, or %NULL before automatic selection
+ */
+GthreeResourceGroup *
+gthree_area_get_resource_group (GthreeArea *area)
+{
+  GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
+  if (priv->resource_group)
+    return priv->resource_group;
+  return priv->renderer ? gthree_renderer_get_resource_group (priv->renderer) : NULL;
 }
 
 void
