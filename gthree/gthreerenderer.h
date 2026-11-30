@@ -35,6 +35,25 @@ GthreeRenderer *gthree_renderer_new_with_resource_group (GthreeResourceGroup *gr
 GTHREE_API
 GthreeResourceGroup *gthree_renderer_get_resource_group (GthreeRenderer *renderer);
 GTHREE_API
+void gthree_renderer_reset_state (GthreeRenderer *renderer);
+GTHREE_API
+const graphene_rect_t *gthree_renderer_get_viewport (GthreeRenderer *renderer);
+GTHREE_API
+void gthree_renderer_set_viewport (GthreeRenderer *renderer,
+                                   float x,
+                                   float y,
+                                   float width,
+                                   float height);
+GTHREE_API
+const graphene_rect_t *gthree_renderer_get_scissor (GthreeRenderer *renderer);
+GTHREE_API
+void
+gthree_renderer_set_scissor (GthreeRenderer *renderer, float x, float y, float width, float height);
+GTHREE_API
+gboolean gthree_renderer_get_scissor_test (GthreeRenderer *renderer);
+GTHREE_API
+void gthree_renderer_set_scissor_test (GthreeRenderer *renderer, gboolean enabled);
+GTHREE_API
 GType gthree_renderer_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
@@ -122,6 +141,10 @@ void gthree_renderer_set_render_target (GthreeRenderer *renderer,
                                         int active_mipmap_level);
 GTHREE_API
 GthreeRenderTarget *gthree_renderer_get_render_target (GthreeRenderer *renderer);
+GTHREE_API
+int gthree_renderer_get_active_cube_face (GthreeRenderer *renderer);
+GTHREE_API
+int gthree_renderer_get_active_mipmap_level (GthreeRenderer *renderer);
 GTHREE_API
 void
 gthree_renderer_clear (GthreeRenderer *renderer, gboolean color, gboolean depth, gboolean stencil);

@@ -16,6 +16,77 @@ context_version (Fixture *fixture, gconstpointer data)
 }
 
 static void
+external_state_reset (Fixture *fixture, gconstpointer unused)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  graphene_vec3_t color;
+  GLint viewport[4], scissor[4], framebuffer;
+  GLuint pack_buffer;
+  guint8 pixel[4];
+
+  if (!fixture->renderer)
+    return;
+
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_viewport (fixture->renderer, 0, 0, 8, 8);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
+  glClearColor (0, 1, 0, 1);
+  glClear (GL_COLOR_BUFFER_BIT);
+
+  gthree_renderer_set_scissor (fixture->renderer, 0, 0, 4, 8);
+  gthree_renderer_set_scissor_test (fixture->renderer, TRUE);
+  glScissor (0, 0, 0, 0);
+  glViewport (0, 0, 0, 0);
+  glUseProgram (0);
+  glBindVertexArray (0);
+  glBindFramebuffer (GL_FRAMEBUFFER, 0);
+  glColorMask (GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+  glDepthMask (GL_FALSE);
+  glDepthFunc (GL_GREATER);
+  glEnable (GL_RASTERIZER_DISCARD);
+  glEnable (GL_STENCIL_TEST);
+  glEnable (GL_POLYGON_OFFSET_FILL);
+  glPolygonOffset (100, 100);
+  glBlendFunc (GL_ZERO, GL_ZERO);
+  glGenBuffers (1, &pack_buffer);
+  glBindBuffer (GL_PIXEL_PACK_BUFFER, pack_buffer);
+  glBufferData (GL_PIXEL_PACK_BUFFER, 64, NULL, GL_STREAM_READ);
+  glPixelStorei (GL_PACK_ROW_LENGTH, 7);
+
+  gthree_renderer_reset_state (fixture->renderer);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &viewport[0]);
+  g_assert_cmpint (viewport[0], ==, framebuffer);
+  glGetIntegerv (GL_VIEWPORT, viewport);
+  glGetIntegerv (GL_SCISSOR_BOX, scissor);
+  const GLint expected_viewport[] = { 0, 0, 8, 8 };
+  const GLint expected_scissor[] = { 0, 0, 4, 8 };
+  g_assert_cmpmem (viewport, sizeof viewport, expected_viewport, sizeof expected_viewport);
+  g_assert_cmpmem (scissor, sizeof scissor, expected_scissor, sizeof expected_scissor);
+  g_assert_true (gthree_renderer_get_scissor_test (fixture->renderer));
+  g_assert_cmpfloat (graphene_rect_get_width (gthree_renderer_get_viewport (fixture->renderer)), ==,
+                     8);
+  g_assert_cmpfloat (graphene_rect_get_width (gthree_renderer_get_scissor (fixture->renderer)), ==,
+                     4);
+  gthree_renderer_set_scissor_test (fixture->renderer, FALSE);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  const guint8 red[] = { 255, 0, 0, 255 };
+  g_assert_cmpmem (pixel, sizeof pixel, red, sizeof red);
+  glDeleteBuffers (1, &pack_buffer);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 external_texture (Fixture *fixture, gconstpointer data)
 {
   const guint8 colors[][4] = { { 255, 0, 0, 255 }, { 0, 0, 255, 255 }, { 0, 255, 0, 255 } };
@@ -523,6 +594,7 @@ main (int argc, char **argv)
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
   g_test_add ("/gl-api/target-download", Fixture, NULL, setup, target_download, teardown);
   g_test_add ("/gl-api/external-texture", Fixture, NULL, setup, external_texture, teardown);
+  g_test_add ("/gl-api/external-state-reset", Fixture, NULL, setup, external_state_reset, teardown);
   for (guint i = 0; i < G_N_ELEMENTS (variants); i++)
     {
       g_autofree char *path = g_strdup_printf ("/gl-api/shaders/%s", variants[i]);

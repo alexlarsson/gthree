@@ -72,6 +72,8 @@ typedef struct {
   GArray *clipping_planes;
 
   graphene_rect_t viewport;
+  graphene_rect_t scissor;
+  gboolean scissor_test;
 
   GthreeProgramCache *program_cache;
   GthreeResourceGroup *resource_group;
@@ -312,7 +314,8 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->gl_state.framebuffer = 0;
 
   gthree_gl_state_init (&priv->gl_state);
-  gthree_gl_state_set_viewport (&priv->gl_state, &priv->gl_state.viewport, priv->pixel_ratio);
+  gthree_renderer_set_viewport (renderer, 0, 0, 1, 1);
+  graphene_rect_init (&priv->scissor, 0, 0, 1, 1);
 
   priv->bindings = gthree_binding_states_new (renderer, &priv->gl_state);
 
@@ -616,6 +619,27 @@ gthree_renderer_unrealize_unused (GthreeRenderer *renderer)
   gthree_renderer_pop_current (renderer);
 }
 
+/**
+ * gthree_renderer_get_viewport:
+ * @renderer: a renderer
+ *
+ * Returns: (transfer none): the default-framebuffer viewport in logical pixels
+ */
+const graphene_rect_t *
+gthree_renderer_get_viewport (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return &priv->viewport;
+}
+
+/**
+ * gthree_renderer_set_viewport:
+ * @renderer: an active renderer with its context current
+ * @x: left coordinate in logical pixels
+ * @y: bottom coordinate in logical pixels
+ * @width: width in logical pixels
+ * @height: height in logical pixels
+ */
 void
 gthree_renderer_set_viewport (GthreeRenderer *renderer, float x, float y, float width, float height)
 {
@@ -625,6 +649,73 @@ gthree_renderer_set_viewport (GthreeRenderer *renderer, float x, float y, float 
 
   graphene_rect_init (&priv->viewport, x, y, width, height);
   gthree_gl_state_set_viewport (&priv->gl_state, &priv->viewport, priv->pixel_ratio);
+}
+
+/**
+ * gthree_renderer_get_scissor:
+ * @renderer: a renderer
+ *
+ * Returns: (transfer none): the default-framebuffer scissor in logical pixels
+ */
+const graphene_rect_t *
+gthree_renderer_get_scissor (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return &priv->scissor;
+}
+
+void
+gthree_renderer_set_scissor (GthreeRenderer *renderer, float x, float y, float width, float height)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  graphene_rect_t physical;
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+  graphene_rect_init (&priv->scissor, x, y, width, height);
+  graphene_rect_scale (&priv->scissor, priv->pixel_ratio, priv->pixel_ratio, &physical);
+  gthree_gl_state_set_scissor_rect (&priv->gl_state, &physical);
+}
+
+gboolean
+gthree_renderer_get_scissor_test (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->scissor_test;
+}
+
+void
+gthree_renderer_set_scissor_test (GthreeRenderer *renderer, gboolean enabled)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+  priv->scissor_test = !!enabled;
+  gthree_gl_state_set_scissor_test (&priv->gl_state, priv->scissor_test);
+}
+
+/**
+ * gthree_renderer_reset_state:
+ * @renderer: an active renderer with its context current
+ *
+ * Resumes Gthree after external GL operations. Re-establishes renderer defaults
+ * and its known framebuffer, viewport and scissor. The next draw reapplies
+ * material and program state. This does not query or restore arbitrary external
+ * GL state. External code must preserve Gthree-owned object contents and finish
+ * scoped operations such as transform feedback before returning.
+ */
+void
+gthree_renderer_reset_state (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+  graphene_rect_t viewport = priv->gl_state.viewport;
+  graphene_rect_t scissor = priv->gl_state.scissor;
+  gboolean scissor_test = priv->gl_state.scissor_test;
+  gthree_gl_state_init (&priv->gl_state);
+  gthree_renderer_set_render_target (renderer, priv->current_render_target,
+                                     priv->current_active_cube_face,
+                                     priv->current_active_mipmap_level);
+  gthree_gl_state_set_viewport (&priv->gl_state, &viewport, 1);
+  gthree_gl_state_set_scissor_rect (&priv->gl_state, &scissor);
+  gthree_gl_state_set_scissor_test (&priv->gl_state, scissor_test);
 }
 
 void
@@ -1083,7 +1174,10 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
     }
   else
     {
-      gthree_gl_state_set_scissor_test (&priv->gl_state, FALSE);
+      graphene_rect_t physical;
+      graphene_rect_scale (&priv->scissor, priv->pixel_ratio, priv->pixel_ratio, &physical);
+      gthree_gl_state_set_scissor_rect (&priv->gl_state, &physical);
+      gthree_gl_state_set_scissor_test (&priv->gl_state, priv->scissor_test);
     }
 
   if (is_cube)

@@ -12,9 +12,9 @@ gthree_gl_state_init (GthreeGLState *state)
   state->blend_equation = -1;
   state->blend_src = -1;
   state->blend_dst = -1;
-  state->depth_write = -1;
+  state->depth_write = TRUE;
   state->depth_test = TRUE;
-  state->scissor_test = -1;
+  state->scissor_test = FALSE;
 
   glClearColor (0, 0, 0, 1);
   graphene_vec4_init (&state->clear_color, 0, 0, 0, 1);
@@ -24,13 +24,44 @@ gthree_gl_state_init (GthreeGLState *state)
     glClearDepthf (1);
   glClearStencil (0);
 
-  GLint scissor_box[4];
-  glGetIntegerv (GL_SCISSOR_BOX, scissor_box);
-  graphene_rect_init (&state->scissor, scissor_box[0], scissor_box[1], scissor_box[2],
-                      scissor_box[3]);
+  glScissor (0, 0, 0, 0);
+  glDisable (GL_SCISSOR_TEST);
+  glDisable (GL_POLYGON_OFFSET_FILL);
+  glPolygonOffset (0, 0);
+  glLineWidth (1);
+  state->line_width = 1;
+  glDisable (GL_STENCIL_TEST);
+  glDisable (GL_RASTERIZER_DISCARD);
+  glDisable (GL_SAMPLE_ALPHA_TO_COVERAGE);
+  glDisable (GL_SAMPLE_COVERAGE);
+  glColorMask (GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  glDepthMask (GL_TRUE);
+  glUseProgram (0);
+  glBindVertexArray (0);
+  glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
+  glBindBuffer (GL_PIXEL_UNPACK_BUFFER, 0);
+  glPixelStorei (GL_PACK_ALIGNMENT, 4);
+  glPixelStorei (GL_PACK_ROW_LENGTH, 0);
+  glPixelStorei (GL_PACK_SKIP_ROWS, 0);
+  glPixelStorei (GL_PACK_SKIP_PIXELS, 0);
+  glPixelStorei (GL_UNPACK_ALIGNMENT, 4);
+  glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
+  glPixelStorei (GL_UNPACK_SKIP_ROWS, 0);
+  glPixelStorei (GL_UNPACK_SKIP_PIXELS, 0);
+  glPixelStorei (GL_UNPACK_IMAGE_HEIGHT, 0);
+  glPixelStorei (GL_UNPACK_SKIP_IMAGES, 0);
 
   if (epoxy_is_desktop_gl ())
-    glEnable (GL_VERTEX_PROGRAM_POINT_SIZE);
+    {
+      glEnable (GL_PROGRAM_POINT_SIZE);
+      glDisable (GL_FRAMEBUFFER_SRGB);
+      glDisable (GL_COLOR_LOGIC_OP);
+      glDisable (GL_DEPTH_CLAMP);
+      glDisable (GL_PRIMITIVE_RESTART);
+      glDepthRange (0, 1);
+    }
+  else
+    glDepthRangef (0, 1);
 
   glEnable (GL_DEPTH_TEST);
   glDepthFunc (GL_LEQUAL);

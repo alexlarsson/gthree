@@ -263,9 +263,6 @@ void gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer);
 void gthree_texture_bind (GthreeTexture *texture, GthreeRenderer *renderer, int slot, int target);
 void gthree_texture_set_parameters (guint texture_type, GthreeTexture *texture);
 
-int gthree_renderer_get_active_cube_face (GthreeRenderer *renderer);
-int gthree_renderer_get_active_mipmap_level (GthreeRenderer *renderer);
-
 guint gthree_render_target_get_gl_framebuffer (GthreeRenderTarget *target,
                                                GthreeRenderer *renderer);
 guint gthree_render_target_get_gl_framebuffer_for_face (GthreeRenderTarget *target,
