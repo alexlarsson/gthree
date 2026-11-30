@@ -52,11 +52,39 @@ reverse_ping_pong (void)
                                   0.00001);
 }
 
+static void
+cross_fade_time_scale (void)
+{
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GthreeAnimationClip) first = gthree_animation_clip_new ("first", 4);
+  g_autoptr(GthreeAnimationClip) second = gthree_animation_clip_new ("second", 2);
+  GthreeAnimationAction *a = gthree_animation_mixer_clip_action (mixer, first, NULL);
+  GthreeAnimationAction *b = gthree_animation_mixer_clip_action (mixer, second, NULL);
+  gthree_animation_action_set_effective_time_scale (a, 0.75);
+  gthree_animation_action_set_effective_time_scale (b, 0.5);
+  gthree_animation_action_play (a);
+  gthree_animation_action_play (b);
+  gthree_animation_action_cross_fade_from (b, a, 1, TRUE);
+  for (int i = 0; i < 12; i++)
+    gthree_animation_mixer_update (mixer, 0.1);
+  g_assert_cmpfloat (gthree_animation_action_get_time_scale (a), ==, 0.75);
+  g_assert_cmpfloat (gthree_animation_action_get_time_scale (b), ==, 0.5);
+
+  gthree_animation_action_warp (b, 0.5, 0.25, 1);
+  gthree_animation_mixer_update (mixer, 1.1);
+  g_assert_cmpfloat (gthree_animation_action_get_time_scale (b), ==, 0.25);
+  gthree_animation_action_halt (b, 1);
+  gthree_animation_mixer_update (mixer, 1.1);
+  g_assert_true (gthree_animation_action_get_paused (b));
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
+  g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   return g_test_run ();
 }
