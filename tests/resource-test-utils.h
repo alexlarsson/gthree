@@ -69,7 +69,7 @@ setup (Fixture *fixture, gconstpointer data)
       !eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context))
     goto unavailable;
 
-  fixture->renderer = gthree_renderer_new ();
+  fixture->renderer = gthree_renderer_new (NULL);
   return;
 
 unavailable:

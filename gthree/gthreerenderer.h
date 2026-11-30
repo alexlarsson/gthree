@@ -23,15 +23,30 @@ struct _GthreeRenderer {
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeRenderer, g_object_unref)
 
+typedef enum {
+  GTHREE_RENDERER_ERROR_CONTEXT,
+  GTHREE_RENDERER_ERROR_SHADER,
+  GTHREE_RENDERER_ERROR_LINK,
+  GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+  GTHREE_RENDERER_ERROR_READBACK,
+  GTHREE_RENDERER_ERROR_INACTIVE
+} GthreeRendererError;
+
+#define GTHREE_RENDERER_ERROR (gthree_renderer_error_quark ())
+
+GTHREE_API
+GQuark gthree_renderer_error_quark (void);
+
 typedef struct {
   GObjectClass parent_class;
 
 } GthreeRendererClass;
 
 GTHREE_API
-GthreeRenderer *gthree_renderer_new (void);
+GthreeRenderer *gthree_renderer_new (GError **error);
 GTHREE_API
-GthreeRenderer *gthree_renderer_new_with_resource_group (GthreeResourceGroup *group);
+GthreeRenderer *gthree_renderer_new_with_resource_group (GthreeResourceGroup *group,
+                                                         GError **error);
 GTHREE_API
 GthreeResourceGroup *gthree_renderer_get_resource_group (GthreeRenderer *renderer);
 GTHREE_API

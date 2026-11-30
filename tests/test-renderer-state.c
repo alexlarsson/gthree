@@ -321,7 +321,7 @@ callback_lifetime (Fixture *fixture, gconstpointer unused)
   if (!fixture->renderer)
     return;
 
-  g_autoptr(GthreeRenderer) other = gthree_renderer_new ();
+  g_autoptr(GthreeRenderer) other = gthree_renderer_new (NULL);
   CallbackData first = { fixture->renderer, scene, camera, 0, 0, TRUE };
   CallbackData second = { other, scene, camera, 0, 0, FALSE };
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);

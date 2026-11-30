@@ -226,7 +226,7 @@ surviving_resource_id_reuse (Fixture *fixture, gconstpointer data)
   pixels[0] = 0;
   pixels[1] = 255;
   gthree_texture_set_needs_update (texture);
-  fixture->renderer = gthree_renderer_new ();
+  fixture->renderer = gthree_renderer_new (NULL);
   g_assert_cmpuint (gthree_renderer_get_resource_id (fixture->renderer), ==, id);
   gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
   glBindBuffer (GL_ARRAY_BUFFER, gthree_attribute_get_gl_buffer (attribute, fixture->renderer));
@@ -286,7 +286,7 @@ cross_context_deletion (Fixture *fixture, gconstpointer data)
   surface = eglCreatePbufferSurface (fixture->display, config, surface_attributes);
   g_assert_true (context != EGL_NO_CONTEXT && surface != EGL_NO_SURFACE);
   g_assert_true (eglMakeCurrent (fixture->display, surface, surface, context));
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   gthree_texture_bind (texture, other, 0, GL_TEXTURE_2D);
   handles[1][0] = gthree_texture_get_gl_texture (texture, other);
   handles[1][1] = gthree_raw_texture_realize (raw, other);

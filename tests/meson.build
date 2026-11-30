@@ -18,6 +18,18 @@ public_api_tests = executable('gthree-public-api-tests',
 )
 test('public-api', public_api_tests, protocol: 'tap')
 
+context_error_tests = executable('gthree-context-error-tests',
+  'test-context-errors.c',
+  dependencies: [libgthree_dep, epoxy_dep],
+  install: false,
+)
+test('context-error-gl', context_error_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gl', 'MESA_GL_VERSION_OVERRIDE=3.2FC',
+])
+test('context-error-gles', context_error_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gles', 'MESA_GLES_VERSION_OVERRIDE=2.0',
+])
+
 resource_tests = executable('gthree-resource-tests',
   'test-resources.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],

@@ -213,7 +213,13 @@ gthree_area_realize (GtkWidget *widget)
       g_error_free (error);
       return;
     }
-  priv->renderer = gthree_renderer_new_with_resource_group (cache);
+  priv->renderer = gthree_renderer_new_with_resource_group (cache, &error);
+  if (priv->renderer == NULL)
+    {
+      gtk_gl_area_set_error (glarea, error);
+      g_error_free (error);
+      return;
+    }
   g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RENDERER]);
   if (priv->resource_group == NULL)
     g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RESOURCE_GROUP]);

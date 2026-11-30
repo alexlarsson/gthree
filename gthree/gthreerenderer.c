@@ -127,6 +127,7 @@ enum {
 static GParamSpec *obj_props[N_PROPS];
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderer, gthree_renderer, G_TYPE_OBJECT);
+G_DEFINE_QUARK (gthree - renderer - error, gthree_renderer_error)
 
 static void clear (gboolean color, gboolean depth, gboolean stencil);
 static void set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float alpha);
@@ -178,34 +179,43 @@ gthree_renderer_get_current (void)
 
 /**
  * gthree_renderer_new:
+ * @error: return location for a context error
  *
  * Creates a renderer for the current GL context and bound default framebuffer.
  * The context must support OpenGL 3.3 or OpenGL ES 3.0 or newer.
  * The caller must keep that context current for GL-facing operations and call
  * gthree_renderer_unrealize() before destroying the context.
  *
- * Returns: (transfer full): a new renderer
+ * Returns: (nullable) (transfer full): a new renderer, or %NULL on failure
  */
 GthreeRenderer *
-gthree_renderer_new (void)
+gthree_renderer_new (GError **error)
 {
-  return g_object_new (gthree_renderer_get_type (), NULL);
+  return gthree_renderer_new_with_resource_group (NULL, error);
 }
 
 /**
  * gthree_renderer_new_with_resource_group:
  * @group: (nullable): resources for the current context's GL share group
+ * @error: return location for a context error
  *
- * Creates a renderer with the same context requirements as gthree_renderer_new().
+ * Creates a renderer with the same context requirements as gthree_renderer_new(NULL).
  * A %NULL group creates a private group. The renderer retains @group and holds
  * it realized until gthree_renderer_unrealize(). Linked programs remain private.
  *
- * Returns: (transfer full): a new renderer
+ * Returns: (nullable) (transfer full): a new renderer, or %NULL on failure
  */
 GthreeRenderer *
-gthree_renderer_new_with_resource_group (GthreeResourceGroup *group)
+gthree_renderer_new_with_resource_group (GthreeResourceGroup *group, GError **error)
 {
   g_return_val_if_fail (group == NULL || GTHREE_IS_RESOURCE_GROUP (group), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
+  if (!gthree_capabilities_check_context ())
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_CONTEXT,
+                           GTHREE_GL_REQUIREMENTS);
+      return NULL;
+    }
   return g_object_new (GTHREE_TYPE_RENDERER, "resource-group", group, NULL);
 }
 

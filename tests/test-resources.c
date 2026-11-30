@@ -295,7 +295,7 @@ shared_attribute_realizations (Fixture *fixture, gconstpointer data)
   array = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 6);
   position = gthree_attribute_new_with_array_interleaved ("position", array, FALSE, 3, 0, 3);
   normal = gthree_attribute_new_with_array_interleaved ("normal", array, FALSE, 3, 3, 3);
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   gthree_attribute_update (position, fixture->renderer, GL_ARRAY_BUFFER);
   gthree_attribute_update (normal, fixture->renderer, GL_ARRAY_BUFFER);
   gthree_attribute_update (position, other, GL_ARRAY_BUFFER);
@@ -400,8 +400,8 @@ renderer_resource_id_reuse (Fixture *fixture, gconstpointer data)
   if (fixture->renderer == NULL)
     return;
 
-  first = gthree_renderer_new ();
-  second = gthree_renderer_new ();
+  first = gthree_renderer_new (NULL);
+  second = gthree_renderer_new (NULL);
   first_id = gthree_renderer_get_resource_id (first);
   second_id = gthree_renderer_get_resource_id (second);
   gthree_renderer_unrealize (first);
@@ -409,8 +409,8 @@ renderer_resource_id_reuse (Fixture *fixture, gconstpointer data)
   g_object_unref (first);
   g_object_unref (second);
 
-  first = gthree_renderer_new ();
-  second = gthree_renderer_new ();
+  first = gthree_renderer_new (NULL);
+  second = gthree_renderer_new (NULL);
   g_assert_cmpuint (gthree_renderer_get_resource_id (first), ==, first_id);
   g_assert_cmpuint (gthree_renderer_get_resource_id (second), ==, second_id);
   gthree_renderer_unrealize (first);
@@ -442,7 +442,7 @@ attribute_update_ranges (Fixture *fixture, gconstpointer unused)
   if (!fixture->renderer)
     return;
 
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   GthreeRenderer *renderers[] = { fixture->renderer, other };
   gthree_attribute_array_set_dynamic (array, TRUE);
   g_assert_true (gthree_attribute_get_dynamic (attribute));
@@ -515,7 +515,7 @@ attribute_content_versions (Fixture *fixture, gconstpointer data)
   gthree_attribute_update (b, fixture->renderer, GL_ARRAY_BUFFER);
   g_assert_cmpfloat (read_buffer_first (buffer), ==, sentinel);
 
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   gthree_attribute_update (b, other, GL_ARRAY_BUFFER);
   other_buffer = gthree_attribute_get_gl_buffer (b, other);
   g_assert_cmpfloat (read_buffer_first (other_buffer), ==, 1);
@@ -640,7 +640,7 @@ render_target_versions (Fixture *fixture, gconstpointer data)
     return;
 
   target = gthree_render_target_new (8, 8);
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
   allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer);
   gthree_renderer_set_render_target (other, target, 0, 0);
@@ -720,7 +720,7 @@ texture_versions (Fixture *fixture, gconstpointer data)
   texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8,
                                             GTHREE_TEXTURE_DATA_KEEP_LIVE, NULL, NULL);
   gthree_texture_set_generate_mipmaps (texture, FALSE);
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   gthree_texture_load (texture, fixture->renderer, 0);
   image_version = gthree_texture_get_image_version (texture, fixture->renderer);
   glTexSubImage2D (GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, sentinel);
@@ -830,7 +830,7 @@ morph_versions (Fixture *fixture, gconstpointer data)
   glGetTexImage (GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, GL_FLOAT, actual);
   g_assert_cmpfloat (actual[0], ==, 99);
 
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   other_handle = gthree_raw_texture_realize (texture, other);
   gthree_attribute_peek_float (position)[0] = 2;
   gthree_attribute_set_needs_update (position);
@@ -1138,7 +1138,7 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_assert_true (other_context != EGL_NO_CONTEXT);
   g_assert_true (
       eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
-  other = gthree_renderer_new ();
+  other = gthree_renderer_new (NULL);
   gthree_renderer_set_render_target (other, target, 0, 0);
   gthree_uniforms_set_float (uniforms, "gain", 0.5);
   gthree_renderer_render (other, scene, camera);

@@ -46,7 +46,7 @@ cache_sharing (Fixture *fixture, gconstpointer data)
   context = shared_context (fixture);
   g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, context));
   second = gthree_renderer_new_with_resource_group (
-      share_cache ? gthree_renderer_get_resource_group (fixture->renderer) : NULL);
+      share_cache ? gthree_renderer_get_resource_group (fixture->renderer) : NULL, NULL);
   second_program = make_program (second, shader);
   other = program_info (second_program);
   g_assert_cmpuint (first.program, !=, other.program);
@@ -104,7 +104,7 @@ cache_holds (Fixture *fixture, gconstpointer data)
   g_object_unref (program);
   gthree_resource_group_unref_realized (cache);
   g_assert_true (glIsShader (original.stages[0]));
-  renderer = gthree_renderer_new_with_resource_group (cache);
+  renderer = gthree_renderer_new_with_resource_group (cache, NULL);
   program = make_program (renderer, shader);
   next = program_info (program);
   for (int i = 0; i < 2; i++)
@@ -117,7 +117,7 @@ cache_holds (Fixture *fixture, gconstpointer data)
   for (int i = 0; i < 2; i++)
     g_assert_false (glIsShader (original.stages[i]));
 
-  renderer = gthree_renderer_new_with_resource_group (cache);
+  renderer = gthree_renderer_new_with_resource_group (cache, NULL);
   program = make_program (renderer, shader);
   next = program_info (program);
   gthree_resource_group_ref_realized (cache);
