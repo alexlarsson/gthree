@@ -21,12 +21,18 @@ shader_pixel (Fixture *fixture,
               const char *fragment,
               const char *define,
               GthreeTexture *lut,
+              guint direct_lights,
               guint8 pixel[4])
 {
   const char *vertex =
       "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
   GthreeUniformsDefinition definitions[] = { { "testDFG", GTHREE_UNIFORM_TYPE_TEXTURE, NULL } };
   g_autoptr(GthreeUniforms) uniforms = gthree_uniforms_new_from_definitions (definitions, 1);
+  if (lut)
+    {
+      g_autoptr(GthreeShader) standard = gthree_clone_shader_from_library ("standard");
+      gthree_uniforms_merge (uniforms, gthree_shader_get_uniforms (standard));
+    }
   gthree_uniforms_set_texture (uniforms, "testDFG", lut);
   g_autofree char *source =
       lut ? g_strconcat ("#define dfgLUT testDFG\n", fragment, NULL) : g_strdup (fragment);
@@ -34,6 +40,7 @@ shader_pixel (Fixture *fixture,
   if (define)
     gthree_shader_set_define (shader, define, "");
   g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  gthree_shader_material_set_use_lights (material, lut != NULL);
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
   g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
   g_autoptr(GthreeScene) scene = gthree_scene_new ();
@@ -43,6 +50,20 @@ shader_pixel (Fixture *fixture,
   g_autoptr(GError) error = NULL;
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  if (lut)
+    {
+      graphene_vec3_t white;
+      g_autoptr(GthreeAmbientLight) ambient =
+                    gthree_ambient_light_new (graphene_vec3_init (&white, 1, 1, 1));
+      gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient));
+      for (guint i = 0; i < direct_lights; i++)
+        {
+          g_autoptr(GthreeDirectionalLight) light =
+                        gthree_directional_light_new (&white, 1.f / direct_lights);
+          gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 2);
+          gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+        }
+    }
   g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, &error));
   g_assert_no_error (error);
   gboolean rendered = gthree_renderer_render (fixture->renderer, scene, camera, &error);
@@ -67,7 +88,7 @@ anisotropy_grazing (Fixture *fixture, gconstpointer data)
       "}";
   g_autofree char *fragment = shader_chunks (chunks, body);
   guint8 pixel[4];
-  shader_pixel (fixture, fragment, "USE_ANISOTROPY", NULL, pixel);
+  shader_pixel (fixture, fragment, "USE_ANISOTROPY", NULL, 0, pixel);
   const guint8 expected[] = { 0, 255, 0, 255 };
   g_assert_cmpmem (pixel, sizeof pixel, expected, sizeof expected);
 }
@@ -207,28 +228,41 @@ back_face_normals (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static char *
+physical_fragment (const char *material, const char *output)
+{
+  const char *headers[] = { "common", "bsdfs", "lights_pars_begin", "lights_physical_pars_fragment",
+                            NULL };
+  const char *lighting[] = { "lights_fragment_begin", "lights_fragment_end", NULL };
+  g_autofree char *header = shader_chunks (headers, "");
+  g_autofree char *light = shader_chunks (lighting, "");
+  return g_strconcat (
+      "#define STANDARD\n", header,
+      "void main() {\n"
+      "vec3 normal = vec3(0.0, 0.0, 1.0); vec3 vViewPosition = normal;\n"
+      "PhysicalMaterial material;\n"
+      "ReflectedLight reflectedLight = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));\n",
+      material, light, output, "}\n", NULL);
+}
+
 static void
 direct_multiscattering (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
     return;
 
-  const char *chunks[] = { "common", "bsdfs", "lights_physical_pars_fragment", NULL };
-  g_autofree char *fragment = shader_chunks (
-      chunks,
-      "void main() {\n"
-      "PhysicalMaterial m; m.specularColor = vec3(1.0); m.specularColorBlended = vec3(1.0);\n"
-      "m.specularF90 = 1.0; m.roughness = 1.0; m.diffuseContribution = vec3(0.0);\n"
-      "IncidentLight l = IncidentLight(vec3(1.0), vec3(0.0, 0.0, 1.0), true);\n"
-      "ReflectedLight r = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));\n"
-      "RE_Direct_Physical(l, vec3(0.0), l.direction, l.direction, l.direction, m, r);\n"
-      "gl_FragColor = vec4(r.directSpecular * PI, 1.0); }");
+  guint lights = GPOINTER_TO_UINT (data);
+  g_autofree char *fragment = physical_fragment (
+      "material.specularColor = vec3(1.0); material.specularColorBlended = vec3(1.0);\n"
+      "material.specularF90 = 1.0; material.roughness = 1.0; material.diffuseContribution = vec3(0.0);\n"
+      "material.diffuseColor = vec3(0.0); material.metalness = 0.0;\n",
+      "gl_FragColor = vec4(reflectedLight.directSpecular * PI, 1.0);\n");
   const guint8 lut_data[] = { 32, 32, 0, 255 };
   g_autoptr(GBytes) bytes = g_bytes_new_static (lut_data, sizeof lut_data);
   g_autoptr(GthreeTexture) lut =
                 gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
   guint8 pixel[4];
-  shader_pixel (fixture, fragment, NULL, lut, pixel);
+  shader_pixel (fixture, fragment, NULL, lut, lights, pixel);
   for (int i = 0; i < 3; i++)
     g_assert_cmpint (ABS (pixel[i] - 254), <=, 1);
 }
@@ -239,25 +273,19 @@ diffuse_energy (Fixture *fixture, gconstpointer data)
   if (!fixture->renderer)
     return;
 
-  const char *chunks[] = { "common", "bsdfs", "lights_physical_pars_fragment", NULL };
-  g_autofree char *fragment = shader_chunks (
-      chunks,
-      "void main() {\n"
-      "PhysicalMaterial m; m.specularColor = vec3(1.0); m.specularColorBlended = vec3(1.0);\n"
-      "m.specularF90 = 1.0; m.roughness = 1.0; m.diffuseContribution = vec3(1.0);\n"
-      "m.sheenColor = vec3(1.0); m.sheenRoughness = 0.5;\n"
-      "IncidentLight l = IncidentLight(vec3(1.0), vec3(0.0, 0.0, 1.0), true);\n"
-      "ReflectedLight r = ReflectedLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));\n"
-      "RE_Direct_Physical(l, vec3(0.0), l.direction, l.direction, l.direction, m, r);\n"
-      "RE_IndirectDiffuse_Physical(vec3(1.0), vec3(0.0), l.direction, l.direction, l.direction, m, r);\n"
-      "gl_FragColor = vec4(r.directDiffuse.r + r.indirectDiffuse.r,\n"
-      "sheenSpecularIndirect.r > 0.0 ? 1.0 : 0.0, 0.0, 1.0); }");
+  g_autofree char *fragment = physical_fragment (
+      "material.specularColor = vec3(1.0); material.specularColorBlended = vec3(1.0);\n"
+      "material.specularF90 = 1.0; material.roughness = 1.0; material.diffuseContribution = vec3(1.0);\n"
+      "material.diffuseColor = vec3(1.0); material.metalness = 0.0;\n"
+      "material.sheenColor = vec3(1.0); material.sheenRoughness = 0.5;\n",
+      "gl_FragColor = vec4(reflectedLight.directDiffuse.r + reflectedLight.indirectDiffuse.r,\n"
+      "sheenSpecularIndirect.r > 0.0 ? 1.0 : 0.0, 0.0, 1.0);\n");
   const guint8 lut_data[] = { 128, 127, 0, 255 };
   g_autoptr(GBytes) bytes = g_bytes_new_static (lut_data, sizeof lut_data);
   g_autoptr(GthreeTexture) lut =
                 gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
   guint8 pixel[4];
-  shader_pixel (fixture, fragment, "USE_SHEEN", lut, pixel);
+  shader_pixel (fixture, fragment, "USE_SHEEN", lut, GPOINTER_TO_UINT (data), pixel);
   const guint8 expected[] = { 0, 255, 0, 255 };
   g_assert_cmpmem (pixel, sizeof pixel, expected, sizeof expected);
 }
@@ -309,9 +337,14 @@ main (int argc, char **argv)
   g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
   g_test_add ("/render-regressions/anisotropy-grazing", Fixture, NULL, setup, anisotropy_grazing,
               teardown);
-  g_test_add ("/render-regressions/direct-multiscattering", Fixture, NULL, setup,
+  g_test_add ("/render-regressions/direct-multiscattering", Fixture, GUINT_TO_POINTER (1), setup,
               direct_multiscattering, teardown);
-  g_test_add ("/render-regressions/diffuse-energy", Fixture, NULL, setup, diffuse_energy, teardown);
+  g_test_add ("/render-regressions/direct-multiscattering-multiple-lights", Fixture,
+              GUINT_TO_POINTER (3), setup, direct_multiscattering, teardown);
+  g_test_add ("/render-regressions/diffuse-energy", Fixture, GUINT_TO_POINTER (1), setup,
+              diffuse_energy, teardown);
+  g_test_add ("/render-regressions/diffuse-energy-ambient-only", Fixture, GUINT_TO_POINTER (0),
+              setup, diffuse_energy, teardown);
   g_test_add ("/render-regressions/wireframe-bump-map", Fixture, NULL, setup, wireframe_bump_map,
               teardown);
   g_test_add ("/render-regressions/back-face-tangents", Fixture, GINT_TO_POINTER (FALSE), setup,

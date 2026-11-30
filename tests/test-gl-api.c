@@ -579,13 +579,16 @@ shader_variant (Fixture *fixture, gconstpointer data)
       parameters.map = TRUE;
       parameters.num_dir_lights = 1;
     }
-  else if (g_str_equal (name, "iridescence"))
+  else if (g_str_equal (name, "iridescence") || g_str_equal (name, "standard-indirect") ||
+           g_str_equal (name, "physical-indirect"))
     {
-      library = "physical";
-      parameters.iridescence = TRUE;
+      library = g_str_equal (name, "standard-indirect") ? "standard" : "physical";
+      parameters.iridescence = !g_str_equal (name, "standard-indirect");
+      parameters.clearcoat = parameters.sheen = g_str_equal (name, "physical-indirect");
       parameters.env_map = TRUE;
       parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
-      parameters.num_dir_lights = 1;
+      parameters.num_dir_lights = g_str_equal (name, "iridescence") ? 1 : 0;
+      parameters.num_hemi_lights = g_str_equal (name, "physical-indirect") ? 1 : 0;
     }
   else if (g_str_equal (name, "displacement"))
     parameters.displacement_map = TRUE;
@@ -925,9 +928,17 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
 int
 main (int argc, char **argv)
 {
-  const char *variants[] = { "basic",      "morph",        "instanced-morph",
-                             "skinning",   "shadow",       "point-shadow",
-                             "normal-map", "displacement", "iridescence" };
+  const char *variants[] = { "basic",
+                             "morph",
+                             "instanced-morph",
+                             "skinning",
+                             "shadow",
+                             "point-shadow",
+                             "normal-map",
+                             "displacement",
+                             "iridescence",
+                             "standard-indirect",
+                             "physical-indirect" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/readback-validation", Fixture, NULL, setup, readback_validation, teardown);
   g_test_add ("/gl-api/readback-cube-mips", Fixture, NULL, setup, readback_cube_mips, teardown);
