@@ -504,11 +504,14 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   if (epoxy_is_desktop_gl ())
     {
       glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
+      glDisable (GL_TEXTURE_CUBE_MAP_SEAMLESS);
       glPixelStorei (GL_PACK_SWAP_BYTES, GL_TRUE);
       glPixelStorei (GL_UNPACK_SWAP_BYTES, GL_TRUE);
     }
 
   gthree_renderer_reset_state (fixture->renderer);
+  if (epoxy_is_desktop_gl ())
+    g_assert_true (glIsEnabled (GL_TEXTURE_CUBE_MAP_SEAMLESS));
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &viewport[0]);
   g_assert_cmpint (viewport[0], ==, framebuffer);
   glGetIntegerv (GL_VIEWPORT, viewport);
@@ -742,6 +745,8 @@ shader_variant (Fixture *fixture, gconstpointer data)
       parameters.clearcoat = parameters.sheen = g_str_equal (name, "physical-indirect");
       parameters.env_map = TRUE;
       parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
+      parameters.envmap_pmrem = TRUE;
+      parameters.envmap_max_lod = 5;
       parameters.num_dir_lights = g_str_equal (name, "iridescence") ? 1 : 0;
       parameters.num_hemi_lights = g_str_equal (name, "physical-indirect") ? 1 : 0;
     }

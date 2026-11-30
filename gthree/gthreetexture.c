@@ -43,7 +43,8 @@ typedef struct {
 
   char *name;
   char *uuid;
-  GArray *mipmaps;
+  int mip_levels;
+  gboolean is_pmrem;
   GthreeMapping mapping;
   GthreeWrapping wrap_s;
   GthreeWrapping wrap_t;
@@ -491,6 +492,8 @@ gthree_texture_copy_settings (GthreeTexture *texture, GthreeTexture *source)
   priv->repeat = source_priv->repeat;
   priv->generate_mipmaps = source_priv->generate_mipmaps;
   priv->mipmaps_auto_update = source_priv->mipmaps_auto_update;
+  priv->mip_levels = source_priv->mip_levels;
+  priv->is_pmrem = source_priv->is_pmrem;
   priv->premultiply_alpha = source_priv->premultiply_alpha;
   priv->unpack_alignment = source_priv->unpack_alignment;
   priv->channel = source_priv->channel;
@@ -1369,6 +1372,34 @@ gthree_texture_set_max_mip_level (GthreeTexture *texture, int level)
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
   priv->max_mip_level = level;
+}
+
+void
+gthree_texture_set_mip_levels (GthreeTexture *texture, int levels)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  priv->mip_levels = levels;
+}
+
+int
+gthree_texture_get_mip_levels (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  return priv->mip_levels;
+}
+
+void
+gthree_texture_set_is_pmrem (GthreeTexture *texture, gboolean is_pmrem)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  priv->is_pmrem = is_pmrem;
+}
+
+gboolean
+gthree_texture_get_is_pmrem (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  return priv->is_pmrem;
 }
 
 int

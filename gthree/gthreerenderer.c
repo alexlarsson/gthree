@@ -1454,17 +1454,20 @@ init_material (GthreeRenderer *renderer,
       parameters.env_map_mode = gthree_texture_get_mapping (effective_env);
     }
 
-  /* If the material's env map has a PMREM version in cache, use CUBE_UV mapping.
-     For lambert/phong, PMREM is only used for the scene environment (no per-material
-     env map), so we check via material_get_pmrem_env_map which returns NULL for those. */
-  if (parameters.env_map && parameters.env_map_mode != GTHREE_MAPPING_CUBE_UV_REFLECTION)
+  GthreeTexture *pmrem_env = NULL;
+  if (parameters.env_map)
     {
-      GthreeTexture *env_tex = material_get_pmrem_env_map (material);
-      if (env_tex && gthree_environment_get_pmrem (priv->environment, env_tex, NULL))
-        parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
-      else if (!env_tex && !material_uses_env_map (material) &&
-               get_scene_environment_pmrem (renderer))
-        parameters.env_map_mode = GTHREE_MAPPING_CUBE_UV_REFLECTION;
+      pmrem_env = material_get_pmrem_env_map (material);
+      if (pmrem_env)
+        pmrem_env = gthree_environment_get_pmrem (priv->environment, pmrem_env, NULL);
+      else if (!material_uses_env_map (material))
+        pmrem_env = get_scene_environment_pmrem (renderer);
+    }
+  if (pmrem_env && gthree_texture_get_is_pmrem (pmrem_env))
+    {
+      parameters.envmap_pmrem = TRUE;
+      parameters.envmap_max_lod = gthree_texture_get_max_mip_level (pmrem_env);
+      parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
     }
 
   if (parameters.env_map && parameters.env_map_mode == GTHREE_MAPPING_CUBE_UV_REFLECTION)
