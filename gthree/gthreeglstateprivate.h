@@ -38,15 +38,24 @@ void gthree_gl_state_set_scissor_test (GthreeGLState *state, gboolean enabled);
 void gthree_gl_state_set_depth_test (GthreeGLState *state, gboolean enabled);
 void gthree_gl_state_set_depth_write (GthreeGLState *state, gboolean enabled);
 void gthree_gl_state_set_line_width (GthreeGLState *state, float width);
-void gthree_gl_state_set_polygon_offset (GthreeGLState *state, gboolean enabled, float factor, float units);
-void gthree_gl_state_set_clear_color (GthreeGLState *state, const graphene_vec3_t *color,
-                                     float alpha, GthreeColorSpace color_space);
-void gthree_gl_state_set_blending (GthreeGLState *state, GthreeBlendMode mode,
-                                  guint equation, guint src, guint dst);
+void gthree_gl_state_set_polygon_offset (GthreeGLState *state,
+                                         gboolean enabled,
+                                         float factor,
+                                         float units);
+void gthree_gl_state_set_clear_color (GthreeGLState *state,
+                                      const graphene_vec3_t *color,
+                                      float alpha,
+                                      GthreeColorSpace color_space);
+void gthree_gl_state_set_blending (GthreeGLState *state,
+                                   GthreeBlendMode mode,
+                                   guint equation,
+                                   guint src,
+                                   guint dst);
 void gthree_gl_state_use_program (GthreeGLState *state, GthreeProgram *program);
 void gthree_gl_state_bind_vertex_array (GthreeGLState *state, guint vao);
 void gthree_gl_state_bind_framebuffer (GthreeGLState *state, guint framebuffer);
-void gthree_gl_state_set_viewport (GthreeGLState *state, const graphene_rect_t *rect, int pixel_ratio);
+void
+gthree_gl_state_set_viewport (GthreeGLState *state, const graphene_rect_t *rect, int pixel_ratio);
 void gthree_color_to_colorspace (graphene_vec4_t *color, GthreeColorSpace color_space);
 
 #endif

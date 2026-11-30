@@ -37,8 +37,7 @@ init_scene (void)
   gthree_attribute_set_xyz (morph1, 13, 20, -20, 20);
   gthree_attribute_set_xyz (morph1, 19, 20, -20, 20);
 
-  gthree_geometry_add_morph_attribute (geometry, "position",
-                                       morph1);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph1);
 
   gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material_wireframe), TRUE);
 
@@ -50,9 +49,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -67,9 +64,7 @@ tick (GtkWidget     *widget,
      can use some nice numbers when defining animation speed below */
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh),
-                                  0.0 * relative_time,
-                                  1.0 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh), 0.0 * relative_time, 1.0 * relative_time,
                                   0.4 * relative_time);
 
   morph_targets = gthree_mesh_get_morph_targets (mesh);
@@ -81,12 +76,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int

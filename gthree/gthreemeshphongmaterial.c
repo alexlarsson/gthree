@@ -28,7 +28,6 @@ typedef struct {
 
 } GthreeMeshPhongMaterialPrivate;
 
-
 enum {
   PROP_0,
 
@@ -50,17 +49,20 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshPhongMaterial, gthree_mesh_phong_material, GTHREE_TYPE_MESH_MATERIAL);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshPhongMaterial,
+                            gthree_mesh_phong_material,
+                            GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshPhongMaterial *
 gthree_mesh_phong_material_new ()
 {
   GthreeMeshPhongMaterial *material;
 
-  material = g_object_new (gthree_mesh_phong_material_get_type (),
-                           NULL);
+  material = g_object_new (gthree_mesh_phong_material_get_type (), NULL);
 
   return material;
 }
@@ -70,12 +72,9 @@ gthree_mesh_phong_material_init (GthreeMeshPhongMaterial *phong)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  graphene_vec3_init (&priv->color,
-                      1.0, 1.0, 1.0);
-  graphene_vec3_init (&priv->emissive,
-                      0.0, 0.0, 0.0);
-  graphene_vec3_init (&priv->specular,
-                      0.00562, 0.00562, 0.00562);
+  graphene_vec3_init (&priv->color, 1.0, 1.0, 1.0);
+  graphene_vec3_init (&priv->emissive, 0.0, 0.0, 0.0);
+  graphene_vec3_init (&priv->specular, 0.00562, 0.00562, 0.00562);
 
   priv->combine = GTHREE_OPERATION_MULTIPLY;
 
@@ -130,8 +129,10 @@ gthree_mesh_phong_material_real_set_params (GthreeMaterial *material,
   params->normal_map = priv->normal_map != NULL;
   if (params->normal_map)
     {
-      params->normal_map_object_space = priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_OBJECT_SPACE;
-      params->normal_map_tangent_space = priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
+      params->normal_map_object_space =
+          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_OBJECT_SPACE;
+      params->normal_map_tangent_space =
+          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
       params->normal_map_channel = gthree_texture_get_channel (priv->normal_map);
     }
 
@@ -143,14 +144,15 @@ gthree_mesh_phong_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_mesh_phong_material_real_set_uniforms (GthreeMaterial *material,
                                               GthreeUniforms *uniforms,
-                                              GthreeCamera   *camera,
+                                              GthreeCamera *camera,
                                               GthreeRenderer *renderer)
 {
   GthreeMeshPhongMaterial *phong = GTHREE_MESH_PHONG_MATERIAL (material);
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
   GthreeUniform *uni;
 
-  GTHREE_MATERIAL_CLASS (gthree_mesh_phong_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_mesh_phong_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
   if (uni != NULL)
@@ -166,7 +168,7 @@ gthree_mesh_phong_material_real_set_uniforms (GthreeMaterial *material,
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "shininess");
   if (uni != NULL)
-    gthree_uniform_set_float (uni, MAX (priv->shininess, 1e-4 )); // to prevent pow( 0.0, 0.0 )
+    gthree_uniform_set_float (uni, MAX (priv->shininess, 1e-4)); // to prevent pow( 0.0, 0.0 )
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "map");
   if (uni != NULL)
@@ -377,7 +379,6 @@ gthree_mesh_phong_material_get_property (GObject *obj,
     }
 }
 
-
 static void
 gthree_mesh_phong_material_class_init (GthreeMeshPhongMaterialClass *klass)
 {
@@ -395,64 +396,46 @@ gthree_mesh_phong_material_class_init (GthreeMeshPhongMaterialClass *klass)
   material_class->needs_view_matrix = gthree_mesh_phong_material_needs_view_matrix;
   material_class->needs_lights = gthree_mesh_phong_material_needs_lights;
 
-  obj_props[PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_COLOR] =
-    g_param_spec_boxed ("emissive-color", "Emissive Color", "Emissive",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SPECULAR_COLOR] =
-    g_param_spec_boxed ("specular-color", "Specular color", "Specular color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_COMBINE] =
-    g_param_spec_enum ("combine", "Combine", "Combine",
-                       GTHREE_TYPE_OPERATION,
-                       GTHREE_OPERATION_MULTIPLY,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_REFRACTION_RATIO] =
-    g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio",
-                        0.f, 1.f, 0.98f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_REFLECTIVITY] =
-    g_param_spec_float ("reflectivity", "Reflectivity", "Reflectivity",
-                        0.f, 1.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SHININESS] =
-    g_param_spec_float ("shininess", "Shininess", "Shininess",
-                        0.f, 1000.f, 30.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_MAP] =
-    g_param_spec_object ("map", "Map", "Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_ENV_MAP] =
-    g_param_spec_object ("env-map", "Env Map", "Env Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SPECULAR_MAP] =
-    g_param_spec_object ("specular-map", "Specular Map", "Specular Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_NORMAL_MAP] =
-    g_param_spec_object ("normal-map", "Normal map", "Normal map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_NORMAL_MAP_TYPE] =
-    g_param_spec_enum ("normal-map-type", "Normal map type", "Normal map type",
-                       GTHREE_TYPE_NORMAL_MAP_TYPE,
-                       GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_NORMAL_SCALE] =
-    g_param_spec_boxed ("normal-scale", "Normal scale", "Normal scale",
-                        GRAPHENE_TYPE_VEC2,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_FLAT_SHADING] =
-    g_param_spec_boolean ("flat-shading", "Flat shading", "Flat shading",
-                          FALSE,
+      g_param_spec_boxed ("emissive-color", "Emissive Color", "Emissive", GRAPHENE_TYPE_VEC3,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SPECULAR_COLOR] =
+      g_param_spec_boxed ("specular-color", "Specular color", "Specular color", GRAPHENE_TYPE_VEC3,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COMBINE] =
+      g_param_spec_enum ("combine", "Combine", "Combine", GTHREE_TYPE_OPERATION,
+                         GTHREE_OPERATION_MULTIPLY, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_REFRACTION_RATIO] =
+      g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio", 0.f, 1.f,
+                          0.98f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_REFLECTIVITY] =
+      g_param_spec_float ("reflectivity", "Reflectivity", "Reflectivity", 0.f, 1.f, 1.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SHININESS] =
+      g_param_spec_float ("shininess", "Shininess", "Shininess", 0.f, 1000.f, 30.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_MAP] = g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ENV_MAP] =
+      g_param_spec_object ("env-map", "Env Map", "Env Map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SPECULAR_MAP] =
+      g_param_spec_object ("specular-map", "Specular Map", "Specular Map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_NORMAL_MAP] =
+      g_param_spec_object ("normal-map", "Normal map", "Normal map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_NORMAL_MAP_TYPE] = g_param_spec_enum (
+      "normal-map-type", "Normal map type", "Normal map type", GTHREE_TYPE_NORMAL_MAP_TYPE,
+      GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_NORMAL_SCALE] =
+      g_param_spec_boxed ("normal-scale", "Normal scale", "Normal scale", GRAPHENE_TYPE_VEC2,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_FLAT_SHADING] =
+      g_param_spec_boolean ("flat-shading", "Flat shading", "Flat shading", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -504,8 +487,7 @@ gthree_mesh_phong_material_get_shininess (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_shininess (GthreeMeshPhongMaterial *phong,
-                                          float                shininess)
+gthree_mesh_phong_material_set_shininess (GthreeMeshPhongMaterial *phong, float shininess)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -522,8 +504,7 @@ gthree_mesh_phong_material_get_flat_shading (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_flat_shading (GthreeMeshPhongMaterial *phong,
-                                             gboolean flat_shading)
+gthree_mesh_phong_material_set_flat_shading (GthreeMeshPhongMaterial *phong, gboolean flat_shading)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -546,8 +527,7 @@ gthree_mesh_phong_material_get_refraction_ratio (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_refraction_ratio (GthreeMeshPhongMaterial *phong,
-                                                   float                ratio)
+gthree_mesh_phong_material_set_refraction_ratio (GthreeMeshPhongMaterial *phong, float ratio)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -567,8 +547,7 @@ gthree_mesh_phong_material_get_reflectivity (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_reflectivity (GthreeMeshPhongMaterial *phong,
-                                               float  reflectivity)
+gthree_mesh_phong_material_set_reflectivity (GthreeMeshPhongMaterial *phong, float reflectivity)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -588,8 +567,7 @@ gthree_mesh_phong_material_get_color (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_color (GthreeMeshPhongMaterial *phong,
-                                      const graphene_vec3_t *color)
+gthree_mesh_phong_material_set_color (GthreeMeshPhongMaterial *phong, const graphene_vec3_t *color)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -604,8 +582,7 @@ gthree_mesh_phong_material_set_color (GthreeMeshPhongMaterial *phong,
 }
 
 void
-gthree_mesh_phong_material_set_map (GthreeMeshPhongMaterial *phong,
-                                    GthreeTexture *texture)
+gthree_mesh_phong_material_set_map (GthreeMeshPhongMaterial *phong, GthreeTexture *texture)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -631,8 +608,7 @@ gthree_mesh_phong_material_get_map (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_env_map (GthreeMeshPhongMaterial *phong,
-                                          GthreeTexture *texture)
+gthree_mesh_phong_material_set_env_map (GthreeMeshPhongMaterial *phong, GthreeTexture *texture)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -658,8 +634,7 @@ gthree_mesh_phong_material_get_env_map (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_specular_map (GthreeMeshPhongMaterial *phong,
-                                             GthreeTexture *texture)
+gthree_mesh_phong_material_set_specular_map (GthreeMeshPhongMaterial *phong, GthreeTexture *texture)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -698,8 +673,7 @@ gthree_mesh_phong_material_get_normal_map (GthreeMeshPhongMaterial *phong)
 }
 
 void
-gthree_mesh_phong_material_set_normal_map (GthreeMeshPhongMaterial *phong,
-                                           GthreeTexture              *texture)
+gthree_mesh_phong_material_set_normal_map (GthreeMeshPhongMaterial *phong, GthreeTexture *texture)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -721,7 +695,7 @@ gthree_mesh_phong_material_get_normal_map_type (GthreeMeshPhongMaterial *phong)
 
 void
 gthree_mesh_phong_material_set_normal_map_type (GthreeMeshPhongMaterial *phong,
-                                                GthreeNormalMapType         type)
+                                                GthreeNormalMapType type)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -742,7 +716,7 @@ gthree_mesh_phong_material_get_normal_map_scale (GthreeMeshPhongMaterial *phong)
 
 void
 gthree_mesh_phong_material_set_normal_map_scale (GthreeMeshPhongMaterial *phong,
-                                                 graphene_vec2_t            *scale)
+                                                 graphene_vec2_t *scale)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
@@ -754,8 +728,7 @@ gthree_mesh_phong_material_set_normal_map_scale (GthreeMeshPhongMaterial *phong,
 }
 
 void
-gthree_mesh_phong_material_set_combine (GthreeMeshPhongMaterial *phong,
-                                          GthreeOperation combine)
+gthree_mesh_phong_material_set_combine (GthreeMeshPhongMaterial *phong, GthreeOperation combine)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 

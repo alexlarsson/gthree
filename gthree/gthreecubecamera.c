@@ -32,9 +32,7 @@ gthree_cube_camera_class_init (GthreeCubeCameraClass *klass)
 }
 
 GthreeCubeCamera *
-gthree_cube_camera_new (float               near,
-                        float               far,
-                        GthreeRenderTarget *render_target)
+gthree_cube_camera_new (float near, float far, GthreeRenderTarget *render_target)
 {
   GthreeCubeCamera *cube_camera;
   GthreeCubeCameraPrivate *priv;
@@ -49,8 +47,7 @@ gthree_cube_camera_new (float               near,
   for (i = 0; i < 6; i++)
     {
       priv->cameras[i] = gthree_perspective_camera_new (-90.0f, 1.0f, near, far);
-      gthree_object_add_child (GTHREE_OBJECT (cube_camera),
-                               GTHREE_OBJECT (priv->cameras[i]));
+      gthree_object_add_child (GTHREE_OBJECT (cube_camera), GTHREE_OBJECT (priv->cameras[i]));
     }
 
   /* WebGL coordinate system cube map face orientations matching
@@ -97,8 +94,8 @@ gthree_cube_camera_new (float               near,
 
 void
 gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
-                           GthreeRenderer   *renderer,
-                           GthreeScene      *scene)
+                           GthreeRenderer *renderer,
+                           GthreeScene *scene)
 {
   GthreeCubeCameraPrivate *priv = gthree_cube_camera_get_instance_private (cube_camera);
   gboolean generate_mipmaps;
@@ -106,21 +103,22 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
 
   gthree_object_update_matrix_world (GTHREE_OBJECT (cube_camera), FALSE);
 
-  generate_mipmaps = gthree_texture_get_generate_mipmaps (
-    gthree_render_target_get_texture (priv->render_target));
+  generate_mipmaps =
+      gthree_texture_get_generate_mipmaps (gthree_render_target_get_texture (priv->render_target));
 
-  gthree_texture_begin_pmrem_update (gthree_render_target_get_texture (priv->render_target), renderer);
+  gthree_texture_begin_pmrem_update (gthree_render_target_get_texture (priv->render_target),
+                                     renderer);
 
   /* Disable mipmap generation for the first 5 faces, enable for the last
      so mipmaps are generated once after all faces are rendered */
-  gthree_texture_set_generate_mipmaps (
-    gthree_render_target_get_texture (priv->render_target), FALSE);
+  gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (priv->render_target),
+                                       FALSE);
 
   for (i = 0; i < 6; i++)
     {
       if (i == 5)
-        gthree_texture_set_generate_mipmaps (
-          gthree_render_target_get_texture (priv->render_target), generate_mipmaps);
+        gthree_texture_set_generate_mipmaps (gthree_render_target_get_texture (priv->render_target),
+                                             generate_mipmaps);
 
       gthree_renderer_set_render_target (renderer, priv->render_target, i, 0);
       gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]));
@@ -128,8 +126,8 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
 
   gthree_renderer_set_render_target (renderer, NULL, 0, 0);
 
-  gthree_texture_set_needs_pmrem_update (
-    gthree_render_target_get_texture (priv->render_target), renderer);
+  gthree_texture_set_needs_pmrem_update (gthree_render_target_get_texture (priv->render_target),
+                                         renderer);
 }
 
 /**

@@ -11,15 +11,13 @@
 #include "gthreeenums.h"
 #include "gthreetypebuiltins.h"
 
-enum
-{
+enum {
   LAST_SIGNAL
 };
 
 /*static guint texture_signals[LAST_SIGNAL] = { 0, };*/
 
-enum
-{
+enum {
   PROP_0,
   PROP_WIDTH,
   PROP_HEIGHT,
@@ -27,13 +25,12 @@ enum
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
-static void gthree_texture_real_load (GthreeTexture *texture,
-                                      GthreeRenderer *renderer,
-                                      int slot);
-static void gthree_texture_real_unrealize (GthreeResource *resource,
-                                           GthreeRenderer *renderer);
+static void gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot);
+static void gthree_texture_real_unrealize (GthreeResource *resource, GthreeRenderer *renderer);
 
 typedef struct {
   const guchar *data;
@@ -84,7 +81,6 @@ typedef struct {
   gboolean pmrem_update_in_progress;
 } GthreeTextureRealizeData;
 
-
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeTexture, gthree_texture, GTHREE_TYPE_RESOURCE)
 
 int
@@ -116,8 +112,7 @@ gthree_memory_format_bytes_per_pixel (GthreeMemoryFormat format)
 }
 
 void
-gthree_memory_format_to_gl (GthreeMemoryFormat format,
-                             GthreeGLFormatInfo *info)
+gthree_memory_format_to_gl (GthreeMemoryFormat format, GthreeGLFormatInfo *info)
 {
   switch (format)
     {
@@ -215,10 +210,10 @@ gthree_texture_clear_data (GthreeTexturePrivate *priv)
 }
 
 static void
-gthree_texture_notify_data_props (GthreeTexture      *texture,
-                                  int                 old_width,
-                                  int                 old_height,
-                                  GthreeMemoryFormat  old_format)
+gthree_texture_notify_data_props (GthreeTexture *texture,
+                                  int old_width,
+                                  int old_height,
+                                  GthreeMemoryFormat old_format)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -232,13 +227,13 @@ gthree_texture_notify_data_props (GthreeTexture      *texture,
 
 static void
 gthree_texture_set_data (GthreeTexturePrivate *priv,
-                         const guchar         *data,
-                         int                   width,
-                         int                   height,
-                         gsize                 stride,
-                         GthreeMemoryFormat    format,
-                         GDestroyNotify        destroy,
-                         gpointer              destroy_data)
+                         const guchar *data,
+                         int width,
+                         int height,
+                         gsize stride,
+                         GthreeMemoryFormat format,
+                         GDestroyNotify destroy,
+                         gpointer destroy_data)
 {
   gthree_texture_clear_data (priv);
   priv->data = data;
@@ -268,8 +263,7 @@ gthree_texture_preprocess_data (GthreeTexturePrivate *priv)
   tmp = g_malloc (priv->height * tight_stride);
 
   for (int y = 0; y < priv->height; y++)
-    memcpy (tmp + y * tight_stride,
-            priv->data + (priv->height - 1 - y) * priv->stride,
+    memcpy (tmp + y * tight_stride, priv->data + (priv->height - 1 - y) * priv->stride,
             tight_stride);
 
   gthree_texture_clear_data (priv);
@@ -280,42 +274,39 @@ gthree_texture_preprocess_data (GthreeTexturePrivate *priv)
 }
 
 GthreeTexture *
-gthree_texture_new_from_memory (const guchar           *data,
-                                int                     width,
-                                int                     height,
-                                gsize                   stride,
-                                GthreeMemoryFormat      format,
-                                GthreeTextureDataFlags  flags,
-                                GDestroyNotify          destroy,
-                                gpointer                user_data)
+gthree_texture_new_from_memory (const guchar *data,
+                                int width,
+                                int height,
+                                gsize stride,
+                                GthreeMemoryFormat format,
+                                GthreeTextureDataFlags flags,
+                                GDestroyNotify destroy,
+                                gpointer user_data)
 {
   GthreeTexture *texture = g_object_new (gthree_texture_get_type (), NULL);
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
   priv->flags = flags;
-  gthree_texture_set_data (priv, data, width, height, stride, format,
-                           destroy, user_data);
+  gthree_texture_set_data (priv, data, width, height, stride, format, destroy, user_data);
   gthree_texture_preprocess_data (priv);
 
   return texture;
 }
 
 GthreeTexture *
-gthree_texture_new_from_bytes (GBytes                 *bytes,
-                               int                     width,
-                               int                     height,
-                               gsize                   stride,
-                               GthreeMemoryFormat      format,
-                               GthreeTextureDataFlags  flags)
+gthree_texture_new_from_bytes (GBytes *bytes,
+                               int width,
+                               int height,
+                               gsize stride,
+                               GthreeMemoryFormat format,
+                               GthreeTextureDataFlags flags)
 {
   GthreeTexture *texture = g_object_new (gthree_texture_get_type (), NULL);
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
   priv->flags = flags;
   if (bytes)
-    gthree_texture_set_data (priv,
-                             g_bytes_get_data (bytes, NULL),
-                             width, height, stride, format,
+    gthree_texture_set_data (priv, g_bytes_get_data (bytes, NULL), width, height, stride, format,
                              (GDestroyNotify) g_bytes_unref, g_bytes_ref (bytes));
   gthree_texture_preprocess_data (priv);
 
@@ -347,21 +338,17 @@ gthree_texture_new_from_surface (cairo_surface_t *surface)
   priv = gthree_texture_get_instance_private (texture);
 
   priv->flags = GTHREE_TEXTURE_DATA_KEEP_LIVE;
-  gthree_texture_set_data (priv,
-                           cairo_image_surface_get_data (surface),
-                           cairo_image_surface_get_width (surface),
-                           cairo_image_surface_get_height (surface),
-                           cairo_image_surface_get_stride (surface),
-                           cairo_surface_memory_format (),
-                           (GDestroyNotify) cairo_surface_destroy,
-                           cairo_surface_reference (surface));
+  gthree_texture_set_data (
+      priv, cairo_image_surface_get_data (surface), cairo_image_surface_get_width (surface),
+      cairo_image_surface_get_height (surface), cairo_image_surface_get_stride (surface),
+      cairo_surface_memory_format (), (GDestroyNotify) cairo_surface_destroy,
+      cairo_surface_reference (surface));
   gthree_texture_preprocess_data (priv);
   return texture;
 }
 
 void
-gthree_texture_set_from_surface (GthreeTexture   *texture,
-                                 cairo_surface_t *surface)
+gthree_texture_set_from_surface (GthreeTexture *texture, cairo_surface_t *surface)
 {
   GthreeTexturePrivate *priv;
 
@@ -377,14 +364,11 @@ gthree_texture_set_from_surface (GthreeTexture   *texture,
     int old_height = priv->height;
     GthreeMemoryFormat old_format = priv->memory_format;
 
-    gthree_texture_set_data (priv,
-                             cairo_image_surface_get_data (surface),
-                             cairo_image_surface_get_width (surface),
-                             cairo_image_surface_get_height (surface),
-                             cairo_image_surface_get_stride (surface),
-                             cairo_surface_memory_format (),
-                             (GDestroyNotify) cairo_surface_destroy,
-                             cairo_surface_reference (surface));
+    gthree_texture_set_data (
+        priv, cairo_image_surface_get_data (surface), cairo_image_surface_get_width (surface),
+        cairo_image_surface_get_height (surface), cairo_image_surface_get_stride (surface),
+        cairo_surface_memory_format (), (GDestroyNotify) cairo_surface_destroy,
+        cairo_surface_reference (surface));
     gthree_texture_preprocess_data (priv);
     gthree_texture_notify_data_props (texture, old_width, old_height, old_format);
   }
@@ -394,9 +378,8 @@ gthree_texture_set_from_surface (GthreeTexture   *texture,
 static GthreeMemoryFormat
 pixbuf_memory_format (GdkPixbuf *pixbuf)
 {
-  return gdk_pixbuf_get_has_alpha (pixbuf)
-    ? GTHREE_MEMORY_FORMAT_R8G8B8A8
-    : GTHREE_MEMORY_FORMAT_R8G8B8;
+  return gdk_pixbuf_get_has_alpha (pixbuf) ? GTHREE_MEMORY_FORMAT_R8G8B8A8
+                                           : GTHREE_MEMORY_FORMAT_R8G8B8;
 }
 
 GthreeTexture *
@@ -411,20 +394,15 @@ gthree_texture_new_from_pixbuf (GdkPixbuf *pixbuf)
   priv = gthree_texture_get_instance_private (texture);
 
   priv->flags = GTHREE_TEXTURE_DATA_FLIP_Y;
-  gthree_texture_set_data (priv,
-                           gdk_pixbuf_get_pixels (pixbuf),
-                           gdk_pixbuf_get_width (pixbuf),
-                           gdk_pixbuf_get_height (pixbuf),
-                           gdk_pixbuf_get_rowstride (pixbuf),
-                           pixbuf_memory_format (pixbuf),
-                           g_object_unref, g_object_ref (pixbuf));
+  gthree_texture_set_data (priv, gdk_pixbuf_get_pixels (pixbuf), gdk_pixbuf_get_width (pixbuf),
+                           gdk_pixbuf_get_height (pixbuf), gdk_pixbuf_get_rowstride (pixbuf),
+                           pixbuf_memory_format (pixbuf), g_object_unref, g_object_ref (pixbuf));
   gthree_texture_preprocess_data (priv);
   return texture;
 }
 
 void
-gthree_texture_set_from_pixbuf (GthreeTexture *texture,
-                                GdkPixbuf     *pixbuf)
+gthree_texture_set_from_pixbuf (GthreeTexture *texture, GdkPixbuf *pixbuf)
 {
   GthreeTexturePrivate *priv;
 
@@ -437,13 +415,9 @@ gthree_texture_set_from_pixbuf (GthreeTexture *texture,
     int old_height = priv->height;
     GthreeMemoryFormat old_format = priv->memory_format;
 
-    gthree_texture_set_data (priv,
-                             gdk_pixbuf_get_pixels (pixbuf),
-                             gdk_pixbuf_get_width (pixbuf),
-                             gdk_pixbuf_get_height (pixbuf),
-                             gdk_pixbuf_get_rowstride (pixbuf),
-                             pixbuf_memory_format (pixbuf),
-                             g_object_unref, g_object_ref (pixbuf));
+    gthree_texture_set_data (priv, gdk_pixbuf_get_pixels (pixbuf), gdk_pixbuf_get_width (pixbuf),
+                             gdk_pixbuf_get_height (pixbuf), gdk_pixbuf_get_rowstride (pixbuf),
+                             pixbuf_memory_format (pixbuf), g_object_unref, g_object_ref (pixbuf));
     gthree_texture_preprocess_data (priv);
     gthree_texture_notify_data_props (texture, old_width, old_height, old_format);
   }
@@ -451,9 +425,7 @@ gthree_texture_set_from_pixbuf (GthreeTexture *texture,
 }
 
 GthreeTexture *
-gthree_texture_new_empty (int                 width,
-                          int                 height,
-                          GthreeMemoryFormat  format)
+gthree_texture_new_empty (int width, int height, GthreeMemoryFormat format)
 {
   GthreeTexture *texture = g_object_new (gthree_texture_get_type (), NULL);
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
@@ -492,8 +464,7 @@ gthree_texture_init (GthreeTexture *texture)
 }
 
 void
-gthree_texture_copy_settings (GthreeTexture        *texture,
-                              GthreeTexture        *source)
+gthree_texture_copy_settings (GthreeTexture *texture, GthreeTexture *source)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
   GthreeTexturePrivate *source_priv = gthree_texture_get_instance_private (source);
@@ -518,10 +489,7 @@ gthree_texture_copy_settings (GthreeTexture        *texture,
 }
 
 static void
-gthree_texture_get_property (GObject    *obj,
-                             guint       prop_id,
-                             GValue     *value,
-                             GParamSpec *pspec)
+gthree_texture_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeTexture *texture = GTHREE_TEXTURE (obj);
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
@@ -570,30 +538,24 @@ gthree_texture_class_init (GthreeTextureClass *klass)
 
   klass->load = gthree_texture_real_load;
 
-  obj_props[PROP_WIDTH] =
-    g_param_spec_int ("width", NULL, NULL,
-                      0, G_MAXINT, 0,
-                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_HEIGHT] =
-    g_param_spec_int ("height", NULL, NULL,
-                      0, G_MAXINT, 0,
-                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_WIDTH] = g_param_spec_int ("width", NULL, NULL, 0, G_MAXINT, 0,
+                                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_HEIGHT] = g_param_spec_int ("height", NULL, NULL, 0, G_MAXINT, 0,
+                                             G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MEMORY_FORMAT] =
-    g_param_spec_enum ("memory-format", NULL, NULL,
-                       GTHREE_TYPE_MEMORY_FORMAT,
-                       GTHREE_MEMORY_FORMAT_R8G8B8A8,
-                       G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_enum ("memory-format", NULL, NULL, GTHREE_TYPE_MEMORY_FORMAT,
+                         GTHREE_MEMORY_FORMAT_R8G8B8A8, G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
 void
-gthree_texture_set_from_bytes (GthreeTexture      *texture,
-                          GBytes             *bytes,
-                          int                 width,
-                          int                 height,
-                          gsize               stride,
-                          GthreeMemoryFormat  format)
+gthree_texture_set_from_bytes (GthreeTexture *texture,
+                               GBytes *bytes,
+                               int width,
+                               int height,
+                               gsize stride,
+                               GthreeMemoryFormat format)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
   int old_width = priv->width;
@@ -602,9 +564,7 @@ gthree_texture_set_from_bytes (GthreeTexture      *texture,
 
   if (bytes)
     {
-      gthree_texture_set_data (priv,
-                               g_bytes_get_data (bytes, NULL),
-                               width, height, stride, format,
+      gthree_texture_set_data (priv, g_bytes_get_data (bytes, NULL), width, height, stride, format,
                                (GDestroyNotify) g_bytes_unref, g_bytes_ref (bytes));
       gthree_texture_preprocess_data (priv);
     }
@@ -654,14 +614,16 @@ gboolean
 gthree_texture_get_needs_update (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   return data->uploaded_version != priv->source_version;
 }
 
 void
 gthree_texture_mark_image_changed (GthreeTexture *texture, GthreeRenderer *renderer)
 {
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   data->image_version++;
 }
 
@@ -669,7 +631,8 @@ void
 gthree_texture_mark_uploaded (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   data->uploaded_version = priv->source_version;
   gthree_texture_mark_image_changed (texture, renderer);
   gthree_resource_mark_clean_for (GTHREE_RESOURCE (texture), renderer);
@@ -678,21 +641,24 @@ gthree_texture_mark_uploaded (GthreeTexture *texture, GthreeRenderer *renderer)
 void
 gthree_texture_begin_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer)
 {
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   data->pmrem_update_in_progress = TRUE;
 }
 
 gboolean
 gthree_texture_get_pmrem_update_in_progress (GthreeTexture *texture, GthreeRenderer *renderer)
 {
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   return data->pmrem_update_in_progress;
 }
 
 void
 gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer)
 {
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   data->pmrem_update_in_progress = FALSE;
   data->pmrem_ready = TRUE;
   gthree_texture_mark_image_changed (texture, renderer);
@@ -701,14 +667,16 @@ gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRenderer *r
 gboolean
 gthree_texture_get_pmrem_ready (GthreeTexture *texture, GthreeRenderer *renderer)
 {
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   return data->pmrem_ready;
 }
 
 guint64
 gthree_texture_get_image_version (GthreeTexture *texture, GthreeRenderer *renderer)
 {
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   return data->image_version;
 }
 
@@ -731,15 +699,16 @@ gthree_texture_set_dimensions (GthreeTexture *texture, int width, int height)
 }
 
 void
-gthree_texture_set_mapping (GthreeTexture *texture,
-                            GthreeMapping mapping)
+gthree_texture_set_mapping (GthreeTexture *texture, GthreeMapping mapping)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
   if (priv->mapping != mapping)
     {
-      gboolean was_cube = priv->mapping == GTHREE_MAPPING_CUBE_REFLECTION || priv->mapping == GTHREE_MAPPING_CUBE_REFRACTION;
-      gboolean is_cube = mapping == GTHREE_MAPPING_CUBE_REFLECTION || mapping == GTHREE_MAPPING_CUBE_REFRACTION;
+      gboolean was_cube = priv->mapping == GTHREE_MAPPING_CUBE_REFLECTION ||
+                          priv->mapping == GTHREE_MAPPING_CUBE_REFRACTION;
+      gboolean is_cube =
+          mapping == GTHREE_MAPPING_CUBE_REFLECTION || mapping == GTHREE_MAPPING_CUBE_REFRACTION;
       if (was_cube != is_cube)
         gthree_resource_unrealize_all (GTHREE_RESOURCE (texture));
       priv->mapping = mapping;
@@ -755,10 +724,8 @@ gthree_texture_get_mapping (GthreeTexture *texture)
   return priv->mapping;
 }
 
-
 void
-gthree_texture_set_wrap_s (GthreeTexture *texture,
-                           GthreeWrapping wrap_s)
+gthree_texture_set_wrap_s (GthreeTexture *texture, GthreeWrapping wrap_s)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -778,8 +745,7 @@ gthree_texture_get_wrap_s (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_wrap_t (GthreeTexture *texture,
-                           GthreeWrapping wrap_t)
+gthree_texture_set_wrap_t (GthreeTexture *texture, GthreeWrapping wrap_t)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -799,8 +765,7 @@ gthree_texture_get_wrap_t (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_mag_filter (GthreeTexture *texture,
-                               GthreeFilter   mag_filter)
+gthree_texture_set_mag_filter (GthreeTexture *texture, GthreeFilter mag_filter)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -820,8 +785,7 @@ gthree_texture_get_mag_filter (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_min_filter (GthreeTexture *texture,
-                               GthreeFilter   min_filter)
+gthree_texture_set_min_filter (GthreeTexture *texture, GthreeFilter min_filter)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -849,8 +813,7 @@ gthree_texture_get_generate_mipmaps (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_generate_mipmaps (GthreeTexture *texture,
-                                     gboolean generate_mipmaps)
+gthree_texture_set_generate_mipmaps (GthreeTexture *texture, gboolean generate_mipmaps)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -862,8 +825,7 @@ gthree_texture_set_generate_mipmaps (GthreeTexture *texture,
 }
 
 void
-gthree_texture_set_repeat (GthreeTexture *texture,
-                           const graphene_vec2_t *repeat)
+gthree_texture_set_repeat (GthreeTexture *texture, const graphene_vec2_t *repeat)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -879,8 +841,7 @@ gthree_texture_get_repeat (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_offset (GthreeTexture *texture,
-                           const graphene_vec2_t *offset)
+gthree_texture_set_offset (GthreeTexture *texture, const graphene_vec2_t *offset)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -948,11 +909,14 @@ gthree_texture_set_parameters (guint texture_type, GthreeTexture *texture)
 }
 
 void
-gthree_texture_update_parameters (GthreeTexture *texture, GthreeRenderer *renderer,
-                                  guint target, gboolean uploaded)
+gthree_texture_update_parameters (GthreeTexture *texture,
+                                  GthreeRenderer *renderer,
+                                  guint target,
+                                  gboolean uploaded)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
   gboolean changed = data->sampler_version != priv->sampler_version;
 
   if (changed)
@@ -969,8 +933,7 @@ gthree_texture_update_parameters (GthreeTexture *texture, GthreeRenderer *render
 }
 
 static void
-gthree_texture_real_unrealize (GthreeResource *resource,
-                               GthreeRenderer *renderer)
+gthree_texture_real_unrealize (GthreeResource *resource, GthreeRenderer *renderer)
 {
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (resource, renderer);
 
@@ -991,7 +954,8 @@ gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (!data->gl_texture)
     {
@@ -1014,7 +978,8 @@ gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer,
 {
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (data->gl_texture && data->gl_texture != gl_texture)
     gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_TEXTURE, data->gl_texture);
@@ -1030,16 +995,16 @@ gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer,
 }
 
 gboolean
-gthree_texture_set_from_dmabuf (GthreeTexture  *texture,
+gthree_texture_set_from_dmabuf (GthreeTexture *texture,
                                 GthreeRenderer *renderer,
-                                int             fd,
-                                uint32_t        fourcc,
-                                uint64_t        modifier,
-                                int             width,
-                                int             height,
-                                uint32_t        offset,
-                                uint32_t        stride,
-                                GError        **error)
+                                int fd,
+                                uint32_t fourcc,
+                                uint64_t modifier,
+                                int width,
+                                int height,
+                                uint32_t offset,
+                                uint32_t stride,
+                                GError **error)
 {
   g_return_val_if_fail (gthree_renderer_is_active (renderer), FALSE);
 
@@ -1055,8 +1020,7 @@ gthree_texture_set_from_dmabuf (GthreeTexture  *texture,
 
   if (egl_display == EGL_NO_DISPLAY)
     {
-      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
-                           "No EGL display available");
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED, "No EGL display available");
       return FALSE;
     }
 
@@ -1087,20 +1051,18 @@ gthree_texture_set_from_dmabuf (GthreeTexture  *texture,
       epoxy_has_egl_extension (egl_display, "EGL_EXT_image_dma_buf_import_modifiers"))
     {
       attribs[i++] = EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT;
-      attribs[i++] = (EGLAttrib)(modifier & 0xFFFFFFFF);
+      attribs[i++] = (EGLAttrib) (modifier & 0xFFFFFFFF);
       attribs[i++] = EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT;
-      attribs[i++] = (EGLAttrib)(modifier >> 32);
+      attribs[i++] = (EGLAttrib) (modifier >> 32);
     }
 
   attribs[i++] = EGL_NONE;
 
-  EGLImage image = eglCreateImage (egl_display, EGL_NO_CONTEXT,
-                                   EGL_LINUX_DMA_BUF_EXT,
-                                   NULL, attribs);
+  EGLImage image =
+      eglCreateImage (egl_display, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, NULL, attribs);
   if (image == EGL_NO_IMAGE)
     {
-      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                   "eglCreateImage failed (EGL error 0x%x)",
+      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "eglCreateImage failed (EGL error 0x%x)",
                    eglGetError ());
       return FALSE;
     }
@@ -1130,7 +1092,8 @@ gthree_texture_bind (GthreeTexture *texture, GthreeRenderer *renderer, int slot,
 {
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (!data->gl_texture)
     gthree_texture_realize (texture, renderer);
@@ -1151,15 +1114,15 @@ gthree_texture_setup_framebuffer (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
   GthreeGLFormatInfo gl_info;
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   gthree_memory_format_to_gl (priv->memory_format, &gl_info);
 
-  glTexImage2D (texture_target, 0, gl_info.gl_internal_format,
-                width, height, 0, gl_info.gl_format, gl_info.gl_type, 0);
+  glTexImage2D (texture_target, 0, gl_info.gl_internal_format, width, height, 0, gl_info.gl_format,
+                gl_info.gl_type, 0);
   glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
-  glFramebufferTexture2D (GL_FRAMEBUFFER, attachment, texture_target,
-                          data->gl_texture, 0);
+  glFramebufferTexture2D (GL_FRAMEBUFFER, attachment, texture_target, data->gl_texture, 0);
   glBindFramebuffer (GL_FRAMEBUFFER, 0);
 }
 
@@ -1179,7 +1142,12 @@ gthree_texture_get_gl_target (GthreeTexture *texture)
 }
 
 void
-gthree_swizzle_bgra_to_rgba (guchar *dst, const guchar *src, guint width, guint height, gsize stride, gboolean flip_y)
+gthree_swizzle_bgra_to_rgba (guchar *dst,
+                             const guchar *src,
+                             guint width,
+                             guint height,
+                             gsize stride,
+                             gboolean flip_y)
 {
   for (guint y = 0; y < height; y++)
     {
@@ -1188,16 +1156,21 @@ gthree_swizzle_bgra_to_rgba (guchar *dst, const guchar *src, guint width, guint 
       guchar *dst_row = dst + y * width * 4;
       for (guint x = 0; x < width; x++)
         {
-          dst_row[x*4+0] = row[x*4+2];
-          dst_row[x*4+1] = row[x*4+1];
-          dst_row[x*4+2] = row[x*4+0];
-          dst_row[x*4+3] = row[x*4+3];
+          dst_row[x * 4 + 0] = row[x * 4 + 2];
+          dst_row[x * 4 + 1] = row[x * 4 + 1];
+          dst_row[x * 4 + 2] = row[x * 4 + 0];
+          dst_row[x * 4 + 3] = row[x * 4 + 3];
         }
     }
 }
 
 void
-gthree_expand_rgb_to_rgba (guchar *dst, const guchar *src, guint width, guint height, gsize stride, gboolean flip_y)
+gthree_expand_rgb_to_rgba (guchar *dst,
+                           const guchar *src,
+                           guint width,
+                           guint height,
+                           gsize stride,
+                           gboolean flip_y)
 {
   for (guint y = 0; y < height; y++)
     {
@@ -1229,8 +1202,8 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
       guchar *tmp = NULL;
       gboolean needs_swizzle;
       gboolean expand_rgb = !epoxy_is_desktop_gl () &&
-        priv->encoding == GTHREE_ENCODING_FORMAT_SRGB &&
-        priv->memory_format == GTHREE_MEMORY_FORMAT_R8G8B8;
+                            priv->encoding == GTHREE_ENCODING_FORMAT_SRGB &&
+                            priv->memory_format == GTHREE_MEMORY_FORMAT_R8G8B8;
       int bpp;
 
       gthree_memory_format_to_gl (priv->memory_format, &gl_info);
@@ -1249,44 +1222,44 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
 
       bpp = gthree_memory_format_bytes_per_pixel (priv->memory_format);
 
-      if (priv->stride != (gsize)(priv->width * bpp))
+      if (priv->stride != (gsize) (priv->width * bpp))
         glPixelStorei (GL_UNPACK_ROW_LENGTH, priv->stride / bpp);
 
       data = priv->data;
       needs_swizzle = gthree_memory_format_needs_bgra_swizzle (priv->memory_format);
 
       gboolean needs_flip = (priv->flags & GTHREE_TEXTURE_DATA_FLIP_Y) &&
-                             (priv->flags & GTHREE_TEXTURE_DATA_KEEP_LIVE);
+                            (priv->flags & GTHREE_TEXTURE_DATA_KEEP_LIVE);
 
       if (needs_swizzle || expand_rgb)
         {
           tmp = g_malloc (priv->width * priv->height * 4);
           if (expand_rgb)
-            gthree_expand_rgb_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+            gthree_expand_rgb_to_rgba (tmp, data, priv->width, priv->height, priv->stride,
+                                       needs_flip);
           else
-            gthree_swizzle_bgra_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+            gthree_swizzle_bgra_to_rgba (tmp, data, priv->width, priv->height, priv->stride,
+                                         needs_flip);
           glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
           data = tmp;
-          if (priv->stride != (gsize)(priv->width * bpp))
+          if (priv->stride != (gsize) (priv->width * bpp))
             glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
         }
       else if (needs_flip)
         {
           tmp = g_malloc (priv->height * priv->stride);
           for (int y = 0; y < priv->height; y++)
-            memcpy (tmp + y * priv->stride,
-                    data + (priv->height - 1 - y) * priv->stride,
+            memcpy (tmp + y * priv->stride, data + (priv->height - 1 - y) * priv->stride,
                     priv->stride);
           data = tmp;
         }
 
-      glTexImage2D (GL_TEXTURE_2D, 0, gl_internal_format,
-                    priv->width, priv->height, 0,
+      glTexImage2D (GL_TEXTURE_2D, 0, gl_internal_format, priv->width, priv->height, 0,
                     gl_info.gl_format, gl_info.gl_type, data);
 
       g_free (tmp);
 
-      if (priv->stride != (gsize)(priv->width * bpp))
+      if (priv->stride != (gsize) (priv->width * bpp))
         glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
 
       gthree_texture_mark_uploaded (texture, renderer);
@@ -1301,14 +1274,13 @@ gthree_texture_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot)
 {
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
-  GthreeTextureClass *class = GTHREE_TEXTURE_GET_CLASS(texture);
+  GthreeTextureClass *class = GTHREE_TEXTURE_GET_CLASS (texture);
 
   class->load (texture, renderer, slot);
 }
 
 void
-gthree_texture_set_max_mip_level (GthreeTexture *texture,
-                                  int level)
+gthree_texture_set_max_mip_level (GthreeTexture *texture, int level)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -1324,8 +1296,7 @@ gthree_texture_get_max_mip_level (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_encoding (GthreeTexture *texture,
-                             GthreeEncodingFormat encoding)
+gthree_texture_set_encoding (GthreeTexture *texture, GthreeEncodingFormat encoding)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -1346,8 +1317,7 @@ gthree_texture_get_encoding (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_name (GthreeTexture *texture,
-                         const char *name)
+gthree_texture_set_name (GthreeTexture *texture, const char *name)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -1364,8 +1334,7 @@ gthree_texture_get_name (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_uuid (GthreeTexture *texture,
-                         const char *uuid)
+gthree_texture_set_uuid (GthreeTexture *texture, const char *uuid)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -1382,8 +1351,7 @@ gthree_texture_get_uuid (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_anisotropy (GthreeTexture *texture,
-                               int anisotropy)
+gthree_texture_set_anisotropy (GthreeTexture *texture, int anisotropy)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -1403,8 +1371,7 @@ gthree_texture_get_anisotropy (GthreeTexture *texture)
 }
 
 void
-gthree_texture_set_channel (GthreeTexture *texture,
-                            int            channel)
+gthree_texture_set_channel (GthreeTexture *texture, int channel)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
@@ -1424,10 +1391,10 @@ gthree_texture_get_channel (GthreeTexture *texture)
 }
 
 int
-gthree_texture_get_gl_texture (GthreeTexture *texture,
-                               GthreeRenderer *renderer)
+gthree_texture_get_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer)
 {
-  GthreeTextureRealizeData *data = gthree_resource_get_data_for ((GthreeResource *)texture, renderer);
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for ((GthreeResource *) texture, renderer);
 
   return data->gl_texture;
 }
@@ -1436,6 +1403,5 @@ gboolean
 gthree_texture_is_cube_mapping (GthreeTexture *texture)
 {
   GthreeMapping mapping = gthree_texture_get_mapping (texture);
-  return mapping == GTHREE_MAPPING_CUBE_REFLECTION ||
-         mapping == GTHREE_MAPPING_CUBE_REFRACTION;
+  return mapping == GTHREE_MAPPING_CUBE_REFLECTION || mapping == GTHREE_MAPPING_CUBE_REFRACTION;
 }

@@ -22,7 +22,7 @@ static void
 test_envmap_standard (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -47,7 +47,7 @@ static void
 test_standard_roughness (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -77,7 +77,7 @@ static void
 test_standard_metalness (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -107,7 +107,7 @@ static void
 test_physical_clearcoat (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -122,11 +122,11 @@ test_physical_clearcoat (GthreeScene **scene, GthreeCamera **camera)
       GthreeMeshPhysicalMaterial *mat = gthree_mesh_physical_material_new ();
       graphene_vec3_t blue;
       gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                graphene_vec3_init (&blue, 0.1, 0.2, 0.8));
+                                               graphene_vec3_init (&blue, 0.1, 0.2, 0.8));
       gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.0);
       gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.5);
       gthree_mesh_standard_material_set_env_map (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                  GTHREE_TEXTURE (cube_tex));
+                                                 GTHREE_TEXTURE (cube_tex));
       gthree_mesh_physical_material_set_clearcoat (mat, clearcoat[i]);
       gthree_mesh_physical_material_set_clearcoat_roughness (mat, 0.1);
 
@@ -142,7 +142,7 @@ static void
 test_physical_sheen (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -160,7 +160,7 @@ test_physical_sheen (GthreeScene **scene, GthreeCamera **camera)
       GthreeMeshPhysicalMaterial *mat = gthree_mesh_physical_material_new ();
       graphene_vec3_t red;
       gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                graphene_vec3_init (&red, 0.6, 0.1, 0.1));
+                                               graphene_vec3_init (&red, 0.6, 0.1, 0.1));
       gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.0);
       gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.8);
       gthree_mesh_physical_material_set_sheen (mat, i == 0 ? 0.0 : 1.0);
@@ -179,7 +179,7 @@ static void
 test_physical_transmission (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -195,7 +195,7 @@ test_physical_transmission (GthreeScene **scene, GthreeCamera **camera)
       GthreeMeshPhysicalMaterial *mat = gthree_mesh_physical_material_new ();
       graphene_vec3_t white;
       gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                graphene_vec3_init (&white, 1, 1, 1));
+                                               graphene_vec3_init (&white, 1, 1, 1));
       gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.0);
       gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.0);
       gthree_mesh_physical_material_set_transmission (mat, transmission[i]);
@@ -214,7 +214,7 @@ static void
 test_physical_iridescence (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -229,11 +229,11 @@ test_physical_iridescence (GthreeScene **scene, GthreeCamera **camera)
       GthreeMeshPhysicalMaterial *mat = gthree_mesh_physical_material_new ();
       graphene_vec3_t white;
       gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                graphene_vec3_init (&white, 0.9, 0.9, 0.9));
+                                               graphene_vec3_init (&white, 0.9, 0.9, 0.9));
       gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (mat), 1.0);
       gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.2);
       gthree_mesh_standard_material_set_env_map (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                  GTHREE_TEXTURE (cube_tex));
+                                                 GTHREE_TEXTURE (cube_tex));
       gthree_mesh_physical_material_set_iridescence (mat, iridescence[i]);
       gthree_mesh_physical_material_set_iridescence_ior (mat, 1.3);
 
@@ -249,7 +249,7 @@ static void
 test_physical_ior (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -264,11 +264,11 @@ test_physical_ior (GthreeScene **scene, GthreeCamera **camera)
       GthreeMeshPhysicalMaterial *mat = gthree_mesh_physical_material_new ();
       graphene_vec3_t white;
       gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                graphene_vec3_init (&white, 0.9, 0.9, 0.9));
+                                               graphene_vec3_init (&white, 0.9, 0.9, 0.9));
       gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.0);
       gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (mat), 0.0);
       gthree_mesh_standard_material_set_env_map (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                  GTHREE_TEXTURE (cube_tex));
+                                                 GTHREE_TEXTURE (cube_tex));
       gthree_mesh_physical_material_set_ior (mat, iors[i]);
 
       GthreeMesh *mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (mat));
@@ -283,7 +283,7 @@ static void
 test_standard_gold_metallic (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -312,7 +312,7 @@ static void
 test_scene_env_roughness (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -327,9 +327,10 @@ test_scene_env_roughness (GthreeScene **scene, GthreeCamera **camera)
       GthreeMeshPhysicalMaterial *mat = gthree_mesh_physical_material_new ();
       graphene_vec3_t white;
       gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (mat),
-                                                graphene_vec3_init (&white, 1, 1, 1));
+                                               graphene_vec3_init (&white, 1, 1, 1));
       gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (mat), 1.0);
-      gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (mat), roughness[i]);
+      gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (mat),
+                                                   roughness[i]);
 
       GthreeMesh *mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (mat));
       gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), (i - 1.5) * 1.0, 0, 0);

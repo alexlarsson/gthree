@@ -25,14 +25,15 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeArea, gthree_area, GTK_TYPE_GL_AREA)
 
-static gboolean gthree_area_render        (GtkGLArea     *area,
-                                           GdkGLContext  *context);
-static void     gthree_area_realize       (GtkWidget     *widget);
-static void     gthree_area_unrealize     (GtkWidget     *widget);
+static gboolean gthree_area_render (GtkGLArea *area, GdkGLContext *context);
+static void gthree_area_realize (GtkWidget *widget);
+static void gthree_area_unrealize (GtkWidget *widget);
 
 static void
 gthree_area_dispose (GObject *obj)
@@ -48,10 +49,7 @@ gthree_area_dispose (GObject *obj)
 }
 
 static void
-gthree_area_set_property (GObject *obj,
-                          guint prop_id,
-                          const GValue *value,
-                          GParamSpec *pspec)
+gthree_area_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeArea *area = GTHREE_AREA (obj);
 
@@ -75,10 +73,7 @@ gthree_area_set_property (GObject *obj,
 }
 
 static void
-gthree_area_get_property (GObject *obj,
-                          guint prop_id,
-                          GValue *value,
-                          GParamSpec *pspec)
+gthree_area_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeArea *area = GTHREE_AREA (obj);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
@@ -142,25 +137,20 @@ gthree_area_class_init (GthreeAreaClass *klass)
   glarea_class->resize = gthree_area_real_resize;
   glarea_class->render = gthree_area_render;
 
-  obj_props[PROP_SCENE] =
-    g_param_spec_object ("scene", "Scene", "Scene",
-                         GTHREE_TYPE_SCENE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SCENE] = g_param_spec_object ("scene", "Scene", "Scene", GTHREE_TYPE_SCENE,
+                                               G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_CAMERA] =
-    g_param_spec_object ("camera", "Camera", "Camera",
-                         GTHREE_TYPE_CAMERA,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_CAMERA] = g_param_spec_object ("camera", "Camera", "Camera", GTHREE_TYPE_CAMERA,
+                                                G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_RENDERER] =
-    g_param_spec_object ("renderer", "Renderer", "Renderer",
-                         GTHREE_TYPE_RENDERER,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("renderer", "Renderer", "Renderer", GTHREE_TYPE_RENDERER,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_RESOURCE_GROUP] =
-    g_param_spec_object ("resource-group", "Resource group", "Shared resources for compatible GL contexts",
-                         GTHREE_TYPE_RESOURCE_GROUP,
-                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_RESOURCE_GROUP] = g_param_spec_object (
+      "resource-group", "Resource group", "Shared resources for compatible GL contexts",
+      GTHREE_TYPE_RESOURCE_GROUP,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -168,22 +158,19 @@ gthree_area_class_init (GthreeAreaClass *klass)
 static void
 gthree_area_init (GthreeArea *area)
 {
-#if GTK_CHECK_VERSION (4, 0, 0)
+#if GTK_CHECK_VERSION(4, 0, 0)
   gtk_gl_area_set_required_version (GTK_GL_AREA (area), 3, 0);
 #endif
 }
 
 static gboolean
-gthree_area_render (GtkGLArea    *gl_area,
-                    GdkGLContext *context)
+gthree_area_render (GtkGLArea *gl_area, GdkGLContext *context)
 {
   GthreeArea *area = GTHREE_AREA (gl_area);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
   if (priv->renderer && priv->scene && priv->camera)
-    gthree_renderer_render (priv->renderer,
-                            priv->scene,
-                            priv->camera);
+    gthree_renderer_render (priv->renderer, priv->scene, priv->camera);
 
   return TRUE;
 }
@@ -192,7 +179,7 @@ static void
 gthree_area_realize (GtkWidget *widget)
 {
   GtkGLArea *glarea = GTK_GL_AREA (widget);
-  GthreeArea *area = GTHREE_AREA(widget);
+  GthreeArea *area = GTHREE_AREA (widget);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
   GTK_WIDGET_CLASS (gthree_area_parent_class)->realize (widget);
@@ -208,8 +195,8 @@ gthree_area_realize (GtkWidget *widget)
 
   if (!gthree_capabilities_check_context ())
     {
-      GError *error = g_error_new_literal (GDK_GL_ERROR, GDK_GL_ERROR_NOT_AVAILABLE,
-                                           GTHREE_GL_REQUIREMENTS);
+      GError *error =
+          g_error_new_literal (GDK_GL_ERROR, GDK_GL_ERROR_NOT_AVAILABLE, GTHREE_GL_REQUIREMENTS);
       gtk_gl_area_set_error (glarea, error);
       g_error_free (error);
       return;
@@ -217,7 +204,7 @@ gthree_area_realize (GtkWidget *widget)
 
   GError *error = NULL;
   GthreeResourceGroup *cache = gthree_gtk_resource_group_for_context (
-    gtk_gl_area_get_context (glarea), priv->resource_group, &error);
+      gtk_gl_area_get_context (glarea), priv->resource_group, &error);
   if (cache == NULL)
     {
       gtk_gl_area_set_error (glarea, error);
@@ -233,7 +220,7 @@ static void
 gthree_area_unrealize (GtkWidget *widget)
 {
   GtkGLArea *glarea = GTK_GL_AREA (widget);
-  GthreeArea *area = GTHREE_AREA(widget);
+  GthreeArea *area = GTHREE_AREA (widget);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
   if (priv->renderer)
@@ -249,15 +236,10 @@ gthree_area_unrealize (GtkWidget *widget)
 }
 
 GtkWidget *
-gthree_area_new (GthreeScene *scene,
-                 GthreeCamera *camera)
+gthree_area_new (GthreeScene *scene, GthreeCamera *camera)
 {
-  return g_object_new (GTHREE_TYPE_AREA,
-                       "has-depth-buffer", TRUE,
-                       "scene", scene,
-                       "camera", camera,
+  return g_object_new (GTHREE_TYPE_AREA, "has-depth-buffer", TRUE, "scene", scene, "camera", camera,
                        NULL);
-
 }
 
 /**
@@ -311,8 +293,7 @@ gthree_area_get_resource_group (GthreeArea *area)
 }
 
 void
-gthree_area_set_scene (GthreeArea *area,
-                       GthreeScene *scene)
+gthree_area_set_scene (GthreeArea *area, GthreeScene *scene)
 {
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
@@ -334,8 +315,7 @@ gthree_area_get_scene (GthreeArea *area)
 }
 
 void
-gthree_area_set_camera (GthreeArea *area,
-                        GthreeCamera *camera)
+gthree_area_set_camera (GthreeArea *area, GthreeCamera *camera)
 {
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 

@@ -95,66 +95,63 @@ init_scene2 (void)
   gthree_object_add_child (GTHREE_OBJECT (scene2), GTHREE_OBJECT (camera2));
 }
 
-
-static const char *vertex_shader =
-  "varying vec2 vUv;\n"
-  "void main()\n"
-  "{\n"
-  "  vUv = uv;\n"
-  "  vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );\n"
-  "  gl_Position = projectionMatrix * mvPosition;\n"
-  "}\n";
-
+static const char *vertex_shader = "varying vec2 vUv;\n"
+                                   "void main()\n"
+                                   "{\n"
+                                   "  vUv = uv;\n"
+                                   "  vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );\n"
+                                   "  gl_Position = projectionMatrix * mvPosition;\n"
+                                   "}\n";
 
 static const char *fragment_psycho_shader =
-  "uniform float time;\n"
-  "varying vec2 vUv;\n"
-  "void main(void)\n"
-  "{\n"
-  "  vec2 p = -1.0 + 2.0 * vUv;\n"
-  "  float a = time*40.0;\n"
-  "  float d,e,f,g=1.0/40.0,h,i,r,q;\n"
-  "  e=400.0*(p.x*0.5+0.5);\n"
-  "  f=400.0*(p.y*0.5+0.5);\n"
-  "  i=200.0+sin(e*g+a/150.0)*20.0;\n"
-  "  d=200.0+cos(f*g/2.0)*18.0+cos(e*g)*7.0;\n"
-  "  r=sqrt(pow(i-e,2.0)+pow(d-f,2.0));\n"
-  "  q=f/r;\n"
-  "  e=(r*cos(q))-a/2.0;f=(r*sin(q))-a/2.0;\n"
-  "  d=sin(e*g)*176.0+sin(e*g)*164.0+r;\n"
-  "  h=((f+d)+a/2.0)*g;\n"
-  "  i=cos(h+r*p.x/1.3)*(e+e+a)+cos(q*g*6.0)*(r+h/3.0);\n"
-  "  h=sin(f*g)*144.0-sin(e*g)*212.0*p.x;\n"
-  "  h=(h+(f-e)*q+sin(r-(a+h)/7.0)*10.0+i/4.0)*g;\n"
-  "  i+=cos(h*2.3*sin(a/350.0-q))*184.0*sin(q-(r*4.3+a/12.0)*g)+tan(r*g+h)*184.0*cos(r*g+h);\n"
-  "  i=mod(i/5.6,256.0)/64.0;\n"
-  "  if(i<0.0) i+=4.0;\n"
-  "  if(i>=2.0) i=4.0-i;\n"
-  "  d=r/350.0;\n"
-  "  d+=sin(d*d*8.0)*0.52;\n"
-  "  f=(sin(a*g)+1.0)/2.0;\n"
-  "  gl_FragColor=vec4(vec3(i/2.0+d/13.0,i,f*i/1.6)*d*p.x*0.5+vec3(i/1.2+d/18.0,i,i/1.3+d/8.0)*d*(1.0-p.x)*0.3,1.0);\n"
-  "}\n";
+    "uniform float time;\n"
+    "varying vec2 vUv;\n"
+    "void main(void)\n"
+    "{\n"
+    "  vec2 p = -1.0 + 2.0 * vUv;\n"
+    "  float a = time*40.0;\n"
+    "  float d,e,f,g=1.0/40.0,h,i,r,q;\n"
+    "  e=400.0*(p.x*0.5+0.5);\n"
+    "  f=400.0*(p.y*0.5+0.5);\n"
+    "  i=200.0+sin(e*g+a/150.0)*20.0;\n"
+    "  d=200.0+cos(f*g/2.0)*18.0+cos(e*g)*7.0;\n"
+    "  r=sqrt(pow(i-e,2.0)+pow(d-f,2.0));\n"
+    "  q=f/r;\n"
+    "  e=(r*cos(q))-a/2.0;f=(r*sin(q))-a/2.0;\n"
+    "  d=sin(e*g)*176.0+sin(e*g)*164.0+r;\n"
+    "  h=((f+d)+a/2.0)*g;\n"
+    "  i=cos(h+r*p.x/1.3)*(e+e+a)+cos(q*g*6.0)*(r+h/3.0);\n"
+    "  h=sin(f*g)*144.0-sin(e*g)*212.0*p.x;\n"
+    "  h=(h+(f-e)*q+sin(r-(a+h)/7.0)*10.0+i/4.0)*g;\n"
+    "  i+=cos(h*2.3*sin(a/350.0-q))*184.0*sin(q-(r*4.3+a/12.0)*g)+tan(r*g+h)*184.0*cos(r*g+h);\n"
+    "  i=mod(i/5.6,256.0)/64.0;\n"
+    "  if(i<0.0) i+=4.0;\n"
+    "  if(i>=2.0) i=4.0-i;\n"
+    "  d=r/350.0;\n"
+    "  d+=sin(d*d*8.0)*0.52;\n"
+    "  f=(sin(a*g)+1.0)/2.0;\n"
+    "  gl_FragColor=vec4(vec3(i/2.0+d/13.0,i,f*i/1.6)*d*p.x*0.5+vec3(i/1.2+d/18.0,i,i/1.3+d/8.0)*d*(1.0-p.x)*0.3,1.0);\n"
+    "}\n";
 
 float f1 = 1;
 static GthreeUniformsDefinition psycho_shader_uniforms_defs[] = {
-   {"time", GTHREE_UNIFORM_TYPE_FLOAT, &f1},
+  { "time", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
 };
 static GthreeUniforms *psycho_shader_uniforms;
 
 static const char *fragment_greyscale_shader =
-  "uniform sampler2D tDiffuse;\n"
-  "varying vec2 vUv;\n"
-  "void main(void)\n"
-  "{\n"
-  "vec4 cTextureScreen = texture2D( tDiffuse, vUv );\n"
-  "vec3 cResult = cTextureScreen.rgb;\n"
-  "cResult = vec3( cResult.r * 0.3 + cResult.g * 0.59 + cResult.b * 0.11 );\n"
-  "gl_FragColor =  vec4(cResult, 1);\n"
-  "}\n";
+    "uniform sampler2D tDiffuse;\n"
+    "varying vec2 vUv;\n"
+    "void main(void)\n"
+    "{\n"
+    "vec4 cTextureScreen = texture2D( tDiffuse, vUv );\n"
+    "vec3 cResult = cTextureScreen.rgb;\n"
+    "cResult = vec3( cResult.r * 0.3 + cResult.g * 0.59 + cResult.b * 0.11 );\n"
+    "gl_FragColor =  vec4(cResult, 1);\n"
+    "}\n";
 
 static GthreeUniformsDefinition greyscale_shader_uniforms_defs[] = {
-  {"tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
 };
 static GthreeUniforms *greyscale_shader_uniforms;
 
@@ -163,16 +160,14 @@ init_composer (void)
 {
   GthreeShader *psycho_shader, *shader2;
 
-  psycho_shader_uniforms = gthree_uniforms_new_from_definitions (psycho_shader_uniforms_defs,
-                                                           G_N_ELEMENTS (psycho_shader_uniforms_defs));
-  greyscale_shader_uniforms = gthree_uniforms_new_from_definitions (greyscale_shader_uniforms_defs,
-                                                           G_N_ELEMENTS (greyscale_shader_uniforms_defs));
-  psycho_shader = gthree_shader_new (NULL, psycho_shader_uniforms,
-                                     vertex_shader,
-                                     fragment_psycho_shader);
-  shader2 = gthree_shader_new (NULL, greyscale_shader_uniforms,
-                               vertex_shader,
-                               fragment_greyscale_shader);
+  psycho_shader_uniforms = gthree_uniforms_new_from_definitions (
+      psycho_shader_uniforms_defs, G_N_ELEMENTS (psycho_shader_uniforms_defs));
+  greyscale_shader_uniforms = gthree_uniforms_new_from_definitions (
+      greyscale_shader_uniforms_defs, G_N_ELEMENTS (greyscale_shader_uniforms_defs));
+  psycho_shader =
+      gthree_shader_new (NULL, psycho_shader_uniforms, vertex_shader, fragment_psycho_shader);
+  shader2 =
+      gthree_shader_new (NULL, greyscale_shader_uniforms, vertex_shader, fragment_greyscale_shader);
 
   clear_pass = gthree_clear_pass_new (black ());
   psycho_pass = gthree_shader_pass_new (psycho_shader, NULL);
@@ -193,21 +188,19 @@ init_composer (void)
   gthree_pass_set_clear (render2_pass, FALSE);
   gthree_render_pass_set_clear_depth (GTHREE_RENDER_PASS (render2_pass), TRUE);
 
-  composer = gthree_effect_composer_new  ();
+  composer = gthree_effect_composer_new ();
 
-  gthree_effect_composer_add_pass  (composer, clear_pass);
-  gthree_effect_composer_add_pass  (composer, psycho_pass);
-  gthree_effect_composer_add_pass  (composer, clear_depth_pass);
-  gthree_effect_composer_add_pass  (composer, render_pass);
-  gthree_effect_composer_add_pass  (composer, bloom_pass);
-  gthree_effect_composer_add_pass  (composer, render2_pass);
-  gthree_effect_composer_add_pass  (composer, greyscale_pass);
+  gthree_effect_composer_add_pass (composer, clear_pass);
+  gthree_effect_composer_add_pass (composer, psycho_pass);
+  gthree_effect_composer_add_pass (composer, clear_depth_pass);
+  gthree_effect_composer_add_pass (composer, render_pass);
+  gthree_effect_composer_add_pass (composer, bloom_pass);
+  gthree_effect_composer_add_pass (composer, render2_pass);
+  gthree_effect_composer_add_pass (composer, greyscale_pass);
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -221,19 +214,13 @@ tick (GtkWidget     *widget,
      can use some nice numbers when defining animation speed below */
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh),
-                                  0.0 * relative_time,
-                                  2.0 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh), 0.0 * relative_time, 2.0 * relative_time,
                                   1.0 * relative_time);
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (wire),
-                                  2.0 * relative_time,
-                                  1.0 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (wire), 2.0 * relative_time, 1.0 * relative_time,
                                   1.0 * relative_time);
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh2),
-                                  2.0 * relative_time,
-                                  1.0 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh2), 2.0 * relative_time, 1.0 * relative_time,
                                   3.0 * relative_time);
 
   gtk_widget_queue_draw (widget);
@@ -242,26 +229,20 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static gboolean
-render_area (GtkGLArea    *gl_area,
-             GdkGLContext *context)
+render_area (GtkGLArea *gl_area, GdkGLContext *context)
 {
-  gthree_effect_composer_render (composer, gthree_area_get_renderer (GTHREE_AREA(gl_area)),
-                                 0.1);
+  gthree_effect_composer_render (composer, gthree_area_get_renderer (GTHREE_AREA (gl_area)), 0.1);
   return TRUE;
 }
 
 static void
-pass_toggled (GtkWidget *toggle_button,
-              GthreePass *pass)
+pass_toggled (GtkWidget *toggle_button, GthreePass *pass)
 {
   gboolean enabled;
 

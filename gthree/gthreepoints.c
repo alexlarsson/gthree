@@ -20,13 +20,14 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreePoints, gthree_points, GTHREE_TYPE_OBJECT)
 
 GthreePoints *
-gthree_points_new (GthreeGeometry *geometry,
-                   GthreeMaterial *material)
+gthree_points_new (GthreeGeometry *geometry, GthreeMaterial *material)
 {
   GthreePoints *points;
   gboolean free_material = FALSE;
@@ -38,10 +39,7 @@ gthree_points_new (GthreeGeometry *geometry,
     }
 
   points =
-    g_object_new (gthree_points_get_type (),
-                  "geometry", geometry,
-                  "material", material,
-                  NULL);
+      g_object_new (gthree_points_get_type (), "geometry", geometry, "material", material, NULL);
 
   if (free_material)
     g_object_unref (material);
@@ -67,8 +65,7 @@ gthree_points_finalize (GObject *obj)
 }
 
 static void
-gthree_points_update (GthreeObject *object,
-                      GthreeRenderer *renderer)
+gthree_points_update (GthreeObject *object, GthreeRenderer *renderer)
 {
   GthreePoints *points = GTHREE_POINTS (object);
   GthreePointsPrivate *priv = gthree_points_get_instance_private (points);
@@ -81,8 +78,7 @@ gthree_points_update (GthreeObject *object,
 }
 
 static void
-gthree_points_fill_render_list (GthreeObject   *object,
-                                GthreeRenderList *list)
+gthree_points_fill_render_list (GthreeObject *object, GthreeRenderList *list)
 {
   GthreePoints *points = GTHREE_POINTS (object);
   GthreePointsPrivate *priv = gthree_points_get_instance_private (points);
@@ -91,8 +87,7 @@ gthree_points_fill_render_list (GthreeObject   *object,
 }
 
 static gboolean
-gthree_points_in_frustum (GthreeObject *object,
-                          const graphene_frustum_t *frustum)
+gthree_points_in_frustum (GthreeObject *object, const graphene_frustum_t *frustum)
 {
   GthreePoints *points = GTHREE_POINTS (object);
   GthreePointsPrivate *priv = gthree_points_get_instance_private (points);
@@ -102,28 +97,24 @@ gthree_points_in_frustum (GthreeObject *object,
     return FALSE;
 
   graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
-                                    gthree_geometry_get_bounding_sphere (priv->geometry),
-                                    &sphere);
+                                    gthree_geometry_get_bounding_sphere (priv->geometry), &sphere);
 
   return graphene_frustum_intersects_sphere (frustum, &sphere);
 }
 
 static void
-gthree_points_set_property (GObject *obj,
-                          guint prop_id,
-                          const GValue *value,
-                          GParamSpec *pspec)
+gthree_points_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreePoints *points = GTHREE_POINTS (obj);
   GthreePointsPrivate *priv = gthree_points_get_instance_private (points);
 
   switch (prop_id)
     {
-     case PROP_GEOMETRY:
+    case PROP_GEOMETRY:
       g_set_object (&priv->geometry, g_value_get_object (value));
       break;
 
-   case PROP_MATERIAL:
+    case PROP_MATERIAL:
       gthree_points_set_material (points, g_value_get_object (value));
       break;
 
@@ -133,10 +124,7 @@ gthree_points_set_property (GObject *obj,
 }
 
 static void
-gthree_points_get_property (GObject *obj,
-                          guint prop_id,
-                          GValue *value,
-                          GParamSpec *pspec)
+gthree_points_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreePoints *points = GTHREE_POINTS (obj);
   GthreePointsPrivate *priv = gthree_points_get_instance_private (points);
@@ -170,14 +158,12 @@ gthree_points_get_material (GthreePoints *points)
 }
 
 void
-gthree_points_set_material (GthreePoints *points,
-                            GthreeMaterial *material)
+gthree_points_set_material (GthreePoints *points, GthreeMaterial *material)
 {
   GthreePointsPrivate *priv = gthree_points_get_instance_private (points);
 
   g_set_object (&priv->material, material);
 }
-
 
 /**
  * gthree_points_get_geometry:
@@ -207,13 +193,11 @@ gthree_points_class_init (GthreePointsClass *klass)
   object_class->fill_render_list = gthree_points_fill_render_list;
 
   obj_props[PROP_GEOMETRY] =
-    g_param_spec_object ("geometry", "Geometry", "Geometry",
-                         GTHREE_TYPE_GEOMETRY,
-                         G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("geometry", "Geometry", "Geometry", GTHREE_TYPE_GEOMETRY,
+                           G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MATERIAL] =
-    g_param_spec_object ("material", "Material", "Material",
-                        GTHREE_TYPE_MATERIAL,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("material", "Material", "Material", GTHREE_TYPE_MATERIAL,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }

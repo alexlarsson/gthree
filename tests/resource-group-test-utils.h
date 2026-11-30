@@ -13,7 +13,7 @@ typedef struct {
 static ProgramInfo
 program_info (GthreeProgram *program)
 {
-  ProgramInfo info = {0};
+  ProgramInfo info = { 0 };
   GLint previous, linked, handle;
   GLuint stages[2];
   GLsizei count;
@@ -39,7 +39,7 @@ program_info (GthreeProgram *program)
 static GthreeProgram *
 make_program (GthreeRenderer *renderer, GthreeShader *shader)
 {
-  GthreeProgramParameters parameters = {0};
+  GthreeProgramParameters parameters = { 0 };
   parameters.precision = GTHREE_PRECISION_HIGH;
   return gthree_program_new (shader, &parameters, renderer);
 }

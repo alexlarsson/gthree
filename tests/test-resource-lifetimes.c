@@ -4,10 +4,13 @@ static void
 attribute_detach_reattach (void)
 {
   GthreeAttributeArray *array = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 6);
-  GthreeAttributeArray *replacement = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 5, 6);
+  GthreeAttributeArray *replacement =
+      gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, 5, 6);
   g_autoptr(GthreeAttribute) whole = gthree_attribute_new_with_array ("position", array, FALSE);
-  g_autoptr(GthreeAttribute) view = gthree_attribute_new_with_array_interleaved ("normal", array, FALSE, 3, 3, 2);
-  g_autoptr(GthreeAttribute) prefix = gthree_attribute_new_with_array_interleaved ("position", array, FALSE, 3, 0, 2);
+  g_autoptr(GthreeAttribute) view =
+                gthree_attribute_new_with_array_interleaved ("normal", array, FALSE, 3, 3, 2);
+  g_autoptr(GthreeAttribute) prefix =
+                gthree_attribute_new_with_array_interleaved ("position", array, FALSE, 3, 0, 2);
   GthreeAttribute *attributes[] = { whole, view, prefix };
 
   for (guint i = 0; i < G_N_ELEMENTS (attributes); i++)
@@ -76,7 +79,8 @@ create_pmrem_scene (GthreeScene **scene, GthreeCamera **camera)
   memset (pixels, 255, sizeof pixels);
   for (int i = 0; i < 6; i++)
     faces[i] = g_bytes_new (pixels, sizeof pixels);
-  environment = gthree_cube_texture_new_from_bytes (faces, 16, 16 * 4, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  environment =
+      gthree_cube_texture_new_from_bytes (faces, 16, 16 * 4, GTHREE_MEMORY_FORMAT_R8G8B8A8);
   for (int i = 0; i < 6; i++)
     g_bytes_unref (faces[i]);
   gthree_mesh_standard_material_set_env_map (material, GTHREE_TEXTURE (environment));
@@ -90,7 +94,7 @@ create_pmrem_scene (GthreeScene **scene, GthreeCamera **camera)
 static void
 object_finalized (gpointer data, GObject *object)
 {
-  *(gboolean *)data = TRUE;
+  *(gboolean *) data = TRUE;
 }
 
 static void
@@ -116,7 +120,8 @@ pmrem_target_ownership (Fixture *fixture, gconstpointer data)
       g_assert_false (finalized);
       g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
       glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
-      g_assert_cmpuint (framebuffer, ==, gthree_render_target_get_gl_framebuffer (target, fixture->renderer));
+      g_assert_cmpuint (framebuffer, ==,
+                        gthree_render_target_get_gl_framebuffer (target, fixture->renderer));
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
     }
   gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0);
@@ -161,14 +166,17 @@ pmrem_restore_state (Fixture *fixture, gconstpointer data)
       gthree_renderer_render (fixture->renderer, scene, camera);
       g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
       g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
-      g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, mipmap_level);
+      g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==,
+                       mipmap_level);
       glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                            GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
+                                             GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE,
+                                             &face);
       glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                            GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
+                                             GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
       g_assert_cmphex (face, ==, GL_TEXTURE_CUBE_MAP_POSITIVE_Z);
       g_assert_cmpint (level, ==, mipmap_level);
-      g_assert_true (graphene_vec3_equal (gthree_renderer_get_clear_color (fixture->renderer), &green));
+      g_assert_true (
+          graphene_vec3_equal (gthree_renderer_get_clear_color (fixture->renderer), &green));
       g_assert_cmpfloat (gthree_renderer_get_clear_alpha (fixture->renderer), ==, 0.25);
       g_assert_false (gthree_renderer_get_autoclear (fixture->renderer));
       gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
@@ -196,7 +204,8 @@ surviving_resource_id_reuse (Fixture *fixture, gconstpointer data)
     return;
 
   attribute = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 1, FALSE);
-  texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL,
+                                            NULL);
   target = gthree_render_target_new (8, 8);
   gthree_attribute_peek_float (attribute)[0] = 1;
   gthree_attribute_update (attribute, fixture->renderer, GL_ARRAY_BUFFER);
@@ -240,10 +249,17 @@ cross_context_deletion (Fixture *fixture, gconstpointer data)
 {
   EGLConfig config;
   EGLint count;
-  const EGLint attributes[] = {
-    EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
-    EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE
-  };
+  const EGLint attributes[] = { EGL_SURFACE_TYPE,
+                                EGL_PBUFFER_BIT,
+                                EGL_RENDERABLE_TYPE,
+                                EGL_OPENGL_BIT,
+                                EGL_RED_SIZE,
+                                8,
+                                EGL_GREEN_SIZE,
+                                8,
+                                EGL_BLUE_SIZE,
+                                8,
+                                EGL_NONE };
   const EGLint surface_attributes[] = { EGL_WIDTH, 8, EGL_HEIGHT, 8, EGL_NONE };
   EGLContext context;
   EGLSurface surface;
@@ -289,7 +305,8 @@ cross_context_deletion (Fixture *fixture, gconstpointer data)
   for (int i = 0; i < 2; i++)
     g_assert_false (glIsTexture (handles[1][i]));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
-  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  g_assert_true (
+      eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
   for (int i = 0; i < 2; i++)
     g_assert_true (glIsTexture (handles[0][i]));
   gthree_renderer_render (fixture->renderer, scene, camera);
@@ -300,7 +317,8 @@ cross_context_deletion (Fixture *fixture, gconstpointer data)
   g_assert_true (eglMakeCurrent (fixture->display, surface, surface, context));
   gthree_renderer_unrealize (other);
   g_object_unref (other);
-  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  g_assert_true (
+      eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
   eglDestroySurface (fixture->display, surface);
   eglDestroyContext (fixture->display, context);
 }
@@ -310,12 +328,19 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/resource-lifetimes/attributes/detach-reattach", attribute_detach_reattach);
-  g_test_add ("/resource-lifetimes/attributes/detach-realized", Fixture, NULL, setup, attribute_detach_realized, teardown);
-  g_test_add ("/resource-lifetimes/pmrem/target-ownership", Fixture, NULL, setup, pmrem_target_ownership, teardown);
-  g_test_add ("/resource-lifetimes/pmrem/restore-cube-face", Fixture, NULL, setup, pmrem_restore_state, teardown);
-  g_test_add ("/resource-lifetimes/pmrem/restore-cube-mip", Fixture, GINT_TO_POINTER (1), setup, pmrem_restore_state, teardown);
-  g_test_add ("/resource-lifetimes/surviving-id-reuse", Fixture, NULL, setup, surviving_resource_id_reuse, teardown);
-  g_test_add ("/resource-lifetimes/cross-context-deferred", Fixture, GINT_TO_POINTER (FALSE), setup, cross_context_deletion, teardown);
-  g_test_add ("/resource-lifetimes/cross-context-current", Fixture, GINT_TO_POINTER (TRUE), setup, cross_context_deletion, teardown);
+  g_test_add ("/resource-lifetimes/attributes/detach-realized", Fixture, NULL, setup,
+              attribute_detach_realized, teardown);
+  g_test_add ("/resource-lifetimes/pmrem/target-ownership", Fixture, NULL, setup,
+              pmrem_target_ownership, teardown);
+  g_test_add ("/resource-lifetimes/pmrem/restore-cube-face", Fixture, NULL, setup,
+              pmrem_restore_state, teardown);
+  g_test_add ("/resource-lifetimes/pmrem/restore-cube-mip", Fixture, GINT_TO_POINTER (1), setup,
+              pmrem_restore_state, teardown);
+  g_test_add ("/resource-lifetimes/surviving-id-reuse", Fixture, NULL, setup,
+              surviving_resource_id_reuse, teardown);
+  g_test_add ("/resource-lifetimes/cross-context-deferred", Fixture, GINT_TO_POINTER (FALSE), setup,
+              cross_context_deletion, teardown);
+  g_test_add ("/resource-lifetimes/cross-context-current", Fixture, GINT_TO_POINTER (TRUE), setup,
+              cross_context_deletion, teardown);
   return g_test_run ();
 }

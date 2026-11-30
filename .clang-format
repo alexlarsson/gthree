@@ -1,0 +1,27 @@
+BasedOnStyle: GNU
+ColumnLimit: 100
+AllowShortEnumsOnASingleLine: false
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterControlStatement: Always
+  AfterFunction: true
+  BeforeElse: true
+  BeforeCatch: true
+  IndentBraces: true
+BreakBeforeBinaryOperators: None
+SpaceAfterCStyleCast: true
+BinPackParameters: OnePerLine
+AllowAllParametersOfDeclarationOnNextLine: false
+AlignAfterOpenBracket: true
+SortIncludes: Never
+SortUsingDeclarations: Never
+ReflowComments: Never
+BreakStringLiterals: false
+StatementMacros:
+  - G_DEFINE_TYPE
+  - G_DEFINE_TYPE_WITH_PRIVATE
+  - G_DEFINE_AUTOPTR_CLEANUP_FUNC
+  - G_DEFINE_BOXED_TYPE
+  - G_DEFINE_QUARK
+WhitespaceSensitiveMacros:
+  - g_autoptr

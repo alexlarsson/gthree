@@ -1,7 +1,7 @@
 #ifndef __GTHREE_HELPERS_H__
 #define __GTHREE_HELPERS_H__
 
-#if !defined (__GTHREE_H_INSIDE__) && !defined (GTHREE_COMPILATION)
+#if !defined(__GTHREE_H_INSIDE__) && !defined(GTHREE_COMPILATION)
 #error "Only <gthree/gthree.h> can be included directly."
 #endif
 
@@ -9,9 +9,10 @@
 
 G_BEGIN_DECLS
 
-#define GTHREE_TYPE_PLANE_HELPER      (gthree_plane_helper_get_type ())
-#define GTHREE_PLANE_HELPER(inst)     (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_PLANE_HELPER, GthreePlaneHelper))
-#define GTHREE_IS_PLANE_HELPER(inst)  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_PLANE_HELPER))
+#define GTHREE_TYPE_PLANE_HELPER (gthree_plane_helper_get_type ())
+#define GTHREE_PLANE_HELPER(inst)                                                                  \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_PLANE_HELPER, GthreePlaneHelper))
+#define GTHREE_IS_PLANE_HELPER(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_PLANE_HELPER))
 
 typedef struct _GthreePlaneHelperClass GthreePlaneHelperClass;
 typedef struct _GthreePlaneHelper GthreePlaneHelper;
@@ -22,29 +23,26 @@ GTHREE_API
 GType gthree_plane_helper_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
-GthreePlaneHelper *gthree_plane_helper_new (const graphene_plane_t *plane,
-                                            float size,
-                                            const graphene_vec3_t *color);
+GthreePlaneHelper *
+gthree_plane_helper_new (const graphene_plane_t *plane, float size, const graphene_vec3_t *color);
 GTHREE_API
-void gthree_plane_helper_set_plane (GthreePlaneHelper *helper,
-                                    const graphene_plane_t *plane);
+void gthree_plane_helper_set_plane (GthreePlaneHelper *helper, const graphene_plane_t *plane);
 GTHREE_API
-const graphene_plane_t * gthree_plane_helper_get_plane (GthreePlaneHelper *helper);
+const graphene_plane_t *gthree_plane_helper_get_plane (GthreePlaneHelper *helper);
 GTHREE_API
-void gthree_plane_helper_set_color (GthreePlaneHelper *helper,
-                                    const graphene_vec3_t *color);
+void gthree_plane_helper_set_color (GthreePlaneHelper *helper, const graphene_vec3_t *color);
 GTHREE_API
-const graphene_vec3_t * gthree_plane_helper_get_color (GthreePlaneHelper *helper);
+const graphene_vec3_t *gthree_plane_helper_get_color (GthreePlaneHelper *helper);
 GTHREE_API
-void gthree_plane_helper_set_size (GthreePlaneHelper *helper,
-                                   float size);
+void gthree_plane_helper_set_size (GthreePlaneHelper *helper, float size);
 GTHREE_API
 float gthree_plane_helper_get_size (GthreePlaneHelper *helper);
 
-
-#define GTHREE_TYPE_SKELETON_HELPER      (gthree_skeleton_helper_get_type ())
-#define GTHREE_SKELETON_HELPER(inst)     (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_SKELETON_HELPER, GthreeSkeletonHelper))
-#define GTHREE_IS_SKELETON_HELPER(inst)  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_SKELETON_HELPER))
+#define GTHREE_TYPE_SKELETON_HELPER (gthree_skeleton_helper_get_type ())
+#define GTHREE_SKELETON_HELPER(inst)                                                               \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_SKELETON_HELPER, GthreeSkeletonHelper))
+#define GTHREE_IS_SKELETON_HELPER(inst)                                                            \
+  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_SKELETON_HELPER))
 
 typedef struct _GthreeSkeletonHelperClass GthreeSkeletonHelperClass;
 typedef struct _GthreeSkeletonHelper GthreeSkeletonHelper;

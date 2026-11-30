@@ -9,7 +9,7 @@
 static GthreeProgram *
 create_program (Fixture *fixture, GthreeProgramCache *cache)
 {
-  GthreeProgramParameters parameters = {0};
+  GthreeProgramParameters parameters = { 0 };
   GthreeShader *shader = gthree_clone_shader_from_library ("basic");
   GthreeProgram *program;
 
@@ -146,7 +146,7 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   GthreeCamera *camera;
   GthreeMesh *mesh;
   GBytes *faces[6];
-  guint16 pixels[16 * 16 * 4] = {0};
+  guint16 pixels[16 * 16 * 4] = { 0 };
   GLint program, location, unit, texture, width, height, format, pmrem, updated_pmrem;
 
   if (fixture->renderer == NULL)
@@ -155,13 +155,14 @@ dfg_texture_shutdown (Fixture *fixture, gconstpointer data)
   for (int i = 0; i < 6; i++)
     faces[i] = g_bytes_new_static (pixels, sizeof pixels);
   environment = gthree_cube_texture_new_from_bytes (faces, 16, 16 * 4 * sizeof (guint16),
-                                                     GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+                                                    GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
   for (int i = 0; i < 6; i++)
     g_bytes_unref (faces[i]);
 
   geometry = gthree_geometry_new_sphere (1, 8, 8);
   material = GTHREE_MATERIAL (gthree_mesh_standard_material_new ());
-  gthree_mesh_standard_material_set_env_map (GTHREE_MESH_STANDARD_MATERIAL (material), GTHREE_TEXTURE (environment));
+  gthree_mesh_standard_material_set_env_map (GTHREE_MESH_STANDARD_MATERIAL (material),
+                                             GTHREE_TEXTURE (environment));
   mesh = gthree_mesh_new (geometry, material);
   scene = gthree_scene_new ();
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
@@ -331,7 +332,7 @@ renderer_context_lifetime (Fixture *fixture, gconstpointer data)
   GthreeScene *scene;
   GthreeCamera *camera;
   GthreeShader *shader;
-  GthreeProgramParameters parameters = {0};
+  GthreeProgramParameters parameters = { 0 };
   GLuint handle;
   GLint current;
   guint8 pixels[4];
@@ -589,11 +590,13 @@ render_target_versions (Fixture *fixture, gconstpointer data)
   gthree_render_target_set_viewport (target, 1, 1, 6, 6);
   gthree_render_target_set_scissor (target, 2, 2, 4, 4);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer), ==, allocation);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer),
+                    ==, allocation);
 
   gthree_render_target_set_size (target, 16, 16);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer), >, allocation);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer),
+                    >, allocation);
   texture = gthree_render_target_get_texture (target);
   gthree_texture_bind (texture, fixture->renderer, 0, GL_TEXTURE_2D);
   glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
@@ -602,7 +605,8 @@ render_target_versions (Fixture *fixture, gconstpointer data)
   glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
   g_assert_cmpint (width, ==, 8);
   gthree_renderer_set_render_target (other, target, 0, 0);
-  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), other), >, other_allocation);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), other), >,
+                    other_allocation);
 
   gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
   gthree_render_target_set_stencil_buffer (target, FALSE);
@@ -621,7 +625,8 @@ render_target_versions (Fixture *fixture, gconstpointer data)
   allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer);
   gthree_resource_unrealize (GTHREE_RESOURCE (texture), fixture->renderer);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer), >, allocation);
+  g_assert_cmpuint (gthree_resource_get_allocation_id (GTHREE_RESOURCE (target), fixture->renderer),
+                    >, allocation);
   g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
   gthree_render_target_set_depth_buffer (target, FALSE);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
@@ -638,8 +643,8 @@ texture_versions (Fixture *fixture, gconstpointer data)
 {
   g_autoptr(GthreeTexture) texture = NULL;
   GthreeRenderer *other;
-  guint8 pixels[4] = {1, 2, 3, 255};
-  guint8 sentinel[4] = {10, 20, 30, 255};
+  guint8 pixels[4] = { 1, 2, 3, 255 };
+  guint8 sentinel[4] = { 10, 20, 30, 255 };
   guint8 actual[4];
   guint64 image_version, shader_version;
   GLint wrap;
@@ -661,23 +666,27 @@ texture_versions (Fixture *fixture, gconstpointer data)
   g_assert_cmpmem (actual, 4, sentinel, 4);
   glGetTexParameteriv (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, &wrap);
   g_assert_cmpint (wrap, ==, GL_REPEAT);
-  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==, image_version);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==,
+                    image_version);
 
   shader_version = gthree_texture_get_shader_version (texture);
   gthree_texture_set_channel (texture, 1);
   g_assert_cmpuint (gthree_texture_get_shader_version (texture), >, shader_version);
   gthree_texture_load (texture, fixture->renderer, 0);
-  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==, image_version);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==,
+                    image_version);
   pixels[0] = 42;
   gthree_texture_set_needs_update (texture);
   gthree_texture_load (texture, other, 0);
   glGetTexImage (GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpmem (actual, 4, pixels, 4);
-  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==, image_version);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), ==,
+                    image_version);
   gthree_texture_load (texture, fixture->renderer, 0);
   glGetTexImage (GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   g_assert_cmpmem (actual, 4, pixels, 4);
-  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), >, image_version);
+  g_assert_cmpuint (gthree_texture_get_image_version (texture, fixture->renderer), >,
+                    image_version);
 
   image_version = gthree_texture_get_image_version (texture, other);
   gthree_texture_set_needs_pmrem_update (texture, fixture->renderer);
@@ -696,8 +705,10 @@ static void
 wireframe_versions (void)
 {
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
-  g_autoptr(GthreeAttribute) index = gthree_attribute_new ("index", GTHREE_ATTRIBUTE_TYPE_UINT32, 3, 1, FALSE);
-  g_autoptr(GthreeAttribute) position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 6, 3, FALSE);
+  g_autoptr(GthreeAttribute) index =
+                gthree_attribute_new ("index", GTHREE_ATTRIBUTE_TYPE_UINT32, 3, 1, FALSE);
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 6, 3, FALSE);
   GthreeAttribute *wireframe;
   GthreeAttributeArray *replacement;
 
@@ -728,13 +739,15 @@ static void
 morph_versions (Fixture *fixture, gconstpointer data)
 {
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
-  g_autoptr(GthreeAttribute) position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 3, FALSE);
-  g_autoptr(GthreeAttribute) color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 4, FALSE);
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 3, FALSE);
+  g_autoptr(GthreeAttribute) color =
+                gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, 3, 4, FALSE);
   GthreeRawTexture *texture;
   GthreeRenderer *other;
   GthreeAttributeArray *replacement;
   GLuint handle, other_handle;
-  float actual[36], sentinel[4] = {99, 0, 0, 0};
+  float actual[36], sentinel[4] = { 99, 0, 0, 0 };
 
   if (!fixture->renderer)
     return;
@@ -811,7 +824,7 @@ program_variants (Fixture *fixture, gconstpointer data)
   GthreeShader *shader;
   GthreeMaterialProperties *properties;
   GLint plain, instance, alpha, mapped, mapped_uv1, defined, restored;
-  guint8 pixels[4] = {255, 255, 255, 255};
+  guint8 pixels[4] = { 255, 255, 255, 255 };
   int count;
 
   if (!fixture->renderer)
@@ -834,20 +847,23 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetIntegerv (GL_CURRENT_PROGRAM, &plain);
   g_assert_cmpint (glGetAttribLocation (plain, "instanceMatrix"), ==, -1);
-  GthreeUniforms *plain_bindings = gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms;
+  GthreeUniforms *plain_bindings =
+      gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms;
   gthree_object_set_visible (GTHREE_OBJECT (mesh), FALSE);
   gthree_object_set_visible (GTHREE_OBJECT (instanced), TRUE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetIntegerv (GL_CURRENT_PROGRAM, &instance);
   g_assert_cmpint (instance, !=, plain);
-  g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms != plain_bindings);
+  g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms !=
+                 plain_bindings);
   g_assert_cmpint (glGetAttribLocation (instance, "instanceMatrix"), >=, 0);
   gthree_object_set_visible (GTHREE_OBJECT (mesh), TRUE);
   gthree_object_set_visible (GTHREE_OBJECT (instanced), FALSE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   glGetIntegerv (GL_CURRENT_PROGRAM, &restored);
   g_assert_cmpint (restored, ==, plain);
-  g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms == plain_bindings);
+  g_assert_true (gthree_renderer_get_material_properties (fixture->renderer, material)->uniforms ==
+                 plain_bindings);
 
   count = gthree_geometry_get_position_count (geometry);
   color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 4, FALSE);
@@ -859,7 +875,8 @@ program_variants (Fixture *fixture, gconstpointer data)
   g_assert_true (properties->parameters.vertex_alphas);
   g_assert_cmpint (alpha, !=, plain);
 
-  texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  texture = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL,
+                                            NULL);
   gthree_mesh_basic_material_set_map (GTHREE_MESH_BASIC_MATERIAL (material), texture);
   gthree_geometry_add_attribute (geometry, "uv1", gthree_geometry_get_uv (geometry));
   gthree_renderer_render (fixture->renderer, scene, camera);
@@ -913,7 +930,8 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_instanced_mesh_set_morph_at (instanced, 0, mesh);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_cmpint (properties->parameters.morph_targets_count, ==, 3);
-  guint morph_handle = gthree_raw_texture_realize (gthree_instanced_mesh_get_morph_texture (instanced), fixture->renderer);
+  guint morph_handle = gthree_raw_texture_realize (
+      gthree_instanced_mesh_get_morph_texture (instanced), fixture->renderer);
   GLint morph_width;
   glBindTexture (GL_TEXTURE_2D, morph_handle);
   glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &morph_width);
@@ -925,11 +943,11 @@ program_variants (Fixture *fixture, gconstpointer data)
   gthree_resource_unrealize (GTHREE_RESOURCE (unrealized), fixture->renderer);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_true (properties->program != unrealized);
-  g_assert_true (gthree_resource_is_realized_for (GTHREE_RESOURCE (properties->program), fixture->renderer));
+  g_assert_true (
+      gthree_resource_is_realized_for (GTHREE_RESOURCE (properties->program), fixture->renderer));
   gthree_resource_set_used (GTHREE_RESOURCE (properties->program), FALSE);
   gthree_renderer_render (fixture->renderer, scene, camera);
   g_assert_true (gthree_resource_get_used (GTHREE_RESOURCE (properties->program)));
-
 
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   g_object_unref (camera);
@@ -945,8 +963,10 @@ uniform_copy_ownership (void)
     { "lights", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL }
   };
   float intensity = 1;
-  GthreeUniformsDefinition light_definition = { "intensity", GTHREE_UNIFORM_TYPE_FLOAT, &intensity };
-  GthreeUniforms *source = gthree_uniforms_new_from_definitions (definitions, G_N_ELEMENTS (definitions));
+  GthreeUniformsDefinition light_definition = { "intensity", GTHREE_UNIFORM_TYPE_FLOAT,
+                                                &intensity };
+  GthreeUniforms *source =
+      gthree_uniforms_new_from_definitions (definitions, G_N_ELEMENTS (definitions));
   GthreeUniforms *child = gthree_uniforms_new_from_definitions (&light_definition, 1);
   GthreeTexture *texture = gthree_texture_new_empty (1, 1, GTHREE_MEMORY_FORMAT_R8G8B8A8);
   GPtrArray *textures = g_ptr_array_new ();
@@ -960,8 +980,10 @@ uniform_copy_ownership (void)
   gthree_uniforms_set_texture_array (source, "textures", textures);
   gthree_uniforms_set_uarray (source, "lights", lights, FALSE);
   GthreeUniforms *copy = gthree_uniforms_clone (source);
-  GPtrArray *source_lights = gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (source, "lights"));
-  GPtrArray *copy_lights = gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (copy, "lights"));
+  GPtrArray *source_lights =
+      gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (source, "lights"));
+  GPtrArray *copy_lights =
+      gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (copy, "lights"));
   g_assert_cmpuint (source_lights->len, ==, 1);
   g_assert_cmpuint (copy_lights->len, ==, 1);
   g_assert_true (g_ptr_array_index (source_lights, 0) != g_ptr_array_index (copy_lights, 0));
@@ -992,11 +1014,10 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeMaterial) material = NULL;
   g_autoptr(GthreeRenderTarget) target = NULL;
   GthreeUniforms *uniforms;
-  GthreeUniformsDefinition definitions[] = {
-    { "gain", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
-    { "weights", GTHREE_UNIFORM_TYPE_FLOAT_ARRAY, NULL },
-    { "testLight", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL }
-  };
+  GthreeUniformsDefinition definitions[] = { { "gain", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
+                                             { "weights", GTHREE_UNIFORM_TYPE_FLOAT_ARRAY, NULL },
+                                             { "testLight", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY,
+                                               NULL } };
   GthreeUniforms *light_uniforms;
   GArray *weights = g_array_new (FALSE, TRUE, sizeof (float));
   GPtrArray *lights = g_ptr_array_new ();
@@ -1025,8 +1046,9 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   light_uniforms = gthree_uniforms_new_from_definitions (&light_definition, 1);
   g_ptr_array_add (lights, light_uniforms);
   gthree_uniforms_set_uarray (uniforms, "testLight", lights, FALSE);
-  shader = gthree_shader_new (NULL, uniforms, NULL,
-                              "uniform float gain; uniform float weights[2]; struct Light { float strength; }; uniform Light testLight[1]; void main() { gl_FragColor = vec4(gain + weights[0] + weights[1] + testLight[0].strength); }");
+  shader = gthree_shader_new (
+      NULL, uniforms, NULL,
+      "uniform float gain; uniform float weights[2]; struct Light { float strength; }; uniform Light testLight[1]; void main() { gl_FragColor = vec4(gain + weights[0] + weights[1] + testLight[0].strength); }");
   material = GTHREE_MATERIAL (gthree_shader_material_new (shader));
   geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
   mesh = gthree_mesh_new (geometry, material);
@@ -1049,7 +1071,8 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_assert_true (eglChooseConfig (fixture->display, attributes, &config, 1, &count));
   other_context = eglCreateContext (fixture->display, config, EGL_NO_CONTEXT, NULL);
   g_assert_true (other_context != EGL_NO_CONTEXT);
-  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
+  g_assert_true (
+      eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
   other = gthree_renderer_new ();
   gthree_renderer_set_render_target (other, target, 0, 0);
   gthree_uniforms_set_float (uniforms, "gain", 0.5);
@@ -1063,11 +1086,13 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_assert_cmpfloat (actual, ==, 0.5);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 
-  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  g_assert_true (
+      eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
   gthree_uniform_set_location (gthree_uniforms_lookup_from_string (uniforms, "gain"), 12345);
   gthree_uniforms_set_float (uniforms, "gain", 0.75);
   g_array_index (weights, float, 1) = 0.875;
-  GthreeUniforms *source_child = g_ptr_array_index (gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (uniforms, "testLight")), 0);
+  GthreeUniforms *source_child = g_ptr_array_index (
+      gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (uniforms, "testLight")), 0);
   gthree_uniforms_set_float (source_child, "strength", 1.0);
   GthreeUniforms *bindings = first->uniforms;
   gthree_renderer_render (fixture->renderer, scene, camera);
@@ -1082,7 +1107,8 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   glGetUniformfv (program, glGetUniformLocation (program, "testLight[0].strength"), &actual);
   g_assert_cmpfloat (actual, ==, 1.0);
   guint64 layout = first->uniforms_version;
-  GthreeUniform *replacement = gthree_uniform_newq (g_quark_from_static_string ("strength"), GTHREE_UNIFORM_TYPE_FLOAT);
+  GthreeUniform *replacement =
+      gthree_uniform_newq (g_quark_from_static_string ("strength"), GTHREE_UNIFORM_TYPE_FLOAT);
   gthree_uniform_set_float (replacement, 1.25);
   gthree_uniforms_add (source_child, replacement);
   gthree_renderer_render (fixture->renderer, scene, camera);
@@ -1102,7 +1128,8 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_assert_cmpfloat (actual, ==, 0.875);
   gthree_renderer_unrealize (fixture->renderer);
 
-  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
+  g_assert_true (
+      eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, other_context));
   gthree_renderer_render (other, scene, camera);
   g_assert_true (gthree_renderer_get_material_properties (other, material) == second);
   g_object_weak_ref (G_OBJECT (material), object_finalized, &finalized);
@@ -1112,7 +1139,8 @@ material_renderer_isolation (Fixture *fixture, gconstpointer data)
   g_assert_true (finalized);
   gthree_renderer_unrealize (other);
   g_object_unref (other);
-  g_assert_true (eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
+  g_assert_true (
+      eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
   eglDestroyContext (fixture->display, other_context);
   g_object_unref (camera);
   g_object_unref (uniforms);
@@ -1161,7 +1189,7 @@ nested_render_state (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeRenderTarget) target = NULL;
   GthreeMesh *mesh;
   GthreeDirectionalLight *light;
-  NestedRender nested = {0};
+  NestedRender nested = { 0 };
   graphene_vec3_t white, normal;
   graphene_plane_t plane;
   guint8 baseline[32 * 32 * 4], actual[32 * 32 * 4];
@@ -1220,7 +1248,9 @@ nested_render_state (Fixture *fixture, gconstpointer data)
   gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), NULL);
   gthree_renderer_remove_all_clipping_planes (fixture->renderer);
   gthree_renderer_render (fixture->renderer, scene, nested.cameras[0]);
-  g_assert_cmpint (gthree_renderer_get_material_properties (fixture->renderer, material)->parameters.num_clipping_planes, ==, 0);
+  g_assert_cmpint (gthree_renderer_get_material_properties (fixture->renderer, material)
+                       ->parameters.num_clipping_planes,
+                   ==, 0);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   for (int i = 0; i < 3; i++)
     g_object_unref (nested.cameras[i]);
@@ -1245,10 +1275,12 @@ background_service_shutdown (Fixture *fixture, gconstpointer data)
   if (!fixture->renderer)
     return;
 
-  textures[0] = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  textures[0] = gthree_texture_new_from_memory (pixels, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0,
+                                                NULL, NULL);
   for (int i = 0; i < 6; i++)
     faces[i] = g_bytes_new_static (pixels, sizeof pixels);
-  textures[1] = GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
+  textures[1] = GTHREE_TEXTURE (
+      gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
   for (int i = 0; i < 6; i++)
     g_bytes_unref (faces[i]);
   scene = gthree_scene_new ();
@@ -1329,9 +1361,11 @@ shadow_target_ownership (Fixture *fixture, gconstpointer data)
   g_assert_false (gthree_renderer_get_shadow_map_needs_update (fixture->renderer));
   g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
-  g_assert_cmpuint (framebuffer, ==, gthree_render_target_get_gl_framebuffer_for_face (target, fixture->renderer, 4));
+  g_assert_cmpuint (
+      framebuffer, ==,
+      gthree_render_target_get_gl_framebuffer_for_face (target, fixture->renderer, 4));
   glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
+                                         GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
   g_assert_cmphex (face, ==, GL_TEXTURE_CUBE_MAP_POSITIVE_Z);
 
   map = gthree_light_shadow_get_map (shadow);
@@ -1354,23 +1388,37 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
 
-  g_test_add ("/resources/program/renderer-first", Fixture, NULL, setup, program_renderer_first, teardown);
-  g_test_add ("/resources/program/object-first", Fixture, NULL, setup, program_object_first, teardown);
-  g_test_add ("/resources/program/current-dispose", Fixture, NULL, setup, program_current_dispose, teardown);
-  g_test_add ("/resources/program/cache-ownership", Fixture, NULL, setup, program_cache_ownership, teardown);
-  g_test_add ("/resources/program/cache-retained", Fixture, NULL, setup, program_cache_retained, teardown);
+  g_test_add ("/resources/program/renderer-first", Fixture, NULL, setup, program_renderer_first,
+              teardown);
+  g_test_add ("/resources/program/object-first", Fixture, NULL, setup, program_object_first,
+              teardown);
+  g_test_add ("/resources/program/current-dispose", Fixture, NULL, setup, program_current_dispose,
+              teardown);
+  g_test_add ("/resources/program/cache-ownership", Fixture, NULL, setup, program_cache_ownership,
+              teardown);
+  g_test_add ("/resources/program/cache-retained", Fixture, NULL, setup, program_cache_retained,
+              teardown);
   g_test_add ("/resources/dfg/shutdown", Fixture, NULL, setup, dfg_texture_shutdown, teardown);
   g_test_add ("/resources/vao/renderer-first", Fixture, NULL, setup, vao_shutdown, teardown);
-  g_test_add ("/resources/vao/geometry-first", Fixture, GINT_TO_POINTER (1), setup, vao_shutdown, teardown);
-  g_test_add ("/resources/unrealize/idempotent", Fixture, NULL, setup, resource_unrealize_idempotent, teardown);
-  g_test_add ("/resources/attributes/shared-realizations", Fixture, NULL, setup, shared_attribute_realizations, teardown);
-  g_test_add ("/resources/renderer/context-lifetime", Fixture, NULL, setup, renderer_context_lifetime, teardown);
-  g_test_add ("/resources/renderer/resource-id-reuse", Fixture, NULL, setup, renderer_resource_id_reuse, teardown);
-  g_test_add ("/resources/attributes/content-versions", Fixture, NULL, setup, attribute_content_versions, teardown);
-  g_test_add ("/resources/attributes/replace-array", Fixture, NULL, setup, attribute_replace_array, teardown);
-  g_test_add ("/resources/vao/binding-versions", Fixture, NULL, setup, vertex_binding_versions, teardown);
+  g_test_add ("/resources/vao/geometry-first", Fixture, GINT_TO_POINTER (1), setup, vao_shutdown,
+              teardown);
+  g_test_add ("/resources/unrealize/idempotent", Fixture, NULL, setup,
+              resource_unrealize_idempotent, teardown);
+  g_test_add ("/resources/attributes/shared-realizations", Fixture, NULL, setup,
+              shared_attribute_realizations, teardown);
+  g_test_add ("/resources/renderer/context-lifetime", Fixture, NULL, setup,
+              renderer_context_lifetime, teardown);
+  g_test_add ("/resources/renderer/resource-id-reuse", Fixture, NULL, setup,
+              renderer_resource_id_reuse, teardown);
+  g_test_add ("/resources/attributes/content-versions", Fixture, NULL, setup,
+              attribute_content_versions, teardown);
+  g_test_add ("/resources/attributes/replace-array", Fixture, NULL, setup, attribute_replace_array,
+              teardown);
+  g_test_add ("/resources/vao/binding-versions", Fixture, NULL, setup, vertex_binding_versions,
+              teardown);
 
-  g_test_add ("/resources/render-target/versions", Fixture, NULL, setup, render_target_versions, teardown);
+  g_test_add ("/resources/render-target/versions", Fixture, NULL, setup, render_target_versions,
+              teardown);
 
   g_test_add ("/resources/texture/versions", Fixture, NULL, setup, texture_versions, teardown);
 
@@ -1382,14 +1430,19 @@ main (int argc, char **argv)
 
   g_test_add_func ("/resources/uniforms/copy-ownership", uniform_copy_ownership);
 
-  g_test_add ("/resources/material/renderer-isolation", Fixture, NULL, setup, material_renderer_isolation, teardown);
+  g_test_add ("/resources/material/renderer-isolation", Fixture, NULL, setup,
+              material_renderer_isolation, teardown);
 
-  g_test_add ("/resources/renderer/nested-state", Fixture, NULL, setup, nested_render_state, teardown);
+  g_test_add ("/resources/renderer/nested-state", Fixture, NULL, setup, nested_render_state,
+              teardown);
 
-  g_test_add ("/resources/background/shutdown", Fixture, NULL, setup, background_service_shutdown, teardown);
+  g_test_add ("/resources/background/shutdown", Fixture, NULL, setup, background_service_shutdown,
+              teardown);
 
-  g_test_add ("/resources/shadows/directional-target", Fixture, GINT_TO_POINTER (FALSE), setup, shadow_target_ownership, teardown);
-  g_test_add ("/resources/shadows/point-target", Fixture, GINT_TO_POINTER (TRUE), setup, shadow_target_ownership, teardown);
+  g_test_add ("/resources/shadows/directional-target", Fixture, GINT_TO_POINTER (FALSE), setup,
+              shadow_target_ownership, teardown);
+  g_test_add ("/resources/shadows/point-target", Fixture, GINT_TO_POINTER (TRUE), setup,
+              shadow_target_ownership, teardown);
 
   return g_test_run ();
 }

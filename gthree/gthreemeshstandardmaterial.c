@@ -47,7 +47,6 @@ typedef struct {
   float refraction_ratio;
 } GthreeMeshStandardMaterialPrivate;
 
-
 enum {
   PROP_0,
 
@@ -80,17 +79,20 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshStandardMaterial, gthree_mesh_standard_material, GTHREE_TYPE_MESH_MATERIAL);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshStandardMaterial,
+                            gthree_mesh_standard_material,
+                            GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshStandardMaterial *
 gthree_mesh_standard_material_new ()
 {
   GthreeMeshStandardMaterial *material;
 
-  material = g_object_new (gthree_mesh_standard_material_get_type (),
-                           NULL);
+  material = g_object_new (gthree_mesh_standard_material_get_type (), NULL);
 
   return material;
 }
@@ -98,12 +100,11 @@ gthree_mesh_standard_material_new ()
 static void
 gthree_mesh_standard_material_init (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
-  graphene_vec3_init (&priv->color,
-                      1.0, 1.0, 1.0);
-  graphene_vec3_init (&priv->emissive,
-                      0.0, 0.0, 0.0);
+  graphene_vec3_init (&priv->color, 1.0, 1.0, 1.0);
+  graphene_vec3_init (&priv->emissive, 0.0, 0.0, 0.0);
 
   priv->emissive_intensity = 1;
   priv->roughness = 1.0;
@@ -124,7 +125,8 @@ static void
 gthree_mesh_standard_material_finalize (GObject *obj)
 {
   GthreeMeshStandardMaterial *standard = GTHREE_MESH_STANDARD_MATERIAL (obj);
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   g_clear_object (&priv->map);
   g_clear_object (&priv->env_map);
@@ -152,7 +154,8 @@ gthree_mesh_standard_material_real_set_params (GthreeMaterial *material,
                                                GthreeProgramParameters *params)
 {
   GthreeMeshStandardMaterial *standard = GTHREE_MESH_STANDARD_MATERIAL (material);
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   params->map = priv->map != NULL;
   if (params->map)
@@ -179,8 +182,10 @@ gthree_mesh_standard_material_real_set_params (GthreeMaterial *material,
   params->normal_map = priv->normal_map != NULL;
   if (params->normal_map)
     {
-      params->normal_map_object_space = priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_OBJECT_SPACE;
-      params->normal_map_tangent_space = priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
+      params->normal_map_object_space =
+          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_OBJECT_SPACE;
+      params->normal_map_tangent_space =
+          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
       params->normal_map_channel = gthree_texture_get_channel (priv->normal_map);
     }
   params->displacement_map = priv->displacement_map != NULL;
@@ -202,14 +207,16 @@ gthree_mesh_standard_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_mesh_standard_material_real_set_uniforms (GthreeMaterial *material,
                                                  GthreeUniforms *uniforms,
-                                                 GthreeCamera   *camera,
+                                                 GthreeCamera *camera,
                                                  GthreeRenderer *renderer)
 {
   GthreeMeshStandardMaterial *standard = GTHREE_MESH_STANDARD_MATERIAL (material);
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
   GthreeUniform *uni;
 
-  GTHREE_MATERIAL_CLASS (gthree_mesh_standard_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_mesh_standard_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
   if (uni != NULL)
@@ -483,12 +490,13 @@ gthree_mesh_standard_material_set_property (GObject *obj,
 
 static void
 gthree_mesh_standard_material_get_property (GObject *obj,
-                                         guint prop_id,
-                                         GValue *value,
-                                         GParamSpec *pspec)
+                                            guint prop_id,
+                                            GValue *value,
+                                            GParamSpec *pspec)
 {
   GthreeMeshStandardMaterial *standard = GTHREE_MESH_STANDARD_MATERIAL (obj);
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   switch (prop_id)
     {
@@ -597,7 +605,6 @@ gthree_mesh_standard_material_get_property (GObject *obj,
     }
 }
 
-
 static void
 gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass)
 {
@@ -615,107 +622,76 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
   material_class->needs_view_matrix = gthree_mesh_standard_material_needs_view_matrix;
   material_class->needs_lights = gthree_mesh_standard_material_needs_lights;
 
-  obj_props[PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_COLOR] =
-    g_param_spec_boxed ("emissive-color", "Emissive Color", "Emissive",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("emissive-color", "Emissive Color", "Emissive", GRAPHENE_TYPE_VEC3,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_INTENSITY] =
-    g_param_spec_float ("emissive-intensity", "Emissive intensity", "Emissive intensity",
-                        0.f, 10.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("emissive-intensity", "Emissive intensity", "Emissive intensity", 0.f,
+                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_MAP] =
-    g_param_spec_object ("emissive-map", "Emissive map", "Emissive map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_ROUGHNESS] =
-    g_param_spec_float ("roughness", "Roughness", "Roughness",
-                        0.f, 1.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_METALNESS] =
-    g_param_spec_float ("metalness", "Metalness", "Metalness",
-                        0.f, 1.f, 0.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_MAP] =
-    g_param_spec_object ("map", "Map", "Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("emissive-map", "Emissive map", "Emissive map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ROUGHNESS] = g_param_spec_float ("roughness", "Roughness", "Roughness", 0.f, 1.f,
+                                                  1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_METALNESS] = g_param_spec_float ("metalness", "Metalness", "Metalness", 0.f, 1.f,
+                                                  0.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_MAP] = g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_LIGHT_MAP] =
-    g_param_spec_object ("light-map", "Light map", "Light map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("light-map", "Light map", "Light map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_LIGHT_MAP_INTENSITY] =
-    g_param_spec_float ("light-map-intensity", "Light map intensity", "Light map intensity",
-                        0.f, 10.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_AO_MAP] =
-    g_param_spec_object ("ao-map", "Ao map", "Ao map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("light-map-intensity", "Light map intensity", "Light map intensity", 0.f,
+                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_AO_MAP] = g_param_spec_object ("ao-map", "Ao map", "Ao map", GTHREE_TYPE_TEXTURE,
+                                                G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_AO_MAP_INTENSITY] =
-    g_param_spec_float ("ao-map-intensity", "Ao map intensity", "Ao map intensity",
-                        0.f, 10.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("ao-map-intensity", "Ao map intensity", "Ao map intensity", 0.f, 10.f,
+                          1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_BUMP_MAP] =
-    g_param_spec_object ("bump-map", "Bump map", "Bump map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("bump-map", "Bump map", "Bump map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_BUMP_SCALE] =
-    g_param_spec_float ("bump-scale", "Bump scale", "Bump scale",
-                        0.f, 10.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("bump-scale", "Bump scale", "Bump scale", 0.f, 10.f, 1.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_NORMAL_MAP] =
-    g_param_spec_object ("normal-map", "Normal map", "Normal map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_NORMAL_MAP_TYPE] =
-    g_param_spec_enum ("normal-map-type", "Normal map type", "Normal map type",
-                       GTHREE_TYPE_NORMAL_MAP_TYPE,
-                       GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("normal-map", "Normal map", "Normal map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_NORMAL_MAP_TYPE] = g_param_spec_enum (
+      "normal-map-type", "Normal map type", "Normal map type", GTHREE_TYPE_NORMAL_MAP_TYPE,
+      GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_NORMAL_SCALE] =
-    g_param_spec_boxed ("normal-scale", "Normal scale", "Normal scale",
-                        GRAPHENE_TYPE_VEC2,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("normal-scale", "Normal scale", "Normal scale", GRAPHENE_TYPE_VEC2,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_DISPLACEMENT_MAP] =
-    g_param_spec_object ("displacement-map", "Displacement map", "Displacement map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("displacement-map", "Displacement map", "Displacement map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_DISPLACEMENT_SCALE] =
-    g_param_spec_float ("displacement-scale", "Displacement scale", "Displacement scale",
-                        0.f, 10.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("displacement-scale", "Displacement scale", "Displacement scale", 0.f,
+                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_DISPLACEMENT_BIAS] =
-    g_param_spec_float ("displacement-bias", "Displacement bias", "Displacement bias",
-                        -100.f, 100.f, 0.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("displacement-bias", "Displacement bias", "Displacement bias", -100.f,
+                          100.f, 0.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ROUGHNESS_MAP] =
-    g_param_spec_object ("roughness-map", "Roughness map", "Roughness map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("roughness-map", "Roughness map", "Roughness map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_METALNESS_MAP] =
-    g_param_spec_object ("metalness-map", "Metalness map", "Metalness map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("metalness-map", "Metalness map", "Metalness map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ALPHA_MAP] =
-    g_param_spec_object ("alpha-map", "Alpha map", "Alpha map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("alpha-map", "Alpha map", "Alpha map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ENV_MAP] =
-    g_param_spec_object ("env-map", "Env Map", "Env Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("env-map", "Env Map", "Env Map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ENV_MAP_INTENSITY] =
-    g_param_spec_float ("env-map-intensity", "Env map intensity", "Env map intensity",
-                        0.f, 10.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("env-map-intensity", "Env map intensity", "Env map intensity", 0.f, 10.f,
+                          1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_REFRACTION_RATIO] =
-    g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio",
-                        0.f, 1.f, 0.98f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio", 0.f, 1.f,
+                          0.98f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -723,16 +699,18 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
 const graphene_vec3_t *
 gthree_mesh_standard_material_get_emissive_color (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return &priv->emissive;
 }
 
 void
 gthree_mesh_standard_material_set_emissive_color (GthreeMeshStandardMaterial *standard,
-                                               const graphene_vec3_t *color)
+                                                  const graphene_vec3_t *color)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->emissive = *color;
 
@@ -740,7 +718,6 @@ gthree_mesh_standard_material_set_emissive_color (GthreeMeshStandardMaterial *st
 
   g_object_notify_by_pspec (G_OBJECT (standard), obj_props[PROP_EMISSIVE_COLOR]);
 }
-
 
 /**
  * gthree_mesh_standard_material_get_emissive_map:
@@ -750,16 +727,18 @@ gthree_mesh_standard_material_set_emissive_color (GthreeMeshStandardMaterial *st
 GthreeTexture *
 gthree_mesh_standard_material_get_emissive_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->emissive_map;
 }
 
 void
 gthree_mesh_standard_material_set_emissive_map (GthreeMeshStandardMaterial *standard,
-                                                GthreeTexture              *texture)
+                                                GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->emissive_map, texture))
     {
@@ -772,16 +751,18 @@ gthree_mesh_standard_material_set_emissive_map (GthreeMeshStandardMaterial *stan
 float
 gthree_mesh_standard_material_get_emissive_intensity (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->emissive_intensity;
 }
 
 void
 gthree_mesh_standard_material_set_emissive_intensity (GthreeMeshStandardMaterial *standard,
-                                                      float                value)
+                                                      float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->emissive_intensity = value;
 
@@ -793,16 +774,18 @@ gthree_mesh_standard_material_set_emissive_intensity (GthreeMeshStandardMaterial
 float
 gthree_mesh_standard_material_get_refraction_ratio (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->refraction_ratio;
 }
 
 void
 gthree_mesh_standard_material_set_refraction_ratio (GthreeMeshStandardMaterial *standard,
-                                                   float                ratio)
+                                                    float ratio)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->refraction_ratio = ratio;
 
@@ -811,11 +794,11 @@ gthree_mesh_standard_material_set_refraction_ratio (GthreeMeshStandardMaterial *
   g_object_notify_by_pspec (G_OBJECT (standard), obj_props[PROP_REFRACTION_RATIO]);
 }
 
-
 const graphene_vec3_t *
 gthree_mesh_standard_material_get_color (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return &priv->color;
 }
@@ -824,7 +807,8 @@ void
 gthree_mesh_standard_material_set_color (GthreeMeshStandardMaterial *standard,
                                          const graphene_vec3_t *color)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (graphene_vec3_equal (color, &priv->color))
     return;
@@ -837,10 +821,10 @@ gthree_mesh_standard_material_set_color (GthreeMeshStandardMaterial *standard,
 }
 
 void
-gthree_mesh_standard_material_set_map (GthreeMeshStandardMaterial *standard,
-                                       GthreeTexture *texture)
+gthree_mesh_standard_material_set_map (GthreeMeshStandardMaterial *standard, GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->map, texture))
     {
@@ -858,7 +842,8 @@ gthree_mesh_standard_material_set_map (GthreeMeshStandardMaterial *standard,
 GthreeTexture *
 gthree_mesh_standard_material_get_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->map;
 }
@@ -867,7 +852,8 @@ void
 gthree_mesh_standard_material_set_env_map (GthreeMeshStandardMaterial *standard,
                                            GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->env_map, texture))
     {
@@ -885,24 +871,26 @@ gthree_mesh_standard_material_set_env_map (GthreeMeshStandardMaterial *standard,
 GthreeTexture *
 gthree_mesh_standard_material_get_env_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->env_map;
 }
 
 float
-gthree_mesh_standard_material_get_roughness  (GthreeMeshStandardMaterial *standard)
+gthree_mesh_standard_material_get_roughness (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->roughness;
 }
 
 void
-gthree_mesh_standard_material_set_roughness (GthreeMeshStandardMaterial *standard,
-                                             float                       value)
+gthree_mesh_standard_material_set_roughness (GthreeMeshStandardMaterial *standard, float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->roughness = value;
 
@@ -912,18 +900,19 @@ gthree_mesh_standard_material_set_roughness (GthreeMeshStandardMaterial *standar
 }
 
 float
-gthree_mesh_standard_material_get_metalness  (GthreeMeshStandardMaterial *standard)
+gthree_mesh_standard_material_get_metalness (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->metalness;
 }
 
 void
-gthree_mesh_standard_material_set_metalness (GthreeMeshStandardMaterial *standard,
-                                             float                       value)
+gthree_mesh_standard_material_set_metalness (GthreeMeshStandardMaterial *standard, float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->metalness = value;
 
@@ -940,16 +929,18 @@ gthree_mesh_standard_material_set_metalness (GthreeMeshStandardMaterial *standar
 GthreeTexture *
 gthree_mesh_standard_material_get_light_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->light_map;
 }
 
 void
 gthree_mesh_standard_material_set_light_map (GthreeMeshStandardMaterial *standard,
-                                             GthreeTexture              *texture)
+                                             GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->light_map, texture))
     {
@@ -962,16 +953,18 @@ gthree_mesh_standard_material_set_light_map (GthreeMeshStandardMaterial *standar
 float
 gthree_mesh_standard_material_get_light_map_intensity (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->light_map_intensity;
 }
 
 void
 gthree_mesh_standard_material_set_light_map_intensity (GthreeMeshStandardMaterial *standard,
-                                                       float                       value)
+                                                       float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->light_map_intensity = value;
 
@@ -988,16 +981,18 @@ gthree_mesh_standard_material_set_light_map_intensity (GthreeMeshStandardMateria
 GthreeTexture *
 gthree_mesh_standard_material_get_ao_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->ao_map;
 }
 
 void
 gthree_mesh_standard_material_set_ao_map (GthreeMeshStandardMaterial *standard,
-                                          GthreeTexture              *texture)
+                                          GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->ao_map, texture))
     {
@@ -1010,23 +1005,24 @@ gthree_mesh_standard_material_set_ao_map (GthreeMeshStandardMaterial *standard,
 float
 gthree_mesh_standard_material_get_ao_map_intensity (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->ao_map_intensity;
 }
 
 void
 gthree_mesh_standard_material_set_ao_map_intensity (GthreeMeshStandardMaterial *standard,
-                                                    float                       value)
+                                                    float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->ao_map_intensity = value;
 
   gthree_material_set_needs_update (GTHREE_MATERIAL (standard));
 
   g_object_notify_by_pspec (G_OBJECT (standard), obj_props[PROP_AO_MAP_INTENSITY]);
-
 }
 
 /**
@@ -1037,16 +1033,18 @@ gthree_mesh_standard_material_set_ao_map_intensity (GthreeMeshStandardMaterial *
 GthreeTexture *
 gthree_mesh_standard_material_get_bump_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->bump_map;
 }
 
 void
 gthree_mesh_standard_material_set_bump_map (GthreeMeshStandardMaterial *standard,
-                                            GthreeTexture              *texture)
+                                            GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->bump_map, texture))
     {
@@ -1059,16 +1057,17 @@ gthree_mesh_standard_material_set_bump_map (GthreeMeshStandardMaterial *standard
 float
 gthree_mesh_standard_material_get_bump_scale (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->bump_scale;
 }
 
 void
-gthree_mesh_standard_material_set_bump_scale (GthreeMeshStandardMaterial *standard,
-                                              float                       value)
+gthree_mesh_standard_material_set_bump_scale (GthreeMeshStandardMaterial *standard, float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->bump_scale = value;
 
@@ -1085,16 +1084,18 @@ gthree_mesh_standard_material_set_bump_scale (GthreeMeshStandardMaterial *standa
 GthreeTexture *
 gthree_mesh_standard_material_get_normal_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->normal_map;
 }
 
 void
 gthree_mesh_standard_material_set_normal_map (GthreeMeshStandardMaterial *standard,
-                                              GthreeTexture              *texture)
+                                              GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->normal_map, texture))
     {
@@ -1107,16 +1108,18 @@ gthree_mesh_standard_material_set_normal_map (GthreeMeshStandardMaterial *standa
 GthreeNormalMapType
 gthree_mesh_standard_material_get_normal_map_type (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->normal_map_type;
 }
 
 void
 gthree_mesh_standard_material_set_normal_map_type (GthreeMeshStandardMaterial *standard,
-                                                   GthreeNormalMapType         type)
+                                                   GthreeNormalMapType type)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->normal_map_type = type;
 
@@ -1128,16 +1131,18 @@ gthree_mesh_standard_material_set_normal_map_type (GthreeMeshStandardMaterial *s
 const graphene_vec2_t *
 gthree_mesh_standard_material_get_normal_map_scale (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return &priv->normal_scale;
 }
 
 void
 gthree_mesh_standard_material_set_normal_map_scale (GthreeMeshStandardMaterial *standard,
-                                                    graphene_vec2_t            *scale)
+                                                    graphene_vec2_t *scale)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->normal_scale = *scale;
 
@@ -1154,16 +1159,18 @@ gthree_mesh_standard_material_set_normal_map_scale (GthreeMeshStandardMaterial *
 GthreeTexture *
 gthree_mesh_standard_material_get_displacement_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->displacement_map;
 }
 
 void
 gthree_mesh_standard_material_set_displacement_map (GthreeMeshStandardMaterial *standard,
-                                                    GthreeTexture              *texture)
+                                                    GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->displacement_map, texture))
     {
@@ -1176,16 +1183,18 @@ gthree_mesh_standard_material_set_displacement_map (GthreeMeshStandardMaterial *
 float
 gthree_mesh_standard_material_get_displacement_scale (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->displacement_scale;
 }
 
 void
-gthree_mesh_standard_material_set_displacement_scale  (GthreeMeshStandardMaterial *standard,
-                                                       float                       value)
+gthree_mesh_standard_material_set_displacement_scale (GthreeMeshStandardMaterial *standard,
+                                                      float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->displacement_scale = value;
 
@@ -1197,17 +1206,18 @@ gthree_mesh_standard_material_set_displacement_scale  (GthreeMeshStandardMateria
 float
 gthree_mesh_standard_material_get_displacement_bias (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->displacement_bias;
 }
 
 void
 gthree_mesh_standard_material_set_displacement_bias (GthreeMeshStandardMaterial *standard,
-                                                     float                       value)
+                                                     float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
-
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->displacement_bias = value;
 
@@ -1224,16 +1234,18 @@ gthree_mesh_standard_material_set_displacement_bias (GthreeMeshStandardMaterial 
 GthreeTexture *
 gthree_mesh_standard_material_get_roughness_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->roughness_map;
 }
 
 void
 gthree_mesh_standard_material_set_roughness_map (GthreeMeshStandardMaterial *standard,
-                                                 GthreeTexture              *texture)
+                                                 GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->roughness_map, texture))
     {
@@ -1251,16 +1263,18 @@ gthree_mesh_standard_material_set_roughness_map (GthreeMeshStandardMaterial *sta
 GthreeTexture *
 gthree_mesh_standard_material_get_metalness_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->metalness_map;
 }
 
 void
 gthree_mesh_standard_material_set_metalness_map (GthreeMeshStandardMaterial *standard,
-                                                 GthreeTexture              *texture)
+                                                 GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->metalness_map, texture))
     {
@@ -1278,16 +1292,18 @@ gthree_mesh_standard_material_set_metalness_map (GthreeMeshStandardMaterial *sta
 GthreeTexture *
 gthree_mesh_standard_material_get_alpha_map (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->alpha_map;
 }
 
 void
 gthree_mesh_standard_material_set_alpha_map (GthreeMeshStandardMaterial *standard,
-                                             GthreeTexture              *texture)
+                                             GthreeTexture *texture)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   if (g_set_object (&priv->alpha_map, texture))
     {
@@ -1300,16 +1316,18 @@ gthree_mesh_standard_material_set_alpha_map (GthreeMeshStandardMaterial *standar
 float
 gthree_mesh_standard_material_get_env_map_intensity (GthreeMeshStandardMaterial *standard)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   return priv->env_map_intensity;
 }
 
 void
 gthree_mesh_standard_material_set_env_map_intensity (GthreeMeshStandardMaterial *standard,
-                                                     float                       value)
+                                                     float value)
 {
-  GthreeMeshStandardMaterialPrivate *priv = gthree_mesh_standard_material_get_instance_private (standard);
+  GthreeMeshStandardMaterialPrivate *priv =
+      gthree_mesh_standard_material_get_instance_private (standard);
 
   priv->env_map_intensity = value;
 

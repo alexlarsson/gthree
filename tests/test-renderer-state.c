@@ -103,7 +103,8 @@ solid_background (const guint8 color[4], gboolean cube)
   if (cube)
     {
       GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
-      return GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
+      return GTHREE_TEXTURE (
+          gthree_cube_texture_new_from_bytes (faces, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8));
     }
   return gthree_texture_new_from_bytes (bytes, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
 }
@@ -187,9 +188,9 @@ transmission_target (Fixture *fixture, gconstpointer data)
   g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
   g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, mip);
   glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
+                                         GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face);
   glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                        GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
+                                         GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &level);
   g_assert_cmphex (face, ==, GL_TEXTURE_CUBE_MAP_POSITIVE_Z);
   g_assert_cmpint (level, ==, mip);
   g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
@@ -272,11 +273,17 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/renderer-state/nested-blending", Fixture, NULL, setup, nested_blending, teardown);
-  g_test_add ("/renderer-state/nested-background-2d", Fixture, GINT_TO_POINTER (FALSE), setup, nested_background, teardown);
-  g_test_add ("/renderer-state/nested-background-cube", Fixture, GINT_TO_POINTER (TRUE), setup, nested_background, teardown);
-  g_test_add ("/renderer-state/transmission-face", Fixture, GINT_TO_POINTER (0), setup, transmission_target, teardown);
-  g_test_add ("/renderer-state/transmission-mip", Fixture, GINT_TO_POINTER (1), setup, transmission_target, teardown);
-  g_test_add ("/renderer-state/transmission-override", Fixture, NULL, setup, transmission_override, teardown);
-  g_test_add ("/renderer-state/reentrant-shutdown", Fixture, NULL, setup, reentrant_shutdown, teardown);
+  g_test_add ("/renderer-state/nested-background-2d", Fixture, GINT_TO_POINTER (FALSE), setup,
+              nested_background, teardown);
+  g_test_add ("/renderer-state/nested-background-cube", Fixture, GINT_TO_POINTER (TRUE), setup,
+              nested_background, teardown);
+  g_test_add ("/renderer-state/transmission-face", Fixture, GINT_TO_POINTER (0), setup,
+              transmission_target, teardown);
+  g_test_add ("/renderer-state/transmission-mip", Fixture, GINT_TO_POINTER (1), setup,
+              transmission_target, teardown);
+  g_test_add ("/renderer-state/transmission-override", Fixture, NULL, setup, transmission_override,
+              teardown);
+  g_test_add ("/renderer-state/reentrant-shutdown", Fixture, NULL, setup, reentrant_shutdown,
+              teardown);
   return g_test_run ();
 }

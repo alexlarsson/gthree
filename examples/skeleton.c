@@ -19,8 +19,8 @@ static float setting_walk_weight = 1.0;
 static float setting_run_weight = 0.0;
 
 static GtkWidget *idle_scale, *walk_scale, *run_scale, *time_scale;
-static GtkWidget *idle_to_walk_button, *walk_to_idle_button, *run_to_walk_button, *walk_to_run_button;
-
+static GtkWidget *idle_to_walk_button, *walk_to_idle_button, *run_to_walk_button,
+    *walk_to_run_button;
 
 static void
 set_weight (GthreeAnimationAction *action, float weight)
@@ -55,21 +55,24 @@ update_ui (void)
   setting_run_weight = gthree_animation_action_get_effective_weight (run_action);
   gtk_range_set_value (GTK_RANGE (run_scale), setting_run_weight);
 
-  gtk_widget_set_sensitive (idle_to_walk_button,
-                            setting_idle_weight == 1 && setting_walk_weight == 0 && setting_run_weight == 0);
-  gtk_widget_set_sensitive (walk_to_idle_button,
-                            setting_idle_weight == 0 && setting_walk_weight == 1 && setting_run_weight == 0);
-  gtk_widget_set_sensitive (walk_to_run_button,
-                            setting_idle_weight == 0 && setting_walk_weight == 1 && setting_run_weight == 0);
-  gtk_widget_set_sensitive (run_to_walk_button,
-                            setting_idle_weight == 0 && setting_walk_weight == 0 && setting_run_weight == 1);
+  gtk_widget_set_sensitive (idle_to_walk_button, setting_idle_weight == 1 &&
+                                                     setting_walk_weight == 0 &&
+                                                     setting_run_weight == 0);
+  gtk_widget_set_sensitive (walk_to_idle_button, setting_idle_weight == 0 &&
+                                                     setting_walk_weight == 1 &&
+                                                     setting_run_weight == 0);
+  gtk_widget_set_sensitive (walk_to_run_button, setting_idle_weight == 0 &&
+                                                    setting_walk_weight == 1 &&
+                                                    setting_run_weight == 0);
+  gtk_widget_set_sensitive (run_to_walk_button, setting_idle_weight == 0 &&
+                                                    setting_walk_weight == 0 &&
+                                                    setting_run_weight == 1);
 
   in_update = FALSE;
 }
 
 static gboolean
-set_cast_shadow (GthreeObject                *object,
-                 gpointer                     user_data)
+set_cast_shadow (GthreeObject *object, gpointer user_data)
 {
   if (GTHREE_IS_MESH (object))
     gthree_object_set_cast_shadow (object, TRUE);
@@ -94,14 +97,13 @@ init_scene (void)
 
   scene = gthree_scene_new ();
 
-  gthree_scene_set_background_color (scene,
-                                     graphene_vec3_init (&color, 0.63, 0.63, 0.63));
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 0.63, 0.63, 0.63));
 
   fog = gthree_fog_new_linear (graphene_vec3_init (&color, 0.63, 0.63, 0.63), 10, 50);
   gthree_scene_set_fog (scene, fog);
 
-  hemi_light = gthree_hemisphere_light_new (white (),
-                                            graphene_vec3_init (&color, 0.25, 0.25, 0.25), 1 * G_PI);
+  hemi_light = gthree_hemisphere_light_new (white (), graphene_vec3_init (&color, 0.25, 0.25, 0.25),
+                                            1 * G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (hemi_light), 0, 20, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (hemi_light));
 
@@ -132,8 +134,7 @@ init_scene (void)
   gthree_material_set_depth_write (GTHREE_MATERIAL (ground_material), FALSE);
   ground = gthree_mesh_new (ground_geometry, GTHREE_MATERIAL (ground_material));
 
-  gthree_object_set_rotation (GTHREE_OBJECT (ground),
-                              graphene_euler_init (&rotation, -90, 0, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (ground), graphene_euler_init (&rotation, -90, 0, 0));
   gthree_object_set_receive_shadow (GTHREE_OBJECT (ground), TRUE);
 
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ground));
@@ -146,14 +147,18 @@ init_scene (void)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (loader_scene));
 
   mixer = gthree_animation_mixer_new (GTHREE_OBJECT (loader_scene));
-  idle_action = gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 0), NULL);
-  walk_action = gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 3), NULL);
-  run_action = gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 1), NULL);
+  idle_action =
+      gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 0), NULL);
+  walk_action =
+      gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 3), NULL);
+  run_action =
+      gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 1), NULL);
 
   activate_all_actions ();
 
   skeleton = gthree_skeleton_helper_new (GTHREE_OBJECT (loader_scene));
-  gthree_line_basic_material_set_line_width (GTHREE_LINE_BASIC_MATERIAL (gthree_line_get_material (GTHREE_LINE (skeleton))), 3);
+  gthree_line_basic_material_set_line_width (
+      GTHREE_LINE_BASIC_MATERIAL (gthree_line_get_material (GTHREE_LINE (skeleton))), 3);
   gthree_object_set_visible (GTHREE_OBJECT (skeleton), FALSE);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (skeleton));
 
@@ -161,17 +166,13 @@ init_scene (void)
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static void
-show_skeleton_toggled (GtkToggleButton *toggle_button,
-                       GtkWidget *area)
+show_skeleton_toggled (GtkToggleButton *toggle_button, GtkWidget *area)
 {
   gboolean show_skeleton;
 
@@ -187,9 +188,7 @@ show_skeleton_toggled (GtkToggleButton *toggle_button,
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 last_frame_time = 0;
   gint64 frame_time;
@@ -220,8 +219,7 @@ realize_area (GthreeArea *area)
 }
 
 static void
-idle_weight_changed  (GtkRange *range,
-                     GtkWidget *area)
+idle_weight_changed (GtkRange *range, GtkWidget *area)
 {
   if (in_update)
     return;
@@ -230,8 +228,7 @@ idle_weight_changed  (GtkRange *range,
 }
 
 static void
-walk_weight_changed  (GtkRange *range,
-                     GtkWidget *area)
+walk_weight_changed (GtkRange *range, GtkWidget *area)
 {
   if (in_update)
     return;
@@ -240,8 +237,7 @@ walk_weight_changed  (GtkRange *range,
 }
 
 static void
-run_weight_changed  (GtkRange *range,
-                     GtkWidget *area)
+run_weight_changed (GtkRange *range, GtkWidget *area)
 {
   if (in_update)
     return;
@@ -250,16 +246,17 @@ run_weight_changed  (GtkRange *range,
 }
 
 static void
-time_scale_changed  (GtkRange *range,
-                     GtkWidget *area)
+time_scale_changed (GtkRange *range, GtkWidget *area)
 {
   float time_scale = gtk_range_get_value (range);
 
-  gthree_animation_mixer_set_time_scale  (mixer, time_scale);
+  gthree_animation_mixer_set_time_scale (mixer, time_scale);
 }
 
 static void
-execute_cross_fade (GthreeAnimationAction *start_action, GthreeAnimationAction *end_action, float duration)
+execute_cross_fade (GthreeAnimationAction *start_action,
+                    GthreeAnimationAction *end_action,
+                    float duration)
 {
   // Not only the start action, but also the end action must get a weight of 1 before fading
   // (concerning the start action this is already guaranteed in this place)
@@ -278,7 +275,10 @@ typedef struct {
 } SyncCrossFade;
 
 static void
-on_loop_finished (GthreeAnimationMixer *mixer, GthreeAnimationAction *action, int direction, gpointer user_data)
+on_loop_finished (GthreeAnimationMixer *mixer,
+                  GthreeAnimationAction *action,
+                  int direction,
+                  gpointer user_data)
 {
   SyncCrossFade *data = user_data;
 
@@ -292,9 +292,10 @@ on_loop_finished (GthreeAnimationMixer *mixer, GthreeAnimationAction *action, in
     }
 }
 
-
 static void
-synchronize_cross_fade (GthreeAnimationAction *start_action, GthreeAnimationAction *end_action, float duration)
+synchronize_cross_fade (GthreeAnimationAction *start_action,
+                        GthreeAnimationAction *end_action,
+                        float duration)
 {
   SyncCrossFade *data = g_new0 (SyncCrossFade, 1);
   data->start_action = start_action;
@@ -317,7 +318,9 @@ getCrossFadeDuration (float default_duration)
 }
 
 static void
-prepare_cross_fade (GthreeAnimationAction *start_action, GthreeAnimationAction *end_action, float default_duration)
+prepare_cross_fade (GthreeAnimationAction *start_action,
+                    GthreeAnimationAction *end_action,
+                    float default_duration)
 {
   // Switch default / custom crossfade duration (according to the user's choice)
   float duration = getCrossFadeDuration (default_duration);
@@ -334,32 +337,26 @@ prepare_cross_fade (GthreeAnimationAction *start_action, GthreeAnimationAction *
     synchronize_cross_fade (start_action, end_action, duration);
 }
 
-
 static void
-walk_to_idle (GtkButton *button,
-              GtkWidget *area)
+walk_to_idle (GtkButton *button, GtkWidget *area)
 {
   prepare_cross_fade (walk_action, idle_action, 1.0);
 }
 
 static void
-idle_to_walk (GtkButton *button,
-              GtkWidget *area)
+idle_to_walk (GtkButton *button, GtkWidget *area)
 {
   prepare_cross_fade (idle_action, walk_action, 0.5);
 }
 
-
 static void
-walk_to_run (GtkButton *button,
-             GtkWidget *area)
+walk_to_run (GtkButton *button, GtkWidget *area)
 {
   prepare_cross_fade (walk_action, run_action, 2.5);
 }
 
 static void
-run_to_walk (GtkButton *button,
-             GtkWidget *area)
+run_to_walk (GtkButton *button, GtkWidget *area)
 {
   prepare_cross_fade (run_action, walk_action, 5.0);
 }
@@ -394,7 +391,6 @@ main (int argc, char *argv[])
 
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, FALSE);
   gtk_box_append (GTK_BOX (outer_hbox), box);
-
 
   check = gtk_check_button_new_with_label ("Show skeleton");
 #ifdef USE_GTK4

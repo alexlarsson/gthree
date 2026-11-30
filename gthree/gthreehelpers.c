@@ -18,7 +18,6 @@ push3 (GArray *array, float f1, float f2, float f3)
   g_array_append_val (array, f3);
 }
 
-
 /******************************** PlaneHelper *******************************/
 
 struct _GthreePlaneHelperClass {
@@ -47,7 +46,9 @@ enum {
   PLANE_N_PROPS
 };
 
-static GParamSpec *plane_props[PLANE_N_PROPS] = { NULL, };
+static GParamSpec *plane_props[PLANE_N_PROPS] = {
+  NULL,
+};
 
 static void
 gthree_plane_helper_set_property (GObject *obj,
@@ -77,10 +78,7 @@ gthree_plane_helper_set_property (GObject *obj,
 }
 
 static void
-gthree_plane_helper_get_property (GObject *obj,
-                                  guint prop_id,
-                                  GValue *value,
-                                  GParamSpec *pspec)
+gthree_plane_helper_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreePlaneHelper *helper = GTHREE_PLANE_HELPER (obj);
 
@@ -115,8 +113,7 @@ gthree_plane_helper_finalize (GObject *obj)
 }
 
 static gboolean
-gthree_plane_helper_update_matrix_world (GthreeObject *object,
-                                         gboolean force)
+gthree_plane_helper_update_matrix_world (GthreeObject *object, gboolean force)
 {
   GthreePlaneHelper *helper = GTHREE_PLANE_HELPER (object);
   graphene_vec3_t normal;
@@ -125,7 +122,7 @@ gthree_plane_helper_update_matrix_world (GthreeObject *object,
   scale = graphene_plane_get_constant (&helper->plane);
   graphene_plane_get_normal (&helper->plane, &normal);
 
-  if (fabs(scale) < 1e-8)
+  if (fabs (scale) < 1e-8)
     scale = 1e-8; // sign does not matter
 
   gthree_object_set_scale_xyz (object, 0.5 * helper->size, 0.5 * helper->size, scale);
@@ -138,7 +135,8 @@ gthree_plane_helper_update_matrix_world (GthreeObject *object,
 
   gthree_object_look_at (object, &normal);
 
-  return GTHREE_OBJECT_CLASS (gthree_plane_helper_parent_class)->update_matrix_world (object, force);
+  return GTHREE_OBJECT_CLASS (gthree_plane_helper_parent_class)
+      ->update_matrix_world (object, force);
 }
 
 static void
@@ -153,18 +151,12 @@ gthree_plane_helper_class_init (GthreePlaneHelperClass *klass)
 
   object_class->update_matrix_world = gthree_plane_helper_update_matrix_world;
 
-  plane_props[PLANE_PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  plane_props[PLANE_PROP_PLANE] =
-    g_param_spec_boxed ("plane", "Plane", "Plane",
-                        GRAPHENE_TYPE_PLANE,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  plane_props[PLANE_PROP_SIZE] =
-    g_param_spec_float ("size", "Size", "Size",
-                        0.f, 100000000.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  plane_props[PLANE_PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
+                                                      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  plane_props[PLANE_PROP_PLANE] = g_param_spec_boxed (
+      "plane", "Plane", "Plane", GRAPHENE_TYPE_PLANE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  plane_props[PLANE_PROP_SIZE] = g_param_spec_float ("size", "Size", "Size", 0.f, 100000000.f, 1.0f,
+                                                     G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, PLANE_N_PROPS, plane_props);
 }
@@ -178,51 +170,48 @@ gthree_plane_helper_init (GthreePlaneHelper *helper)
   g_autoptr(GthreeGeometry) mesh_geometry = NULL;
   g_autoptr(GthreeLine) line = NULL;
   g_autoptr(GthreeMesh) mesh = NULL;
-  static float line_data[] = { 1, - 1, 1, - 1, 1, 1, - 1, - 1, 1, 1, 1, 1, - 1, 1, 1, - 1, - 1, 1, 1, - 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0 };
-  static float mesh_data[] = { 1, 1, 1, - 1, 1, 1, - 1, - 1, 1, 1, 1, 1, - 1, - 1, 1, 1, - 1, 1 };
+  static float line_data[] = { 1,  -1, 1, -1, 1,  1, -1, -1, 1, 1, 1, 1, -1, 1, 1,
+                               -1, -1, 1, 1,  -1, 1, 1,  1,  1, 0, 0, 1, 0,  0, 0 };
+  static float mesh_data[] = { 1, 1, 1, -1, 1, 1, -1, -1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1 };
 
   graphene_plane_init (&helper->plane, graphene_vec3_x_axis (), 0.0);
 
   line_geometry = gthree_geometry_new ();
 
-  line_position = gthree_attribute_new_from_float ("position", line_data, G_N_ELEMENTS (line_data) / 3, 3);
+  line_position =
+      gthree_attribute_new_from_float ("position", line_data, G_N_ELEMENTS (line_data) / 3, 3);
   gthree_geometry_add_attribute (line_geometry, "position", line_position);
 
   helper->line_material = gthree_line_basic_material_new ();
 
- line = gthree_line_new (line_geometry, GTHREE_MATERIAL (helper->line_material));
- gthree_object_add_child (GTHREE_OBJECT (helper), GTHREE_OBJECT (line));
+  line = gthree_line_new (line_geometry, GTHREE_MATERIAL (helper->line_material));
+  gthree_object_add_child (GTHREE_OBJECT (helper), GTHREE_OBJECT (line));
 
   mesh_geometry = gthree_geometry_new ();
 
-  mesh_position = gthree_attribute_new_from_float ("position", mesh_data, G_N_ELEMENTS (mesh_data) / 3, 3);
+  mesh_position =
+      gthree_attribute_new_from_float ("position", mesh_data, G_N_ELEMENTS (mesh_data) / 3, 3);
   gthree_geometry_add_attribute (mesh_geometry, "position", mesh_position);
 
   helper->mesh_material = gthree_mesh_basic_material_new ();
   gthree_material_set_opacity (GTHREE_MATERIAL (helper->mesh_material), 0.2);
   gthree_material_set_is_transparent (GTHREE_MATERIAL (helper->mesh_material), TRUE);
 
-  gthree_material_set_depth_write  (GTHREE_MATERIAL (helper->mesh_material), FALSE);
+  gthree_material_set_depth_write (GTHREE_MATERIAL (helper->mesh_material), FALSE);
 
   mesh = gthree_mesh_new (mesh_geometry, GTHREE_MATERIAL (helper->mesh_material));
   gthree_object_add_child (GTHREE_OBJECT (helper), GTHREE_OBJECT (mesh));
 }
 
 GthreePlaneHelper *
-gthree_plane_helper_new (const graphene_plane_t *plane,
-                         float size,
-                         const graphene_vec3_t *color)
+gthree_plane_helper_new (const graphene_plane_t *plane, float size, const graphene_vec3_t *color)
 {
-  return g_object_new (GTHREE_TYPE_PLANE_HELPER,
-                       "plane", plane,
-                       "size", size,
-                       "color", color,
+  return g_object_new (GTHREE_TYPE_PLANE_HELPER, "plane", plane, "size", size, "color", color,
                        NULL);
 }
 
 void
-gthree_plane_helper_set_plane (GthreePlaneHelper *helper,
-                               const graphene_plane_t *plane)
+gthree_plane_helper_set_plane (GthreePlaneHelper *helper, const graphene_plane_t *plane)
 {
   helper->plane = *plane;
 }
@@ -234,15 +223,13 @@ gthree_plane_helper_get_plane (GthreePlaneHelper *helper)
 }
 
 void
-gthree_plane_helper_set_color (GthreePlaneHelper *helper,
-                               const graphene_vec3_t *color)
+gthree_plane_helper_set_color (GthreePlaneHelper *helper, const graphene_vec3_t *color)
 {
   helper->color = *color;
 
   gthree_line_basic_material_set_color (helper->line_material, &helper->color);
   gthree_mesh_basic_material_set_color (helper->mesh_material, &helper->color);
 }
-
 
 const graphene_vec3_t *
 gthree_plane_helper_get_color (GthreePlaneHelper *helper)
@@ -251,8 +238,7 @@ gthree_plane_helper_get_color (GthreePlaneHelper *helper)
 }
 
 void
-gthree_plane_helper_set_size (GthreePlaneHelper *helper,
-                              float size)
+gthree_plane_helper_set_size (GthreePlaneHelper *helper, float size)
 {
   helper->size = size;
 }
@@ -286,13 +272,15 @@ enum {
   SKELETON_N_PROPS
 };
 
-static GParamSpec *skeleton_props[SKELETON_N_PROPS] = { NULL, };
+static GParamSpec *skeleton_props[SKELETON_N_PROPS] = {
+  NULL,
+};
 
 static void
 gthree_skeleton_helper_set_property (GObject *obj,
-                                  guint prop_id,
-                                  const GValue *value,
-                                  GParamSpec *pspec)
+                                     guint prop_id,
+                                     const GValue *value,
+                                     GParamSpec *pspec)
 {
   GthreeSkeletonHelper *helper = GTHREE_SKELETON_HELPER (obj);
 
@@ -308,10 +296,7 @@ gthree_skeleton_helper_set_property (GObject *obj,
 }
 
 static void
-gthree_skeleton_helper_get_property (GObject *obj,
-                                  guint prop_id,
-                                  GValue *value,
-                                  GParamSpec *pspec)
+gthree_skeleton_helper_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeSkeletonHelper *helper = GTHREE_SKELETON_HELPER (obj);
 
@@ -338,8 +323,7 @@ gthree_skeleton_helper_finalize (GObject *obj)
 }
 
 static gboolean
-gthree_skeleton_helper_update_matrix_world (GthreeObject *object,
-                                            gboolean force)
+gthree_skeleton_helper_update_matrix_world (GthreeObject *object, gboolean force)
 {
   GthreeSkeletonHelper *helper = GTHREE_SKELETON_HELPER (object);
   GList *l;
@@ -360,22 +344,18 @@ gthree_skeleton_helper_update_matrix_world (GthreeObject *object,
       if (parent != NULL && GTHREE_IS_BONE (parent))
         {
           graphene_matrix_multiply (gthree_object_get_world_matrix (GTHREE_OBJECT (bone)),
-                                    &matrix_world_inv,
-                                    &bone_matrix);
+                                    &matrix_world_inv, &bone_matrix);
           graphene_matrix_get_row (&bone_matrix, 3, &bone_position);
-          gthree_attribute_set_xyz  (position, j,
-                                     graphene_vec4_get_x (&bone_position),
-                                     graphene_vec4_get_y (&bone_position),
-                                     graphene_vec4_get_z (&bone_position));
+          gthree_attribute_set_xyz (position, j, graphene_vec4_get_x (&bone_position),
+                                    graphene_vec4_get_y (&bone_position),
+                                    graphene_vec4_get_z (&bone_position));
 
-          graphene_matrix_multiply (gthree_object_get_world_matrix (parent),
-                                    &matrix_world_inv,
+          graphene_matrix_multiply (gthree_object_get_world_matrix (parent), &matrix_world_inv,
                                     &bone_matrix);
           graphene_matrix_get_row (&bone_matrix, 3, &bone_position);
-          gthree_attribute_set_xyz  (position, j + 1,
-                                     graphene_vec4_get_x (&bone_position),
-                                     graphene_vec4_get_y (&bone_position),
-                                     graphene_vec4_get_z (&bone_position));
+          gthree_attribute_set_xyz (position, j + 1, graphene_vec4_get_x (&bone_position),
+                                    graphene_vec4_get_y (&bone_position),
+                                    graphene_vec4_get_z (&bone_position));
 
           j += 2;
         }
@@ -383,7 +363,8 @@ gthree_skeleton_helper_update_matrix_world (GthreeObject *object,
 
   gthree_attribute_set_needs_update (position);
 
-  return GTHREE_OBJECT_CLASS (gthree_skeleton_helper_parent_class)->update_matrix_world (object, force);
+  return GTHREE_OBJECT_CLASS (gthree_skeleton_helper_parent_class)
+      ->update_matrix_world (object, force);
 }
 
 static void
@@ -415,13 +396,14 @@ gthree_skeleton_helper_constructed (GObject *object)
           push3 (vertices, 0, 0, 0);
           push3 (colors, 0, 0, 1);
           push3 (colors, 0, 1, 0);
-	}
+        }
     }
 
-  a_position = gthree_attribute_new_from_float ("position", (float *)vertices->data, vertices->len / 3, 3);
+  a_position =
+      gthree_attribute_new_from_float ("position", (float *) vertices->data, vertices->len / 3, 3);
   gthree_geometry_add_attribute (geometry, "position", a_position);
 
-  a_color = gthree_attribute_new_from_float ("color", (float *)colors->data, colors->len / 3, 3);
+  a_color = gthree_attribute_new_from_float ("color", (float *) colors->data, colors->len / 3, 3);
   gthree_geometry_add_attribute (geometry, "color", a_color);
 
   gthree_material_set_vertex_colors (GTHREE_MATERIAL (material), TRUE);
@@ -447,9 +429,8 @@ gthree_skeleton_helper_class_init (GthreeSkeletonHelperClass *klass)
   object_class->update_matrix_world = gthree_skeleton_helper_update_matrix_world;
 
   skeleton_props[SKELETON_PROP_ROOT] =
-    g_param_spec_object ("root", "Root", "Root",
-                        GTHREE_TYPE_OBJECT,
-                         G_PARAM_CONSTRUCT_ONLY | G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("root", "Root", "Root", GTHREE_TYPE_OBJECT,
+                           G_PARAM_CONSTRUCT_ONLY | G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, SKELETON_N_PROPS, skeleton_props);
 }
@@ -465,9 +446,6 @@ gthree_skeleton_helper_new (GthreeObject *root)
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
   g_autoptr(GthreeLineBasicMaterial) material = gthree_line_basic_material_new ();
 
-  return g_object_new (GTHREE_TYPE_SKELETON_HELPER,
-                       "geometry", geometry,
-                       "material", material,
-                       "root", root,
-                       NULL);
+  return g_object_new (GTHREE_TYPE_SKELETON_HELPER, "geometry", geometry, "material", material,
+                       "root", root, NULL);
 }

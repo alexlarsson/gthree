@@ -69,9 +69,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-     GdkFrameClock *frame_clock,
-     gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -83,23 +81,13 @@ tick (GtkWidget     *widget,
 
   time = (frame_time - first_frame_time) / (float) G_USEC_PER_SEC;
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (cube),
-                                  cosf (time) * 30,
-                                  sinf (time) * 30,
+  gthree_object_set_position_xyz (GTHREE_OBJECT (cube), cosf (time) * 30, sinf (time) * 30,
                                   sinf (time) * 30);
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube),
-                                  time * 1.2,
-                                  time * 1.8,
-                                  0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube), time * 1.2, time * 1.8, 0);
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (torus),
-                                  cosf (time + 10) * 30,
-                                  sinf (time + 10) * 30,
-                                  sinf (time + 10) * 30);
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (torus),
-                                  time * 1.2,
-                                  time * 1.8,
-                                  0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (torus), cosf (time + 10) * 30,
+                                  sinf (time + 10) * 30, sinf (time + 10) * 30);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (torus), time * 1.2, time * 1.8, 0);
 
   gtk_widget_queue_draw (widget);
 
@@ -107,17 +95,13 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static gboolean
-render_area (GtkGLArea    *gl_area,
-             GdkGLContext *context)
+render_area (GtkGLArea *gl_area, GdkGLContext *context)
 {
   GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (gl_area));
 

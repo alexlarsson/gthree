@@ -5,7 +5,7 @@
 #include "gthreeresourcegroup.h"
 
 GthreeResourceGroup *gthree_gtk_resource_group_for_context (GdkGLContext *context,
-                                                       GthreeResourceGroup *requested,
-                                                       GError **error);
+                                                            GthreeResourceGroup *requested,
+                                                            GError **error);
 
 #endif

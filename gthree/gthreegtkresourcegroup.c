@@ -12,7 +12,7 @@ typedef struct {
 static GObject *
 context_group (GdkGLContext *context)
 {
-#if GTK_CHECK_VERSION (4, 0, 0)
+#if GTK_CHECK_VERSION(4, 0, 0)
   return G_OBJECT (gdk_gl_context_get_display (context));
 #else
   GdkGLContext *shared;
@@ -33,18 +33,18 @@ group_context_free (GroupContext *association)
 static gboolean
 group_matches_context (GthreeResourceGroup *resources, GdkGLContext *context)
 {
-  GroupContext *association = g_object_get_data (G_OBJECT (resources), "gthree-gtk-resource-group-context");
+  GroupContext *association =
+      g_object_get_data (G_OBJECT (resources), "gthree-gtk-resource-group-context");
   if (association == NULL)
     return FALSE;
 
   g_autoptr(GObject) group = g_weak_ref_get (&association->group);
-  if (group != context_group (context) ||
-      association->context_type != G_OBJECT_TYPE (context) ||
+  if (group != context_group (context) || association->context_type != G_OBJECT_TYPE (context) ||
       association->es != gdk_gl_context_get_use_es (context) ||
       association->legacy != gdk_gl_context_is_legacy (context))
     return FALSE;
 
-#if GTK_CHECK_VERSION (4, 0, 0)
+#if GTK_CHECK_VERSION(4, 0, 0)
   g_autoptr(GdkGLContext) representative = g_weak_ref_get (&association->context);
   if (representative)
     return gdk_gl_context_is_shared (representative, context);
@@ -68,17 +68,18 @@ remember_group_context (GthreeResourceGroup *resources, GdkGLContext *context)
 
 GthreeResourceGroup *
 gthree_gtk_resource_group_for_context (GdkGLContext *context,
-                                     GthreeResourceGroup *requested,
-                                     GError **error)
+                                       GthreeResourceGroup *requested,
+                                       GError **error)
 {
   if (requested)
     {
-      GroupContext *association = g_object_get_data (G_OBJECT (requested), "gthree-gtk-resource-group-context");
+      GroupContext *association =
+          g_object_get_data (G_OBJECT (requested), "gthree-gtk-resource-group-context");
       if (association && !group_matches_context (requested, context) &&
           gthree_resource_group_is_realized (requested))
         {
           g_set_error_literal (error, GDK_GL_ERROR, GDK_GL_ERROR_NOT_AVAILABLE,
-                                "Resource group belongs to an incompatible GL share group");
+                               "Resource group belongs to an incompatible GL share group");
           return NULL;
         }
       remember_group_context (requested, context);

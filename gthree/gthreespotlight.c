@@ -27,7 +27,9 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeSpotLight, gthree_spot_light, GTHREE_TYPE_LIGHT)
 
@@ -38,13 +40,8 @@ gthree_spot_light_new (const graphene_vec3_t *color,
                        float angle,
                        float penumbra)
 {
-  return g_object_new (gthree_spot_light_get_type (),
-                       "color", color,
-                       "intensity", intensity,
-                       "distance", distance,
-                       "angle", angle,
-                       "penumbra", penumbra,
-                       NULL);
+  return g_object_new (gthree_spot_light_get_type (), "color", color, "intensity", intensity,
+                       "distance", distance, "angle", angle, "penumbra", penumbra, NULL);
 }
 
 static float zerov3[3] = { 0, 0, 0 };
@@ -55,26 +52,26 @@ static float f1 = 1.0;
 static float zerov2[2] = { 0, 0 };
 
 static GthreeUniformsDefinition light_uniforms[] = {
-  {"position", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3},
-  {"direction", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3},
-  {"color", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
-  {"distance", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"decay", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"coneCos", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"penumbraCos", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "position", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3 },
+  { "direction", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3 },
+  { "color", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
+  { "distance", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "decay", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "coneCos", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "penumbraCos", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
 
-  {"shadow", GTHREE_UNIFORM_TYPE_INT, &i0 },
-  {"shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
+  { "shadow", GTHREE_UNIFORM_TYPE_INT, &i0 },
+  { "shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
 };
 
 static GthreeUniformsDefinition shadow_uniforms_def[] = {
-  {"shadowIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"shadowNormalBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
+  { "shadowIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "shadowNormalBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
 };
 
 static void
@@ -89,7 +86,8 @@ gthree_spot_light_init (GthreeSpotLight *spot)
   priv->angle = G_PI / 3;
   priv->penumbra = 0;
 
-  priv->uniforms = gthree_uniforms_new_from_definitions (light_uniforms, G_N_ELEMENTS (light_uniforms));
+  priv->uniforms =
+      gthree_uniforms_new_from_definitions (light_uniforms, G_N_ELEMENTS (light_uniforms));
 
   shadow = gthree_spot_light_shadow_new ();
   gthree_light_set_shadow (GTHREE_LIGHT (spot), GTHREE_LIGHT_SHADOW (shadow));
@@ -108,9 +106,7 @@ gthree_spot_light_finalize (GObject *obj)
 }
 
 static void
-gthree_spot_light_real_setup (GthreeLight *light,
-                               GthreeCamera *camera,
-                               GthreeLightSetup *setup)
+gthree_spot_light_real_setup (GthreeLight *light, GthreeCamera *camera, GthreeLightSetup *setup)
 {
   GthreeSpotLight *spot = GTHREE_SPOT_LIGHT (light);
   GthreeSpotLightPrivate *priv = gthree_spot_light_get_instance_private (spot);
@@ -142,9 +138,11 @@ gthree_spot_light_real_setup (GthreeLight *light,
   gthree_uniforms_set_float (priv->uniforms, "distance", priv->distance);
   gthree_uniforms_set_float (priv->uniforms, "decay", priv->decay);
   gthree_uniforms_set_float (priv->uniforms, "coneCos", cosf (priv->angle));
-  gthree_uniforms_set_float (priv->uniforms, "penumbraCos", cosf (priv->angle * (1 - priv->penumbra)));
+  gthree_uniforms_set_float (priv->uniforms, "penumbraCos",
+                             cosf (priv->angle * (1 - priv->penumbra)));
 
-  gthree_uniforms_set_int (priv->uniforms, "shadow", gthree_object_get_cast_shadow (GTHREE_OBJECT (light)) != FALSE);
+  gthree_uniforms_set_int (priv->uniforms, "shadow",
+                           gthree_object_get_cast_shadow (GTHREE_OBJECT (light)) != FALSE);
 
   if (gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
     {
@@ -153,11 +151,12 @@ gthree_spot_light_real_setup (GthreeLight *light,
       graphene_matrix_t shadow_matrix;
       graphene_vec2_t size;
 
-      gthree_uniforms_set_float (priv->uniforms, "shadowBias", gthree_light_shadow_get_bias (shadow));
-      gthree_uniforms_set_float (priv->uniforms, "shadowRadius", gthree_light_shadow_get_radius (shadow));
+      gthree_uniforms_set_float (priv->uniforms, "shadowBias",
+                                 gthree_light_shadow_get_bias (shadow));
+      gthree_uniforms_set_float (priv->uniforms, "shadowRadius",
+                                 gthree_light_shadow_get_radius (shadow));
 
-      graphene_vec2_init (&size,
-                          gthree_light_shadow_get_map_width (shadow),
+      graphene_vec2_init (&size, gthree_light_shadow_get_map_width (shadow),
                           gthree_light_shadow_get_map_height (shadow));
       gthree_uniforms_set_vec2 (priv->uniforms, "shadowMapSize", &size);
 
@@ -165,7 +164,8 @@ gthree_spot_light_real_setup (GthreeLight *light,
       if (shadow_map)
         {
           GthreeTexture *depth_tex = gthree_render_target_get_depth_texture (shadow_map);
-          shadow_map_texture = depth_tex ? depth_tex : gthree_render_target_get_texture (shadow_map);
+          shadow_map_texture =
+              depth_tex ? depth_tex : gthree_render_target_get_texture (shadow_map);
         }
 
       shadow_matrix = *gthree_light_shadow_get_matrix (shadow);
@@ -173,11 +173,16 @@ gthree_spot_light_real_setup (GthreeLight *light,
       g_ptr_array_add (setup->spot_shadow_map, shadow_map_texture);
       g_array_append_val (setup->spot_shadow_map_matrix, shadow_matrix);
 
-      GthreeUniforms *shadow_uniforms = gthree_uniforms_new_from_definitions (shadow_uniforms_def, G_N_ELEMENTS (shadow_uniforms_def));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowIntensity", gthree_light_shadow_get_intensity (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowBias", gthree_light_shadow_get_bias (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowNormalBias", gthree_light_shadow_get_normal_bias (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowRadius", gthree_light_shadow_get_radius (shadow));
+      GthreeUniforms *shadow_uniforms = gthree_uniforms_new_from_definitions (
+          shadow_uniforms_def, G_N_ELEMENTS (shadow_uniforms_def));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowIntensity",
+                                 gthree_light_shadow_get_intensity (shadow));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowBias",
+                                 gthree_light_shadow_get_bias (shadow));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowNormalBias",
+                                 gthree_light_shadow_get_normal_bias (shadow));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowRadius",
+                                 gthree_light_shadow_get_radius (shadow));
       gthree_uniforms_set_vec2 (shadow_uniforms, "shadowMapSize", &size);
       g_ptr_array_add (setup->spot_light_shadows, shadow_uniforms);
     }
@@ -188,10 +193,7 @@ gthree_spot_light_real_setup (GthreeLight *light,
 }
 
 static void
-gthree_spot_light_set_property (GObject *obj,
-                                 guint prop_id,
-                                 const GValue *value,
-                                 GParamSpec *pspec)
+gthree_spot_light_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeSpotLight *spot = GTHREE_SPOT_LIGHT (obj);
 
@@ -223,10 +225,7 @@ gthree_spot_light_set_property (GObject *obj,
 }
 
 static void
-gthree_spot_light_get_property (GObject *obj,
-                                 guint prop_id,
-                                 GValue *value,
-                                 GParamSpec *pspec)
+gthree_spot_light_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeSpotLight *spot = GTHREE_SPOT_LIGHT (obj);
   GthreeSpotLightPrivate *priv = gthree_spot_light_get_instance_private (spot);
@@ -270,37 +269,27 @@ gthree_spot_light_class_init (GthreeSpotLightClass *klass)
 
   light_class->setup = gthree_spot_light_real_setup;
 
-  obj_props[PROP_TARGET] =
-    g_param_spec_object ("target", "Target", "Target",
-                         GTHREE_TYPE_OBJECT,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_TARGET] = g_param_spec_object ("target", "Target", "Target", GTHREE_TYPE_OBJECT,
+                                                G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_DISTANCE] =
-    g_param_spec_float ("distance", "Distance", "Distance",
-                        0.0f, G_MAXFLOAT, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("distance", "Distance", "Distance", 0.0f, G_MAXFLOAT, 0.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_DECAY] =
-    g_param_spec_float ("decay", "Decay", "Decay",
-                        0.0f, 10.0f, 2.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DECAY] = g_param_spec_float ("decay", "Decay", "Decay", 0.0f, 10.0f, 2.0f,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_ANGLE] =
-    g_param_spec_float ("angle", "Angle", "Angle",
-                        0.0f, G_PI / 2, G_PI / 3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ANGLE] = g_param_spec_float ("angle", "Angle", "Angle", 0.0f, G_PI / 2, G_PI / 3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_PENUMBRA] =
-    g_param_spec_float ("penumbra", "Penumbra", "Penumbra",
-                        0.0f, 1.0f, 0.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_PENUMBRA] = g_param_spec_float ("penumbra", "Penumbra", "Penumbra", 0.0f, 1.0f,
+                                                 0.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
 void
-gthree_spot_light_set_distance (GthreeSpotLight *light,
-                                 float distance)
+gthree_spot_light_set_distance (GthreeSpotLight *light, float distance)
 {
   GthreeSpotLightPrivate *priv = gthree_spot_light_get_instance_private (light);
 
@@ -318,8 +307,7 @@ gthree_spot_light_get_distance (GthreeSpotLight *light)
 }
 
 void
-gthree_spot_light_set_decay (GthreeSpotLight *light,
-                                 float decay)
+gthree_spot_light_set_decay (GthreeSpotLight *light, float decay)
 {
   GthreeSpotLightPrivate *priv = gthree_spot_light_get_instance_private (light);
 
@@ -337,8 +325,7 @@ gthree_spot_light_get_decay (GthreeSpotLight *light)
 }
 
 void
-gthree_spot_light_set_target (GthreeSpotLight *spot,
-                              GthreeObject *object)
+gthree_spot_light_set_target (GthreeSpotLight *spot, GthreeObject *object)
 {
   GthreeSpotLightPrivate *priv = gthree_spot_light_get_instance_private (spot);
 
@@ -363,8 +350,7 @@ gthree_spot_light_get_target (GthreeSpotLight *spot)
 }
 
 void
-gthree_spot_light_set_angle (GthreeSpotLight *light,
-                                 float angle)
+gthree_spot_light_set_angle (GthreeSpotLight *light, float angle)
 {
   GthreeSpotLightPrivate *priv = gthree_spot_light_get_instance_private (light);
 
@@ -382,8 +368,7 @@ gthree_spot_light_get_angle (GthreeSpotLight *light)
 }
 
 void
-gthree_spot_light_set_penumbra (GthreeSpotLight *light,
-                                 float penumbra)
+gthree_spot_light_set_penumbra (GthreeSpotLight *light, float penumbra)
 {
   GthreeSpotLightPrivate *priv = gthree_spot_light_get_instance_private (light);
 

@@ -15,7 +15,6 @@ double rot = 0;
 
 GList *cubes;
 
-
 GthreeScene *
 init_scene (void)
 {
@@ -23,7 +22,7 @@ init_scene (void)
   GthreeMeshBasicMaterial *material2;
   GthreeGeometry *geometry;
   GthreeTexture *texture;
-  graphene_point3d_t pos = { 0, 0, 0};
+  graphene_point3d_t pos = { 0, 0, 0 };
 
   texture = examples_load_texture ("crate.gif");
 
@@ -33,7 +32,7 @@ init_scene (void)
 
   scene = gthree_scene_new ();
 
-  geometry = gthree_geometry_new_box (100*4, 100*2, 100*2, 1, 1, 1);
+  geometry = gthree_geometry_new_box (100 * 4, 100 * 2, 100 * 2, 1, 1, 1);
   cube = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (cube));
 
@@ -52,17 +51,14 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
-  static graphene_point3d_t rot = { 0, 0, 0};
+  static graphene_point3d_t rot = { 0, 0, 0 };
 
   rot.y += 1;
   rot.z += 0.25;
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube),
-                                  rot.x, rot.y, rot.z);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube), rot.x, rot.y, rot.z);
 
   gtk_widget_queue_draw (area_z);
   gtk_widget_queue_draw (area_y);
@@ -72,26 +68,21 @@ tick (GtkWidget     *widget,
 }
 
 static void
-clicked_z (GtkEventController *controller,
-           gint                n_press,
-           gdouble             x,
-           gdouble             y,
-           gpointer            user_data)
+clicked_z (GtkEventController *controller, gint n_press, gdouble x, gdouble y, gpointer user_data)
 {
   GtkWidget *widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (controller));
-  graphene_point3d_t point = {0, 0, 0}, a, b, pos;
+  graphene_point3d_t point = { 0, 0, 0 }, a, b, pos;
   float w, h, u;
 
   w = gtk_widget_get_width (widget);
   h = gtk_widget_get_height (widget);
 
-  graphene_point3d_init_from_vec3 (&pos,
-                                   gthree_object_get_position (GTHREE_OBJECT (cube)));
+  graphene_point3d_init_from_vec3 (&pos, gthree_object_get_position (GTHREE_OBJECT (cube)));
 
-  point.x = x / (0.5*w) - 1;
-  point.y = -y / (0.5*h) + 1;
+  point.x = x / (0.5 * w) - 1;
+  point.y = -y / (0.5 * h) + 1;
 
-  point.z  = 0.0f;
+  point.z = 0.0f;
   gthree_camera_unproject_point3d (GTHREE_CAMERA (camera_z), &point, &a);
   point.z = 1.0;
   gthree_camera_unproject_point3d (GTHREE_CAMERA (camera_z), &point, &b);
@@ -106,26 +97,21 @@ clicked_z (GtkEventController *controller,
 }
 
 static void
-clicked_y (GtkEventController *controller,
-           gint                n_press,
-           gdouble             x,
-           gdouble             y,
-           gpointer            user_data)
+clicked_y (GtkEventController *controller, gint n_press, gdouble x, gdouble y, gpointer user_data)
 {
   GtkWidget *widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (controller));
-  graphene_point3d_t point = {0, 0, 0}, a, b, pos;
+  graphene_point3d_t point = { 0, 0, 0 }, a, b, pos;
   float w, h, u;
 
   w = gtk_widget_get_width (widget);
   h = gtk_widget_get_height (widget);
 
-  graphene_point3d_init_from_vec3 (&pos,
-                                   gthree_object_get_position (GTHREE_OBJECT (cube)));
+  graphene_point3d_init_from_vec3 (&pos, gthree_object_get_position (GTHREE_OBJECT (cube)));
 
-  point.x = x / (0.5*w) - 1;
-  point.y = -y / (0.5*h) + 1;
+  point.x = x / (0.5 * w) - 1;
+  point.y = -y / (0.5 * h) + 1;
 
-  point.z  = 0.0f;
+  point.z = 0.0f;
   gthree_camera_unproject_point3d (GTHREE_CAMERA (camera_y), &point, &a);
   point.z = 1.0;
   gthree_camera_unproject_point3d (GTHREE_CAMERA (camera_y), &point, &b);
@@ -140,26 +126,21 @@ clicked_y (GtkEventController *controller,
 }
 
 static void
-clicked_x (GtkEventController *controller,
-           gint                n_press,
-           gdouble             x,
-           gdouble             y,
-           gpointer            user_data)
+clicked_x (GtkEventController *controller, gint n_press, gdouble x, gdouble y, gpointer user_data)
 {
   GtkWidget *widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (controller));
-  graphene_point3d_t point = {0, 0, 0}, a, b, pos;
+  graphene_point3d_t point = { 0, 0, 0 }, a, b, pos;
   float w, h, u;
 
   w = gtk_widget_get_width (widget);
   h = gtk_widget_get_height (widget);
 
-  graphene_point3d_init_from_vec3 (&pos,
-                                   gthree_object_get_position (GTHREE_OBJECT (cube)));
+  graphene_point3d_init_from_vec3 (&pos, gthree_object_get_position (GTHREE_OBJECT (cube)));
 
-  point.x = x / (0.5*w) - 1;
-  point.y = -y / (0.5*h) + 1;
+  point.x = x / (0.5 * w) - 1;
+  point.y = -y / (0.5 * h) + 1;
 
-  point.z  = 0.0f;
+  point.z = 0.0f;
   gthree_camera_unproject_point3d (GTHREE_CAMERA (camera_x), &point, &a);
   point.z = 1.0;
   gthree_camera_unproject_point3d (GTHREE_CAMERA (camera_x), &point, &b);
@@ -174,12 +155,9 @@ clicked_x (GtkEventController *controller,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int
@@ -204,15 +182,13 @@ main (int argc, char *argv[])
   camera_z = gthree_perspective_camera_new (45, 1, 1, 2000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera_z));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera_z),
-                                  0, 0, 800);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera_z), 0, 0, 800);
 
   area_z = gthree_area_new (scene, GTHREE_CAMERA (camera_z));
   g_signal_connect (area_z, "resize", G_CALLBACK (resize_area), camera_z);
   gtk_widget_set_hexpand (area_z, TRUE);
   gtk_widget_set_vexpand (area_z, TRUE);
-  gtk_grid_attach (GTK_GRID (grid), area_z,
-                   0, 1, 1, 1);
+  gtk_grid_attach (GTK_GRID (grid), area_z, 0, 1, 1, 1);
 
   click = click_controller_for (area_z);
   g_signal_connect (click, "pressed", G_CALLBACK (clicked_z), NULL);
@@ -220,17 +196,14 @@ main (int argc, char *argv[])
   camera_y = gthree_perspective_camera_new (45, 1, 1, 2000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera_y));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera_y),
-                                  0, 800, 0);
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (camera_y),
-                                  -90, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera_y), 0, 800, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (camera_y), -90, 0, 0);
 
   area_y = gthree_area_new (scene, GTHREE_CAMERA (camera_y));
   g_signal_connect (area_y, "resize", G_CALLBACK (resize_area), camera_y);
   gtk_widget_set_hexpand (area_y, TRUE);
   gtk_widget_set_vexpand (area_y, TRUE);
-  gtk_grid_attach (GTK_GRID (grid), area_y,
-                   0, 0, 1, 1);
+  gtk_grid_attach (GTK_GRID (grid), area_y, 0, 0, 1, 1);
 
   click = click_controller_for (area_y);
   g_signal_connect (click, "pressed", G_CALLBACK (clicked_y), NULL);
@@ -238,17 +211,14 @@ main (int argc, char *argv[])
   camera_x = gthree_perspective_camera_new (45, 1, 1, 2000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera_x));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera_x),
-                                  800, 0, 0);
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (camera_x),
-                                  0, 90, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera_x), 800, 0, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (camera_x), 0, 90, 0);
 
   area_x = gthree_area_new (scene, GTHREE_CAMERA (camera_x));
   g_signal_connect (area_x, "resize", G_CALLBACK (resize_area), camera_x);
   gtk_widget_set_hexpand (area_x, TRUE);
   gtk_widget_set_vexpand (area_x, TRUE);
-  gtk_grid_attach (GTK_GRID (grid), area_x,
-                   1, 1, 1, 1);
+  gtk_grid_attach (GTK_GRID (grid), area_x, 1, 1, 1, 1);
 
   click = click_controller_for (area_x);
   g_signal_connect (click, "pressed", G_CALLBACK (clicked_x), NULL);

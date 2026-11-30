@@ -22,23 +22,22 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeSkinnedMesh, gthree_skinned_mesh, GTHREE_TYPE_MESH)
 
 GthreeSkinnedMesh *
-gthree_skinned_mesh_new (GthreeGeometry *geometry,
-                         GthreeMaterial *material)
+gthree_skinned_mesh_new (GthreeGeometry *geometry, GthreeMaterial *material)
 {
   g_autoptr(GPtrArray) materials = g_ptr_array_new_with_free_func (g_object_unref);
 
   if (material)
     g_ptr_array_add (materials, g_object_ref (material));
 
-  return g_object_new (gthree_skinned_mesh_get_type (),
-                       "geometry", geometry,
-                       "materials", materials,
-                       NULL);
+  return g_object_new (gthree_skinned_mesh_get_type (), "geometry", geometry, "materials",
+                       materials, NULL);
 }
 
 static void
@@ -63,8 +62,7 @@ gthree_skinned_mesh_finalize (GObject *obj)
 }
 
 static void
-gthree_skinned_mesh_update (GthreeObject *object,
-                            GthreeRenderer *renderer)
+gthree_skinned_mesh_update (GthreeObject *object, GthreeRenderer *renderer)
 {
   GTHREE_OBJECT_CLASS (gthree_skinned_mesh_parent_class)->update (object, renderer);
 }
@@ -83,17 +81,13 @@ gthree_skinned_mesh_set_property (GObject *obj,
       gthree_skinned_mesh_set_bind_mode (mesh, g_value_get_enum (value));
       break;
 
-
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
 }
 
 static void
-gthree_skinned_mesh_get_property (GObject *obj,
-                                  guint prop_id,
-                                  GValue *value,
-                                  GParamSpec *pspec)
+gthree_skinned_mesh_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeSkinnedMesh *mesh = GTHREE_SKINNED_MESH (obj);
   GthreeSkinnedMeshPrivate *priv = gthree_skinned_mesh_get_instance_private (mesh);
@@ -108,7 +102,6 @@ gthree_skinned_mesh_get_property (GObject *obj,
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
 }
-
 
 /**
  * gthree_skinned_mesh_get_skeleton:
@@ -137,14 +130,13 @@ gthree_skinned_mesh_bind (GthreeSkinnedMesh *mesh,
   if (bind_matrix == NULL)
     {
       gthree_object_update_matrix_world (GTHREE_OBJECT (mesh), TRUE);
-      gthree_skeleton_calculate_inverses  (priv->skeleton);
+      gthree_skeleton_calculate_inverses (priv->skeleton);
       graphene_matrix_init_from_matrix (&priv->bind_matrix,
                                         gthree_object_get_world_matrix (GTHREE_OBJECT (mesh)));
     }
   else
     {
-      graphene_matrix_init_from_matrix (&priv->bind_matrix,
-                                        bind_matrix);
+      graphene_matrix_init_from_matrix (&priv->bind_matrix, bind_matrix);
     }
 
   graphene_matrix_inverse (&priv->bind_matrix, &priv->bind_matrix_inverse);
@@ -160,7 +152,7 @@ gthree_skinned_mesh_pose (GthreeSkinnedMesh *mesh)
 }
 
 const graphene_matrix_t *
-gthree_skinned_mesh_get_bind_matrix (GthreeSkinnedMesh       *mesh)
+gthree_skinned_mesh_get_bind_matrix (GthreeSkinnedMesh *mesh)
 {
   GthreeSkinnedMeshPrivate *priv = gthree_skinned_mesh_get_instance_private (mesh);
 
@@ -168,7 +160,7 @@ gthree_skinned_mesh_get_bind_matrix (GthreeSkinnedMesh       *mesh)
 }
 
 const graphene_matrix_t *
-gthree_skinned_mesh_get_inverse_bind_matrix (GthreeSkinnedMesh       *mesh)
+gthree_skinned_mesh_get_inverse_bind_matrix (GthreeSkinnedMesh *mesh)
 {
   GthreeSkinnedMeshPrivate *priv = gthree_skinned_mesh_get_instance_private (mesh);
 
@@ -176,8 +168,7 @@ gthree_skinned_mesh_get_inverse_bind_matrix (GthreeSkinnedMesh       *mesh)
 }
 
 void
-gthree_skinned_mesh_set_bind_mode (GthreeSkinnedMesh *mesh,
-                                   GthreeBindMode bind_mode)
+gthree_skinned_mesh_set_bind_mode (GthreeSkinnedMesh *mesh, GthreeBindMode bind_mode)
 {
   GthreeSkinnedMeshPrivate *priv = gthree_skinned_mesh_get_instance_private (mesh);
 
@@ -191,8 +182,7 @@ gthree_skinned_mesh_normalize_skin_weights (GthreeSkinnedMesh *mesh)
   int count, i;
 
   skin_weight =
-    gthree_geometry_get_attribute (gthree_mesh_get_geometry (GTHREE_MESH (mesh)),
-                                   "skinWeight");
+      gthree_geometry_get_attribute (gthree_mesh_get_geometry (GTHREE_MESH (mesh)), "skinWeight");
   if (skin_weight == NULL)
     return;
 
@@ -202,30 +192,26 @@ gthree_skinned_mesh_normalize_skin_weights (GthreeSkinnedMesh *mesh)
       graphene_vec4_t v;
       gthree_attribute_get_vec4 (skin_weight, i, &v);
 
-      float sum =
-        graphene_vec4_get_x (&v) +
-        graphene_vec4_get_y (&v) +
-        graphene_vec4_get_z (&v) +
-        graphene_vec4_get_w (&v);
+      float sum = graphene_vec4_get_x (&v) + graphene_vec4_get_y (&v) + graphene_vec4_get_z (&v) +
+                  graphene_vec4_get_w (&v);
 
-      graphene_vec4_scale (&v, 1.0/sum, &v);
+      graphene_vec4_scale (&v, 1.0 / sum, &v);
 
       gthree_attribute_set_vec4 (skin_weight, i, &v);
     }
 }
 
 static gboolean
-gthree_skinned_mesh_update_matrix_world (GthreeObject *object,
-                                         gboolean force)
+gthree_skinned_mesh_update_matrix_world (GthreeObject *object, gboolean force)
 {
   GthreeSkinnedMesh *mesh = GTHREE_SKINNED_MESH (object);
   GthreeSkinnedMeshPrivate *priv = gthree_skinned_mesh_get_instance_private (mesh);
 
-  force = GTHREE_OBJECT_CLASS (gthree_skinned_mesh_parent_class)->update_matrix_world (object, force);
+  force =
+      GTHREE_OBJECT_CLASS (gthree_skinned_mesh_parent_class)->update_matrix_world (object, force);
 
   if (priv->bind_mode == GTHREE_BIND_MODE_ATTACHED)
-    graphene_matrix_inverse (gthree_object_get_world_matrix (object),
-                             &priv->bind_matrix_inverse);
+    graphene_matrix_inverse (gthree_object_get_world_matrix (object), &priv->bind_matrix_inverse);
   else
     graphene_matrix_inverse (&priv->bind_matrix, &priv->bind_matrix_inverse);
 
@@ -246,10 +232,8 @@ gthree_skinned_mesh_class_init (GthreeSkinnedMeshClass *klass)
   object_class->update_matrix_world = gthree_skinned_mesh_update_matrix_world;
 
   obj_props[PROP_BIND_MODE] =
-    g_param_spec_enum ("bind-mode", "Bind mode", "Bind mode",
-                       GTHREE_TYPE_BIND_MODE,
-                       GTHREE_BIND_MODE_ATTACHED,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_enum ("bind-mode", "Bind mode", "Bind mode", GTHREE_TYPE_BIND_MODE,
+                         GTHREE_BIND_MODE_ATTACHED, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }

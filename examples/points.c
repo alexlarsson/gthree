@@ -15,24 +15,21 @@ init_cube (GthreeScene *scene)
 {
   int particles = 500000;
 
-  GthreeAttribute *position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT,
-                                                    particles, 3, FALSE);
-  GthreeAttribute *color = gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT,
-                                                 particles, 3, FALSE);
+  GthreeAttribute *position =
+      gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, particles, 3, FALSE);
+  GthreeAttribute *color =
+      gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, particles, 3, FALSE);
 
   int n = 1000, n2 = n / 2; // particles spread in the cube
 
-  for (int i = 0; i < particles; i ++ )
+  for (int i = 0; i < particles; i++)
     {
       float x = g_random_double () * n - n2;
       float y = g_random_double () * n - n2;
       float z = g_random_double () * n - n2;
 
       gthree_attribute_set_xyz (position, i, x, y, z);
-      gthree_attribute_set_xyz (color, i,
-                                ( x / n ) + 0.5,
-                                ( y / n ) + 0.5,
-                                ( z / n ) + 0.5);
+      gthree_attribute_set_xyz (color, i, (x / n) + 0.5, (y / n) + 0.5, (z / n) + 0.5);
     }
 
   GthreeGeometry *geometry = gthree_geometry_new ();
@@ -55,12 +52,12 @@ init_snow (GthreeScene *scene)
 
   int n_flakes = 10000;
 
-  GthreeAttribute *position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT,
-                                                    n_flakes, 3, FALSE);
+  GthreeAttribute *position =
+      gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, n_flakes, 3, FALSE);
 
   int n = 5000, n2 = n / 2; // flakes spread in the cube
 
-  for (int i = 0; i < n_flakes; i ++ )
+  for (int i = 0; i < n_flakes; i++)
     {
       float x = g_random_double () * n - n2;
       float y = g_random_double () * n - n2;
@@ -86,7 +83,6 @@ init_snow (GthreeScene *scene)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (flakes));
 }
 
-
 GthreeScene *
 init_scene (void)
 {
@@ -101,9 +97,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -118,21 +112,14 @@ tick (GtkWidget     *widget,
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
   if (points)
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (points),
-                                  relative_time * 0.25,
-                                  relative_time * 0.5,
-                                  0);
-
+    gthree_object_set_rotation_xyz (GTHREE_OBJECT (points), relative_time * 0.25,
+                                    relative_time * 0.5, 0);
 
   if (flakes)
     {
-      gthree_object_set_position_xyz (GTHREE_OBJECT (flakes),
-                                      sin (relative_time / 100) * 1000,
-                                      sin (0.5 * relative_time / 100) * 1000,
-                                      0);
-      gthree_object_set_rotation_xyz (GTHREE_OBJECT (flakes),
-                                      0,0,
-                                      relative_time * 0.25);
+      gthree_object_set_position_xyz (GTHREE_OBJECT (flakes), sin (relative_time / 100) * 1000,
+                                      sin (0.5 * relative_time / 100) * 1000, 0);
+      gthree_object_set_rotation_xyz (GTHREE_OBJECT (flakes), 0, 0, relative_time * 0.25);
     }
 
   gtk_widget_queue_draw (widget);
@@ -141,12 +128,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int
@@ -163,8 +147,7 @@ main (int argc, char *argv[])
   camera = gthree_perspective_camera_new (27, 1, 5, 3500);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 0, 2750);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2750);
 
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);

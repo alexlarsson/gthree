@@ -65,7 +65,7 @@ capture_renderer (GtkGLArea *area, GdkGLContext *context, gpointer data)
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &restored_fbo);
   g_assert_cmpint (restored_fbo, ==, window_fbo);
   gthree_renderer_render (current, gthree_area_get_scene (gthree_area),
-                           gthree_area_get_camera (gthree_area));
+                          gthree_area_get_camera (gthree_area));
   glGetIntegerv (GL_VIEWPORT, viewport);
   glReadPixels (viewport[2] / 2, viewport[3] / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
@@ -133,7 +133,7 @@ static GdkGLContext *
 fail_context (GtkGLArea *area, gpointer data)
 {
   GError *error = g_error_new_literal (GDK_GL_ERROR, GDK_GL_ERROR_NOT_AVAILABLE,
-                                      "Test context creation failure");
+                                       "Test context creation failure");
   gtk_gl_area_set_error (area, error);
   g_error_free (error);
 
@@ -145,8 +145,7 @@ wait_for_renderer (GtkWidget *area)
 {
   gint64 deadline = g_get_monotonic_time () + 10 * G_TIME_SPAN_SECOND;
   while (gthree_area_get_renderer (GTHREE_AREA (area)) == NULL &&
-         gtk_gl_area_get_error (GTK_GL_AREA (area)) == NULL &&
-         g_get_monotonic_time () < deadline)
+         gtk_gl_area_get_error (GTK_GL_AREA (area)) == NULL && g_get_monotonic_time () < deadline)
     {
       g_main_context_iteration (NULL, FALSE);
       g_usleep (1000);
@@ -229,8 +228,9 @@ area_resource_group_sharing (void)
       GthreeResourceGroup *cache = gthree_area_get_resource_group (GTHREE_AREA (areas[0]));
       g_assert_true (cache == gthree_area_get_resource_group (GTHREE_AREA (areas[1])));
       gboolean shared = contexts_share (gtk_gl_area_get_context (GTK_GL_AREA (areas[0])),
-                                         gtk_gl_area_get_context (GTK_GL_AREA (areas[2])));
-      g_assert_cmpint (cache == gthree_area_get_resource_group (GTHREE_AREA (areas[2])), ==, shared);
+                                        gtk_gl_area_get_context (GTK_GL_AREA (areas[2])));
+      g_assert_cmpint (cache == gthree_area_get_resource_group (GTHREE_AREA (areas[2])), ==,
+                       shared);
       for (int i = 0; i < 3; i++)
         {
           gtk_gl_area_make_current (GTK_GL_AREA (areas[i]));
@@ -337,7 +337,8 @@ area_resource_group_override (void)
   if (wait_for_renderer (areas[0]) && wait_for_renderer (areas[1]))
     {
       for (int i = 0; i < 2; i++)
-        g_assert_true (gthree_renderer_get_resource_group (gthree_area_get_renderer (GTHREE_AREA (areas[i]))) == cache);
+        g_assert_true (gthree_renderer_get_resource_group (
+                           gthree_area_get_renderer (GTHREE_AREA (areas[i]))) == cache);
       box_remove (box, areas[1]);
       gthree_area_set_resource_group (GTHREE_AREA (areas[1]), NULL);
       g_assert_null (gthree_area_get_resource_group (GTHREE_AREA (areas[1])));
@@ -365,7 +366,8 @@ static void
 area_resource_group_incompatible (void)
 {
   g_autoptr(GthreeResourceGroup) cache = gthree_resource_group_new ();
-  g_autoptr(GdkDisplay) display = gdk_display_open (gdk_display_get_name (gdk_display_get_default ()));
+  g_autoptr(GdkDisplay) display =
+                gdk_display_open (gdk_display_get_name (gdk_display_get_default ()));
   GtkWidget *windows[2] = { create_window (), create_window () };
   GtkWidget *areas[2];
 
@@ -396,7 +398,8 @@ area_resource_group_incompatible (void)
         }
       GError *error = gtk_gl_area_get_error (GTK_GL_AREA (areas[1]));
       g_assert_nonnull (error);
-      g_assert_cmpstr (error->message, ==, "Resource group belongs to an incompatible GL share group");
+      g_assert_cmpstr (error->message, ==,
+                       "Resource group belongs to an incompatible GL share group");
       g_assert_null (gthree_area_get_renderer (GTHREE_AREA (areas[1])));
       g_assert_true (gthree_renderer_is_active (gthree_area_get_renderer (GTHREE_AREA (areas[0]))));
     }

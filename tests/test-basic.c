@@ -4,7 +4,7 @@ static void
 test_basic_color (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -14,11 +14,9 @@ test_basic_color (GthreeScene **scene, GthreeCamera **camera)
 
   g_autoptr(GthreeGeometry) geom = test_geometry_box ();
   GthreeMesh *mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (mat));
-  gthree_object_set_rotation (GTHREE_OBJECT (mesh),
-                               graphene_euler_alloc ());
+  gthree_object_set_rotation (GTHREE_OBJECT (mesh), graphene_euler_alloc ());
   graphene_euler_t euler;
-  gthree_object_set_rotation (GTHREE_OBJECT (mesh),
-                               graphene_euler_init (&euler, 30, 45, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (mesh), graphene_euler_init (&euler, 30, 45, 0));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
 }
 
@@ -26,7 +24,7 @@ static void
 test_basic_texture (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -38,8 +36,7 @@ test_basic_texture (GthreeScene **scene, GthreeCamera **camera)
   g_autoptr(GthreeGeometry) geom = test_geometry_box ();
   GthreeMesh *mesh = gthree_mesh_new (geom, GTHREE_MATERIAL (mat));
   graphene_euler_t euler;
-  gthree_object_set_rotation (GTHREE_OBJECT (mesh),
-                               graphene_euler_init (&euler, 30, 45, 0));
+  gthree_object_set_rotation (GTHREE_OBJECT (mesh), graphene_euler_init (&euler, 30, 45, 0));
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
 }
 
@@ -47,7 +44,7 @@ static void
 test_wireframe (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0/3.0, 0.1, 100));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 2.8);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -65,9 +62,9 @@ static void
 colorise_faces (GthreeGeometry *geometry)
 {
   int count = gthree_geometry_get_position_count (geometry);
-  GthreeAttribute *color = gthree_geometry_add_attribute (geometry, "color",
-                                                          gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count,
-                                                                                3, FALSE));
+  GthreeAttribute *color = gthree_geometry_add_attribute (
+      geometry, "color",
+      gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE));
   graphene_vec3_t colors[6];
   graphene_vec3_init (&colors[0], 1, 0, 0);
   graphene_vec3_init (&colors[1], 0, 1, 0);
@@ -90,7 +87,7 @@ test_cubes (GthreeScene **scene, GthreeCamera **camera)
   graphene_euler_t euler;
 
   *scene = gthree_scene_new ();
-  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (30, 4.0/3.0, 1, 10000));
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (30, 4.0 / 3.0, 1, 10000));
   gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 400);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (*camera));
 
@@ -129,13 +126,15 @@ test_cubes (GthreeScene **scene, GthreeCamera **camera)
   g_ptr_array_add (multi, g_object_ref (mat_tex));
   g_ptr_array_add (multi, g_object_ref (mat_tex));
 
-  struct { GthreeMaterial *mat; GPtrArray *mats; float x; float y; } cubes[] = {
-    { GTHREE_MATERIAL (mat_simple), NULL, -80, 40 },
-    { GTHREE_MATERIAL (mat_vcolor), NULL, 0, 40 },
-    { GTHREE_MATERIAL (mat_tex), NULL, 80, 40 },
-    { GTHREE_MATERIAL (mat_wire), NULL, -80, -40 },
-    { GTHREE_MATERIAL (mat_vcolor), NULL, 0, -40 },
-    { NULL, multi, 80, -40 },
+  struct {
+    GthreeMaterial *mat;
+    GPtrArray *mats;
+    float x;
+    float y;
+  } cubes[] = {
+    { GTHREE_MATERIAL (mat_simple), NULL, -80, 40 }, { GTHREE_MATERIAL (mat_vcolor), NULL, 0, 40 },
+    { GTHREE_MATERIAL (mat_tex), NULL, 80, 40 },     { GTHREE_MATERIAL (mat_wire), NULL, -80, -40 },
+    { GTHREE_MATERIAL (mat_vcolor), NULL, 0, -40 },  { NULL, multi, 80, -40 },
   };
 
   graphene_euler_init (&euler, 0, 30, 15);

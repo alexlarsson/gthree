@@ -8,7 +8,7 @@
 typedef struct {
   float distance;
   float decay;
- GthreeUniforms *uniforms;
+  GthreeUniforms *uniforms;
 } GthreePointLightPrivate;
 
 enum {
@@ -20,20 +20,17 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreePointLight, gthree_point_light, GTHREE_TYPE_LIGHT)
 
 GthreePointLight *
-gthree_point_light_new (const graphene_vec3_t *color,
-                        float intensity,
-                        float distance)
+gthree_point_light_new (const graphene_vec3_t *color, float intensity, float distance)
 {
-  return g_object_new (gthree_point_light_get_type (),
-                       "color", color,
-                       "intensity", intensity,
-                       "distance", distance,
-                       NULL);
+  return g_object_new (gthree_point_light_get_type (), "color", color, "intensity", intensity,
+                       "distance", distance, NULL);
 }
 
 static float zerov3[3] = { 0, 0, 0 };
@@ -45,26 +42,26 @@ static float f1000 = 1000.0;
 static float zerov2[2] = { 0, 0 };
 
 static GthreeUniformsDefinition light_uniforms[] = {
-  {"position", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3},
-  {"color", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
-  {"distance", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"decay", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"shadow", GTHREE_UNIFORM_TYPE_INT, &i0 },
-  {"shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
-  {"shadowCameraNear", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowCameraFar", GTHREE_UNIFORM_TYPE_FLOAT, &f1000 },
+  { "position", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3 },
+  { "color", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
+  { "distance", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "decay", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "shadow", GTHREE_UNIFORM_TYPE_INT, &i0 },
+  { "shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
+  { "shadowCameraNear", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowCameraFar", GTHREE_UNIFORM_TYPE_FLOAT, &f1000 },
 };
 
 static GthreeUniformsDefinition shadow_uniforms_def[] = {
-  {"shadowIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"shadowNormalBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
-  {"shadowCameraNear", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"shadowCameraFar", GTHREE_UNIFORM_TYPE_FLOAT, &f1000 },
+  { "shadowIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "shadowNormalBias", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
+  { "shadowCameraNear", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "shadowCameraFar", GTHREE_UNIFORM_TYPE_FLOAT, &f1000 },
 };
 
 static void
@@ -76,7 +73,8 @@ gthree_point_light_init (GthreePointLight *point)
 
   priv->distance = 0;
   priv->decay = 2;
-  priv->uniforms = gthree_uniforms_new_from_definitions (light_uniforms, G_N_ELEMENTS (light_uniforms));
+  priv->uniforms =
+      gthree_uniforms_new_from_definitions (light_uniforms, G_N_ELEMENTS (light_uniforms));
 
   camera = gthree_perspective_camera_new (90, 1, 0.5, 500);
   shadow = gthree_light_shadow_new (GTHREE_CAMERA (camera));
@@ -95,9 +93,7 @@ gthree_point_light_finalize (GObject *obj)
 }
 
 static void
-gthree_point_light_real_setup (GthreeLight *light,
-                               GthreeCamera *camera,
-                               GthreeLightSetup *setup)
+gthree_point_light_real_setup (GthreeLight *light, GthreeCamera *camera, GthreeLightSetup *setup)
 {
   GthreePointLight *point = GTHREE_POINT_LIGHT (light);
   GthreePointLightPrivate *priv = gthree_point_light_get_instance_private (point);
@@ -117,7 +113,8 @@ gthree_point_light_real_setup (GthreeLight *light,
   gthree_uniforms_set_float (priv->uniforms, "distance", priv->distance);
   gthree_uniforms_set_float (priv->uniforms, "decay", priv->decay);
 
-  gthree_uniforms_set_int (priv->uniforms, "shadow", gthree_object_get_cast_shadow (GTHREE_OBJECT (light)) != FALSE);
+  gthree_uniforms_set_int (priv->uniforms, "shadow",
+                           gthree_object_get_cast_shadow (GTHREE_OBJECT (light)) != FALSE);
 
   if (gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
     {
@@ -127,22 +124,26 @@ gthree_point_light_real_setup (GthreeLight *light,
       graphene_matrix_t shadow_matrix;
       graphene_vec2_t size;
 
-      gthree_uniforms_set_float (priv->uniforms, "shadowBias", gthree_light_shadow_get_bias (shadow));
-      gthree_uniforms_set_float (priv->uniforms, "shadowRadius", gthree_light_shadow_get_radius (shadow));
+      gthree_uniforms_set_float (priv->uniforms, "shadowBias",
+                                 gthree_light_shadow_get_bias (shadow));
+      gthree_uniforms_set_float (priv->uniforms, "shadowRadius",
+                                 gthree_light_shadow_get_radius (shadow));
 
-      graphene_vec2_init (&size,
-                          gthree_light_shadow_get_map_width (shadow),
+      graphene_vec2_init (&size, gthree_light_shadow_get_map_width (shadow),
                           gthree_light_shadow_get_map_height (shadow));
       gthree_uniforms_set_vec2 (priv->uniforms, "shadowMapSize", &size);
 
-      gthree_uniforms_set_float (priv->uniforms, "shadowCameraNear", gthree_camera_get_near (shadow_camera));
-      gthree_uniforms_set_float (priv->uniforms, "shadowCameraFar", gthree_camera_get_far (shadow_camera));
+      gthree_uniforms_set_float (priv->uniforms, "shadowCameraNear",
+                                 gthree_camera_get_near (shadow_camera));
+      gthree_uniforms_set_float (priv->uniforms, "shadowCameraFar",
+                                 gthree_camera_get_far (shadow_camera));
 
       GthreeRenderTarget *shadow_map = gthree_light_shadow_get_map (shadow);
       if (shadow_map)
         {
           GthreeTexture *depth_tex = gthree_render_target_get_depth_texture (shadow_map);
-          shadow_map_texture = depth_tex ? depth_tex : gthree_render_target_get_texture (shadow_map);
+          shadow_map_texture =
+              depth_tex ? depth_tex : gthree_render_target_get_texture (shadow_map);
         }
 
       shadow_matrix = *gthree_light_shadow_get_matrix (shadow);
@@ -150,14 +151,21 @@ gthree_point_light_real_setup (GthreeLight *light,
       g_ptr_array_add (setup->point_shadow_map, shadow_map_texture);
       g_array_append_val (setup->point_shadow_map_matrix, shadow_matrix);
 
-      GthreeUniforms *shadow_uniforms = gthree_uniforms_new_from_definitions (shadow_uniforms_def, G_N_ELEMENTS (shadow_uniforms_def));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowIntensity", gthree_light_shadow_get_intensity (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowBias", gthree_light_shadow_get_bias (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowNormalBias", gthree_light_shadow_get_normal_bias (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowRadius", gthree_light_shadow_get_radius (shadow));
+      GthreeUniforms *shadow_uniforms = gthree_uniforms_new_from_definitions (
+          shadow_uniforms_def, G_N_ELEMENTS (shadow_uniforms_def));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowIntensity",
+                                 gthree_light_shadow_get_intensity (shadow));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowBias",
+                                 gthree_light_shadow_get_bias (shadow));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowNormalBias",
+                                 gthree_light_shadow_get_normal_bias (shadow));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowRadius",
+                                 gthree_light_shadow_get_radius (shadow));
       gthree_uniforms_set_vec2 (shadow_uniforms, "shadowMapSize", &size);
-      gthree_uniforms_set_float (shadow_uniforms, "shadowCameraNear", gthree_camera_get_near (shadow_camera));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowCameraFar", gthree_camera_get_far (shadow_camera));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowCameraNear",
+                                 gthree_camera_get_near (shadow_camera));
+      gthree_uniforms_set_float (shadow_uniforms, "shadowCameraFar",
+                                 gthree_camera_get_far (shadow_camera));
       g_ptr_array_add (setup->point_light_shadows, shadow_uniforms);
     }
 
@@ -190,10 +198,7 @@ gthree_point_light_set_property (GObject *obj,
 }
 
 static void
-gthree_point_light_get_property (GObject *obj,
-                                 guint prop_id,
-                                 GValue *value,
-                                 GParamSpec *pspec)
+gthree_point_light_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreePointLight *point = GTHREE_POINT_LIGHT (obj);
   GthreePointLightPrivate *priv = gthree_point_light_get_instance_private (point);
@@ -227,21 +232,17 @@ gthree_point_light_class_init (GthreePointLightClass *klass)
   light_class->setup = gthree_point_light_real_setup;
 
   obj_props[PROP_DISTANCE] =
-    g_param_spec_float ("distance", "Distance", "Distance",
-                        0.0f, G_MAXFLOAT, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("distance", "Distance", "Distance", 0.0f, G_MAXFLOAT, 0.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_DECAY] =
-    g_param_spec_float ("decay", "Decay", "Decay",
-                        0.0f, 10.0f, 2.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DECAY] = g_param_spec_float ("decay", "Decay", "Decay", 0.0f, 10.0f, 2.0f,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
 void
-gthree_point_light_set_distance (GthreePointLight *light,
-                                 float distance)
+gthree_point_light_set_distance (GthreePointLight *light, float distance)
 {
   GthreePointLightPrivate *priv = gthree_point_light_get_instance_private (light);
 
@@ -259,8 +260,7 @@ gthree_point_light_get_distance (GthreePointLight *light)
 }
 
 void
-gthree_point_light_set_decay (GthreePointLight *light,
-                                 float decay)
+gthree_point_light_set_decay (GthreePointLight *light, float decay)
 {
   GthreePointLightPrivate *priv = gthree_point_light_get_instance_private (light);
 

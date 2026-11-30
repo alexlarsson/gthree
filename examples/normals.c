@@ -85,7 +85,8 @@ face_normals (GthreeMesh *object, float size, const graphene_vec3_t *color, floa
   gthree_line_basic_material_set_color (GTHREE_LINE_BASIC_MATERIAL (material), color);
   gthree_line_basic_material_set_line_width (GTHREE_LINE_BASIC_MATERIAL (material), width);
 
-  a_position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, n_vertices * 2, 3, FALSE);
+  a_position =
+      gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_FLOAT, n_vertices * 2, 3, FALSE);
   gthree_geometry_add_attribute (geo, "position", a_position);
 
   for (i = 0; i < n_vertices; i++)
@@ -130,7 +131,7 @@ init_scene (void)
 
   for (i = 0; TRUE; i++)
     {
-      GthreeObject * obj = primitive (i);
+      GthreeObject *obj = primitive (i);
       if (obj == NULL)
         break;
 
@@ -148,11 +149,9 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
-  static graphene_point3d_t rot = { 0, 0, 0};
+  static graphene_point3d_t rot = { 0, 0, 0 };
   GList *l;
 
   rot.x += 1.8;
@@ -172,12 +171,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int
@@ -194,8 +190,7 @@ main (int argc, char *argv[])
   camera = gthree_perspective_camera_new (30, 1, 1, 10000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 0, 500);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 500);
 
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);

@@ -10,7 +10,8 @@ context_version (Fixture *fixture, gconstpointer data)
   gboolean desktop = epoxy_is_desktop_gl ();
   g_assert_cmpint (desktop, ==, g_strcmp0 (g_getenv ("GTHREE_TEST_GL_API"), "gles") != 0);
   g_assert_cmpint (epoxy_gl_version (), >=, desktop ? 33 : 30);
-  g_test_message ("GL: %s; GLSL: %s", glGetString (GL_VERSION), glGetString (GL_SHADING_LANGUAGE_VERSION));
+  g_test_message ("GL: %s; GLSL: %s", glGetString (GL_VERSION),
+                  glGetString (GL_SHADING_LANGUAGE_VERSION));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
@@ -85,7 +86,7 @@ shader_variant (Fixture *fixture, gconstpointer data)
 {
   const char *name = data;
   const char *library = "basic";
-  GthreeProgramParameters parameters = {0};
+  GthreeProgramParameters parameters = { 0 };
   GthreeShader *shader;
   GthreeProgram *program;
   GLint handle, linked;
@@ -167,16 +168,20 @@ texture_pixels (Fixture *fixture, gconstpointer data)
   if (cube)
     {
       GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
-      texture = GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 4, 4 * channels, format));
+      texture =
+          GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 4, 4 * channels, format));
     }
   else
     texture = gthree_texture_new_from_bytes (bytes, 4, 4, 4 * channels, format, 0);
-  gthree_texture_set_encoding (texture, srgb ? GTHREE_ENCODING_FORMAT_SRGB : GTHREE_ENCODING_FORMAT_LINEAR);
+  gthree_texture_set_encoding (texture,
+                               srgb ? GTHREE_ENCODING_FORMAT_SRGB : GTHREE_ENCODING_FORMAT_LINEAR);
   uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
   gthree_uniforms_set_texture (uniforms, "source", texture);
-  shader = gthree_shader_new (NULL, uniforms, NULL,
-                              cube ? "uniform samplerCube source; void main() { gl_FragColor = textureCube(source, vec3(1.0, 0.0, 0.0)); }" :
-                                     "uniform sampler2D source; void main() { gl_FragColor = texture2D(source, vec2(0.5)); }");
+  shader = gthree_shader_new (
+      NULL, uniforms, NULL,
+      cube
+          ? "uniform samplerCube source; void main() { gl_FragColor = textureCube(source, vec3(1.0, 0.0, 0.0)); }"
+          : "uniform sampler2D source; void main() { gl_FragColor = texture2D(source, vec2(0.5)); }");
   material = gthree_shader_material_new (shader);
   geometry = gthree_geometry_new_plane (2, 2, 1, 1);
   mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
@@ -192,7 +197,9 @@ texture_pixels (Fixture *fixture, gconstpointer data)
   for (int i = 0; i < 3; i++)
     {
       float c = color[i] / 255.f;
-      int expected = srgb ? roundf (255 * (c <= 0.04045f ? c / 12.92f : powf ((c + 0.055f) / 1.055f, 2.4f))) : color[i];
+      int expected =
+          srgb ? roundf (255 * (c <= 0.04045f ? c / 12.92f : powf ((c + 0.055f) / 1.055f, 2.4f)))
+               : color[i];
       g_assert_cmpint (actual[i], >=, expected - 1);
       g_assert_cmpint (actual[i], <=, expected + 1);
     }
@@ -308,8 +315,9 @@ depth_texture_sampling (Fixture *fixture, gconstpointer data)
 
   uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
   gthree_uniforms_set_texture (uniforms, "source", depth);
-  shader = gthree_shader_new (NULL, uniforms, NULL,
-                              "uniform sampler2DShadow source; void main() { gl_FragColor = vec4(texture(source, vec3(0.5)), 0.0, 0.0, 1.0); }");
+  shader = gthree_shader_new (
+      NULL, uniforms, NULL,
+      "uniform sampler2DShadow source; void main() { gl_FragColor = vec4(texture(source, vec3(0.5)), 0.0, 0.0, 1.0); }");
   material = gthree_shader_material_new (shader);
   geometry = gthree_geometry_new_plane (2, 2, 1, 1);
   mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
@@ -354,13 +362,15 @@ physical_environment_pixels (Fixture *fixture, gconstpointer data)
         }
       faces[face] = g_bytes_new (pixels, sizeof pixels);
     }
-  environment = gthree_cube_texture_new_from_bytes (faces, 16, 16 * 8, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  environment = gthree_cube_texture_new_from_bytes (faces, 16, 16 * 8,
+                                                    GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
   for (int face = 0; face < 6; face++)
     g_bytes_unref (faces[face]);
   scene = gthree_scene_new ();
   gthree_scene_set_environment (scene, GTHREE_TEXTURE (environment));
   material = gthree_mesh_physical_material_new ();
-  gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (material), graphene_vec3_init (&white, 1, 1, 1));
+  gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (material),
+                                           graphene_vec3_init (&white, 1, 1, 1));
   light = gthree_directional_light_new (&white, 100);
   gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 3);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
@@ -379,8 +389,10 @@ physical_environment_pixels (Fixture *fixture, gconstpointer data)
         float pixels[size * size * 4];
         int covered = 0;
         gthree_mesh_physical_material_set_clearcoat (material, variant & 2 ? 1 : 0);
-        gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (material), variant & 1);
-        gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material), roughness[r]);
+        gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (material),
+                                                     variant & 1);
+        gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material),
+                                                     roughness[r]);
         gthree_renderer_render (fixture->renderer, scene, camera);
         glReadPixels (0, 0, size, size, GL_RGBA, GL_FLOAT, pixels);
         g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
@@ -420,7 +432,8 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   geometry = gthree_geometry_new_plane (2, 2, 1, 1);
   material = gthree_mesh_basic_material_new ();
-  gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&color, source[0], source[1], source[2]));
+  gthree_mesh_basic_material_set_color (
+      material, graphene_vec3_init (&color, source[0], source[1], source[2]));
   mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   target = gthree_render_target_new (8, 8);
@@ -448,7 +461,8 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
 int
 main (int argc, char **argv)
 {
-  const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow", "normal-map", "displacement" };
+  const char *variants[] = { "basic",  "morph",      "instanced-morph", "skinning",
+                             "shadow", "normal-map", "displacement" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
   g_test_add ("/gl-api/target-download", Fixture, NULL, setup, target_download, teardown);
@@ -459,7 +473,8 @@ main (int argc, char **argv)
     }
   for (int i = 0; i < 8; i++)
     {
-      g_autofree char *path = g_strdup_printf ("/gl-api/textures/%s-%s-%s", i & 1 ? "cube" : "2d", i & 2 ? "srgb" : "linear", i & 4 ? "rgba" : "rgb");
+      g_autofree char *path = g_strdup_printf ("/gl-api/textures/%s-%s-%s", i & 1 ? "cube" : "2d",
+                                               i & 2 ? "srgb" : "linear", i & 4 ? "rgba" : "rgb");
       g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, texture_pixels, teardown);
     }
   g_test_add ("/gl-api/sky-cube-faces", Fixture, NULL, setup, sky_cube_faces, teardown);
@@ -469,7 +484,8 @@ main (int argc, char **argv)
       g_autofree char *path = g_strdup_printf ("/gl-api/depth-texture-sampling/%d", i);
       g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, depth_texture_sampling, teardown);
     }
-  g_test_add ("/gl-api/physical-environment", Fixture, NULL, setup, physical_environment_pixels, teardown);
+  g_test_add ("/gl-api/physical-environment", Fixture, NULL, setup, physical_environment_pixels,
+              teardown);
   for (int i = GTHREE_TONE_MAPPING_LINEAR; i <= GTHREE_TONE_MAPPING_NEUTRAL; i++)
     {
       g_autofree char *path = g_strdup_printf ("/gl-api/tone-mapping/%d", i);

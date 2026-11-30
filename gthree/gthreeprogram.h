@@ -10,12 +10,10 @@
 
 G_BEGIN_DECLS
 
-#define GTHREE_TYPE_PROGRAM      (gthree_program_get_type ())
-#define GTHREE_PROGRAM(inst)     (G_TYPE_CHECK_INSTANCE_CAST ((inst), \
-                                                             GTHREE_TYPE_PROGRAM, \
-                                                             GthreeProgram))
-#define GTHREE_IS_PROGRAM(inst)  (G_TYPE_CHECK_INSTANCE_TYPE ((inst),    \
-                                                             GTHREE_TYPE_PROGRAM))
+#define GTHREE_TYPE_PROGRAM (gthree_program_get_type ())
+#define GTHREE_PROGRAM(inst)                                                                       \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_PROGRAM, GthreeProgram))
+#define GTHREE_IS_PROGRAM(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_PROGRAM))
 
 struct _GthreeProgram {
   GthreeResource parent;
@@ -37,33 +35,31 @@ GthreeProgram *gthree_program_new (GthreeShader *shader,
                                    GthreeRenderer *renderer);
 
 GTHREE_API
-void gthree_program_use                                   (GthreeProgram *program);
+void gthree_program_use (GthreeProgram *program);
 GTHREE_API
-gint gthree_program_lookup_uniform_location               (GthreeProgram *program,
-                                                           GQuark         uniform);
+gint gthree_program_lookup_uniform_location (GthreeProgram *program, GQuark uniform);
 GTHREE_API
-gint gthree_program_lookup_attribute_location             (GthreeProgram *program,
-                                                           GQuark         attribute);
+gint gthree_program_lookup_attribute_location (GthreeProgram *program, GQuark attribute);
 GTHREE_API
-GHashTable * gthree_program_get_attribute_locations (GthreeProgram *program);
+GHashTable *gthree_program_get_attribute_locations (GthreeProgram *program);
 GTHREE_API
-gint gthree_program_lookup_uniform_location_from_string   (GthreeProgram *program,
-                                                           const char    *uniform);
+gint gthree_program_lookup_uniform_location_from_string (GthreeProgram *program,
+                                                         const char *uniform);
 GTHREE_API
 gint gthree_program_lookup_attribute_location_from_string (GthreeProgram *program,
-                                                           const char    *attribute);
+                                                           const char *attribute);
 
 typedef struct _GthreeProgramCache GthreeProgramCache;
 
 GTHREE_API
-GthreeProgramCache *gthree_program_cache_new  (void);
+GthreeProgramCache *gthree_program_cache_new (void);
 GTHREE_API
-void                gthree_program_cache_free (GthreeProgramCache      *cache);
+void gthree_program_cache_free (GthreeProgramCache *cache);
 GTHREE_API
-GthreeProgram *     gthree_program_cache_get  (GthreeProgramCache      *cache,
-                                               GthreeShader            *shader,
-                                               GthreeProgramParameters *parameters,
-                                               GthreeRenderer          *renderer);
+GthreeProgram *gthree_program_cache_get (GthreeProgramCache *cache,
+                                         GthreeShader *shader,
+                                         GthreeProgramParameters *parameters,
+                                         GthreeRenderer *renderer);
 
 G_END_DECLS
 

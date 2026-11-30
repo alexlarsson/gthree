@@ -1,7 +1,7 @@
 #ifndef __GTHREE_RESOURCE_GROUP_H__
 #define __GTHREE_RESOURCE_GROUP_H__
 
-#if !defined (__GTHREE_H_INSIDE__) && !defined (GTHREE_COMPILATION)
+#if !defined(__GTHREE_H_INSIDE__) && !defined(GTHREE_COMPILATION)
 #error "Only <gthree/gthree.h> can be included directly."
 #endif
 
@@ -11,8 +11,10 @@
 G_BEGIN_DECLS
 
 #define GTHREE_TYPE_RESOURCE_GROUP (gthree_resource_group_get_type ())
-#define GTHREE_RESOURCE_GROUP(obj) (G_TYPE_CHECK_INSTANCE_CAST ((obj), GTHREE_TYPE_RESOURCE_GROUP, GthreeResourceGroup))
-#define GTHREE_IS_RESOURCE_GROUP(obj) (G_TYPE_CHECK_INSTANCE_TYPE ((obj), GTHREE_TYPE_RESOURCE_GROUP))
+#define GTHREE_RESOURCE_GROUP(obj)                                                                 \
+  (G_TYPE_CHECK_INSTANCE_CAST ((obj), GTHREE_TYPE_RESOURCE_GROUP, GthreeResourceGroup))
+#define GTHREE_IS_RESOURCE_GROUP(obj)                                                              \
+  (G_TYPE_CHECK_INSTANCE_TYPE ((obj), GTHREE_TYPE_RESOURCE_GROUP))
 
 struct _GthreeResourceGroup {
   GObject parent;

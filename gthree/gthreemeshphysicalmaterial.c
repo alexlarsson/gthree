@@ -48,7 +48,6 @@ typedef struct {
   GthreeTexture *anisotropy_map;
 } GthreeMeshPhysicalMaterialPrivate;
 
-
 enum {
   PROP_0,
 
@@ -88,17 +87,20 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshPhysicalMaterial, gthree_mesh_physical_material, GTHREE_TYPE_MESH_STANDARD_MATERIAL);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshPhysicalMaterial,
+                            gthree_mesh_physical_material,
+                            GTHREE_TYPE_MESH_STANDARD_MATERIAL);
 
 GthreeMeshPhysicalMaterial *
 gthree_mesh_physical_material_new ()
 {
   GthreeMeshPhysicalMaterial *material;
 
-  material = g_object_new (gthree_mesh_physical_material_get_type (),
-                           NULL);
+  material = g_object_new (gthree_mesh_physical_material_get_type (), NULL);
 
   return material;
 }
@@ -106,7 +108,8 @@ gthree_mesh_physical_material_new ()
 static void
 gthree_mesh_physical_material_init (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->clearcoat = 0;
   priv->clearcoat_roughness = 0;
@@ -140,7 +143,8 @@ static void
 gthree_mesh_physical_material_finalize (GObject *obj)
 {
   GthreeMeshPhysicalMaterial *physical = GTHREE_MESH_PHYSICAL_MATERIAL (obj);
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   g_clear_object (&priv->clearcoat_map);
   g_clear_object (&priv->clearcoat_roughness_map);
@@ -169,7 +173,8 @@ gthree_mesh_physical_material_real_set_params (GthreeMaterial *material,
                                                GthreeProgramParameters *params)
 {
   GthreeMeshPhysicalMaterial *physical = GTHREE_MESH_PHYSICAL_MATERIAL (material);
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_physical_material_parent_class)->set_params (material, params);
 
@@ -179,7 +184,8 @@ gthree_mesh_physical_material_real_set_params (GthreeMaterial *material,
     params->clearcoat_map_channel = gthree_texture_get_channel (priv->clearcoat_map);
   params->clearcoat_roughness_map = priv->clearcoat_roughness_map != NULL;
   if (params->clearcoat_roughness_map)
-    params->clearcoat_roughness_map_channel = gthree_texture_get_channel (priv->clearcoat_roughness_map);
+    params->clearcoat_roughness_map_channel =
+        gthree_texture_get_channel (priv->clearcoat_roughness_map);
   params->clearcoat_normal_map = priv->clearcoat_normal_map != NULL;
   if (params->clearcoat_normal_map)
     params->clearcoat_normal_map_channel = gthree_texture_get_channel (priv->clearcoat_normal_map);
@@ -195,7 +201,8 @@ gthree_mesh_physical_material_real_set_params (GthreeMaterial *material,
     params->iridescence_map_channel = gthree_texture_get_channel (priv->iridescence_map);
   params->iridescence_thickness_map = priv->iridescence_thickness_map != NULL;
   if (params->iridescence_thickness_map)
-    params->iridescence_thickness_map_channel = gthree_texture_get_channel (priv->iridescence_thickness_map);
+    params->iridescence_thickness_map_channel =
+        gthree_texture_get_channel (priv->iridescence_thickness_map);
 
   params->sheen = priv->sheen > 0;
   params->sheen_color_map = priv->sheen_color_map != NULL;
@@ -220,20 +227,23 @@ gthree_mesh_physical_material_real_set_params (GthreeMaterial *material,
     params->specular_color_map_channel = gthree_texture_get_channel (priv->specular_color_map);
   params->specular_intensity_map = priv->specular_intensity_map != NULL;
   if (params->specular_intensity_map)
-    params->specular_intensity_map_channel = gthree_texture_get_channel (priv->specular_intensity_map);
+    params->specular_intensity_map_channel =
+        gthree_texture_get_channel (priv->specular_intensity_map);
 }
 
 static void
 gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
                                                  GthreeUniforms *uniforms,
-                                                 GthreeCamera   *camera,
+                                                 GthreeCamera *camera,
                                                  GthreeRenderer *renderer)
 {
   GthreeMeshPhysicalMaterial *physical = GTHREE_MESH_PHYSICAL_MATERIAL (material);
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
   GthreeUniform *uni;
 
-  GTHREE_MATERIAL_CLASS (gthree_mesh_physical_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_mesh_physical_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "ior");
   if (uni != NULL)
@@ -402,8 +412,7 @@ gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
     {
       graphene_vec2_t anisotropy_vec;
 
-      graphene_vec2_init (&anisotropy_vec,
-                          priv->anisotropy * cosf (priv->anisotropy_rotation),
+      graphene_vec2_init (&anisotropy_vec, priv->anisotropy * cosf (priv->anisotropy_rotation),
                           priv->anisotropy * sinf (priv->anisotropy_rotation));
 
       uni = gthree_uniforms_lookup_from_string (uniforms, "anisotropyVector");
@@ -449,7 +458,8 @@ gthree_mesh_physical_material_set_property (GObject *obj,
       break;
 
     case PROP_CLEARCOAT_ROUGHNESS_MAP:
-      gthree_mesh_physical_material_set_clearcoat_roughness_map (physical, g_value_get_object (value));
+      gthree_mesh_physical_material_set_clearcoat_roughness_map (physical,
+                                                                 g_value_get_object (value));
       break;
 
     case PROP_CLEARCOAT_NORMAL_MAP:
@@ -457,7 +467,8 @@ gthree_mesh_physical_material_set_property (GObject *obj,
       break;
 
     case PROP_CLEARCOAT_NORMAL_SCALE:
-      gthree_mesh_physical_material_set_clearcoat_normal_scale (physical, g_value_get_boxed (value));
+      gthree_mesh_physical_material_set_clearcoat_normal_scale (physical,
+                                                                g_value_get_boxed (value));
       break;
 
     case PROP_IOR:
@@ -477,15 +488,18 @@ gthree_mesh_physical_material_set_property (GObject *obj,
       break;
 
     case PROP_IRIDESCENCE_THICKNESS_MIN:
-      gthree_mesh_physical_material_set_iridescence_thickness_min (physical, g_value_get_float (value));
+      gthree_mesh_physical_material_set_iridescence_thickness_min (physical,
+                                                                   g_value_get_float (value));
       break;
 
     case PROP_IRIDESCENCE_THICKNESS_MAX:
-      gthree_mesh_physical_material_set_iridescence_thickness_max (physical, g_value_get_float (value));
+      gthree_mesh_physical_material_set_iridescence_thickness_max (physical,
+                                                                   g_value_get_float (value));
       break;
 
     case PROP_IRIDESCENCE_THICKNESS_MAP:
-      gthree_mesh_physical_material_set_iridescence_thickness_map (physical, g_value_get_object (value));
+      gthree_mesh_physical_material_set_iridescence_thickness_map (physical,
+                                                                   g_value_get_object (value));
       break;
 
     case PROP_SHEEN:
@@ -541,7 +555,8 @@ gthree_mesh_physical_material_set_property (GObject *obj,
       break;
 
     case PROP_SPECULAR_INTENSITY_MAP:
-      gthree_mesh_physical_material_set_specular_intensity_map (physical, g_value_get_object (value));
+      gthree_mesh_physical_material_set_specular_intensity_map (physical,
+                                                                g_value_get_object (value));
       break;
 
     case PROP_SPECULAR_COLOR:
@@ -576,7 +591,8 @@ gthree_mesh_physical_material_get_property (GObject *obj,
                                             GParamSpec *pspec)
 {
   GthreeMeshPhysicalMaterial *physical = GTHREE_MESH_PHYSICAL_MATERIAL (obj);
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   switch (prop_id)
     {
@@ -713,7 +729,6 @@ gthree_mesh_physical_material_get_property (GObject *obj,
     }
 }
 
-
 static void
 gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass)
 {
@@ -728,134 +743,99 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
   material_class->set_params = gthree_mesh_physical_material_real_set_params;
   material_class->set_uniforms = gthree_mesh_physical_material_real_set_uniforms;
 
-  obj_props[PROP_CLEARCOAT] =
-    g_param_spec_float ("clearcoat", "Clearcoat", "Clearcoat",
-                        0.f, 1.f, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_CLEARCOAT] = g_param_spec_float ("clearcoat", "Clearcoat", "Clearcoat", 0.f, 1.f,
+                                                  0.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLEARCOAT_MAP] =
-    g_param_spec_object ("clearcoat-map", "Clearcoat map", "Clearcoat map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("clearcoat-map", "Clearcoat map", "Clearcoat map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLEARCOAT_ROUGHNESS] =
-    g_param_spec_float ("clearcoat-roughness", "Clearcoat roughness", "Clearcoat roughness",
-                        0.f, 1.f, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_CLEARCOAT_ROUGHNESS_MAP] =
-    g_param_spec_object ("clearcoat-roughness-map", "Clearcoat roughness map", "Clearcoat roughness map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("clearcoat-roughness", "Clearcoat roughness", "Clearcoat roughness", 0.f,
+                          1.f, 0.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_CLEARCOAT_ROUGHNESS_MAP] = g_param_spec_object (
+      "clearcoat-roughness-map", "Clearcoat roughness map", "Clearcoat roughness map",
+      GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLEARCOAT_NORMAL_MAP] =
-    g_param_spec_object ("clearcoat-normal-map", "Clearcoat normal map", "Clearcoat normal map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_CLEARCOAT_NORMAL_SCALE] =
-    g_param_spec_boxed ("clearcoat-normal-scale", "Clearcoat normal scale", "Clearcoat normal scale",
-                        GRAPHENE_TYPE_VEC2,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_IOR] =
-    g_param_spec_float ("ior", "IOR", "IOR",
-                        0.f, 10.f, 1.5f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("clearcoat-normal-map", "Clearcoat normal map", "Clearcoat normal map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_CLEARCOAT_NORMAL_SCALE] = g_param_spec_boxed (
+      "clearcoat-normal-scale", "Clearcoat normal scale", "Clearcoat normal scale",
+      GRAPHENE_TYPE_VEC2, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_IOR] = g_param_spec_float ("ior", "IOR", "IOR", 0.f, 10.f, 1.5f,
+                                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE] =
-    g_param_spec_float ("iridescence", "Iridescence", "Iridescence",
-                        0.f, 1.f, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("iridescence", "Iridescence", "Iridescence", 0.f, 1.f, 0.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE_MAP] =
-    g_param_spec_object ("iridescence-map", "Iridescence map", "Iridescence map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("iridescence-map", "Iridescence map", "Iridescence map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE_IOR] =
-    g_param_spec_float ("iridescence-ior", "Iridescence IOR", "Iridescence IOR",
-                        0.f, 10.f, 1.3f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_IRIDESCENCE_THICKNESS_MIN] =
-    g_param_spec_float ("iridescence-thickness-min", "Iridescence thickness min", "Iridescence thickness min",
-                        0.f, 10000.f, 100.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_IRIDESCENCE_THICKNESS_MAX] =
-    g_param_spec_float ("iridescence-thickness-max", "Iridescence thickness max", "Iridescence thickness max",
-                        0.f, 10000.f, 400.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_IRIDESCENCE_THICKNESS_MAP] =
-    g_param_spec_object ("iridescence-thickness-map", "Iridescence thickness map", "Iridescence thickness map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SHEEN] =
-    g_param_spec_float ("sheen", "Sheen", "Sheen",
-                        0.f, 1.f, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("iridescence-ior", "Iridescence IOR", "Iridescence IOR", 0.f, 10.f, 1.3f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_IRIDESCENCE_THICKNESS_MIN] = g_param_spec_float (
+      "iridescence-thickness-min", "Iridescence thickness min", "Iridescence thickness min", 0.f,
+      10000.f, 100.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_IRIDESCENCE_THICKNESS_MAX] = g_param_spec_float (
+      "iridescence-thickness-max", "Iridescence thickness max", "Iridescence thickness max", 0.f,
+      10000.f, 400.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_IRIDESCENCE_THICKNESS_MAP] = g_param_spec_object (
+      "iridescence-thickness-map", "Iridescence thickness map", "Iridescence thickness map",
+      GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SHEEN] = g_param_spec_float ("sheen", "Sheen", "Sheen", 0.f, 1.f, 0.f,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHEEN_COLOR] =
-    g_param_spec_boxed ("sheen-color", "Sheen color", "Sheen color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("sheen-color", "Sheen color", "Sheen color", GRAPHENE_TYPE_VEC3,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHEEN_COLOR_MAP] =
-    g_param_spec_object ("sheen-color-map", "Sheen color map", "Sheen color map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("sheen-color-map", "Sheen color map", "Sheen color map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHEEN_ROUGHNESS] =
-    g_param_spec_float ("sheen-roughness", "Sheen roughness", "Sheen roughness",
-                        0.f, 1.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("sheen-roughness", "Sheen roughness", "Sheen roughness", 0.f, 1.f, 1.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHEEN_ROUGHNESS_MAP] =
-    g_param_spec_object ("sheen-roughness-map", "Sheen roughness map", "Sheen roughness map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("sheen-roughness-map", "Sheen roughness map", "Sheen roughness map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_TRANSMISSION] =
-    g_param_spec_float ("transmission", "Transmission", "Transmission",
-                        0.f, 1.f, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("transmission", "Transmission", "Transmission", 0.f, 1.f, 0.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_TRANSMISSION_MAP] =
-    g_param_spec_object ("transmission-map", "Transmission map", "Transmission map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("transmission-map", "Transmission map", "Transmission map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_THICKNESS] =
-    g_param_spec_float ("thickness", "Thickness", "Thickness",
-                        0.f, G_MAXFLOAT, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("thickness", "Thickness", "Thickness", 0.f, G_MAXFLOAT, 0.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_THICKNESS_MAP] =
-    g_param_spec_object ("thickness-map", "Thickness map", "Thickness map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("thickness-map", "Thickness map", "Thickness map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ATTENUATION_DISTANCE] =
-    g_param_spec_float ("attenuation-distance", "Attenuation distance", "Attenuation distance",
-                        0.f, INFINITY, INFINITY,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("attenuation-distance", "Attenuation distance", "Attenuation distance",
+                          0.f, INFINITY, INFINITY, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ATTENUATION_COLOR] =
-    g_param_spec_boxed ("attenuation-color", "Attenuation color", "Attenuation color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("attenuation-color", "Attenuation color", "Attenuation color",
+                          GRAPHENE_TYPE_VEC3, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_DISPERSION] =
-    g_param_spec_float ("dispersion", "Dispersion", "Dispersion",
-                        0.f, G_MAXFLOAT, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("dispersion", "Dispersion", "Dispersion", 0.f, G_MAXFLOAT, 0.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SPECULAR_INTENSITY] =
-    g_param_spec_float ("specular-intensity", "Specular intensity", "Specular intensity",
-                        0.f, 10.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SPECULAR_INTENSITY_MAP] =
-    g_param_spec_object ("specular-intensity-map", "Specular intensity map", "Specular intensity map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("specular-intensity", "Specular intensity", "Specular intensity", 0.f,
+                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SPECULAR_INTENSITY_MAP] = g_param_spec_object (
+      "specular-intensity-map", "Specular intensity map", "Specular intensity map",
+      GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SPECULAR_COLOR] =
-    g_param_spec_boxed ("specular-color", "Specular color", "Specular color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("specular-color", "Specular color", "Specular color", GRAPHENE_TYPE_VEC3,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SPECULAR_COLOR_MAP] =
-    g_param_spec_object ("specular-color-map", "Specular color map", "Specular color map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("specular-color-map", "Specular color map", "Specular color map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ANISOTROPY] =
-    g_param_spec_float ("anisotropy", "Anisotropy", "Anisotropy",
-                        -1.f, 1.f, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("anisotropy", "Anisotropy", "Anisotropy", -1.f, 1.f, 0.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ANISOTROPY_ROTATION] =
-    g_param_spec_float ("anisotropy-rotation", "Anisotropy rotation", "Anisotropy rotation",
-                        -G_MAXFLOAT, G_MAXFLOAT, 0.f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("anisotropy-rotation", "Anisotropy rotation", "Anisotropy rotation",
+                          -G_MAXFLOAT, G_MAXFLOAT, 0.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ANISOTROPY_MAP] =
-    g_param_spec_object ("anisotropy-map", "Anisotropy map", "Anisotropy map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("anisotropy-map", "Anisotropy map", "Anisotropy map",
+                           GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -863,16 +843,17 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
 float
 gthree_mesh_physical_material_get_clearcoat (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->clearcoat;
 }
 
 void
-gthree_mesh_physical_material_set_clearcoat (GthreeMeshPhysicalMaterial *physical,
-                                             float                       value)
+gthree_mesh_physical_material_set_clearcoat (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->clearcoat = value;
 
@@ -889,16 +870,18 @@ gthree_mesh_physical_material_set_clearcoat (GthreeMeshPhysicalMaterial *physica
 GthreeTexture *
 gthree_mesh_physical_material_get_clearcoat_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->clearcoat_map;
 }
 
 void
 gthree_mesh_physical_material_set_clearcoat_map (GthreeMeshPhysicalMaterial *physical,
-                                                 GthreeTexture              *texture)
+                                                 GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->clearcoat_map, texture))
     {
@@ -911,16 +894,18 @@ gthree_mesh_physical_material_set_clearcoat_map (GthreeMeshPhysicalMaterial *phy
 float
 gthree_mesh_physical_material_get_clearcoat_roughness (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->clearcoat_roughness;
 }
 
 void
 gthree_mesh_physical_material_set_clearcoat_roughness (GthreeMeshPhysicalMaterial *physical,
-                                                       float                       value)
+                                                       float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->clearcoat_roughness = value;
 
@@ -937,16 +922,18 @@ gthree_mesh_physical_material_set_clearcoat_roughness (GthreeMeshPhysicalMateria
 GthreeTexture *
 gthree_mesh_physical_material_get_clearcoat_roughness_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->clearcoat_roughness_map;
 }
 
 void
 gthree_mesh_physical_material_set_clearcoat_roughness_map (GthreeMeshPhysicalMaterial *physical,
-                                                           GthreeTexture              *texture)
+                                                           GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->clearcoat_roughness_map, texture))
     {
@@ -964,16 +951,18 @@ gthree_mesh_physical_material_set_clearcoat_roughness_map (GthreeMeshPhysicalMat
 GthreeTexture *
 gthree_mesh_physical_material_get_clearcoat_normal_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->clearcoat_normal_map;
 }
 
 void
 gthree_mesh_physical_material_set_clearcoat_normal_map (GthreeMeshPhysicalMaterial *physical,
-                                                        GthreeTexture              *texture)
+                                                        GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->clearcoat_normal_map, texture))
     {
@@ -986,16 +975,18 @@ gthree_mesh_physical_material_set_clearcoat_normal_map (GthreeMeshPhysicalMateri
 const graphene_vec2_t *
 gthree_mesh_physical_material_get_clearcoat_normal_scale (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return &priv->clearcoat_normal_scale;
 }
 
 void
 gthree_mesh_physical_material_set_clearcoat_normal_scale (GthreeMeshPhysicalMaterial *physical,
-                                                          graphene_vec2_t            *scale)
+                                                          graphene_vec2_t *scale)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->clearcoat_normal_scale = *scale;
 
@@ -1007,16 +998,17 @@ gthree_mesh_physical_material_set_clearcoat_normal_scale (GthreeMeshPhysicalMate
 float
 gthree_mesh_physical_material_get_ior (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->ior;
 }
 
 void
-gthree_mesh_physical_material_set_ior (GthreeMeshPhysicalMaterial *physical,
-                                       float                       value)
+gthree_mesh_physical_material_set_ior (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->ior = value;
 
@@ -1028,16 +1020,17 @@ gthree_mesh_physical_material_set_ior (GthreeMeshPhysicalMaterial *physical,
 float
 gthree_mesh_physical_material_get_iridescence (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->iridescence;
 }
 
 void
-gthree_mesh_physical_material_set_iridescence (GthreeMeshPhysicalMaterial *physical,
-                                               float                       value)
+gthree_mesh_physical_material_set_iridescence (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->iridescence = value;
 
@@ -1054,16 +1047,18 @@ gthree_mesh_physical_material_set_iridescence (GthreeMeshPhysicalMaterial *physi
 GthreeTexture *
 gthree_mesh_physical_material_get_iridescence_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->iridescence_map;
 }
 
 void
 gthree_mesh_physical_material_set_iridescence_map (GthreeMeshPhysicalMaterial *physical,
-                                                   GthreeTexture              *texture)
+                                                   GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->iridescence_map, texture))
     {
@@ -1076,16 +1071,18 @@ gthree_mesh_physical_material_set_iridescence_map (GthreeMeshPhysicalMaterial *p
 float
 gthree_mesh_physical_material_get_iridescence_ior (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->iridescence_ior;
 }
 
 void
 gthree_mesh_physical_material_set_iridescence_ior (GthreeMeshPhysicalMaterial *physical,
-                                                   float                       value)
+                                                   float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->iridescence_ior = value;
 
@@ -1097,16 +1094,18 @@ gthree_mesh_physical_material_set_iridescence_ior (GthreeMeshPhysicalMaterial *p
 float
 gthree_mesh_physical_material_get_iridescence_thickness_min (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->iridescence_thickness_min;
 }
 
 void
 gthree_mesh_physical_material_set_iridescence_thickness_min (GthreeMeshPhysicalMaterial *physical,
-                                                             float                       value)
+                                                             float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->iridescence_thickness_min = value;
 
@@ -1118,16 +1117,18 @@ gthree_mesh_physical_material_set_iridescence_thickness_min (GthreeMeshPhysicalM
 float
 gthree_mesh_physical_material_get_iridescence_thickness_max (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->iridescence_thickness_max;
 }
 
 void
 gthree_mesh_physical_material_set_iridescence_thickness_max (GthreeMeshPhysicalMaterial *physical,
-                                                             float                       value)
+                                                             float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->iridescence_thickness_max = value;
 
@@ -1144,16 +1145,18 @@ gthree_mesh_physical_material_set_iridescence_thickness_max (GthreeMeshPhysicalM
 GthreeTexture *
 gthree_mesh_physical_material_get_iridescence_thickness_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->iridescence_thickness_map;
 }
 
 void
 gthree_mesh_physical_material_set_iridescence_thickness_map (GthreeMeshPhysicalMaterial *physical,
-                                                             GthreeTexture              *texture)
+                                                             GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->iridescence_thickness_map, texture))
     {
@@ -1166,16 +1169,17 @@ gthree_mesh_physical_material_set_iridescence_thickness_map (GthreeMeshPhysicalM
 float
 gthree_mesh_physical_material_get_sheen (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->sheen;
 }
 
 void
-gthree_mesh_physical_material_set_sheen (GthreeMeshPhysicalMaterial *physical,
-                                         float                       value)
+gthree_mesh_physical_material_set_sheen (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->sheen = value;
 
@@ -1187,16 +1191,18 @@ gthree_mesh_physical_material_set_sheen (GthreeMeshPhysicalMaterial *physical,
 const graphene_vec3_t *
 gthree_mesh_physical_material_get_sheen_color (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return &priv->sheen_color;
 }
 
 void
 gthree_mesh_physical_material_set_sheen_color (GthreeMeshPhysicalMaterial *physical,
-                                               const graphene_vec3_t      *color)
+                                               const graphene_vec3_t *color)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->sheen_color = *color;
 
@@ -1213,16 +1219,18 @@ gthree_mesh_physical_material_set_sheen_color (GthreeMeshPhysicalMaterial *physi
 GthreeTexture *
 gthree_mesh_physical_material_get_sheen_color_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->sheen_color_map;
 }
 
 void
 gthree_mesh_physical_material_set_sheen_color_map (GthreeMeshPhysicalMaterial *physical,
-                                                   GthreeTexture              *texture)
+                                                   GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->sheen_color_map, texture))
     {
@@ -1235,16 +1243,18 @@ gthree_mesh_physical_material_set_sheen_color_map (GthreeMeshPhysicalMaterial *p
 float
 gthree_mesh_physical_material_get_sheen_roughness (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->sheen_roughness;
 }
 
 void
 gthree_mesh_physical_material_set_sheen_roughness (GthreeMeshPhysicalMaterial *physical,
-                                                   float                       value)
+                                                   float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->sheen_roughness = value;
 
@@ -1261,16 +1271,18 @@ gthree_mesh_physical_material_set_sheen_roughness (GthreeMeshPhysicalMaterial *p
 GthreeTexture *
 gthree_mesh_physical_material_get_sheen_roughness_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->sheen_roughness_map;
 }
 
 void
 gthree_mesh_physical_material_set_sheen_roughness_map (GthreeMeshPhysicalMaterial *physical,
-                                                       GthreeTexture              *texture)
+                                                       GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->sheen_roughness_map, texture))
     {
@@ -1283,16 +1295,17 @@ gthree_mesh_physical_material_set_sheen_roughness_map (GthreeMeshPhysicalMateria
 float
 gthree_mesh_physical_material_get_transmission (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->transmission;
 }
 
 void
-gthree_mesh_physical_material_set_transmission (GthreeMeshPhysicalMaterial *physical,
-                                                float                       value)
+gthree_mesh_physical_material_set_transmission (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->transmission = value;
 
@@ -1309,16 +1322,18 @@ gthree_mesh_physical_material_set_transmission (GthreeMeshPhysicalMaterial *phys
 GthreeTexture *
 gthree_mesh_physical_material_get_transmission_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->transmission_map;
 }
 
 void
 gthree_mesh_physical_material_set_transmission_map (GthreeMeshPhysicalMaterial *physical,
-                                                    GthreeTexture              *texture)
+                                                    GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->transmission_map, texture))
     {
@@ -1331,16 +1346,17 @@ gthree_mesh_physical_material_set_transmission_map (GthreeMeshPhysicalMaterial *
 float
 gthree_mesh_physical_material_get_thickness (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->thickness;
 }
 
 void
-gthree_mesh_physical_material_set_thickness (GthreeMeshPhysicalMaterial *physical,
-                                             float                       value)
+gthree_mesh_physical_material_set_thickness (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->thickness = value;
 
@@ -1357,16 +1373,18 @@ gthree_mesh_physical_material_set_thickness (GthreeMeshPhysicalMaterial *physica
 GthreeTexture *
 gthree_mesh_physical_material_get_thickness_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->thickness_map;
 }
 
 void
 gthree_mesh_physical_material_set_thickness_map (GthreeMeshPhysicalMaterial *physical,
-                                                 GthreeTexture              *texture)
+                                                 GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->thickness_map, texture))
     {
@@ -1379,16 +1397,18 @@ gthree_mesh_physical_material_set_thickness_map (GthreeMeshPhysicalMaterial *phy
 float
 gthree_mesh_physical_material_get_attenuation_distance (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->attenuation_distance;
 }
 
 void
 gthree_mesh_physical_material_set_attenuation_distance (GthreeMeshPhysicalMaterial *physical,
-                                                        float                       value)
+                                                        float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->attenuation_distance = value;
 
@@ -1400,16 +1420,18 @@ gthree_mesh_physical_material_set_attenuation_distance (GthreeMeshPhysicalMateri
 const graphene_vec3_t *
 gthree_mesh_physical_material_get_attenuation_color (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return &priv->attenuation_color;
 }
 
 void
 gthree_mesh_physical_material_set_attenuation_color (GthreeMeshPhysicalMaterial *physical,
-                                                     const graphene_vec3_t      *color)
+                                                     const graphene_vec3_t *color)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->attenuation_color = *color;
 
@@ -1421,16 +1443,17 @@ gthree_mesh_physical_material_set_attenuation_color (GthreeMeshPhysicalMaterial 
 float
 gthree_mesh_physical_material_get_dispersion (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->dispersion;
 }
 
 void
-gthree_mesh_physical_material_set_dispersion (GthreeMeshPhysicalMaterial *physical,
-                                              float                       value)
+gthree_mesh_physical_material_set_dispersion (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->dispersion = value;
 
@@ -1442,16 +1465,18 @@ gthree_mesh_physical_material_set_dispersion (GthreeMeshPhysicalMaterial *physic
 float
 gthree_mesh_physical_material_get_specular_intensity (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->specular_intensity;
 }
 
 void
 gthree_mesh_physical_material_set_specular_intensity (GthreeMeshPhysicalMaterial *physical,
-                                                      float                       value)
+                                                      float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->specular_intensity = value;
 
@@ -1468,16 +1493,18 @@ gthree_mesh_physical_material_set_specular_intensity (GthreeMeshPhysicalMaterial
 GthreeTexture *
 gthree_mesh_physical_material_get_specular_intensity_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->specular_intensity_map;
 }
 
 void
 gthree_mesh_physical_material_set_specular_intensity_map (GthreeMeshPhysicalMaterial *physical,
-                                                          GthreeTexture              *texture)
+                                                          GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->specular_intensity_map, texture))
     {
@@ -1490,16 +1517,18 @@ gthree_mesh_physical_material_set_specular_intensity_map (GthreeMeshPhysicalMate
 const graphene_vec3_t *
 gthree_mesh_physical_material_get_specular_color (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return &priv->specular_color;
 }
 
 void
 gthree_mesh_physical_material_set_specular_color (GthreeMeshPhysicalMaterial *physical,
-                                                  const graphene_vec3_t      *color)
+                                                  const graphene_vec3_t *color)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->specular_color = *color;
 
@@ -1516,16 +1545,18 @@ gthree_mesh_physical_material_set_specular_color (GthreeMeshPhysicalMaterial *ph
 GthreeTexture *
 gthree_mesh_physical_material_get_specular_color_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->specular_color_map;
 }
 
 void
 gthree_mesh_physical_material_set_specular_color_map (GthreeMeshPhysicalMaterial *physical,
-                                                      GthreeTexture              *texture)
+                                                      GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->specular_color_map, texture))
     {
@@ -1538,16 +1569,17 @@ gthree_mesh_physical_material_set_specular_color_map (GthreeMeshPhysicalMaterial
 float
 gthree_mesh_physical_material_get_anisotropy (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->anisotropy;
 }
 
 void
-gthree_mesh_physical_material_set_anisotropy (GthreeMeshPhysicalMaterial *physical,
-                                              float                       value)
+gthree_mesh_physical_material_set_anisotropy (GthreeMeshPhysicalMaterial *physical, float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->anisotropy = value;
 
@@ -1559,16 +1591,18 @@ gthree_mesh_physical_material_set_anisotropy (GthreeMeshPhysicalMaterial *physic
 float
 gthree_mesh_physical_material_get_anisotropy_rotation (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->anisotropy_rotation;
 }
 
 void
 gthree_mesh_physical_material_set_anisotropy_rotation (GthreeMeshPhysicalMaterial *physical,
-                                                       float                       value)
+                                                       float value)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   priv->anisotropy_rotation = value;
 
@@ -1585,16 +1619,18 @@ gthree_mesh_physical_material_set_anisotropy_rotation (GthreeMeshPhysicalMateria
 GthreeTexture *
 gthree_mesh_physical_material_get_anisotropy_map (GthreeMeshPhysicalMaterial *physical)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   return priv->anisotropy_map;
 }
 
 void
 gthree_mesh_physical_material_set_anisotropy_map (GthreeMeshPhysicalMaterial *physical,
-                                                  GthreeTexture              *texture)
+                                                  GthreeTexture *texture)
 {
-  GthreeMeshPhysicalMaterialPrivate *priv = gthree_mesh_physical_material_get_instance_private (physical);
+  GthreeMeshPhysicalMaterialPrivate *priv =
+      gthree_mesh_physical_material_get_instance_private (physical);
 
   if (g_set_object (&priv->anisotropy_map, texture))
     {

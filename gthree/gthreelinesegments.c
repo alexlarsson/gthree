@@ -9,12 +9,9 @@
 G_DEFINE_TYPE (GthreeLineSegments, gthree_line_segments, GTHREE_TYPE_LINE)
 
 GthreeLineSegments *
-gthree_line_segments_new (GthreeGeometry *geometry,
-                          GthreeMaterial *material)
+gthree_line_segments_new (GthreeGeometry *geometry, GthreeMaterial *material)
 {
-  return g_object_new (gthree_line_segments_get_type (),
-                       "geometry", geometry,
-                       "material", material,
+  return g_object_new (gthree_line_segments_get_type (), "geometry", geometry, "material", material,
                        NULL);
 }
 

@@ -14,16 +14,16 @@ typedef struct {
 
 } GthreeMeshDistanceMaterialPrivate;
 
-
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshDistanceMaterial, gthree_mesh_distance_material, GTHREE_TYPE_MESH_MATERIAL);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshDistanceMaterial,
+                            gthree_mesh_distance_material,
+                            GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshDistanceMaterial *
 gthree_mesh_distance_material_new ()
 {
   GthreeMeshDistanceMaterial *material;
 
-  material = g_object_new (gthree_mesh_distance_material_get_type (),
-                           NULL);
+  material = g_object_new (gthree_mesh_distance_material_get_type (), NULL);
 
   return material;
 }
@@ -31,7 +31,8 @@ gthree_mesh_distance_material_new ()
 static void
 gthree_mesh_distance_material_init (GthreeMeshDistanceMaterial *distance)
 {
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   graphene_vec3_init (&priv->reference_point, 0, 0, 0);
   priv->nearDistance = 1;
@@ -65,63 +66,70 @@ gthree_mesh_distance_material_real_set_uniforms (GthreeMaterial *material,
                                                  GthreeRenderer *renderer)
 {
   GthreeMeshDistanceMaterial *distance = GTHREE_MESH_DISTANCE_MATERIAL (material);
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   gthree_uniforms_set_float (uniforms, "nearDistance", priv->nearDistance);
   gthree_uniforms_set_float (uniforms, "farDistance", priv->farDistance);
   gthree_uniforms_set_vec3 (uniforms, "referencePosition", &priv->reference_point);
 
-  GTHREE_MATERIAL_CLASS (gthree_mesh_distance_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
-
+  GTHREE_MATERIAL_CLASS (gthree_mesh_distance_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 }
 
 const graphene_vec3_t *
-gthree_mesh_distance_material_get_reference_point (GthreeMeshDistanceMaterial  *distance)
+gthree_mesh_distance_material_get_reference_point (GthreeMeshDistanceMaterial *distance)
 {
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   return &priv->reference_point;
 }
 
 void
-gthree_mesh_distance_material_set_reference_point (GthreeMeshDistanceMaterial  *distance,
-                                                   const graphene_vec3_t       *ref_point)
+gthree_mesh_distance_material_set_reference_point (GthreeMeshDistanceMaterial *distance,
+                                                   const graphene_vec3_t *ref_point)
 {
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   priv->reference_point = *ref_point;
 }
 
 float
-gthree_mesh_distance_material_get_near_distance   (GthreeMeshDistanceMaterial  *distance)
+gthree_mesh_distance_material_get_near_distance (GthreeMeshDistanceMaterial *distance)
 {
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   return priv->nearDistance;
 }
 
 void
-gthree_mesh_distance_material_set_near_distance   (GthreeMeshDistanceMaterial  *distance,
-                                                   float                        near_distance)
+gthree_mesh_distance_material_set_near_distance (GthreeMeshDistanceMaterial *distance,
+                                                 float near_distance)
 {
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   priv->nearDistance = near_distance;
 }
 
 float
-gthree_mesh_distance_material_get_far_distance   (GthreeMeshDistanceMaterial  *distance)
+gthree_mesh_distance_material_get_far_distance (GthreeMeshDistanceMaterial *distance)
 {
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   return priv->farDistance;
 }
 
 void
-gthree_mesh_distance_material_set_far_distance   (GthreeMeshDistanceMaterial  *distance,
-                                                   float                        far_distance)
+gthree_mesh_distance_material_set_far_distance (GthreeMeshDistanceMaterial *distance,
+                                                float far_distance)
 {
-  GthreeMeshDistanceMaterialPrivate *priv = gthree_mesh_distance_material_get_instance_private (distance);
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (distance);
 
   priv->farDistance = far_distance;
 }
@@ -130,7 +138,7 @@ static void
 gthree_mesh_distance_material_class_init (GthreeMeshDistanceMaterialClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_mesh_distance_material_finalize;
-  GTHREE_MATERIAL_CLASS(klass)->get_shader = gthree_mesh_distance_material_real_get_shader;
-  GTHREE_MATERIAL_CLASS(klass)->set_params = gthree_mesh_distance_material_real_set_params;
-  GTHREE_MATERIAL_CLASS(klass)->set_uniforms = gthree_mesh_distance_material_real_set_uniforms;
+  GTHREE_MATERIAL_CLASS (klass)->get_shader = gthree_mesh_distance_material_real_get_shader;
+  GTHREE_MATERIAL_CLASS (klass)->set_params = gthree_mesh_distance_material_real_set_params;
+  GTHREE_MATERIAL_CLASS (klass)->set_uniforms = gthree_mesh_distance_material_real_set_uniforms;
 }

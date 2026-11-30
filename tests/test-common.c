@@ -33,7 +33,8 @@ register_test_full (const char *name, TestSetupFunc setup, TestRendererFunc rend
 }
 
 void
-register_test_with_pre_render (const char *name, TestSetupFunc setup,
+register_test_with_pre_render (const char *name,
+                               TestSetupFunc setup,
                                TestRendererFunc renderer_setup,
                                TestPreRenderFunc pre_render)
 {
@@ -93,9 +94,17 @@ make_checker_bytes (int r, int g, int b, int size, int cell)
       {
         guchar *p = pixels + y * size * 3 + x * 3;
         if (((x / cell) + (y / cell)) % 2)
-          { p[0] = r; p[1] = g; p[2] = b; }
+          {
+            p[0] = r;
+            p[1] = g;
+            p[2] = b;
+          }
         else
-          { p[0] = 0; p[1] = 0; p[2] = 0; }
+          {
+            p[0] = 0;
+            p[1] = 0;
+            p[2] = 0;
+          }
       }
   return g_bytes_new_take (pixels, size * size * 3);
 }
@@ -106,16 +115,15 @@ test_cube_texture_colored (void)
   int size = 256;
   int cell = 64;
   GBytes *face_bytes[6];
-  face_bytes[0] = make_checker_bytes (255,   0,   0, size, cell);
-  face_bytes[1] = make_checker_bytes (  0, 255, 255, size, cell);
-  face_bytes[2] = make_checker_bytes (  0, 255,   0, size, cell);
-  face_bytes[3] = make_checker_bytes (255,   0, 255, size, cell);
-  face_bytes[4] = make_checker_bytes (  0,   0, 255, size, cell);
-  face_bytes[5] = make_checker_bytes (255, 255,   0, size, cell);
+  face_bytes[0] = make_checker_bytes (255, 0, 0, size, cell);
+  face_bytes[1] = make_checker_bytes (0, 255, 255, size, cell);
+  face_bytes[2] = make_checker_bytes (0, 255, 0, size, cell);
+  face_bytes[3] = make_checker_bytes (255, 0, 255, size, cell);
+  face_bytes[4] = make_checker_bytes (0, 0, 255, size, cell);
+  face_bytes[5] = make_checker_bytes (255, 255, 0, size, cell);
 
-  GthreeCubeTexture *tex = gthree_cube_texture_new_from_bytes (face_bytes, size,
-                                                                size * 3,
-                                                                GTHREE_MEMORY_FORMAT_R8G8B8);
+  GthreeCubeTexture *tex =
+      gthree_cube_texture_new_from_bytes (face_bytes, size, size * 3, GTHREE_MEMORY_FORMAT_R8G8B8);
   gthree_texture_set_encoding (GTHREE_TEXTURE (tex), GTHREE_ENCODING_FORMAT_SRGB);
   for (int i = 0; i < 6; i++)
     g_bytes_unref (face_bytes[i]);
@@ -225,12 +233,10 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
 
           guchar *flipped = g_malloc (width * height * 4);
           for (int y = 0; y < height; y++)
-            memcpy (flipped + y * width * 4,
-                    pixels + (height - 1 - y) * width * 4,
-                    width * 4);
+            memcpy (flipped + y * width * 4, pixels + (height - 1 - y) * width * 4, width * 4);
 
-          GdkPixbuf *pixbuf = gdk_pixbuf_new_from_data (flipped, GDK_COLORSPACE_RGB, TRUE, 8,
-                                                         width, height, width * 4, NULL, NULL);
+          GdkPixbuf *pixbuf = gdk_pixbuf_new_from_data (flipped, GDK_COLORSPACE_RGB, TRUE, 8, width,
+                                                        height, width * 4, NULL, NULL);
           g_autoptr(GError) error = NULL;
           if (!gdk_pixbuf_savev (pixbuf, data->output_file, "png", NULL, NULL, &error))
             g_warning ("Failed to save %s: %s", data->output_file, error->message);
@@ -282,7 +288,7 @@ run_test (TestCase *test, const char *output_file, gboolean interactive, int tim
   GthreeScene *scene = NULL;
   GthreeCamera *camera = NULL;
   GtkWidget *window, *area;
-  RenderData data = {0};
+  RenderData data = { 0 };
 
   test->setup (&scene, &camera);
   if (!scene || !camera)
@@ -405,7 +411,7 @@ test_main (int argc, char *argv[])
       else if (strcmp (argv[i], "--all") == 0)
         {
           for (int j = 0; j < n_tests; j++)
-            g_ptr_array_add (test_names, (gpointer)tests[j].name);
+            g_ptr_array_add (test_names, (gpointer) tests[j].name);
         }
       else
         g_ptr_array_add (test_names, argv[i]);

@@ -6,7 +6,6 @@
 #include "gthreelinearinterpolant.h"
 #include "gthreecubicinterpolant.h"
 
-
 typedef struct {
   char *name;
   float duration;
@@ -41,7 +40,6 @@ gthree_animation_clip_class_init (GthreeAnimationClipClass *klass)
   G_OBJECT_CLASS (klass)->finalize = gthree_animation_clip_finalize;
 }
 
-
 GthreeAnimationClip *
 gthree_animation_clip_new (const char *name, float duration)
 {
@@ -55,8 +53,7 @@ gthree_animation_clip_new (const char *name, float duration)
 }
 
 void
-gthree_animation_clip_add_track (GthreeAnimationClip *clip,
-                                 GthreeKeyframeTrack *track)
+gthree_animation_clip_add_track (GthreeAnimationClip *clip, GthreeKeyframeTrack *track)
 {
   GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
 
@@ -136,8 +133,7 @@ gthree_animation_clip_get_n_tracks (GthreeAnimationClip *clip)
  * Returns: (transfer none):
  */
 GthreeKeyframeTrack *
-gthree_animation_clip_get_track (GthreeAnimationClip *clip,
-                                 int                  i)
+gthree_animation_clip_get_track (GthreeAnimationClip *clip, int i)
 {
   GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
 

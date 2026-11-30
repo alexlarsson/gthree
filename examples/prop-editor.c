@@ -2,8 +2,7 @@
 #include "prop-editor.h"
 #include "utils.h"
 
-typedef struct
-{
+typedef struct {
   GObject *obj;
   GParamSpec *spec;
   gulong modified_id;
@@ -16,11 +15,11 @@ free_object_property (ObjectProperty *p)
 }
 
 static void
-connect_controller (GObject     *controller,
+connect_controller (GObject *controller,
                     const gchar *signal,
-                    GObject     *model,
-                    GParamSpec  *spec,
-                    GCallback    func)
+                    GObject *model,
+                    GParamSpec *spec,
+                    GCallback func)
 {
   ObjectProperty *p;
 
@@ -28,8 +27,8 @@ connect_controller (GObject     *controller,
   p->obj = model;
   p->spec = spec;
 
-  p->modified_id = g_signal_connect_data (controller, signal, func, p,
-                                          (GClosureNotify)free_object_property, 0);
+  p->modified_id =
+      g_signal_connect_data (controller, signal, func, p, (GClosureNotify) free_object_property, 0);
   g_object_set_data (controller, "object-property", p);
 }
 
@@ -69,9 +68,7 @@ notify_property (GObject *object, GParamSpec *pspec)
   g_object_notify (object, pspec->name);
 }
 
-
-typedef struct
-{
+typedef struct {
   gpointer instance;
   GObject *alive_object;
   gulong id;
@@ -86,22 +83,20 @@ disconnect_func (gpointer data)
 }
 
 static void
-signal_removed (gpointer  data,
-                GClosure *closure)
+signal_removed (gpointer data, GClosure *closure)
 {
   DisconnectData *dd = data;
 
   g_object_steal_data (dd->alive_object, "alive-object-data");
   g_free (dd);
-
 }
 
 static void
-g_object_connect_property (GObject    *object,
+g_object_connect_property (GObject *object,
                            GParamSpec *spec,
-                           GCallback   func,
-                           gpointer    data,
-                           GObject    *alive_object)
+                           GCallback func,
+                           gpointer data,
+                           GObject *alive_object)
 {
   GClosure *closure;
   gchar *with_detail;
@@ -117,8 +112,7 @@ g_object_connect_property (GObject    *object,
   dd->instance = object;
   dd->alive_object = alive_object;
 
-  g_object_set_data_full (G_OBJECT (alive_object), "alive-object-data",
-                          dd, disconnect_func);
+  g_object_set_data_full (G_OBJECT (alive_object), "alive-object-data", dd, disconnect_func);
 
   g_free (with_detail);
 }
@@ -189,7 +183,7 @@ rgb_changed (GObject *object, GParamSpec *pspec, gpointer data)
   GtkColorChooser *cb = GTK_COLOR_CHOOSER (data);
   GValue val = G_VALUE_INIT;
   graphene_vec3_t *color;
-  GdkRGBA rgba = {0, 0, 0, 1};
+  GdkRGBA rgba = { 0, 0, 0, 1 };
   GdkRGBA cb_color;
 
   g_value_init (&val, GRAPHENE_TYPE_VEC3);
@@ -211,7 +205,7 @@ rgb_changed (GObject *object, GParamSpec *pspec, gpointer data)
       gtk_color_chooser_set_rgba (GTK_COLOR_CHOOSER (cb), &rgba);
       unblock_controller (G_OBJECT (cb));
     }
- g_value_unset (&val);
+  g_value_unset (&val);
 }
 
 static void
@@ -226,12 +220,8 @@ rgb_modified (GtkColorButton *cb, GParamSpec *ignored, ObjectProperty *p)
   g_object_get_property (G_OBJECT (cb), "rgba", &val);
 
   rgba = g_value_get_boxed (&val);
-  graphene_vec3_init (&rgb,
-                      rgba->red,
-                      rgba->green,
-                      rgba->blue);
+  graphene_vec3_init (&rgb, rgba->red, rgba->green, rgba->blue);
   g_value_unset (&val);
-
 
   g_value_init (&val2, GRAPHENE_TYPE_VEC3);
   g_value_set_boxed (&val2, &rgb);
@@ -247,13 +237,13 @@ texture_modified (GtkComboBox *combo, ObjectProperty *p)
   const gchar *id;
   g_autoptr(GthreeTexture) texture = NULL;
 
-  id =  gtk_combo_box_get_active_id (combo);
+  id = gtk_combo_box_get_active_id (combo);
 
   if (*id != 0)
     {
       if (g_str_has_prefix (id, "cube/"))
         {
-          texture = (GthreeTexture *)examples_load_cube_texture ("cube/SwedishRoyalCastle");
+          texture = (GthreeTexture *) examples_load_cube_texture ("cube/SwedishRoyalCastle");
         }
       else
         {
@@ -271,7 +261,6 @@ texture_modified (GtkComboBox *combo, ObjectProperty *p)
   g_value_set_object (&val, texture);
   set_property_value (p->obj, p->spec, &val);
   g_value_unset (&val);
-
 }
 
 static void
@@ -282,7 +271,7 @@ enum_modified (GtkComboBox *combo, ObjectProperty *p)
   GValue val = G_VALUE_INIT;
 
   eclass = G_ENUM_CLASS (g_type_class_peek (p->spec->value_type));
-  i =  gtk_combo_box_get_active (combo);
+  i = gtk_combo_box_get_active (combo);
 
   g_value_init (&val, p->spec->value_type);
   g_value_set_enum (&val, eclass->values[i].value);
@@ -317,8 +306,7 @@ enum_changed (GObject *object, GParamSpec *pspec, gpointer data)
 }
 
 static GtkWidget *
-property_editor (GObject     *object,
-                 GParamSpec  *spec)
+property_editor (GObject *object, GParamSpec *spec)
 {
   GtkWidget *prop_edit;
   GtkAdjustment *adj;
@@ -327,32 +315,28 @@ property_editor (GObject     *object,
 
   if (type == G_TYPE_PARAM_FLOAT)
     {
-      adj = gtk_adjustment_new (G_PARAM_SPEC_FLOAT (spec)->default_value,
-                                G_PARAM_SPEC_FLOAT (spec)->minimum,
-                                G_PARAM_SPEC_FLOAT (spec)->maximum,
-                                0.1,
-                                MAX ((G_PARAM_SPEC_FLOAT (spec)->maximum - G_PARAM_SPEC_FLOAT (spec)->minimum) / 10, 0.1),
-                                0.0);
+      adj = gtk_adjustment_new (
+          G_PARAM_SPEC_FLOAT (spec)->default_value, G_PARAM_SPEC_FLOAT (spec)->minimum,
+          G_PARAM_SPEC_FLOAT (spec)->maximum, 0.1,
+          MAX ((G_PARAM_SPEC_FLOAT (spec)->maximum - G_PARAM_SPEC_FLOAT (spec)->minimum) / 10, 0.1),
+          0.0);
 
       prop_edit = gtk_spin_button_new (adj, 0.1, 2);
 
-      g_object_connect_property (object, spec,
-                                 G_CALLBACK (float_changed),
-                                 adj, G_OBJECT (adj));
+      g_object_connect_property (object, spec, G_CALLBACK (float_changed), adj, G_OBJECT (adj));
 
-      connect_controller (G_OBJECT (adj), "value_changed",
-                          object, spec, G_CALLBACK (float_modified));
+      connect_controller (G_OBJECT (adj), "value_changed", object, spec,
+                          G_CALLBACK (float_modified));
     }
   else if (type == G_TYPE_PARAM_BOOLEAN)
     {
       prop_edit = gtk_switch_new ();
 
-      g_object_connect_property (object, spec,
-                                 G_CALLBACK (bool_changed),
-                                 prop_edit, G_OBJECT (prop_edit));
+      g_object_connect_property (object, spec, G_CALLBACK (bool_changed), prop_edit,
+                                 G_OBJECT (prop_edit));
 
-      connect_controller (G_OBJECT (prop_edit), "notify::active",
-                          object, spec, G_CALLBACK (bool_modified));
+      connect_controller (G_OBJECT (prop_edit), "notify::active", object, spec,
+                          G_CALLBACK (bool_modified));
     }
   else if (type == G_TYPE_PARAM_ENUM)
     {
@@ -369,37 +353,32 @@ property_editor (GObject     *object,
           {
             const char *text = eclass->values[j].value_name;
             if (g_str_has_prefix (text, "GTHREE_"))
-              text += strlen("GTHREE_");
+              text += strlen ("GTHREE_");
             gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (prop_edit), text);
             ++j;
           }
-        connect_controller (G_OBJECT (prop_edit), "changed",
-                            object, spec, G_CALLBACK (enum_modified));
+        connect_controller (G_OBJECT (prop_edit), "changed", object, spec,
+                            G_CALLBACK (enum_modified));
 
         g_type_class_unref (eclass);
 
-        g_object_connect_property (object, spec,
-                                   G_CALLBACK (enum_changed),
-                                   prop_edit, G_OBJECT (prop_edit));
+        g_object_connect_property (object, spec, G_CALLBACK (enum_changed), prop_edit,
+                                   G_OBJECT (prop_edit));
       }
     }
-  else if (type == G_TYPE_PARAM_BOXED &&
-           G_PARAM_SPEC_VALUE_TYPE (spec) == GRAPHENE_TYPE_VEC3 &&
-           (strstr (spec->name, "color") != NULL ||
-            strstr (spec->name, "Color") != NULL))
+  else if (type == G_TYPE_PARAM_BOXED && G_PARAM_SPEC_VALUE_TYPE (spec) == GRAPHENE_TYPE_VEC3 &&
+           (strstr (spec->name, "color") != NULL || strstr (spec->name, "Color") != NULL))
     {
       prop_edit = gtk_color_button_new ();
       gtk_color_chooser_set_use_alpha (GTK_COLOR_CHOOSER (prop_edit), FALSE);
 
-      g_object_connect_property (object, spec,
-                                 G_CALLBACK (rgb_changed),
-                                 prop_edit, G_OBJECT (prop_edit));
+      g_object_connect_property (object, spec, G_CALLBACK (rgb_changed), prop_edit,
+                                 G_OBJECT (prop_edit));
 
-      connect_controller (G_OBJECT (prop_edit), "notify::rgba",
-                          object, spec, G_CALLBACK (rgb_modified));
+      connect_controller (G_OBJECT (prop_edit), "notify::rgba", object, spec,
+                          G_CALLBACK (rgb_modified));
     }
-  else if (type == G_TYPE_PARAM_OBJECT &&
-           G_PARAM_SPEC_VALUE_TYPE (spec) == GTHREE_TYPE_TEXTURE)
+  else if (type == G_TYPE_PARAM_OBJECT && G_PARAM_SPEC_VALUE_TYPE (spec) == GTHREE_TYPE_TEXTURE)
     {
       prop_edit = gtk_combo_box_text_new ();
       gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "", "None");
@@ -407,24 +386,31 @@ property_editor (GObject     *object,
       gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "UV_Grid_Sm.jpg", "UV Grid");
       gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "disturb.jpg", "Disturb");
       gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "sprite1.png", "Sprite");
-      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "decal/decal-diffuse.png", "Decal");
-      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "decal/decal-normal.jpg", "Decal normal");
+      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "decal/decal-diffuse.png",
+                                 "Decal");
+      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "decal/decal-normal.jpg",
+                                 "Decal normal");
       gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "brick_bump.jpg", "Brick bump");
-      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "brick_diffuse.jpg", "Brick diffuse");
-      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "brick_roughness.jpg", "Brick roughness");
-      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "gradient/fiveTone.jpg", "Gradient five tone");
-      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "gradient/threeTone.jpg", "Gradient three tone");
-      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "cube/SwedishRoyalCastle", "CastleCube");
+      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "brick_diffuse.jpg",
+                                 "Brick diffuse");
+      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "brick_roughness.jpg",
+                                 "Brick roughness");
+      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "gradient/fiveTone.jpg",
+                                 "Gradient five tone");
+      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "gradient/threeTone.jpg",
+                                 "Gradient three tone");
+      gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (prop_edit), "cube/SwedishRoyalCastle",
+                                 "CastleCube");
 
       gtk_combo_box_set_active (GTK_COMBO_BOX (prop_edit), 0);
 
-      connect_controller (G_OBJECT (prop_edit), "changed",
-                          object, spec, G_CALLBACK (texture_modified));
-   }
+      connect_controller (G_OBJECT (prop_edit), "changed", object, spec,
+                          G_CALLBACK (texture_modified));
+    }
   else
     {
-      msg = g_strdup_printf ("Uneditable property type: %s",
-                             g_type_name (G_PARAM_SPEC_TYPE (spec)));
+      msg =
+          g_strdup_printf ("Uneditable property type: %s", g_type_name (G_PARAM_SPEC_TYPE (spec)));
       prop_edit = gtk_label_new (msg);
       gtk_widget_set_halign (prop_edit, GTK_ALIGN_START);
       gtk_widget_set_valign (prop_edit, GTK_ALIGN_CENTER);
@@ -439,7 +425,7 @@ property_editor (GObject     *object,
 }
 
 GtkWidget *
-property_editor_widget_new (GObject  *object, const char *name)
+property_editor_widget_new (GObject *object, const char *name)
 {
   GtkWidget *vbox, *hbox, *label, *editor;
   guint i, num_properties;
@@ -467,7 +453,6 @@ property_editor_widget_new (GObject  *object, const char *name)
       gtk_box_append (GTK_BOX (hbox), editor);
 
       gtk_box_append (GTK_BOX (vbox), hbox);
-
     }
 
 #ifdef USE_GTK3

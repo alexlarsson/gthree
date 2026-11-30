@@ -19,9 +19,9 @@ static void
 colorise_faces (GthreeGeometry *geometry)
 {
   int count = gthree_geometry_get_position_count (geometry);
-  GthreeAttribute *color = gthree_geometry_add_attribute (geometry, "color",
-                                                          gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count,
-                                                                                3, FALSE));
+  GthreeAttribute *color = gthree_geometry_add_attribute (
+      geometry, "color",
+      gthree_attribute_new ("color", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE));
   int i, j;
 
   for (i = 0; i < count / 4; i++)
@@ -76,22 +76,15 @@ init_scene (void)
 
   scene = gthree_scene_new ();
 
-  geometry = gthree_geometry_new_cylinder_full (5, 5,
-                                                TOTAL_HEIGHT,
-                                                10, SPLIT_PER_SEGMENT * N_SEGMENTS,
-                                                TRUE,
-                                                0, 2 * G_PI);
+  geometry = gthree_geometry_new_cylinder_full (5, 5, TOTAL_HEIGHT, 10,
+                                                SPLIT_PER_SEGMENT * N_SEGMENTS, TRUE, 0, 2 * G_PI);
 
   position = gthree_geometry_get_position (geometry);
 
   n_vert = gthree_attribute_get_count (position);
 
-  skin_indices = gthree_attribute_new ("skinIndex",
-                                       GTHREE_ATTRIBUTE_TYPE_UINT16,
-                                       n_vert, 4, FALSE);
-  skin_weights = gthree_attribute_new ("skinWeight",
-                                       GTHREE_ATTRIBUTE_TYPE_FLOAT,
-                                       n_vert, 4, FALSE);
+  skin_indices = gthree_attribute_new ("skinIndex", GTHREE_ATTRIBUTE_TYPE_UINT16, n_vert, 4, FALSE);
+  skin_weights = gthree_attribute_new ("skinWeight", GTHREE_ATTRIBUTE_TYPE_FLOAT, n_vert, 4, FALSE);
 
   gthree_geometry_add_attribute (geometry, "skinIndex", skin_indices);
   gthree_geometry_add_attribute (geometry, "skinWeight", skin_weights);
@@ -109,7 +102,7 @@ init_scene (void)
       y = vertex.y + TOTAL_HEIGHT / 2;
 
       skin_index = floor (y / SEGMENT_HEIGHT);
-      skin_weight = y  / (float)SEGMENT_HEIGHT - skin_index;
+      skin_weight = y / (float) SEGMENT_HEIGHT - skin_index;
 
       idx = gthree_attribute_peek_uint16_at (skin_indices, i);
       idx[0] = skin_index;
@@ -135,7 +128,7 @@ init_scene (void)
 
   bones = g_ptr_array_new_with_free_func (g_object_unref);
   last_bone = NULL;
-  for (i = 0; i < N_SEGMENTS+1; i++)
+  for (i = 0; i < N_SEGMENTS + 1; i++)
     {
       GthreeBone *bone = gthree_bone_new ();
       GthreeMesh *dot;
@@ -143,25 +136,23 @@ init_scene (void)
       g_ptr_array_add (bones, bone);
 
       if (i == 0)
-        gthree_object_set_position_xyz (GTHREE_OBJECT (bone),
-                                        0, - (N_SEGMENTS) * SEGMENT_HEIGHT / 2, 0);
+        gthree_object_set_position_xyz (GTHREE_OBJECT (bone), 0, -(N_SEGMENTS) *SEGMENT_HEIGHT / 2,
+                                        0);
       else
-        gthree_object_set_position_xyz (GTHREE_OBJECT (bone),
-                                        0, SEGMENT_HEIGHT, 0);
+        gthree_object_set_position_xyz (GTHREE_OBJECT (bone), 0, SEGMENT_HEIGHT, 0);
 
       dot = gthree_mesh_new (dot_geometry, GTHREE_MATERIAL (dot_material));
       gthree_object_add_child (GTHREE_OBJECT (bone), GTHREE_OBJECT (dot));
 
       if (last_bone != NULL)
-        gthree_object_add_child (GTHREE_OBJECT (last_bone),
-                                 GTHREE_OBJECT (bone));
+        gthree_object_add_child (GTHREE_OBJECT (last_bone), GTHREE_OBJECT (bone));
       else
         root_bone = bone;
 
       last_bone = bone;
     }
 
-  skeleton = gthree_skeleton_new ((GthreeBone **)bones->pdata, bones->len, NULL);
+  skeleton = gthree_skeleton_new ((GthreeBone **) bones->pdata, bones->len, NULL);
   gthree_object_add_child (GTHREE_OBJECT (cylinder), GTHREE_OBJECT (root_bone));
 
   gthree_skinned_mesh_bind (cylinder, skeleton, NULL);
@@ -170,9 +161,7 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   graphene_point3d_t pos;
   gint64 frame_time;
@@ -183,17 +172,15 @@ tick (GtkWidget     *widget,
   frame_time = gdk_frame_clock_get_frame_time (frame_clock);
   if (first_frame_time == 0)
     first_frame_time = frame_time;
-  angle = (frame_time - first_frame_time)/ 40000.0;
+  angle = (frame_time - first_frame_time) / 40000.0;
 
-  for (i = 0; i < N_SEGMENTS+1; i++)
+  for (i = 0; i < N_SEGMENTS + 1; i++)
     {
       GthreeBone *bone = g_ptr_array_index (bones, i);
 
-      gthree_object_set_rotation_xyz (GTHREE_OBJECT (bone),
-                                      0,  sin (angle / 40) * 15, 0);
+      gthree_object_set_rotation_xyz (GTHREE_OBJECT (bone), 0, sin (angle / 40) * 15, 0);
 
-      graphene_point3d_init_from_vec3 (&pos,
-                                       gthree_object_get_position (GTHREE_OBJECT (bone)));
+      graphene_point3d_init_from_vec3 (&pos, gthree_object_get_position (GTHREE_OBJECT (bone)));
       pos.x = sin (angle / 40) * 1;
       gthree_object_set_position_point3d (GTHREE_OBJECT (bone), &pos);
     }
@@ -204,12 +191,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int
@@ -231,17 +215,14 @@ main (int argc, char *argv[])
   gthree_light_set_intensity (GTHREE_LIGHT (ambient_light), G_PI);
 
   directional_light = gthree_directional_light_new (white (), 0.125 * G_PI);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light),
-                                  1, 1, -1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 1, 1, -1);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
 
   camera = gthree_perspective_camera_new (30, 1, 1, 10000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 13, 50);
-  gthree_object_look_at_xyz (GTHREE_OBJECT (camera),
-                             0, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 13, 50);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
 
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);

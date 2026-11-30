@@ -31,19 +31,19 @@ gthree_shadow_map_init (GthreeShadowMap *shadows,
   shadows->auto_update = TRUE;
   shadows->needs_update = FALSE;
 
-  graphene_vec3_init (&shadows->cube_directions[0],  1,  0,  0);
-  graphene_vec3_init (&shadows->cube_directions[1], -1,  0,  0);
-  graphene_vec3_init (&shadows->cube_directions[2],  0,  0,  1);
-  graphene_vec3_init (&shadows->cube_directions[3],  0,  0, -1);
-  graphene_vec3_init (&shadows->cube_directions[4],  0,  1,  0);
-  graphene_vec3_init (&shadows->cube_directions[5],  0, -1,  0);
+  graphene_vec3_init (&shadows->cube_directions[0], 1, 0, 0);
+  graphene_vec3_init (&shadows->cube_directions[1], -1, 0, 0);
+  graphene_vec3_init (&shadows->cube_directions[2], 0, 0, 1);
+  graphene_vec3_init (&shadows->cube_directions[3], 0, 0, -1);
+  graphene_vec3_init (&shadows->cube_directions[4], 0, 1, 0);
+  graphene_vec3_init (&shadows->cube_directions[5], 0, -1, 0);
 
-  graphene_vec3_init (&shadows->cube_ups[0],  0,  1,  0);
-  graphene_vec3_init (&shadows->cube_ups[1],  0,  1,  0);
-  graphene_vec3_init (&shadows->cube_ups[2],  0,  1,  0);
-  graphene_vec3_init (&shadows->cube_ups[3],  0,  1,  0);
-  graphene_vec3_init (&shadows->cube_ups[4],  0,  0,  1);
-  graphene_vec3_init (&shadows->cube_ups[5],  0,  0, -1);
+  graphene_vec3_init (&shadows->cube_ups[0], 0, 1, 0);
+  graphene_vec3_init (&shadows->cube_ups[1], 0, 1, 0);
+  graphene_vec3_init (&shadows->cube_ups[2], 0, 1, 0);
+  graphene_vec3_init (&shadows->cube_ups[3], 0, 1, 0);
+  graphene_vec3_init (&shadows->cube_ups[4], 0, 0, 1);
+  graphene_vec3_init (&shadows->cube_ups[5], 0, 0, -1);
 }
 
 void
@@ -53,18 +53,18 @@ gthree_shadow_map_clear (GthreeShadowMap *shadows)
   g_clear_pointer (&shadows->distance_materials, g_ptr_array_unref);
 }
 
-#define SHADER_MAP_MORPHING_FLAG (1<<0)
-#define SHADER_MAP_SKINNING_FLAG (1<<1)
+#define SHADER_MAP_MORPHING_FLAG (1 << 0)
+#define SHADER_MAP_SKINNING_FLAG (1 << 1)
 
 static GthreeMaterial *
 get_depth_material (GthreeShadowMap *shadows,
-                  GthreeObject *object,
-                  GthreeGeometry *geometry,
-                  GthreeMaterial *material,
-                  gboolean isPointLight,
-                  const graphene_vec3_t *lightPositionWorld,
-                  float shadowCameraNear,
-                  float shadowCameraFar)
+                    GthreeObject *object,
+                    GthreeGeometry *geometry,
+                    GthreeMaterial *material,
+                    gboolean isPointLight,
+                    const graphene_vec3_t *lightPositionWorld,
+                    float shadowCameraNear,
+                    float shadowCameraFar)
 {
   GthreeMaterial *result = NULL;
   GthreeMaterial *customMaterial = NULL;
@@ -113,19 +113,19 @@ get_depth_material (GthreeShadowMap *shadows,
       gboolean useSkinning = FALSE;
       int variantIndex = 0;
 
-      if (GTHREE_IS_MESH_MATERIAL (material) && gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)))
+      if (GTHREE_IS_MESH_MATERIAL (material) &&
+          gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)))
         {
           GPtrArray *morphPosition = gthree_geometry_get_morph_attributes (geometry, "position");
           useMorphing = morphPosition != NULL && morphPosition->len > 0;
         }
 
-      if (GTHREE_IS_SKINNED_MESH (object) &&
-          GTHREE_IS_MESH_MATERIAL (material) && !gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material)))
-          g_warning ("GThreeSkinnedMesh with material.skinning set to false: %p", object);
+      if (GTHREE_IS_SKINNED_MESH (object) && GTHREE_IS_MESH_MATERIAL (material) &&
+          !gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material)))
+        g_warning ("GThreeSkinnedMesh with material.skinning set to false: %p", object);
 
-      useSkinning =
-        GTHREE_IS_SKINNED_MESH (object) &&
-        GTHREE_IS_MESH_MATERIAL (material) && gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
+      useSkinning = GTHREE_IS_SKINNED_MESH (object) && GTHREE_IS_MESH_MATERIAL (material) &&
+                    gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
 
       if (useMorphing)
         variantIndex |= SHADER_MAP_MORPHING_FLAG;
@@ -140,37 +140,40 @@ get_depth_material (GthreeShadowMap *shadows,
     }
 
 #ifdef TODO
-  if ( _renderer.localClippingEnabled &&
-       material.clipShadows === true &&
-       material.clippingPlanes.length !== 0 ) {
-    // in this case we need a unique material instance reflecting the
-    // appropriate state
+  if (_renderer.localClippingEnabled &&material.clipShadows ==
+      = true &&material.clippingPlanes.length != = 0)
+    {
+      // in this case we need a unique material instance reflecting the
+      // appropriate state
 
-    var keyA = result.uuid, keyB = material.uuid;
-    var materialsForVariant = _materialCache[ keyA ];
+      var keyA = result.uuid, keyB = material.uuid;
+      var materialsForVariant = _materialCache[keyA];
 
-    if ( materialsForVariant === undefined ) {
-      materialsForVariant = {};
-      _materialCache[ keyA ] = materialsForVariant;
+      if (materialsForVariant == = undefined)
+        {
+          materialsForVariant = {};
+          _materialCache[keyA] = materialsForVariant;
+        }
+
+      var cachedMaterial = materialsForVariant[keyB];
+      if (cachedMaterial == = undefined)
+        {
+          cachedMaterial = result.clone ();
+          materialsForVariant[keyB] = cachedMaterial;
+        }
+
+      result = cachedMaterial;
     }
-
-    var cachedMaterial = materialsForVariant[ keyB ];
-    if ( cachedMaterial === undefined ) {
-      cachedMaterial = result.clone();
-      materialsForVariant[ keyB ] = cachedMaterial;
-    }
-
-    result = cachedMaterial;
-  }
 #endif
 
   gthree_material_set_is_visible (result, gthree_material_get_is_visible (material));
   if (GTHREE_MESH_MATERIAL (material))
-    gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (result),
-                                           gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)));
+    gthree_mesh_material_set_is_wireframe (
+        GTHREE_MESH_MATERIAL (result),
+        gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)));
 
 #ifdef TODO
-  result.side = ( material.shadowSide != null ) ? material.shadowSide : shadowSide[ material.side ];
+  result.side = (material.shadowSide != null) ? material.shadowSide : shadowSide[material.side];
 #endif
 
 #ifdef TODO
@@ -217,13 +220,15 @@ shadow_map_render_object (GthreeShadowMap *shadows,
       (GTHREE_IS_MESH (object) || GTHREE_IS_LINE (object) || GTHREE_IS_POINTS (object)))
     {
       if (gthree_object_get_cast_shadow (object) &&
-          (!gthree_object_get_is_frustum_culled (object) || gthree_object_is_in_frustum (object, frustum)))
+          (!gthree_object_get_is_frustum_culled (object) ||
+           gthree_object_is_in_frustum (object, frustum)))
         {
           GthreeGeometry *geometry = NULL;
           GthreeMaterial *material = NULL;
           gboolean uses_groups = FALSE;
 
-          gthree_object_update_matrix_view (object, gthree_camera_get_world_inverse_matrix (shadow_camera));
+          gthree_object_update_matrix_view (object,
+                                            gthree_camera_get_world_inverse_matrix (shadow_camera));
           gthree_binding_states_reset (shadows->bindings);
           gthree_object_update (object, renderer);
 
@@ -237,7 +242,8 @@ shadow_map_render_object (GthreeShadowMap *shadows,
             }
           else
             {
-              g_warning ("Unsupported object type for shadows: %s", g_type_name_from_instance ((gpointer)object));
+              g_warning ("Unsupported object type for shadows: %s",
+                         g_type_name_from_instance ((gpointer) object));
             }
 
           if (uses_groups)
@@ -245,23 +251,27 @@ shadow_map_render_object (GthreeShadowMap *shadows,
 #ifdef TODO
               var groups = geometry.groups;
 
-              for ( var k = 0, kl = groups.length; k < kl; k ++ )
+              for (var k = 0, kl = groups.length; k < kl; k++)
                 {
-                  var group = groups[ k ];
-                  var groupMaterial = material[ group.materialIndex ];
+                  var group = groups[k];
+                  var groupMaterial = material[group.materialIndex];
 
-                  if ( groupMaterial && groupMaterial.visible )
+                  if (groupMaterial && groupMaterial.visible)
                     {
-                      var depthMaterial = getDepthMaterial( object, groupMaterial, is_point_light, _lightPositionWorld, shadow_camera.near, shadow_camera.far );
-                      _renderer.renderBufferDirect( shadow_camera, null, geometry, depthMaterial, object, group );
+                      var depthMaterial = getDepthMaterial (object, groupMaterial, is_point_light,
+                                                            _lightPositionWorld, shadow_camera.near,
+                                                            shadow_camera.far);
+                      _renderer.renderBufferDirect (shadow_camera, null, geometry, depthMaterial,
+                                                    object, group);
                     }
                 }
 #endif
             }
           else if (geometry && material && gthree_material_get_is_visible (material))
             {
-              GthreeMaterial *depthMaterial = get_depth_material (shadows, object, geometry, material, is_point_light, _lightPositionWorld,
-                                                                gthree_camera_get_near (shadow_camera), gthree_camera_get_far (shadow_camera));
+              GthreeMaterial *depthMaterial = get_depth_material (
+                  shadows, object, geometry, material, is_point_light, _lightPositionWorld,
+                  gthree_camera_get_near (shadow_camera), gthree_camera_get_far (shadow_camera));
               GthreeRenderListItem item = { object, geometry, depthMaterial, NULL, 0.0, 0 };
               shadows->draw_item (renderer, shadow_camera, NULL, depthMaterial, &item, FALSE);
             }
@@ -270,18 +280,18 @@ shadow_map_render_object (GthreeShadowMap *shadows,
 
   gthree_object_iter_init (&iter, object);
   while (gthree_object_iter_next (&iter, &child))
-    shadow_map_render_object (shadows, child, camera, frustum, shadow_camera, _lightPositionWorld, is_point_light);
+    shadow_map_render_object (shadows, child, camera, frustum, shadow_camera, _lightPositionWorld,
+                              is_point_light);
 }
-
 
 void
 gthree_shadow_map_render (GthreeShadowMap *shadows,
-                         GthreeScene *scene,
-                         GthreeCamera *camera,
-                         GList *shadow_lights,
-                         GthreeRenderTarget *saved_target,
-                         int current_active_cube_face,
-                         int current_active_mipmap_level)
+                          GthreeScene *scene,
+                          GthreeCamera *camera,
+                          GList *shadow_lights,
+                          GthreeRenderTarget *saved_target,
+                          int current_active_cube_face,
+                          int current_active_mipmap_level)
 {
   g_autoptr(GthreeRenderTarget) current_render_target = NULL;
   GthreeRenderer *renderer = shadows->renderer;
@@ -310,7 +320,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
                                    gthree_renderer_get_output_color_space (renderer));
 
 #ifdef TODO
-  _state.setScissorTest( false );
+  _state.setScissorTest (false);
 #endif
 
   // render depth map
@@ -328,8 +338,10 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
 
       GthreeCamera *shadow_camera = gthree_light_shadow_get_camera (shadow);
 
-      int shadow_map_width = MIN (gthree_light_shadow_get_map_width (shadow), shadows->max_texture_size);
-      int shadow_map_height = MIN (gthree_light_shadow_get_map_height (shadow), shadows->max_texture_size);
+      int shadow_map_width =
+          MIN (gthree_light_shadow_get_map_width (shadow), shadows->max_texture_size);
+      int shadow_map_height =
+          MIN (gthree_light_shadow_get_map_height (shadow), shadows->max_texture_size);
 
       gthree_debug_push ("shadow maps light %p", light);
 
@@ -352,23 +364,17 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
           // z - Negative z direction
 
           // positive X
-          graphene_vec4_init (&cube2DViewPorts[0],
-                              vpWidth * 2, vpHeight, vpWidth, vpHeight);
+          graphene_vec4_init (&cube2DViewPorts[0], vpWidth * 2, vpHeight, vpWidth, vpHeight);
           // negative X
-          graphene_vec4_init (&cube2DViewPorts[1],
-                              0, vpHeight, vpWidth, vpHeight );
+          graphene_vec4_init (&cube2DViewPorts[1], 0, vpHeight, vpWidth, vpHeight);
           // positive Z
-          graphene_vec4_init (&cube2DViewPorts[2],
-                              vpWidth * 3, vpHeight, vpWidth, vpHeight );
+          graphene_vec4_init (&cube2DViewPorts[2], vpWidth * 3, vpHeight, vpWidth, vpHeight);
           // negative Z
-          graphene_vec4_init (&cube2DViewPorts[3],
-                              vpWidth, vpHeight, vpWidth, vpHeight );
+          graphene_vec4_init (&cube2DViewPorts[3], vpWidth, vpHeight, vpWidth, vpHeight);
           // positive Y
-          graphene_vec4_init (&cube2DViewPorts[4],
-                              vpWidth * 3, 0, vpWidth, vpHeight );
+          graphene_vec4_init (&cube2DViewPorts[4], vpWidth * 3, 0, vpWidth, vpHeight);
           // negative Y
-          graphene_vec4_init (&cube2DViewPorts[5],
-                              vpWidth, 0, vpWidth, vpHeight );
+          graphene_vec4_init (&cube2DViewPorts[5], vpWidth, 0, vpWidth, vpHeight);
 
           shadow_map_width *= 4;
           shadow_map_height *= 2;
@@ -398,13 +404,14 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
         }
 
       if (GTHREE_IS_SPOT_LIGHT_SHADOW (shadow))
-        gthree_spot_light_shadow_update (GTHREE_SPOT_LIGHT_SHADOW (shadow), GTHREE_SPOT_LIGHT (light));
+        gthree_spot_light_shadow_update (GTHREE_SPOT_LIGHT_SHADOW (shadow),
+                                         GTHREE_SPOT_LIGHT (light));
 
       graphene_matrix_t *shadowMatrix = gthree_light_shadow_get_matrix (shadow);
 
       graphene_vec4_t _lightPositionWorld4;
-      graphene_matrix_get_row (gthree_object_get_world_matrix (GTHREE_OBJECT (light)),
-                               3, &_lightPositionWorld4);
+      graphene_matrix_get_row (gthree_object_get_world_matrix (GTHREE_OBJECT (light)), 3,
+                               &_lightPositionWorld4);
       graphene_vec3_t _lightPositionWorld;
       graphene_vec4_get_xyz (&_lightPositionWorld4, &_lightPositionWorld);
 
@@ -417,11 +424,10 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
           // for point lights we set the shadow matrix to be a translation-only matrix
           // equal to inverse of the light's position
           graphene_point3d_t p;
-          graphene_matrix_init_translate (shadowMatrix,
-                                          graphene_point3d_init (&p,
-                                                                 -graphene_vec3_get_x (&_lightPositionWorld),
-                                                                 -graphene_vec3_get_y (&_lightPositionWorld),
-                                                                 -graphene_vec3_get_z (&_lightPositionWorld)));
+          graphene_matrix_init_translate (
+              shadowMatrix, graphene_point3d_init (&p, -graphene_vec3_get_x (&_lightPositionWorld),
+                                                   -graphene_vec3_get_y (&_lightPositionWorld),
+                                                   -graphene_vec3_get_z (&_lightPositionWorld)));
         }
       else
         {
@@ -431,14 +437,12 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
           g_object_get (light, "target", &light_target, NULL);
 
           graphene_vec4_t _lookTarget;
-          graphene_matrix_get_row (gthree_object_get_world_matrix (light_target),
-                                   3, &_lookTarget);
+          graphene_matrix_get_row (gthree_object_get_world_matrix (light_target), 3, &_lookTarget);
 
           graphene_point3d_t p;
-          gthree_object_look_at_xyz (GTHREE_OBJECT (shadow_camera),
-                                     graphene_vec4_get_x (&_lookTarget),
-                                     graphene_vec4_get_y (&_lookTarget),
-                                     graphene_vec4_get_z (&_lookTarget));
+          gthree_object_look_at_xyz (
+              GTHREE_OBJECT (shadow_camera), graphene_vec4_get_x (&_lookTarget),
+              graphene_vec4_get_y (&_lookTarget), graphene_vec4_get_z (&_lookTarget));
           gthree_object_update_matrix_world (GTHREE_OBJECT (shadow_camera), FALSE);
           gthree_camera_update_matrix (shadow_camera);
 
@@ -447,11 +451,9 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
           graphene_matrix_translate (shadowMatrix, graphene_point3d_init (&p, 0.5, 0.5, 0.5));
 
           graphene_matrix_multiply (gthree_camera_get_projection_matrix (shadow_camera),
-                                    shadowMatrix,
-                                    shadowMatrix);
+                                    shadowMatrix, shadowMatrix);
           graphene_matrix_multiply (gthree_camera_get_world_inverse_matrix (shadow_camera),
-                                    shadowMatrix,
-                                    shadowMatrix);
+                                    shadowMatrix, shadowMatrix);
         }
 
       gthree_renderer_set_render_target (renderer, shadow_map, 0, 0);
@@ -476,11 +478,9 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
               graphene_vec4_t *vpDimensions = &cube2DViewPorts[face];
 
               graphene_rect_t viewport;
-              graphene_rect_init (&viewport,
-                                   graphene_vec4_get_x (vpDimensions),
-                                   graphene_vec4_get_y (vpDimensions),
-                                   graphene_vec4_get_z (vpDimensions),
-                                   graphene_vec4_get_w (vpDimensions));
+              graphene_rect_init (
+                  &viewport, graphene_vec4_get_x (vpDimensions), graphene_vec4_get_y (vpDimensions),
+                  graphene_vec4_get_z (vpDimensions), graphene_vec4_get_w (vpDimensions));
               gthree_gl_state_set_viewport (shadows->state, &viewport, 1);
             }
 
@@ -493,8 +493,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
 
           // set object matrices & frustum culling
           shadow_map_render_object (shadows, GTHREE_OBJECT (scene), camera, &frustum, shadow_camera,
-                                    &_lightPositionWorld,
-                                    GTHREE_IS_POINT_LIGHT (light));
+                                    &_lightPositionWorld, GTHREE_IS_POINT_LIGHT (light));
         }
 
       gthree_debug_pop ();
@@ -502,8 +501,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
 
   shadows->needs_update = FALSE;
 
-  gthree_renderer_set_render_target (renderer, current_render_target,
-                                     current_active_cube_face,
+  gthree_renderer_set_render_target (renderer, current_render_target, current_active_cube_face,
                                      current_active_mipmap_level);
 
   gthree_debug_pop ();

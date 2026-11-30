@@ -22,8 +22,7 @@ static gboolean tone_mapping_set = FALSE;
 static float aspect = 1.0;
 
 static graphene_sphere_t *
-box_get_bounding_sphere (const graphene_box_t *box,
-                         graphene_sphere_t    *sphere)
+box_get_bounding_sphere (const graphene_box_t *box, graphene_sphere_t *sphere)
 {
   graphene_vec3_t size, center;
   float radius;
@@ -41,8 +40,7 @@ box_get_bounding_sphere (const graphene_box_t *box,
 }
 
 static gboolean
-render_area (GtkGLArea    *gl_area,
-             GdkGLContext *context)
+render_area (GtkGLArea *gl_area, GdkGLContext *context)
 {
   GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (gl_area));
 
@@ -55,8 +53,7 @@ render_area (GtkGLArea    *gl_area,
 
       gthree_scene_set_background_texture (scene,
                                            gthree_render_target_get_texture (cube_render_target));
-      gthree_scene_set_environment (scene,
-                                    gthree_render_target_get_texture (cube_render_target));
+      gthree_scene_set_environment (scene, gthree_render_target_get_texture (cube_render_target));
     }
 
   gthree_renderer_set_render_target (renderer, NULL, 0, 0);
@@ -66,9 +63,7 @@ render_area (GtkGLArea    *gl_area,
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-     GdkFrameClock *frame_clock,
-     gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 last_frame_time_i = 0;
   gint64 frame_time_i;
@@ -87,11 +82,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height)
+resize_area (GthreeArea *area, gint width, gint height)
 {
-  aspect = (float)width / (float)(height);
+  aspect = (float) width / (float) (height);
   gthree_perspective_camera_set_aspect (camera, aspect);
 }
 
@@ -148,11 +141,8 @@ main (int argc, char *argv[])
   cube_camera = gthree_cube_camera_new (1, 500000, cube_render_target);
   gthree_object_add_child (GTHREE_OBJECT (sky_scene), GTHREE_OBJECT (cube_camera));
 
-  camera = gthree_perspective_camera_new (40, aspect,
-                                          scene_radius / 100,
-                                          scene_radius * 100);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  scene_center.x,
+  camera = gthree_perspective_camera_new (40, aspect, scene_radius / 100, scene_radius * 100);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), scene_center.x,
                                   scene_center.y + scene_radius * 0.5,
                                   scene_center.z + scene_radius * 2.5);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));

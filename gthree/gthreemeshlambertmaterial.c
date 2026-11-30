@@ -33,17 +33,20 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshLambertMaterial, gthree_mesh_lambert_material, GTHREE_TYPE_MESH_MATERIAL);
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshLambertMaterial,
+                            gthree_mesh_lambert_material,
+                            GTHREE_TYPE_MESH_MATERIAL);
 
 GthreeMeshLambertMaterial *
 gthree_mesh_lambert_material_new ()
 {
   GthreeMeshLambertMaterial *material;
 
-  material = g_object_new (gthree_mesh_lambert_material_get_type (),
-                           NULL);
+  material = g_object_new (gthree_mesh_lambert_material_get_type (), NULL);
 
   return material;
 }
@@ -51,12 +54,11 @@ gthree_mesh_lambert_material_new ()
 static void
 gthree_mesh_lambert_material_init (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
-  graphene_vec3_init (&priv->color,
-                      1.0, 1.0, 1.0);
-  graphene_vec3_init (&priv->emissive,
-                      0.0, 0.0, 0.0);
+  graphene_vec3_init (&priv->color, 1.0, 1.0, 1.0);
+  graphene_vec3_init (&priv->emissive, 0.0, 0.0, 0.0);
 
   priv->combine = GTHREE_OPERATION_MULTIPLY;
 
@@ -68,7 +70,8 @@ static void
 gthree_mesh_lambert_material_finalize (GObject *obj)
 {
   GthreeMeshLambertMaterial *lambert = GTHREE_MESH_LAMBERT_MATERIAL (obj);
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   g_clear_object (&priv->map);
   g_clear_object (&priv->env_map);
@@ -87,7 +90,8 @@ gthree_mesh_lambert_material_real_set_params (GthreeMaterial *material,
                                               GthreeProgramParameters *params)
 {
   GthreeMeshLambertMaterial *lambert = GTHREE_MESH_LAMBERT_MATERIAL (material);
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   params->map = priv->map != NULL;
   if (params->map)
@@ -103,14 +107,16 @@ gthree_mesh_lambert_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_mesh_lambert_material_real_set_uniforms (GthreeMaterial *material,
                                                 GthreeUniforms *uniforms,
-                                                GthreeCamera   *camera,
+                                                GthreeCamera *camera,
                                                 GthreeRenderer *renderer)
 {
   GthreeMeshLambertMaterial *lambert = GTHREE_MESH_LAMBERT_MATERIAL (material);
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
   GthreeUniform *uni;
 
-  GTHREE_MATERIAL_CLASS (gthree_mesh_lambert_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_mesh_lambert_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
   if (uni != NULL)
@@ -148,7 +154,8 @@ static gboolean
 gthree_mesh_lambert_material_needs_camera_pos (GthreeMaterial *material)
 {
   GthreeMeshLambertMaterial *lambert = GTHREE_MESH_LAMBERT_MATERIAL (material);
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return priv->env_map != NULL;
 }
@@ -164,7 +171,6 @@ gthree_mesh_lambert_material_needs_lights (GthreeMaterial *material)
 {
   return TRUE;
 }
-
 
 static void
 gthree_mesh_lambert_material_set_property (GObject *obj,
@@ -216,7 +222,8 @@ gthree_mesh_lambert_material_get_property (GObject *obj,
                                            GParamSpec *pspec)
 {
   GthreeMeshLambertMaterial *lambert = GTHREE_MESH_LAMBERT_MATERIAL (obj);
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   switch (prop_id)
     {
@@ -270,36 +277,25 @@ gthree_mesh_lambert_material_class_init (GthreeMeshLambertMaterialClass *klass)
   material_class->needs_lights = gthree_mesh_lambert_material_needs_lights;
   material_class->needs_camera_pos = gthree_mesh_lambert_material_needs_camera_pos;
 
-
-  obj_props[PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_COLOR] =
-    g_param_spec_boxed ("emissive-color", "Emissive Color", "Emissive",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boxed ("emissive-color", "Emissive Color", "Emissive", GRAPHENE_TYPE_VEC3,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_COMBINE] =
-    g_param_spec_enum ("combine", "Combine", "Combine",
-                       GTHREE_TYPE_OPERATION,
-                       GTHREE_OPERATION_MULTIPLY,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_enum ("combine", "Combine", "Combine", GTHREE_TYPE_OPERATION,
+                         GTHREE_OPERATION_MULTIPLY, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_REFRACTION_RATIO] =
-    g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio",
-                        0.f, 1.f, 0.98f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio", 0.f, 1.f,
+                          0.98f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_REFLECTIVITY] =
-    g_param_spec_float ("reflectivity", "Reflectivity", "Reflectivity",
-                        0.f, 1.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_MAP] =
-    g_param_spec_object ("map", "Map", "Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("reflectivity", "Reflectivity", "Reflectivity", 0.f, 1.f, 1.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_MAP] = g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
+                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ENV_MAP] =
-    g_param_spec_object ("env-map", "Env Map", "Env Map",
-                         GTHREE_TYPE_TEXTURE,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_object ("env-map", "Env Map", "Env Map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -307,7 +303,8 @@ gthree_mesh_lambert_material_class_init (GthreeMeshLambertMaterialClass *klass)
 const graphene_vec3_t *
 gthree_mesh_lambert_material_get_emissive_color (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return &priv->emissive;
 }
@@ -316,7 +313,8 @@ void
 gthree_mesh_lambert_material_set_emissive_color (GthreeMeshLambertMaterial *lambert,
                                                  const graphene_vec3_t *color)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   priv->emissive = *color;
 
@@ -326,7 +324,8 @@ gthree_mesh_lambert_material_set_emissive_color (GthreeMeshLambertMaterial *lamb
 const graphene_vec3_t *
 gthree_mesh_lambert_material_get_color (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return &priv->color;
 }
@@ -335,7 +334,8 @@ void
 gthree_mesh_lambert_material_set_color (GthreeMeshLambertMaterial *lambert,
                                         const graphene_vec3_t *color)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   if (graphene_vec3_equal (color, &priv->color))
     return;
@@ -350,16 +350,17 @@ gthree_mesh_lambert_material_set_color (GthreeMeshLambertMaterial *lambert,
 float
 gthree_mesh_lambert_material_get_refraction_ratio (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return priv->refraction_ratio;
 }
 
 void
-gthree_mesh_lambert_material_set_refraction_ratio (GthreeMeshLambertMaterial *lambert,
-                                                   float                ratio)
+gthree_mesh_lambert_material_set_refraction_ratio (GthreeMeshLambertMaterial *lambert, float ratio)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   priv->refraction_ratio = ratio;
 
@@ -371,16 +372,18 @@ gthree_mesh_lambert_material_set_refraction_ratio (GthreeMeshLambertMaterial *la
 float
 gthree_mesh_lambert_material_get_reflectivity (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return priv->reflectivity;
 }
 
 void
 gthree_mesh_lambert_material_set_reflectivity (GthreeMeshLambertMaterial *lambert,
-                                               float  reflectivity)
+                                               float reflectivity)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   priv->reflectivity = reflectivity;
 
@@ -389,12 +392,11 @@ gthree_mesh_lambert_material_set_reflectivity (GthreeMeshLambertMaterial *lamber
   g_object_notify_by_pspec (G_OBJECT (lambert), obj_props[PROP_REFRACTION_RATIO]);
 }
 
-
 void
-gthree_mesh_lambert_material_set_map (GthreeMeshLambertMaterial *lambert,
-                                      GthreeTexture *texture)
+gthree_mesh_lambert_material_set_map (GthreeMeshLambertMaterial *lambert, GthreeTexture *texture)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   if (g_set_object (&priv->map, texture))
     {
@@ -412,7 +414,8 @@ gthree_mesh_lambert_material_set_map (GthreeMeshLambertMaterial *lambert,
 GthreeTexture *
 gthree_mesh_lambert_material_get_map (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return priv->map;
 }
@@ -421,7 +424,8 @@ void
 gthree_mesh_lambert_material_set_env_map (GthreeMeshLambertMaterial *lambert,
                                           GthreeTexture *texture)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   if (g_set_object (&priv->env_map, texture))
     {
@@ -439,7 +443,8 @@ gthree_mesh_lambert_material_set_env_map (GthreeMeshLambertMaterial *lambert,
 GthreeTexture *
 gthree_mesh_lambert_material_get_env_map (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return priv->env_map;
 }
@@ -448,7 +453,8 @@ void
 gthree_mesh_lambert_material_set_combine (GthreeMeshLambertMaterial *lambert,
                                           GthreeOperation combine)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   if (priv->combine == combine)
     return;
@@ -463,7 +469,8 @@ gthree_mesh_lambert_material_set_combine (GthreeMeshLambertMaterial *lambert,
 GthreeOperation
 gthree_mesh_lambert_material_get_combine (GthreeMeshLambertMaterial *lambert)
 {
-  GthreeMeshLambertMaterialPrivate *priv = gthree_mesh_lambert_material_get_instance_private (lambert);
+  GthreeMeshLambertMaterialPrivate *priv =
+      gthree_mesh_lambert_material_get_instance_private (lambert);
 
   return priv->combine;
 }

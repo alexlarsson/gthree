@@ -16,16 +16,18 @@ typedef struct {
 } GthreeMeshMaterialPrivate;
 
 enum {
-      PROP_0,
-      PROP_WIREFRAME,
-      PROP_WIREFRAME_LINE_WIDTH,
-      PROP_SKINNING,
-      PROP_MORPH_TARGETS,
-      PROP_MORPH_NORMALS,
-      N_PROPS
+  PROP_0,
+  PROP_WIREFRAME,
+  PROP_WIREFRAME_LINE_WIDTH,
+  PROP_SKINNING,
+  PROP_MORPH_TARGETS,
+  PROP_MORPH_NORMALS,
+  N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshMaterial, gthree_mesh_material, GTHREE_TYPE_MATERIAL)
 
@@ -71,10 +73,7 @@ gthree_mesh_material_set_property (GObject *obj,
 }
 
 static void
-gthree_mesh_material_get_property (GObject *obj,
-                                    guint prop_id,
-                                   GValue *value,
-                                   GParamSpec *pspec)
+gthree_mesh_material_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeMeshMaterial *mesh = GTHREE_MESH_MATERIAL (obj);
 
@@ -116,10 +115,9 @@ gthree_mesh_material_needs_view_matrix (GthreeMaterial *material)
 
   if (GTHREE_MATERIAL_CLASS (gthree_mesh_material_parent_class)->needs_view_matrix)
     return GTHREE_MATERIAL_CLASS (gthree_mesh_material_parent_class)->needs_view_matrix (material);
- else
-   return FALSE;
+  else
+    return FALSE;
 }
-
 
 static void
 gthree_mesh_material_class_init (GthreeMeshMaterialClass *klass)
@@ -133,26 +131,19 @@ gthree_mesh_material_class_init (GthreeMeshMaterialClass *klass)
 
   material_class->needs_view_matrix = gthree_mesh_material_needs_view_matrix;
 
-  obj_props[PROP_WIREFRAME] =
-    g_param_spec_boolean ("wireframe", "Wireframe", "Wireframe",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_WIREFRAME] = g_param_spec_boolean ("wireframe", "Wireframe", "Wireframe", FALSE,
+                                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_WIREFRAME_LINE_WIDTH] =
-    g_param_spec_float ("wireframe-line-width", "Wireframe line width", "Wireframe line width",
-                        0.f, 100.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SKINNING] =
-    g_param_spec_boolean ("skinning", "Skinning", "Skinning",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("wireframe-line-width", "Wireframe line width", "Wireframe line width",
+                          0.f, 100.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SKINNING] = g_param_spec_boolean ("skinning", "Skinning", "Skinning", FALSE,
+                                                   G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MORPH_TARGETS] =
-    g_param_spec_boolean ("morph-targets", "Morph targets", "Morph targets",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boolean ("morph-targets", "Morph targets", "Morph targets", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MORPH_NORMALS] =
-    g_param_spec_boolean ("morph-normals", "Morph targets", "Morph targets",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boolean ("morph-normals", "Morph targets", "Morph targets", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -168,7 +159,6 @@ gthree_mesh_material_init (GthreeMeshMaterial *mesh)
   priv->skinning = FALSE;
   priv->morph_targets = FALSE;
   priv->morph_normals = FALSE;
-
 }
 
 gboolean
@@ -180,8 +170,7 @@ gthree_mesh_material_get_is_wireframe (GthreeMeshMaterial *material)
 }
 
 void
-gthree_mesh_material_set_is_wireframe (GthreeMeshMaterial *material,
-                                       gboolean wireframe)
+gthree_mesh_material_set_is_wireframe (GthreeMeshMaterial *material, gboolean wireframe)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -203,8 +192,7 @@ gthree_mesh_material_get_wireframe_line_width (GthreeMeshMaterial *material)
 }
 
 void
-gthree_mesh_material_set_wireframe_line_width (GthreeMeshMaterial *material,
-                                               float line_width)
+gthree_mesh_material_set_wireframe_line_width (GthreeMeshMaterial *material, float line_width)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -213,7 +201,7 @@ gthree_mesh_material_set_wireframe_line_width (GthreeMeshMaterial *material,
 }
 
 gboolean
-gthree_mesh_material_get_skinning (GthreeMeshMaterial          *material)
+gthree_mesh_material_get_skinning (GthreeMeshMaterial *material)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -221,8 +209,7 @@ gthree_mesh_material_get_skinning (GthreeMeshMaterial          *material)
 }
 
 void
-gthree_mesh_material_set_skinning (GthreeMeshMaterial          *material,
-                                   gboolean                     value)
+gthree_mesh_material_set_skinning (GthreeMeshMaterial *material, gboolean value)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -236,7 +223,7 @@ gthree_mesh_material_set_skinning (GthreeMeshMaterial          *material,
 }
 
 gboolean
-gthree_mesh_material_get_morph_targets (GthreeMeshMaterial          *material)
+gthree_mesh_material_get_morph_targets (GthreeMeshMaterial *material)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -244,8 +231,7 @@ gthree_mesh_material_get_morph_targets (GthreeMeshMaterial          *material)
 }
 
 void
-gthree_mesh_material_set_morph_targets (GthreeMeshMaterial          *material,
-                                        gboolean                     value)
+gthree_mesh_material_set_morph_targets (GthreeMeshMaterial *material, gboolean value)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -268,7 +254,7 @@ gthree_mesh_material_set_num_supported_morph_targets (GthreeMeshMaterial *materi
 }
 
 gboolean
-gthree_mesh_material_get_morph_normals (GthreeMeshMaterial          *material)
+gthree_mesh_material_get_morph_normals (GthreeMeshMaterial *material)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -276,8 +262,7 @@ gthree_mesh_material_get_morph_normals (GthreeMeshMaterial          *material)
 }
 
 void
-gthree_mesh_material_set_morph_normals (GthreeMeshMaterial          *material,
-                                        gboolean                     value)
+gthree_mesh_material_set_morph_normals (GthreeMeshMaterial *material, gboolean value)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
@@ -298,4 +283,3 @@ gthree_mesh_material_set_num_supported_morph_normals (GthreeMeshMaterial *materi
 
   priv->num_supported_morph_normals = num_supported;
 }
-

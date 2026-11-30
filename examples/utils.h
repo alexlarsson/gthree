@@ -3,10 +3,12 @@
 #include <gtk/gtk.h>
 
 #ifndef USE_GTK4
-static inline void gtk_box_append (GtkBox *box, GtkWidget *child) {
+static inline void
+gtk_box_append (GtkBox *box, GtkWidget *child)
+{
   gtk_container_add (GTK_CONTAINER (box), child);
 }
-#define gtk_window_present(w) gtk_widget_show_all(GTK_WIDGET(w))
+#define gtk_window_present(w) gtk_widget_show_all (GTK_WIDGET (w))
 #define gtk_widget_get_width gtk_widget_get_allocated_width
 #define gtk_widget_get_height gtk_widget_get_allocated_height
 #endif
@@ -33,14 +35,9 @@ const graphene_vec3_t *grey (void);
 const graphene_vec3_t *light_grey (void);
 const graphene_vec3_t *dark_green (void);
 const graphene_vec3_t *orange (void);
-void rgb_init_from_hsl (graphene_vec3_t *color,
-                        double   hue,
-                        double   saturation,
-                        double   lightness);
+void rgb_init_from_hsl (graphene_vec3_t *color, double hue, double saturation, double lightness);
 
-GtkWidget *examples_init (const char *title,
-                          GtkWidget **box,
-                          gboolean   *done);
+GtkWidget *examples_init (const char *title, GtkWidget **box, gboolean *done);
 GtkEventController *motion_controller_for (GtkWidget *widget);
 GtkEventController *click_controller_for (GtkWidget *widget);
 GtkEventController *scroll_controller_for (GtkWidget *widget);
@@ -52,16 +49,11 @@ typedef struct {
   float theta;
 } Spherical;
 
-Spherical *spherical_init (Spherical *s,
-                           float radius,
-                           float phi,
-                           float theta);
-void spherical_set_from_vec3 (Spherical *s,
-                              const graphene_vec3_t *v);
+Spherical *spherical_init (Spherical *s, float radius, float phi, float theta);
+void spherical_set_from_vec3 (Spherical *s, const graphene_vec3_t *v);
 void spherical_make_safe (Spherical *s);
 
-graphene_vec3_t *vec3_init_from_spherical (graphene_vec3_t *v,
-                                           const Spherical *s);
+graphene_vec3_t *vec3_init_from_spherical (graphene_vec3_t *v, const Spherical *s);
 void vec3_apply_quaternion (const graphene_vec3_t *v,
                             const graphene_quaternion_t *q,
                             graphene_vec3_t *res);

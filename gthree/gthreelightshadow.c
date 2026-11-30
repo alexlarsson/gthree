@@ -61,8 +61,7 @@ gthree_light_shadow_new (GthreeCamera *camera)
   GthreeLightShadow *light_shadow;
   GthreeLightShadowPrivate *priv;
 
-  light_shadow = g_object_new (gthree_light_shadow_get_type (),
-                               NULL);
+  light_shadow = g_object_new (gthree_light_shadow_get_type (), NULL);
 
   priv = gthree_light_shadow_get_instance_private (light_shadow);
   priv->camera = g_object_ref (camera);
@@ -84,8 +83,7 @@ gthree_light_shadow_get_camera (GthreeLightShadow *shadow)
 }
 
 void
-gthree_light_shadow_set_camera (GthreeLightShadow *shadow,
-                                GthreeCamera *camera)
+gthree_light_shadow_set_camera (GthreeLightShadow *shadow, GthreeCamera *camera)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
@@ -109,9 +107,7 @@ gthree_light_shadow_get_map_height (GthreeLightShadow *shadow)
 }
 
 void
-gthree_light_shadow_set_map_size (GthreeLightShadow *shadow,
-                                  int width,
-                                  int height)
+gthree_light_shadow_set_map_size (GthreeLightShadow *shadow, int width, int height)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
@@ -128,8 +124,7 @@ gthree_light_shadow_get_map (GthreeLightShadow *shadow)
 }
 
 void
-gthree_light_shadow_set_map (GthreeLightShadow *shadow,
-                             GthreeRenderTarget *map)
+gthree_light_shadow_set_map (GthreeLightShadow *shadow, GthreeRenderTarget *map)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
@@ -153,8 +148,7 @@ gthree_light_shadow_get_bias (GthreeLightShadow *shadow)
 }
 
 void
-gthree_light_shadow_set_bias (GthreeLightShadow *shadow,
-                              float bias)
+gthree_light_shadow_set_bias (GthreeLightShadow *shadow, float bias)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
@@ -170,8 +164,7 @@ gthree_light_shadow_get_radius (GthreeLightShadow *shadow)
 }
 
 void
-gthree_light_shadow_set_radius (GthreeLightShadow *shadow,
-                                float radius)
+gthree_light_shadow_set_radius (GthreeLightShadow *shadow, float radius)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
@@ -187,8 +180,7 @@ gthree_light_shadow_get_normal_bias (GthreeLightShadow *shadow)
 }
 
 void
-gthree_light_shadow_set_normal_bias (GthreeLightShadow *shadow,
-                                     float normal_bias)
+gthree_light_shadow_set_normal_bias (GthreeLightShadow *shadow, float normal_bias)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
@@ -204,8 +196,7 @@ gthree_light_shadow_get_intensity (GthreeLightShadow *shadow)
 }
 
 void
-gthree_light_shadow_set_intensity (GthreeLightShadow *shadow,
-                                   float intensity)
+gthree_light_shadow_set_intensity (GthreeLightShadow *shadow, float intensity)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 

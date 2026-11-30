@@ -51,7 +51,9 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
 /**
  * gthree_material_clone:
@@ -115,7 +117,7 @@ gthree_material_init (GthreeMaterial *material)
 static void
 gthree_material_finalize (GObject *obj)
 {
-  GthreeMaterial *material = GTHREE_MATERIAL(obj);
+  GthreeMaterial *material = GTHREE_MATERIAL (obj);
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
   g_free (priv->name);
@@ -126,10 +128,7 @@ gthree_material_finalize (GObject *obj)
 }
 
 static void
-gthree_material_set_property (GObject *obj,
-                              guint prop_id,
-                              const GValue *value,
-                              GParamSpec *pspec)
+gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeMaterial *material = GTHREE_MATERIAL (obj);
 
@@ -173,10 +172,7 @@ gthree_material_set_property (GObject *obj,
 }
 
 static void
-gthree_material_get_property (GObject *obj,
-                              guint prop_id,
-                              GValue *value,
-                                         GParamSpec *pspec)
+gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec *pspec)
 {
   GthreeMaterial *material = GTHREE_MATERIAL (obj);
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
@@ -220,26 +216,22 @@ gthree_material_get_property (GObject *obj,
     }
 }
 
-
 void
-gthree_material_set_params (GthreeMaterial *material,
-                            GthreeProgramParameters *params)
+gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params)
 {
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
 
   return class->set_params (material, params);
 }
 
-
 static void
-gthree_material_real_set_params (GthreeMaterial *material,
-                                 GthreeProgramParameters *params)
+gthree_material_real_set_params (GthreeMaterial *material, GthreeProgramParameters *params)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
   params->double_sided = priv->side == GTHREE_SIDE_DOUBLE;
   params->flip_sided = priv->side == GTHREE_SIDE_BACK;
-  params->alpha_test = MIN(MAX(0, roundf(priv->alpha_test * 255.0)), 255);
+  params->alpha_test = MIN (MAX (0, roundf (priv->alpha_test * 255.0)), 255);
   params->alpha_hash = priv->alpha_hash;
   params->vertex_colors = priv->vertex_colors;
 }
@@ -247,10 +239,10 @@ gthree_material_real_set_params (GthreeMaterial *material,
 void
 gthree_material_set_uniforms (GthreeMaterial *material,
                               GthreeUniforms *uniforms,
-                              GthreeCamera   *camera,
+                              GthreeCamera *camera,
                               GthreeRenderer *renderer)
 {
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
 
   return class->set_uniforms (material, uniforms, camera, renderer);
 }
@@ -258,11 +250,11 @@ gthree_material_set_uniforms (GthreeMaterial *material,
 static void
 gthree_material_real_set_uniforms (GthreeMaterial *material,
                                    GthreeUniforms *uniforms,
-                                   GthreeCamera   *camera,
+                                   GthreeCamera *camera,
                                    GthreeRenderer *renderer)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
 
   if (class->apply_common_uniforms)
     {
@@ -275,7 +267,7 @@ gthree_material_real_set_uniforms (GthreeMaterial *material,
 gboolean
 gthree_material_needs_camera_pos (GthreeMaterial *material)
 {
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
 
   if (class->needs_camera_pos)
     return class->needs_camera_pos (material);
@@ -286,7 +278,7 @@ gthree_material_needs_camera_pos (GthreeMaterial *material)
 gboolean
 gthree_material_needs_view_matrix (GthreeMaterial *material)
 {
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
 
   if (class->needs_view_matrix)
     return class->needs_view_matrix (material);
@@ -297,7 +289,7 @@ gthree_material_needs_view_matrix (GthreeMaterial *material)
 gboolean
 gthree_material_needs_lights (GthreeMaterial *material)
 {
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
 
   if (class->needs_lights)
     return class->needs_lights (material);
@@ -319,38 +311,26 @@ gthree_material_class_init (GthreeMaterialClass *klass)
   klass->set_uniforms = gthree_material_real_set_uniforms;
 
   obj_props[PROP_TRANSPARENT] =
-    g_param_spec_boolean ("transparent", "Transparent", "Transparent",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_OPACITY] =
-    g_param_spec_float ("opacity", "Opacity", "Opacity",
-                        0.f, 1.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boolean ("transparent", "Transparent", "Transparent", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_OPACITY] = g_param_spec_float ("opacity", "Opacity", "Opacity", 0.f, 1.f, 1.0f,
+                                                G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_VERTEX_COLORS] =
-    g_param_spec_boolean ("vertex-colors", "Vertex Colors", "Vertex Colors",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_FOG] =
-    g_param_spec_boolean ("fog", "Affected by fog", "Affected by fog",
-                          TRUE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boolean ("vertex-colors", "Vertex Colors", "Vertex Colors", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_FOG] = g_param_spec_boolean ("fog", "Affected by fog", "Affected by fog", TRUE,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SIDE] =
-    g_param_spec_enum ("side", "Side", "Side",
-                       GTHREE_TYPE_SIDE,
-                       GTHREE_SIDE_FRONT,
-                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_enum ("side", "Side", "Side", GTHREE_TYPE_SIDE, GTHREE_SIDE_FRONT,
+                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ALPHA_TEST] =
-    g_param_spec_float ("alpha-test", "Alpha test", "Alpha test",
-                        0.f, 1.f, 0.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("alpha-test", "Alpha test", "Alpha test", 0.f, 1.f, 0.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLIP_INTERSECTION] =
-    g_param_spec_boolean ("clip-intersection", "Clip Intersection", "Clip Intersection",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_ALPHA_HASH] =
-    g_param_spec_boolean ("alpha-hash", "Alpha Hash", "Alpha Hash",
-                          FALSE,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_boolean ("clip-intersection", "Clip Intersection", "Clip Intersection", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ALPHA_HASH] = g_param_spec_boolean (
+      "alpha-hash", "Alpha Hash", "Alpha Hash", FALSE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -364,15 +344,13 @@ gthree_material_get_name (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_name (GthreeMaterial *material,
-                          const char     *name)
+gthree_material_set_name (GthreeMaterial *material, const char *name)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
   g_free (priv->name);
   priv->name = g_strdup (name);
 }
-
 
 gboolean
 gthree_material_get_is_visible (GthreeMaterial *material)
@@ -383,8 +361,7 @@ gthree_material_get_is_visible (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_is_visible (GthreeMaterial *material,
-                                gboolean visible)
+gthree_material_set_is_visible (GthreeMaterial *material, gboolean visible)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -402,8 +379,7 @@ gthree_material_get_opacity (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_opacity (GthreeMaterial *material,
-                             float opacity)
+gthree_material_set_opacity (GthreeMaterial *material, float opacity)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -421,8 +397,7 @@ gthree_material_get_alpha_test (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_alpha_test (GthreeMaterial *material,
-                                float alpha_test)
+gthree_material_set_alpha_test (GthreeMaterial *material, float alpha_test)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -439,8 +414,7 @@ gthree_material_get_is_transparent (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_is_transparent (GthreeMaterial *material,
-                                    gboolean transparent)
+gthree_material_set_is_transparent (GthreeMaterial *material, gboolean transparent)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -483,11 +457,11 @@ gthree_material_set_needs_update (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_blend_mode (GthreeMaterial       *material,
-                                GthreeBlendMode       mode,
-                                guint                 equation,
-                                guint                 src_factor,
-                                guint                 dst_factor)
+gthree_material_set_blend_mode (GthreeMaterial *material,
+                                GthreeBlendMode mode,
+                                guint equation,
+                                guint src_factor,
+                                guint dst_factor)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -499,10 +473,8 @@ gthree_material_set_blend_mode (GthreeMaterial       *material,
   gthree_material_set_needs_update (material);
 }
 
-
 gboolean
-gthree_material_get_polygon_offset (GthreeMaterial *material,
-                                    float *factor, float *units)
+gthree_material_get_polygon_offset (GthreeMaterial *material, float *factor, float *units)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -516,10 +488,10 @@ gthree_material_get_polygon_offset (GthreeMaterial *material,
 }
 
 void
-gthree_material_set_polygon_offset (GthreeMaterial       *material,
-                                    gboolean              polygon_offset,
-                                    float                 factor,
-                                    float                 units)
+gthree_material_set_polygon_offset (GthreeMaterial *material,
+                                    gboolean polygon_offset,
+                                    float factor,
+                                    float units)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -539,8 +511,7 @@ gthree_material_get_depth_test (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_depth_test (GthreeMaterial       *material,
-                                gboolean              depth_test)
+gthree_material_set_depth_test (GthreeMaterial *material, gboolean depth_test)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -558,8 +529,7 @@ gthree_material_get_depth_write (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_depth_write (GthreeMaterial       *material,
-                                 gboolean              depth_write)
+gthree_material_set_depth_write (GthreeMaterial *material, gboolean depth_write)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -567,7 +537,6 @@ gthree_material_set_depth_write (GthreeMaterial       *material,
 
   gthree_material_set_needs_update (material);
 }
-
 
 GthreeSide
 gthree_material_get_side (GthreeMaterial *material)
@@ -578,8 +547,7 @@ gthree_material_get_side (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_side (GthreeMaterial *material,
-                          GthreeSide side)
+gthree_material_set_side (GthreeMaterial *material, GthreeSide side)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -597,8 +565,7 @@ gthree_material_get_fog (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_fog (GthreeMaterial *material,
-                         gboolean fog)
+gthree_material_set_fog (GthreeMaterial *material, gboolean fog)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -611,8 +578,7 @@ gthree_material_set_fog (GthreeMaterial *material,
 }
 
 void
-gthree_material_set_vertex_colors (GthreeMaterial *material,
-                                   gboolean vertex_colors)
+gthree_material_set_vertex_colors (GthreeMaterial *material, gboolean vertex_colors)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -643,7 +609,7 @@ gthree_material_get_vertex_colors (GthreeMaterial *material)
 GthreeShader *
 gthree_material_get_shader (GthreeMaterial *material)
 {
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
   if (priv->shader == NULL)
@@ -658,17 +624,15 @@ gthree_material_get_shader (GthreeMaterial *material)
 }
 
 void
-gthree_material_load_default_attribute (GthreeMaterial       *material,
-                                        int                   attribute_location,
-                                        GQuark                attribute)
+gthree_material_load_default_attribute (GthreeMaterial *material,
+                                        int attribute_location,
+                                        GQuark attribute)
 {
-  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS(material);
+  GthreeMaterialClass *class = GTHREE_MATERIAL_GET_CLASS (material);
 
   if (class->load_default_attribute)
     class->load_default_attribute (material, attribute_location, attribute);
 }
-
-
 
 /**
  * gthree_material_get_clipping_planes:
@@ -690,8 +654,7 @@ gthree_material_get_n_clipping_planes (GthreeMaterial *material)
 }
 
 const graphene_plane_t *
-gthree_material_get_clipping_plane (GthreeMaterial *material,
-                                    int             index)
+gthree_material_get_clipping_plane (GthreeMaterial *material, int index)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -699,9 +662,9 @@ gthree_material_get_clipping_plane (GthreeMaterial *material,
 }
 
 int
-gthree_material_set_clipping_plane (GthreeMaterial          *material,
-                                    int                      index,
-                                    const graphene_plane_t  *plane)
+gthree_material_set_clipping_plane (GthreeMaterial *material,
+                                    int index,
+                                    const graphene_plane_t *plane)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -731,8 +694,7 @@ gthree_material_get_clip_intersection (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_clip_intersection  (GthreeMaterial          *material,
-                                        gboolean                 clip_intersection)
+gthree_material_set_clip_intersection (GthreeMaterial *material, gboolean clip_intersection)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
@@ -748,8 +710,7 @@ gthree_material_get_alpha_hash (GthreeMaterial *material)
 }
 
 void
-gthree_material_set_alpha_hash (GthreeMaterial *material,
-                                gboolean        alpha_hash)
+gthree_material_set_alpha_hash (GthreeMaterial *material, gboolean alpha_hash)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 

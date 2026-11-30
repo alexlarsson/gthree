@@ -66,12 +66,13 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
 
   uniforms = new_light_uniforms (2, 0.25, 0.5);
   gthree_uniforms_add (uniforms, gthree_uniform_newq (g_quark_from_static_string ("dummy"),
-                                                    GTHREE_UNIFORM_TYPE_FLOAT));
+                                                      GTHREE_UNIFORM_TYPE_FLOAT));
   lights = gthree_uniforms_lookup_from_string (uniforms, "lights");
   removed = g_object_ref (g_ptr_array_index (gthree_uniform_get_uarray (lights), 1));
-  shader = gthree_shader_new (NULL, uniforms, NULL,
-                              "struct Light { float strength; }; uniform Light lights[2];"
-                              "void main() { gl_FragColor = vec4(lights[0].strength + lights[1].strength); }");
+  shader = gthree_shader_new (
+      NULL, uniforms, NULL,
+      "struct Light { float strength; }; uniform Light lights[2];"
+      "void main() { gl_FragColor = vec4(lights[0].strength + lights[1].strength); }");
   material = gthree_shader_material_new (shader);
   geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
   mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
@@ -115,10 +116,12 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
   assert_strength (program, 0, 0.125);
   assert_strength (program, 1, 0.25);
 
-  properties = gthree_renderer_get_material_properties (fixture->renderer, GTHREE_MATERIAL (material));
+  properties =
+      gthree_renderer_get_material_properties (fixture->renderer, GTHREE_MATERIAL (material));
   bindings = g_object_ref (properties->uniforms);
   version = gthree_uniforms_get_version (uniforms);
-  GPtrArray *payload_lights = gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (payload, "lights"));
+  GPtrArray *payload_lights =
+      gthree_uniform_get_uarray (gthree_uniforms_lookup_from_string (payload, "lights"));
   gthree_uniforms_set_float (g_ptr_array_index (payload_lights, 0), "strength", 0.5);
   gthree_uniforms_set_float (g_ptr_array_index (payload_lights, 1), "strength", 0.75);
   copy_lights (uniforms, payload, copy_table);
@@ -146,15 +149,17 @@ texture_array_upload (Fixture *fixture, gconstpointer data)
   GthreeUniformsDefinition definition = { "sources", GTHREE_UNIFORM_TYPE_TEXTURE_ARRAY, NULL };
   const guint8 pixels[][4] = { { 255, 0, 0, 255 }, { 0, 255, 0, 255 }, { 0, 0, 255, 255 } };
   const int indices[][3] = { { 0, -1, 2 }, { -1, 1, -1 }, { 0, 1, 2 }, { -1, -1, -1 } };
-  const guint8 expected[][4] = { { 255, 0, 255, 255 }, { 0, 255, 0, 255 }, { 255, 255, 255, 255 }, { 0, 0, 0, 255 } };
+  const guint8 expected[][4] = {
+    { 255, 0, 255, 255 }, { 0, 255, 0, 255 }, { 255, 255, 255, 255 }, { 0, 0, 0, 255 }
+  };
 
   if (!fixture->renderer)
     return;
 
   for (guint i = 0; i < G_N_ELEMENTS (pixels); i++)
     {
-      GthreeTexture *texture = gthree_texture_new_from_memory (pixels[i], 1, 1, 4,
-                                                               GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+      GthreeTexture *texture = gthree_texture_new_from_memory (
+          pixels[i], 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
       gthree_texture_set_generate_mipmaps (texture, FALSE);
       gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
       gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
@@ -183,8 +188,9 @@ texture_array_upload (Fixture *fixture, gconstpointer data)
 
       g_ptr_array_set_size (values, 0);
       for (guint i = 0; i < 3; i++)
-        g_ptr_array_add (values, indices[iteration][i] < 0 ? NULL :
-                         g_ptr_array_index (textures, indices[iteration][i]));
+        g_ptr_array_add (values, indices[iteration][i] < 0
+                                     ? NULL
+                                     : g_ptr_array_index (textures, indices[iteration][i]));
       gthree_uniforms_set_texture_array (uniforms, "sources", values);
       gthree_renderer_render (fixture->renderer, scene, camera);
       glGetIntegerv (GL_CURRENT_PROGRAM, &program);
@@ -200,7 +206,9 @@ texture_array_upload (Fixture *fixture, gconstpointer data)
           g_assert_cmpint (units[i], >=, 0);
           glActiveTexture (GL_TEXTURE0 + units[i]);
           glGetIntegerv (GL_TEXTURE_BINDING_2D, &binding);
-          g_assert_cmpuint (binding, ==, texture ? gthree_texture_get_gl_texture (texture, fixture->renderer) : 0);
+          g_assert_cmpuint (binding, ==,
+                            texture ? gthree_texture_get_gl_texture (texture, fixture->renderer)
+                                    : 0);
           if (!texture)
             {
               glGetIntegerv (GL_TEXTURE_BINDING_CUBE_MAP, &binding);
@@ -231,16 +239,17 @@ single_texture_upload (Fixture *fixture, gconstpointer data)
   GthreeUniformsDefinition definition = { "source", GTHREE_UNIFORM_TYPE_TEXTURE, NULL };
   const guint8 pixels[][4] = { { 255, 0, 0, 255 }, { 0, 255, 0, 255 }, { 0, 0, 255, 255 } };
   const int indices[] = { 0, 2, -1, 0 };
-  const guint8 expected[][4] = { { 255, 0, 0, 255 }, { 0, 0, 255, 255 },
-                                { 0, 0, 0, 255 }, { 255, 0, 0, 255 } };
+  const guint8 expected[][4] = {
+    { 255, 0, 0, 255 }, { 0, 0, 255, 255 }, { 0, 0, 0, 255 }, { 255, 0, 0, 255 }
+  };
 
   if (!fixture->renderer)
     return;
 
   for (guint i = 0; i < G_N_ELEMENTS (pixels); i++)
     {
-      GthreeTexture *texture = gthree_texture_new_from_memory (pixels[i], 1, 1, 4,
-                                                               GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+      GthreeTexture *texture = gthree_texture_new_from_memory (
+          pixels[i], 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
       gthree_texture_set_generate_mipmaps (texture, FALSE);
       gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
       gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
@@ -276,9 +285,13 @@ int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
-  g_test_add ("/uniforms/copy-value-layout", Fixture, GINT_TO_POINTER (FALSE), setup, nested_copy_layout, teardown);
-  g_test_add ("/uniforms/copy-values-layout", Fixture, GINT_TO_POINTER (TRUE), setup, nested_copy_layout, teardown);
-  g_test_add ("/uniforms/texture-array-upload", Fixture, NULL, setup, texture_array_upload, teardown);
-  g_test_add ("/uniforms/single-texture-upload", Fixture, NULL, setup, single_texture_upload, teardown);
+  g_test_add ("/uniforms/copy-value-layout", Fixture, GINT_TO_POINTER (FALSE), setup,
+              nested_copy_layout, teardown);
+  g_test_add ("/uniforms/copy-values-layout", Fixture, GINT_TO_POINTER (TRUE), setup,
+              nested_copy_layout, teardown);
+  g_test_add ("/uniforms/texture-array-upload", Fixture, NULL, setup, texture_array_upload,
+              teardown);
+  g_test_add ("/uniforms/single-texture-upload", Fixture, NULL, setup, single_texture_upload,
+              teardown);
   return g_test_run ();
 }

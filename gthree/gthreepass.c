@@ -34,26 +34,21 @@ gthree_pass_class_init (GthreePassClass *klass)
 }
 
 void
-gthree_pass_set_clear (GthreePass *pass,
-                       gboolean clear)
+gthree_pass_set_clear (GthreePass *pass, gboolean clear)
 {
   pass->clear = clear;
 }
 
 void
-gthree_pass_set_enabled (GthreePass *pass,
-                         gboolean enabled)
+gthree_pass_set_enabled (GthreePass *pass, gboolean enabled)
 {
   pass->enabled = enabled;
 }
 
-
 void
-gthree_pass_resize (GthreePass *pass,
-                    int width,
-                    int height)
+gthree_pass_resize (GthreePass *pass, int width, int height)
 {
-  GthreePassClass *class = GTHREE_PASS_GET_CLASS(pass);
+  GthreePassClass *class = GTHREE_PASS_GET_CLASS (pass);
   if (class->set_size)
     class->set_size (pass, width, height);
 }
@@ -67,11 +62,10 @@ gthree_pass_render (GthreePass *pass,
                     gboolean render_to_screen,
                     gboolean mask_active)
 {
-  GthreePassClass *class = GTHREE_PASS_GET_CLASS(pass);
+  GthreePassClass *class = GTHREE_PASS_GET_CLASS (pass);
   if (class->render)
-    class->render (pass, renderer,
-                   write_buffer, read_buffer,
-                   delta_time, render_to_screen, mask_active);
+    class->render (pass, renderer, write_buffer, read_buffer, delta_time, render_to_screen,
+                   mask_active);
 }
 
 struct _GthreeFullscreenQuadPass {
@@ -113,7 +107,7 @@ gthree_fullscreen_quad_pass_render (GthreePass *pass,
                                     gboolean mask_active)
 {
   GthreeFullscreenQuadPass *fq_pass = GTHREE_FULLSCREEN_QUAD_PASS (pass);
-  GthreeFullscreenQuadPassClass *pass_class = GTHREE_FULLSCREEN_QUAD_PASS_GET_CLASS(pass);
+  GthreeFullscreenQuadPassClass *pass_class = GTHREE_FULLSCREEN_QUAD_PASS_GET_CLASS (pass);
   gboolean old_auto_clear = gthree_renderer_get_autoclear (renderer);
 
   gthree_renderer_set_autoclear (renderer, FALSE);
@@ -124,7 +118,7 @@ gthree_fullscreen_quad_pass_render (GthreePass *pass,
 static void
 gthree_fullscreen_quad_pass_class_init (GthreeFullscreenQuadPassClass *klass)
 {
-  GthreePassClass *pass_class = GTHREE_PASS_CLASS(klass);
+  GthreePassClass *pass_class = GTHREE_PASS_CLASS (klass);
 
   G_OBJECT_CLASS (klass)->finalize = gthree_fullscreen_quad_pass_finalize;
   pass_class->render = gthree_fullscreen_quad_pass_render;
@@ -134,10 +128,10 @@ gthree_fullscreen_quad_pass_class_init (GthreeFullscreenQuadPassClass *klass)
 }
 
 GthreePass *
-gthree_fullscreen_quad_pass_new  (GthreeMaterial *material)
+gthree_fullscreen_quad_pass_new (GthreeMaterial *material)
 {
   GthreeFullscreenQuadPass *pass = g_object_new (GTHREE_TYPE_FULLSCREEN_QUAD_PASS, NULL);
-  GthreeFullscreenQuadPassClass *pass_class = GTHREE_FULLSCREEN_QUAD_PASS_GET_CLASS(pass);
+  GthreeFullscreenQuadPassClass *pass_class = GTHREE_FULLSCREEN_QUAD_PASS_GET_CLASS (pass);
 
   pass->scene = gthree_scene_new ();
   pass->mesh = gthree_mesh_new (pass_class->geometry, material);
@@ -147,8 +141,7 @@ gthree_fullscreen_quad_pass_new  (GthreeMaterial *material)
 }
 
 void
-gthree_fullscreen_quad_pass_set_material (GthreeFullscreenQuadPass *pass,
-                                          GthreeMaterial *material)
+gthree_fullscreen_quad_pass_set_material (GthreeFullscreenQuadPass *pass, GthreeMaterial *material)
 {
   gthree_mesh_set_material (pass->mesh, 0, material);
 }
@@ -198,13 +191,10 @@ gthree_shader_pass_render (GthreePass *pass,
 
   shader_pass->time += delta_time;
 
-  gthree_uniforms_set_texture (shader_pass->uniforms,
-                               shader_pass->texture_id,
+  gthree_uniforms_set_texture (shader_pass->uniforms, shader_pass->texture_id,
                                gthree_render_target_get_texture (read_buffer));
 
-  gthree_uniforms_set_float (shader_pass->uniforms,
-                             "time",
-                             shader_pass->time);
+  gthree_uniforms_set_float (shader_pass->uniforms, "time", shader_pass->time);
 
   if (render_to_screen)
     gthree_renderer_set_render_target (renderer, NULL, 0, 0);
@@ -212,20 +202,18 @@ gthree_shader_pass_render (GthreePass *pass,
     gthree_renderer_set_render_target (renderer, write_buffer, 0, 0);
 
   if (pass->clear)
-    gthree_renderer_clear (renderer,
-                           gthree_renderer_get_autoclear_color (renderer),
+    gthree_renderer_clear (renderer, gthree_renderer_get_autoclear_color (renderer),
                            gthree_renderer_get_autoclear_depth (renderer),
                            gthree_renderer_get_autoclear_stencil (renderer));
 
-  gthree_pass_render (shader_pass->fs_quad, renderer,
-                      write_buffer, read_buffer,
-                      delta_time, FALSE, mask_active);
+  gthree_pass_render (shader_pass->fs_quad, renderer, write_buffer, read_buffer, delta_time, FALSE,
+                      mask_active);
 }
 
 static void
 gthree_shader_pass_class_init (GthreeShaderPassClass *klass)
 {
-  GthreePassClass *pass_class = GTHREE_PASS_CLASS(klass);
+  GthreePassClass *pass_class = GTHREE_PASS_CLASS (klass);
 
   G_OBJECT_CLASS (klass)->finalize = gthree_shader_pass_finalize;
 
@@ -272,7 +260,7 @@ G_DEFINE_TYPE (GthreeRenderPass, gthree_render_pass, GTHREE_TYPE_PASS)
 static void
 gthree_render_pass_init (GthreeRenderPass *render_pass)
 {
-  GthreePass *pass = GTHREE_PASS(render_pass);
+  GthreePass *pass = GTHREE_PASS (render_pass);
 
   pass->clear = TRUE;
   pass->need_swap = FALSE;
@@ -315,11 +303,12 @@ gthree_render_pass_render (GthreePass *pass,
 
 #ifdef TODO
   var oldClearColor, oldClearAlpha;
-  if ( this.clearColor ) {
-    oldClearColor = renderer.getClearColor().getHex();
-    oldClearAlpha = renderer.getClearAlpha();
-    renderer.setClearColor( this.clearColor, this.clearAlpha );
-  }
+  if (this.clearColor)
+    {
+      oldClearColor = renderer.getClearColor ().getHex ();
+      oldClearAlpha = renderer.getClearAlpha ();
+      renderer.setClearColor (this.clearColor, this.clearAlpha);
+    }
 #endif
 
   gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : read_buffer, 0, 0);
@@ -334,8 +323,7 @@ gthree_render_pass_render (GthreePass *pass,
     gthree_renderer_clear_depth (renderer);
 
   if (pass->clear)
-    gthree_renderer_clear (renderer,
-                           gthree_renderer_get_autoclear_color (renderer),
+    gthree_renderer_clear (renderer, gthree_renderer_get_autoclear_color (renderer),
                            gthree_renderer_get_autoclear_depth (renderer),
                            gthree_renderer_get_autoclear_stencil (renderer));
 
@@ -350,7 +338,7 @@ gthree_render_pass_render (GthreePass *pass,
 static void
 gthree_render_pass_class_init (GthreeRenderPassClass *klass)
 {
-  GthreePassClass *pass_class = GTHREE_PASS_CLASS(klass);
+  GthreePassClass *pass_class = GTHREE_PASS_CLASS (klass);
 
   G_OBJECT_CLASS (klass)->finalize = gthree_render_pass_finalize;
 
@@ -358,9 +346,7 @@ gthree_render_pass_class_init (GthreeRenderPassClass *klass)
 }
 
 GthreePass *
-gthree_render_pass_new (GthreeScene *scene,
-                        GthreeCamera *camera,
-                        GthreeMaterial *override_material)
+gthree_render_pass_new (GthreeScene *scene, GthreeCamera *camera, GthreeMaterial *override_material)
 {
   GthreeRenderPass *pass = g_object_new (GTHREE_TYPE_RENDER_PASS, NULL);
 
@@ -377,8 +363,7 @@ gthree_render_pass_new (GthreeScene *scene,
  * @clipping_planes: (element-type graphene_plane_t):
  */
 void
-gthree_render_pass_set_clipping_planes  (GthreeRenderPass *render_pass,
-                                         GArray *clipping_planes)
+gthree_render_pass_set_clipping_planes (GthreeRenderPass *render_pass, GArray *clipping_planes)
 {
   g_array_ref (clipping_planes);
   if (render_pass->clipping_planes)
@@ -387,8 +372,7 @@ gthree_render_pass_set_clipping_planes  (GthreeRenderPass *render_pass,
 }
 
 void
-gthree_render_pass_set_clear_depth  (GthreeRenderPass *render_pass,
-                                     gboolean clear_depth)
+gthree_render_pass_set_clear_depth (GthreeRenderPass *render_pass, gboolean clear_depth)
 {
   render_pass->clear_depth = clear_depth;
 }
@@ -409,7 +393,7 @@ G_DEFINE_TYPE (GthreeClearPass, gthree_clear_pass, GTHREE_TYPE_PASS)
 static void
 gthree_clear_pass_init (GthreeClearPass *clear_pass)
 {
-  GthreePass *pass = GTHREE_PASS(clear_pass);
+  GthreePass *pass = GTHREE_PASS (clear_pass);
 
   pass->clear = TRUE;
   pass->need_swap = FALSE;
@@ -456,7 +440,7 @@ gthree_clear_pass_render (GthreePass *pass,
 static void
 gthree_clear_pass_class_init (GthreeClearPassClass *klass)
 {
-  GthreePassClass *pass_class = GTHREE_PASS_CLASS(klass);
+  GthreePassClass *pass_class = GTHREE_PASS_CLASS (klass);
 
   G_OBJECT_CLASS (klass)->finalize = gthree_clear_pass_finalize;
 
@@ -478,8 +462,7 @@ gthree_clear_pass_new (const graphene_vec3_t *color)
 }
 
 void
-gthree_clear_pass_set_clear_depth  (GthreeClearPass *clear_pass,
-                                     gboolean clear_depth)
+gthree_clear_pass_set_clear_depth (GthreeClearPass *clear_pass, gboolean clear_depth)
 {
   clear_pass->clear_depth = clear_depth;
 }
@@ -508,7 +491,7 @@ G_DEFINE_TYPE (GthreeBloomPass, gthree_bloom_pass, GTHREE_TYPE_PASS)
 static void
 gthree_bloom_pass_init (GthreeBloomPass *bloom_pass)
 {
-  GthreePass *pass = GTHREE_PASS(bloom_pass);
+  GthreePass *pass = GTHREE_PASS (bloom_pass);
 
   bloom_pass->fs_quad = gthree_fullscreen_quad_pass_new (NULL);
 
@@ -551,7 +534,7 @@ gthree_bloom_pass_render (GthreePass *pass,
   if (mask_active)
     {
 #ifdef TODO
-      renderer.context.disable( renderer.context.STENCIL_TEST );
+      renderer.context.disable (renderer.context.STENCIL_TEST);
 #endif
     }
 
@@ -559,43 +542,36 @@ gthree_bloom_pass_render (GthreePass *pass,
   gthree_fullscreen_quad_pass_set_material (GTHREE_FULLSCREEN_QUAD_PASS (bloom_pass->fs_quad),
                                             GTHREE_MATERIAL (bloom_pass->convolution_material));
 
-  gthree_uniforms_set_texture (bloom_pass->convolution_uniforms,
-                               "tDiffuse",
+  gthree_uniforms_set_texture (bloom_pass->convolution_uniforms, "tDiffuse",
                                gthree_render_target_get_texture (read_buffer));
-  gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms,
-                            "uImageIncrement", &blurX);
+  gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms, "uImageIncrement", &blurX);
 
   gthree_renderer_set_render_target (renderer, bloom_pass->render_target_x, 0, 0);
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
-  gthree_pass_render (bloom_pass->fs_quad, renderer,
-                      write_buffer, read_buffer,
-                      delta_time, FALSE, mask_active);
+  gthree_pass_render (bloom_pass->fs_quad, renderer, write_buffer, read_buffer, delta_time, FALSE,
+                      mask_active);
 
   // Render quad with blured scene into texture (convolution pass 2)
-  gthree_uniforms_set_texture (bloom_pass->convolution_uniforms,
-                               "tDiffuse",
+  gthree_uniforms_set_texture (bloom_pass->convolution_uniforms, "tDiffuse",
                                gthree_render_target_get_texture (bloom_pass->render_target_x));
-  gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms,
-                            "uImageIncrement", &blurY);
+  gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms, "uImageIncrement", &blurY);
 
   gthree_renderer_set_render_target (renderer, bloom_pass->render_target_y, 0, 0);
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
-  gthree_pass_render (bloom_pass->fs_quad, renderer,
-                      write_buffer, read_buffer,
-                      delta_time, FALSE, mask_active);
+  gthree_pass_render (bloom_pass->fs_quad, renderer, write_buffer, read_buffer, delta_time, FALSE,
+                      mask_active);
 
   // Render original scene with superimposed blur to texture
 
   gthree_fullscreen_quad_pass_set_material (GTHREE_FULLSCREEN_QUAD_PASS (bloom_pass->fs_quad),
                                             GTHREE_MATERIAL (bloom_pass->copy_material));
-  gthree_uniforms_set_texture (bloom_pass->copy_uniforms,
-                               "tDiffuse",
+  gthree_uniforms_set_texture (bloom_pass->copy_uniforms, "tDiffuse",
                                gthree_render_target_get_texture (bloom_pass->render_target_y));
 
   if (mask_active)
     {
 #ifdef TODO
-      renderer.context.enable( renderer.context.STENCIL_TEST );
+      renderer.context.enable (renderer.context.STENCIL_TEST);
 #endif
     }
 
@@ -604,20 +580,18 @@ gthree_bloom_pass_render (GthreePass *pass,
   gthree_renderer_set_render_target (renderer, read_buffer, 0, 0);
 
   if (pass->clear)
-    gthree_renderer_clear (renderer,
-                           gthree_renderer_get_autoclear_color (renderer),
+    gthree_renderer_clear (renderer, gthree_renderer_get_autoclear_color (renderer),
                            gthree_renderer_get_autoclear_depth (renderer),
                            gthree_renderer_get_autoclear_stencil (renderer));
 
-  gthree_pass_render (bloom_pass->fs_quad, renderer,
-                      write_buffer, read_buffer,
-                      delta_time, FALSE, mask_active);
+  gthree_pass_render (bloom_pass->fs_quad, renderer, write_buffer, read_buffer, delta_time, FALSE,
+                      mask_active);
 }
 
 static void
 gthree_bloom_pass_class_init (GthreeBloomPassClass *klass)
 {
-  GthreePassClass *pass_class = GTHREE_PASS_CLASS(klass);
+  GthreePassClass *pass_class = GTHREE_PASS_CLASS (klass);
 
   G_OBJECT_CLASS (klass)->finalize = gthree_bloom_pass_finalize;
 
@@ -657,11 +631,8 @@ gthree_bloom_pass_new (float strength, float sigma, int resolution)
   gthree_uniforms_set_float (pass->copy_uniforms, "opacity", strength);
 
   pass->copy_material = gthree_shader_material_new (copy_shader);
-  gthree_material_set_blend_mode (GTHREE_MATERIAL (pass->copy_material),
-                                  GTHREE_BLEND_ADDITIVE,
-                                  GL_FUNC_ADD,
-                                  GL_SRC_ALPHA,
-                                  GL_ONE_MINUS_SRC_ALPHA);
+  gthree_material_set_blend_mode (GTHREE_MATERIAL (pass->copy_material), GTHREE_BLEND_ADDITIVE,
+                                  GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
   gthree_material_set_is_transparent (GTHREE_MATERIAL (pass->copy_material), TRUE);
 
   // convolution material
@@ -676,8 +647,7 @@ gthree_bloom_pass_new (float strength, float sigma, int resolution)
 
   pass->convolution_uniforms = gthree_shader_get_uniforms (convolution_shader);
   gthree_uniforms_set_vec2 (pass->convolution_uniforms, "uImageIncrement", &blurX);
-  gthree_uniforms_set_float_array (pass->convolution_uniforms,
-                                   "cKernel", kernel);
+  gthree_uniforms_set_float_array (pass->convolution_uniforms, "cKernel", kernel);
 
   pass->convolution_material = gthree_shader_material_new (convolution_shader);
 

@@ -18,9 +18,13 @@ enum {
   N_PROPS
 };
 
-static GParamSpec *obj_props[N_PROPS] = { NULL, };
+static GParamSpec *obj_props[N_PROPS] = {
+  NULL,
+};
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeLineBasicMaterial, gthree_line_basic_material, GTHREE_TYPE_MATERIAL)
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeLineBasicMaterial,
+                            gthree_line_basic_material,
+                            GTHREE_TYPE_MATERIAL)
 
 static void
 gthree_line_basic_material_finalize (GObject *obj)
@@ -30,7 +34,7 @@ gthree_line_basic_material_finalize (GObject *obj)
 
 static void
 gthree_line_basic_material_real_set_params (GthreeMaterial *material,
-                                       GthreeProgramParameters *params)
+                                            GthreeProgramParameters *params)
 {
   GTHREE_MATERIAL_CLASS (gthree_line_basic_material_parent_class)->set_params (material, params);
 }
@@ -38,14 +42,16 @@ gthree_line_basic_material_real_set_params (GthreeMaterial *material,
 static void
 gthree_line_basic_material_real_set_uniforms (GthreeMaterial *material,
                                               GthreeUniforms *uniforms,
-                                              GthreeCamera   *camera,
+                                              GthreeCamera *camera,
                                               GthreeRenderer *renderer)
 {
   GthreeLineBasicMaterial *line_basic = GTHREE_LINE_BASIC_MATERIAL (material);
-  GthreeLineBasicMaterialPrivate *priv = gthree_line_basic_material_get_instance_private (line_basic);
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (line_basic);
   GthreeUniform *uni;
 
-  GTHREE_MATERIAL_CLASS (gthree_line_basic_material_parent_class)->set_uniforms (material, uniforms, camera, renderer);
+  GTHREE_MATERIAL_CLASS (gthree_line_basic_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
 
   uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
   if (uni != NULL)
@@ -88,7 +94,8 @@ gthree_line_basic_material_get_property (GObject *obj,
                                          GParamSpec *pspec)
 {
   GthreeLineBasicMaterial *line_basic = GTHREE_LINE_BASIC_MATERIAL (obj);
-  GthreeLineBasicMaterialPrivate *priv = gthree_line_basic_material_get_instance_private (line_basic);
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (line_basic);
 
   switch (prop_id)
     {
@@ -119,14 +126,11 @@ gthree_line_basic_material_class_init (GthreeLineBasicMaterialClass *klass)
   material_class->set_uniforms = gthree_line_basic_material_real_set_uniforms;
   material_class->needs_camera_pos = gthree_line_basic_material_needs_camera_pos;
 
-  obj_props[PROP_COLOR] =
-    g_param_spec_boxed ("color", "Color", "Color",
-                        GRAPHENE_TYPE_VEC3,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
+                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_LINE_WIDTH] =
-    g_param_spec_float ("line-width", "Line width", "Line width",
-                        0.f, 100.f, 1.0f,
-                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("line-width", "Line width", "Line width", 0.f, 100.f, 1.0f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -134,10 +138,10 @@ gthree_line_basic_material_class_init (GthreeLineBasicMaterialClass *klass)
 static void
 gthree_line_basic_material_init (GthreeLineBasicMaterial *line_basic)
 {
-  GthreeLineBasicMaterialPrivate *priv = gthree_line_basic_material_get_instance_private (line_basic);
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (line_basic);
 
-  graphene_vec3_init (&priv->color,
-                      1.0, 1.0, 1.0);
+  graphene_vec3_init (&priv->color, 1.0, 1.0, 1.0);
 
   priv->line_width = 1.0;
 }
@@ -151,7 +155,8 @@ gthree_line_basic_material_new (void)
 const graphene_vec3_t *
 gthree_line_basic_material_get_color (GthreeLineBasicMaterial *line_basic)
 {
-  GthreeLineBasicMaterialPrivate *priv = gthree_line_basic_material_get_instance_private (line_basic);
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (line_basic);
 
   return &priv->color;
 }
@@ -160,7 +165,8 @@ void
 gthree_line_basic_material_set_color (GthreeLineBasicMaterial *line_basic,
                                       const graphene_vec3_t *color)
 {
-  GthreeLineBasicMaterialPrivate *priv = gthree_line_basic_material_get_instance_private (line_basic);
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (line_basic);
 
   if (graphene_vec3_equal (color, &priv->color))
     return;
@@ -175,16 +181,17 @@ gthree_line_basic_material_set_color (GthreeLineBasicMaterial *line_basic,
 float
 gthree_line_basic_material_get_line_width (GthreeLineBasicMaterial *line_basic)
 {
-  GthreeLineBasicMaterialPrivate *priv = gthree_line_basic_material_get_instance_private (line_basic);
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (line_basic);
 
   return priv->line_width;
 }
 
 void
-gthree_line_basic_material_set_line_width (GthreeLineBasicMaterial *line_basic,
-                                           float line_width)
+gthree_line_basic_material_set_line_width (GthreeLineBasicMaterial *line_basic, float line_width)
 {
-  GthreeLineBasicMaterialPrivate *priv = gthree_line_basic_material_get_instance_private (line_basic);
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (line_basic);
 
   if (priv->line_width == line_width)
     return;

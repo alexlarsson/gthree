@@ -38,20 +38,17 @@ init_scene (void)
 
   geometry = gthree_geometry_new_sphere (40, 32, 16);
   obj1 = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (obj1),
-                                  -80, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (obj1), -80, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (obj1));
 
   geometry = gthree_geometry_new_sphere (40, 32, 16);
   obj2 = gthree_mesh_new (geometry, GTHREE_MATERIAL (material2));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (obj2),
-                                  0, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (obj2), 0, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (obj2));
 
   geometry = gthree_geometry_new_box (70, 70, 70, 1, 1, 1);
   obj3 = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (obj3),
-                                  80, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (obj3), 80, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (obj3));
 
   ambient_light = gthree_ambient_light_new (white ());
@@ -61,8 +58,7 @@ init_scene (void)
   point_light = gthree_point_light_new (white (), 1 * G_PI, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (point_light));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light),
-                                  1000, 800, 400);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light), 1000, 800, 400);
 
   return scene;
 }
@@ -70,20 +66,14 @@ init_scene (void)
 static int cursor_x, cursor_y;
 
 static void
-motion_cb (GtkEventControllerMotion *controller,
-           gdouble                   x,
-           gdouble                   y,
-           gpointer                  user_data)
+motion_cb (GtkEventControllerMotion *controller, gdouble x, gdouble y, gpointer user_data)
 {
   cursor_x = x;
   cursor_y = y;
 }
 
-
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   static gint64 first_frame_time = 0;
   gint64 frame_time;
@@ -98,18 +88,14 @@ tick (GtkWidget     *widget,
   relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
 
   /* Control camera with mouse */
-  camera_angle = (cursor_x)  * 2.0 * G_PI / gtk_widget_get_width (widget) - G_PI / 2.0;
-  camera_height = (((float)cursor_y / gtk_widget_get_height (widget)) - 0.5) * 500;
+  camera_angle = (cursor_x) * 2.0 * G_PI / gtk_widget_get_width (widget) - G_PI / 2.0;
+  camera_height = (((float) cursor_y / gtk_widget_get_height (widget)) - 0.5) * 500;
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  cos (camera_angle) * 500,
-                                  camera_height,
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), cos (camera_angle) * 500, camera_height,
                                   sin (camera_angle) * 500);
   gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
 
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (obj3),
-                                  0.5 * relative_time,
-                                  0.2 * relative_time,
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (obj3), 0.5 * relative_time, 0.2 * relative_time,
                                   0.0 * relative_time);
 
   gtk_widget_queue_draw (widget);
@@ -118,12 +104,9 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 int
@@ -149,7 +132,7 @@ main (int argc, char *argv[])
   gtk_box_append (GTK_BOX (box), area);
 
   motion = motion_controller_for (GTK_WIDGET (area));
-  g_signal_connect (motion, "motion", (GCallback)motion_cb, NULL);
+  g_signal_connect (motion, "motion", (GCallback) motion_cb, NULL);
 
   gtk_widget_add_tick_callback (GTK_WIDGET (area), tick, area, NULL);
 

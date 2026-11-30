@@ -37,17 +37,13 @@ gthree_background_get_clear (GthreeScene *scene, const graphene_vec3_t *color, f
 {
   const graphene_vec3_t *scene_color = gthree_scene_get_background_color (scene);
   float scene_alpha = gthree_scene_get_background_alpha (scene);
-  return (GthreeBackgroundClear) {
-    .color = scene_color ? *scene_color : *color,
-    .alpha = scene_alpha >= 0 ? scene_alpha : alpha,
-    .force_clear = scene_color != NULL
-  };
+  return (GthreeBackgroundClear){ .color = scene_color ? *scene_color : *color,
+                                  .alpha = scene_alpha >= 0 ? scene_alpha : alpha,
+                                  .force_clear = scene_color != NULL };
 }
 
 static void
-before_render_bg_cube (GthreeObject                *object,
-                       GthreeScene                 *scene,
-                       GthreeCamera                *camera)
+before_render_bg_cube (GthreeObject *object, GthreeScene *scene, GthreeCamera *camera)
 {
   const graphene_matrix_t *camera_world_matrix;
   graphene_matrix_t m;
@@ -94,7 +90,8 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           box_mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (shader_material));
 
           gthree_object_set_matrix_auto_update (GTHREE_OBJECT (box_mesh), FALSE);
-          gthree_object_set_before_render_callback (GTHREE_OBJECT (box_mesh), before_render_bg_cube);
+          gthree_object_set_before_render_callback (GTHREE_OBJECT (box_mesh),
+                                                    before_render_bg_cube);
 
           background->box = box_mesh;
         }
@@ -173,5 +170,3 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
       list->use_background = FALSE;
     }
 }
-
-

@@ -6,17 +6,20 @@ typedef struct {
   float weight_prev, weight_next;
 } GthreeCubicInterpolantPrivate;
 
-G_DEFINE_TYPE_WITH_PRIVATE (GthreeCubicInterpolant, gthree_cubic_interpolant, GTHREE_TYPE_INTERPOLANT)
+G_DEFINE_TYPE_WITH_PRIVATE (GthreeCubicInterpolant,
+                            gthree_cubic_interpolant,
+                            GTHREE_TYPE_INTERPOLANT)
 
 GthreeInterpolant *
 gthree_cubic_interpolant_new (GthreeAttributeArray *parameter_positions,
-                               GthreeAttributeArray *sample_values)
+                              GthreeAttributeArray *sample_values)
 {
   GthreeInterpolant *interpolant;
   GthreeCubicInterpolantPrivate *priv;
   int sample_size;
 
-  interpolant = gthree_interpolant_create (GTHREE_TYPE_CUBIC_INTERPOLANT, parameter_positions, sample_values);
+  interpolant =
+      gthree_interpolant_create (GTHREE_TYPE_CUBIC_INTERPOLANT, parameter_positions, sample_values);
   priv = gthree_cubic_interpolant_get_instance_private (GTHREE_CUBIC_INTERPOLANT (interpolant));
 
   sample_size = gthree_interpolant_get_sample_size (interpolant);
@@ -32,7 +35,10 @@ gthree_cubic_interpolant_init (GthreeCubicInterpolant *interpolant)
 }
 
 static void
-gthree_cubic_interpolant_interval_changed (GthreeInterpolant *interpolant, int i1, float t0, float t1)
+gthree_cubic_interpolant_interval_changed (GthreeInterpolant *interpolant,
+                                           int i1,
+                                           float t0,
+                                           float t1)
 {
   GthreeCubicInterpolant *cubic = GTHREE_CUBIC_INTERPOLANT (interpolant);
   GthreeCubicInterpolantPrivate *priv = gthree_cubic_interpolant_get_instance_private (cubic);
@@ -127,7 +133,12 @@ gthree_cubic_interpolant_interval_changed (GthreeInterpolant *interpolant, int i
 }
 
 static void
-gthree_cubic_interpolant_interpolate (GthreeInterpolant *interpolant, int i1, float t0, float t, float t1, GthreeAttributeArray *dest)
+gthree_cubic_interpolant_interpolate (GthreeInterpolant *interpolant,
+                                      int i1,
+                                      float t0,
+                                      float t,
+                                      float t1,
+                                      GthreeAttributeArray *dest)
 {
   GthreeCubicInterpolant *cubic = GTHREE_CUBIC_INTERPOLANT (interpolant);
   GthreeCubicInterpolantPrivate *priv = gthree_cubic_interpolant_get_instance_private (cubic);
@@ -138,15 +149,14 @@ gthree_cubic_interpolant_interpolate (GthreeInterpolant *interpolant, int i1, fl
   wP = priv->weight_prev;
   wN = priv->weight_next;
 
-  p = ( t - t0 ) / ( t1 - t0 );
+  p = (t - t0) / (t1 - t0);
   pp = p * p;
   ppp = pp * p;
 
-
   // evaluate polynomials
-  sP = - wP * ppp + 2 * wP * pp - wP * p;
-  s0 = ( 1 + wP ) * ppp + ( - 1.5 - 2 * wP ) * pp + ( - 0.5 + wP ) * p + 1;
-  s1 = ( - 1 - wN ) * ppp + ( 1.5 + wN ) * pp + 0.5 * p;
+  sP = -wP * ppp + 2 * wP * pp - wP * p;
+  s0 = (1 + wP) * ppp + (-1.5 - 2 * wP) * pp + (-0.5 + wP) * p + 1;
+  s1 = (-1 - wN) * ppp + (1.5 + wN) * pp + 0.5 * p;
   sN = wN * ppp - wN * pp;
 
   sample_size = gthree_interpolant_get_sample_size (interpolant);
@@ -155,7 +165,7 @@ gthree_cubic_interpolant_interpolate (GthreeInterpolant *interpolant, int i1, fl
   v0 = priv->floats + 1 * sample_size;
   v1 = priv->floats + 2 * sample_size;
   vN = priv->floats + 3 * sample_size;
-  d  = priv->floats + 4 * sample_size;
+  d = priv->floats + 4 * sample_size;
 
   // combine data linearly
   for (i = 0; i < sample_size; i++)

@@ -6,11 +6,8 @@
 GthreeParsedPath *
 gthree_parsed_path_dup (GthreeParsedPath *path)
 {
-  return gthree_parsed_path_new (path->node_name,
-                                 path->object_name,
-                                 path->object_index,
-                                 path->property_name,
-                                 path->property_index);
+  return gthree_parsed_path_new (path->node_name, path->object_name, path->object_index,
+                                 path->property_name, path->property_index);
 }
 
 GthreeParsedPath *
@@ -42,7 +39,7 @@ gthree_parsed_path_free (GthreeParsedPath *path)
 
 #define RESERVED_CHARS_RE "\\[\\]\\.:\\/"
 #define RESERVED_CHARS_NO_DOT_RE "\\[\\]:\\/"
-#define WORD_CHAR  "[^" RESERVED_CHARS_RE "]"
+#define WORD_CHAR "[^" RESERVED_CHARS_RE "]"
 #define WORD_CHAR_OR_DOT "[^" RESERVED_CHARS_NO_DOT_RE "']"
 
 // Parent directories, delimited by '/' or ':'. Currently unused, but must
@@ -134,18 +131,14 @@ gthree_parsed_path_parse (const char *name)
   return g_steal_pointer (&path);
 }
 
-typedef gpointer (*GthreePropertyGetter)(gpointer object);
+typedef gpointer (*GthreePropertyGetter) (gpointer object);
 typedef void (*GthreePropertyGetValue) (GthreePropertyBinding *binding,
                                         gpointer property,
                                         int property_index,
                                         float *buffer,
                                         int offset);
-typedef void (*GthreePropertySetter) (gpointer object,
-                                      gpointer property);
-typedef void (*GthreePropertySetValue) (GthreePropertyBinding *binding,
-                                        float *buffer,
-                                        int offset);
-
+typedef void (*GthreePropertySetter) (gpointer object, gpointer property);
+typedef void (*GthreePropertySetValue) (GthreePropertyBinding *binding, float *buffer, int offset);
 
 typedef struct {
   char *path;
@@ -220,13 +213,10 @@ search_node_subtree (GthreeObject *object, const char *node_name)
 static GthreeObject *
 ghtree_property_binding_find_node (GthreeObject *root, const char *node_name)
 {
-  if ( node_name == NULL ||
-       node_name[0] == 0 ||
-       strcmp (node_name, "root") == 0 ||
-       strcmp (node_name, ".") == 0 ||
-       strcmp (node_name, "-1") == 0 ||
-       g_strcmp0 (node_name, gthree_object_get_name (root)) == 0 ||
-       g_strcmp0 (node_name, gthree_object_get_uuid (root)) == 0)
+  if (node_name == NULL || node_name[0] == 0 || strcmp (node_name, "root") == 0 ||
+      strcmp (node_name, ".") == 0 || strcmp (node_name, "-1") == 0 ||
+      g_strcmp0 (node_name, gthree_object_get_name (root)) == 0 ||
+      g_strcmp0 (node_name, gthree_object_get_uuid (root)) == 0)
     return root;
 
   // search into skeleton bones.
@@ -268,7 +258,7 @@ gthree_property_binding_new (GthreeObject *root, const char *path, GthreeParsedP
       if (node == NULL)
         node = root;
       priv->node = g_object_ref (node);
-      priv->root  = g_object_ref (root);
+      priv->root = g_object_ref (root);
     }
 
   return binding;
@@ -282,15 +272,12 @@ ghtree_property_sanitize_name (const char *name)
   while (*name)
     {
       char c = *name++;
-      if (c != '[' && c != ']' &&
-          c != '.' && c != ':' &&
-          c != '/')
+      if (c != '[' && c != ']' && c != '.' && c != ':' && c != '/')
         g_string_append_c (s, c);
     }
 
   return g_string_free (s, FALSE);
 }
-
 
 GthreeObject *
 gthree_property_binding_get_root (GthreePropertyBinding *binding)
@@ -324,22 +311,23 @@ ghtree_property_binding_get_value_vec3 (GthreePropertyBinding *binding,
 {
   const graphene_vec3_t *vec = property;
 
-  switch (property_index) {
-  case -1:
-    buffer[offset+0] = graphene_vec3_get_x (vec);
-    buffer[offset+1] = graphene_vec3_get_y (vec);
-    buffer[offset+2] = graphene_vec3_get_z (vec);
-    break;
-  case 0:
-    buffer[offset] = graphene_vec3_get_x (vec);
-    break;
-  case 1:
-    buffer[offset] = graphene_vec3_get_y (vec);
-    break;
-  case 2:
-    buffer[offset] = graphene_vec3_get_z (vec);
-    break;
-  }
+  switch (property_index)
+    {
+    case -1:
+      buffer[offset + 0] = graphene_vec3_get_x (vec);
+      buffer[offset + 1] = graphene_vec3_get_y (vec);
+      buffer[offset + 2] = graphene_vec3_get_z (vec);
+      break;
+    case 0:
+      buffer[offset] = graphene_vec3_get_x (vec);
+      break;
+    case 1:
+      buffer[offset] = graphene_vec3_get_y (vec);
+      break;
+    case 2:
+      buffer[offset] = graphene_vec3_get_z (vec);
+      break;
+    }
 }
 
 void
@@ -351,24 +339,24 @@ ghtree_property_binding_get_value_euler (GthreePropertyBinding *binding,
 {
   const graphene_euler_t *e = property;
 
-  switch (property_index) {
-  case -1:
-    buffer[offset+0] = graphene_euler_get_x (e);
-    buffer[offset+1] = graphene_euler_get_y (e);
-    buffer[offset+2] = graphene_euler_get_z (e);
-    break;
-  case 0:
-    buffer[offset] = graphene_euler_get_x (e);
-    break;
-  case 1:
-    buffer[offset] = graphene_euler_get_y (e);
-    break;
-  case 2:
-    buffer[offset] = graphene_euler_get_z (e);
-    break;
-  }
+  switch (property_index)
+    {
+    case -1:
+      buffer[offset + 0] = graphene_euler_get_x (e);
+      buffer[offset + 1] = graphene_euler_get_y (e);
+      buffer[offset + 2] = graphene_euler_get_z (e);
+      break;
+    case 0:
+      buffer[offset] = graphene_euler_get_x (e);
+      break;
+    case 1:
+      buffer[offset] = graphene_euler_get_y (e);
+      break;
+    case 2:
+      buffer[offset] = graphene_euler_get_z (e);
+      break;
+    }
 }
-
 
 void
 ghtree_property_binding_get_value_quaternion (GthreePropertyBinding *binding,
@@ -382,26 +370,27 @@ ghtree_property_binding_get_value_quaternion (GthreePropertyBinding *binding,
 
   graphene_quaternion_to_vec4 (q, &vec);
 
-  switch (property_index) {
-  case -1:
-    buffer[offset+0] = graphene_vec4_get_x (&vec);
-    buffer[offset+1] = graphene_vec4_get_y (&vec);
-    buffer[offset+2] = graphene_vec4_get_z (&vec);
-    buffer[offset+3] = graphene_vec4_get_w (&vec);
-    break;
-  case 0:
-    buffer[offset] = graphene_vec4_get_x (&vec);
-    break;
-  case 1:
-    buffer[offset] = graphene_vec4_get_y (&vec);
-    break;
-  case 2:
-    buffer[offset] = graphene_vec4_get_z (&vec);
-    break;
-  case 3:
-    buffer[offset] = graphene_vec4_get_w (&vec);
-    break;
-  }
+  switch (property_index)
+    {
+    case -1:
+      buffer[offset + 0] = graphene_vec4_get_x (&vec);
+      buffer[offset + 1] = graphene_vec4_get_y (&vec);
+      buffer[offset + 2] = graphene_vec4_get_z (&vec);
+      buffer[offset + 3] = graphene_vec4_get_w (&vec);
+      break;
+    case 0:
+      buffer[offset] = graphene_vec4_get_x (&vec);
+      break;
+    case 1:
+      buffer[offset] = graphene_vec4_get_y (&vec);
+      break;
+    case 2:
+      buffer[offset] = graphene_vec4_get_z (&vec);
+      break;
+    case 3:
+      buffer[offset] = graphene_vec4_get_w (&vec);
+      break;
+    }
 }
 
 void
@@ -441,30 +430,29 @@ ghtree_property_binding_set_value_point3d (GthreePropertyBinding *binding,
       point.z = old[2];
     }
 
-  switch (priv->resolved_prop_index) {
-  case -1:
-    point.x = buffer[offset + 0];
-    point.y = buffer[offset + 1];
-    point.z = buffer[offset + 2];
-    break;
-  case 0:
-    point.x = buffer[offset + 0];
-    break;
-  case 1:
-    point.y = buffer[offset + 0];
-    break;
-  case 2:
-    point.z = buffer[offset + 0];
-    break;
-  }
+  switch (priv->resolved_prop_index)
+    {
+    case -1:
+      point.x = buffer[offset + 0];
+      point.y = buffer[offset + 1];
+      point.z = buffer[offset + 2];
+      break;
+    case 0:
+      point.x = buffer[offset + 0];
+      break;
+    case 1:
+      point.y = buffer[offset + 0];
+      break;
+    case 2:
+      point.z = buffer[offset + 0];
+      break;
+    }
 
   priv->set_property (priv->resolved_object, &point);
 }
 
 static void
-ghtree_property_binding_set_value_euler (GthreePropertyBinding *binding,
-                                         float *buffer,
-                                         int offset)
+ghtree_property_binding_set_value_euler (GthreePropertyBinding *binding, float *buffer, int offset)
 {
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
   float val[3];
@@ -476,22 +464,23 @@ ghtree_property_binding_set_value_euler (GthreePropertyBinding *binding,
       priv->get_value (binding, property, -1, val, 0);
     }
 
-  switch (priv->resolved_prop_index) {
-  case -1:
-    val[0] = buffer[offset + 0];
-    val[1] = buffer[offset + 1];
-    val[2] = buffer[offset + 2];
-    break;
-  case 0:
-    val[0] = buffer[offset + 0];
-    break;
-  case 1:
-    val[1] = buffer[offset + 0];
-    break;
-  case 2:
-    val[2] = buffer[offset + 0];
-    break;
-  }
+  switch (priv->resolved_prop_index)
+    {
+    case -1:
+      val[0] = buffer[offset + 0];
+      val[1] = buffer[offset + 1];
+      val[2] = buffer[offset + 2];
+      break;
+    case 0:
+      val[0] = buffer[offset + 0];
+      break;
+    case 1:
+      val[1] = buffer[offset + 0];
+      break;
+    case 2:
+      val[2] = buffer[offset + 0];
+      break;
+    }
 
   graphene_euler_init (&euler, val[0], val[1], val[2]);
   priv->set_property (priv->resolved_object, &euler);
@@ -512,26 +501,27 @@ ghtree_property_binding_set_value_quaternion (GthreePropertyBinding *binding,
       priv->get_value (binding, property, -1, val, 0);
     }
 
-  switch (priv->resolved_prop_index) {
-  case -1:
-    val[0] = buffer[offset + 0];
-    val[1] = buffer[offset + 1];
-    val[2] = buffer[offset + 2];
-    val[3] = buffer[offset + 3];
-    break;
-  case 0:
-    val[0] = buffer[offset + 0];
-    break;
-  case 1:
-    val[1] = buffer[offset + 0];
-    break;
-  case 2:
-    val[2] = buffer[offset + 0];
-    break;
-  case 3:
-    val[3] = buffer[offset + 0];
-    break;
-  }
+  switch (priv->resolved_prop_index)
+    {
+    case -1:
+      val[0] = buffer[offset + 0];
+      val[1] = buffer[offset + 1];
+      val[2] = buffer[offset + 2];
+      val[3] = buffer[offset + 3];
+      break;
+    case 0:
+      val[0] = buffer[offset + 0];
+      break;
+    case 1:
+      val[1] = buffer[offset + 0];
+      break;
+    case 2:
+      val[2] = buffer[offset + 0];
+      break;
+    case 3:
+      val[3] = buffer[offset + 0];
+      break;
+    }
 
   graphene_quaternion_init (&quaternion, val[0], val[1], val[2], val[3]);
   priv->set_property (priv->resolved_object, &quaternion);
@@ -609,42 +599,42 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
 
       if (strcmp (property_name, "position") == 0)
         {
-          resolved_object = (GObject *)g_object_ref (target_object);
+          resolved_object = (GObject *) g_object_ref (target_object);
           max_index = 2;
 
-          get_property = (GthreePropertyGetter)gthree_object_get_position;
+          get_property = (GthreePropertyGetter) gthree_object_get_position;
           get_value = ghtree_property_binding_get_value_vec3;
-          set_property = (GthreePropertySetter)gthree_object_set_position_point3d;
+          set_property = (GthreePropertySetter) gthree_object_set_position_point3d;
           set_value = ghtree_property_binding_set_value_point3d;
         }
       else if (strcmp (property_name, "scale") == 0)
         {
           max_index = 2;
-          resolved_object = (GObject *)g_object_ref (target_object);
+          resolved_object = (GObject *) g_object_ref (target_object);
 
-          get_property = (GthreePropertyGetter)gthree_object_get_scale;
+          get_property = (GthreePropertyGetter) gthree_object_get_scale;
           get_value = ghtree_property_binding_get_value_vec3;
-          set_property = (GthreePropertySetter)gthree_object_set_scale_point3d;
+          set_property = (GthreePropertySetter) gthree_object_set_scale_point3d;
           set_value = ghtree_property_binding_set_value_point3d;
         }
       else if (strcmp (property_name, "rotation") == 0)
         {
-          resolved_object = (GObject *)g_object_ref (target_object);
+          resolved_object = (GObject *) g_object_ref (target_object);
           max_index = 2;
 
-          get_property = (GthreePropertyGetter)gthree_object_get_rotation;
+          get_property = (GthreePropertyGetter) gthree_object_get_rotation;
           get_value = ghtree_property_binding_get_value_euler;
-          set_property = (GthreePropertySetter)gthree_object_set_rotation;
+          set_property = (GthreePropertySetter) gthree_object_set_rotation;
           set_value = ghtree_property_binding_set_value_euler;
         }
       else if (strcmp (property_name, "quaternion") == 0)
         {
-          resolved_object = (GObject *)g_object_ref (target_object);
+          resolved_object = (GObject *) g_object_ref (target_object);
           max_index = 3;
 
-          get_property = (GthreePropertyGetter)gthree_object_get_quaternion;
+          get_property = (GthreePropertyGetter) gthree_object_get_quaternion;
           get_value = ghtree_property_binding_get_value_quaternion;
-          set_property = (GthreePropertySetter)gthree_object_set_quaternion;
+          set_property = (GthreePropertySetter) gthree_object_set_quaternion;
           set_value = ghtree_property_binding_set_value_quaternion;
         }
       else if (strcmp (property_name, "morphTargetInfluences") == 0)
@@ -655,13 +645,12 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
           if (!GTHREE_IS_MESH (target_object))
             {
               g_warning ("morphTargetInfluences binding not supported for non-mesh type %s",
-                         g_type_name_from_instance ((GTypeInstance *)target_object));
+                         g_type_name_from_instance ((GTypeInstance *) target_object));
               return;
             }
 
           mesh = GTHREE_MESH (target_object);
           morph_targets = gthree_mesh_get_morph_targets (mesh);
-
 
           if (morph_targets == NULL)
             {
@@ -669,12 +658,12 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
               return;
             }
 
-          resolved_object = (GObject *)g_object_ref (target_object);
+          resolved_object = (GObject *) g_object_ref (target_object);
           max_index = morph_targets->len;
 
-          get_property = (GthreePropertyGetter)gthree_mesh_get_morph_targets;
+          get_property = (GthreePropertyGetter) gthree_mesh_get_morph_targets;
           get_value = ghtree_property_binding_get_value_floatarray;
-          set_property = (GthreePropertySetter)gthree_mesh_set_morph_targets;
+          set_property = (GthreePropertySetter) gthree_mesh_set_morph_targets;
           set_value = ghtree_property_binding_set_value_floatarray;
         }
       else
@@ -704,9 +693,7 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
 }
 
 void
-ghtree_property_binding_get_value (GthreePropertyBinding *binding,
-                                   float *buffer,
-                                   int offset)
+ghtree_property_binding_get_value (GthreePropertyBinding *binding, float *buffer, int offset)
 {
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
   gpointer property;
@@ -722,9 +709,7 @@ ghtree_property_binding_get_value (GthreePropertyBinding *binding,
 }
 
 void
-ghtree_property_binding_set_value (GthreePropertyBinding *binding,
-                                   float *buffer,
-                                   int offset)
+ghtree_property_binding_set_value (GthreePropertyBinding *binding, float *buffer, int offset)
 {
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
 

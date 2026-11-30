@@ -3,7 +3,7 @@
 void
 gthree_clipping_init (GthreeClipping *clipping)
 {
-  *clipping = (GthreeClipping) {0};
+  *clipping = (GthreeClipping){ 0 };
   clipping->state = g_array_new (FALSE, FALSE, sizeof (float));
   clipping->global_state = g_array_new (FALSE, FALSE, sizeof (float));
 }
@@ -32,7 +32,7 @@ project_planes (GthreeClipping *clipping,
       graphene_matrix_t viewNormalMatrix;
       float *dst_array;
 
-      dst_array = (float *)clipping->state->data;
+      dst_array = (float *) clipping->state->data;
 
       if (!skip_transform)
         {
@@ -47,13 +47,14 @@ project_planes (GthreeClipping *clipping,
               graphene_plane_t transformed_plane;
               graphene_vec3_t normal;
 
-              graphene_plane_transform (&planes[i], viewMatrix, &viewNormalMatrix, &transformed_plane);
+              graphene_plane_transform (&planes[i], viewMatrix, &viewNormalMatrix,
+                                        &transformed_plane);
               graphene_plane_get_normal (&transformed_plane, &normal);
 
-              dst_array[i4+0] = graphene_vec3_get_x (&normal);
-              dst_array[i4+1] = graphene_vec3_get_y (&normal);
-              dst_array[i4+2] = graphene_vec3_get_z (&normal);
-              dst_array[i4+3] = graphene_plane_get_constant (&transformed_plane);
+              dst_array[i4 + 0] = graphene_vec3_get_x (&normal);
+              dst_array[i4 + 1] = graphene_vec3_get_y (&normal);
+              dst_array[i4 + 2] = graphene_vec3_get_z (&normal);
+              dst_array[i4 + 3] = graphene_plane_get_constant (&transformed_plane);
             }
         }
       else
@@ -66,10 +67,10 @@ project_planes (GthreeClipping *clipping,
               graphene_plane_get_normal (&planes[i], &normal);
               constant = graphene_plane_get_constant (&planes[i]);
 
-              dst_array[i4+0] = graphene_vec3_get_x (&normal);
-              dst_array[i4+1] = graphene_vec3_get_y (&normal);
-              dst_array[i4+2] = graphene_vec3_get_z (&normal);
-              dst_array[i4+3] = constant;
+              dst_array[i4 + 0] = graphene_vec3_get_x (&normal);
+              dst_array[i4 + 1] = graphene_vec3_get_y (&normal);
+              dst_array[i4 + 2] = graphene_vec3_get_z (&normal);
+              dst_array[i4 + 3] = constant;
             }
         }
     }
@@ -80,17 +81,15 @@ project_planes (GthreeClipping *clipping,
 }
 
 void
-gthree_clipping_begin (GthreeClipping *clipping, GArray *planes, gboolean local_enabled,
+gthree_clipping_begin (GthreeClipping *clipping,
+                       GArray *planes,
+                       gboolean local_enabled,
                        GthreeCamera *camera)
 {
   clipping->enabled = planes->len != 0 || local_enabled;
   clipping->rendering_shadows = FALSE;
 
-  project_planes (clipping,
-                  (const graphene_plane_t *)planes->data,
-                  planes->len,
-                  camera,
-                  0, FALSE);
+  project_planes (clipping, (const graphene_plane_t *) planes->data, planes->len, camera, 0, FALSE);
 
   clipping->local_enabled = local_enabled;
   clipping->num_global_planes = clipping->num_planes;
@@ -99,10 +98,8 @@ gthree_clipping_begin (GthreeClipping *clipping, GArray *planes, gboolean local_
 
   /* Save global state */
   g_array_set_size (clipping->global_state, clipping->state->len);
-  memcpy ((guchar *)clipping->global_state->data, (guchar *)clipping->state->data,
+  memcpy ((guchar *) clipping->global_state->data, (guchar *) clipping->state->data,
           sizeof (float) * clipping->state->len);
-
-
 }
 
 void
@@ -121,7 +118,7 @@ clipping_reset_global_state (GthreeClipping *clipping)
   clipping->is_global = TRUE;
 
   g_array_set_size (clipping->state, clipping->global_state->len);
-  memcpy ((guchar *)clipping->state->data, (guchar *)clipping->global_state->data,
+  memcpy ((guchar *) clipping->state->data, (guchar *) clipping->global_state->data,
           sizeof (float) * clipping->global_state->len);
 
   clipping->num_planes = clipping->num_global_planes;
@@ -129,14 +126,15 @@ clipping_reset_global_state (GthreeClipping *clipping)
 }
 
 void
-gthree_clipping_set_material (GthreeClipping *clipping, GthreeCamera *camera, GthreeMaterial *material)
+gthree_clipping_set_material (GthreeClipping *clipping,
+                              GthreeCamera *camera,
+                              GthreeMaterial *material)
 {
   GArray *material_planes = gthree_material_get_clipping_planes (material);
   gboolean clip_shadows = FALSE; // gthree_material_get_clip_shadows (material);
   int i;
 
-  if (!clipping->local_enabled ||
-      material_planes == NULL || material_planes->len == 0 ||
+  if (!clipping->local_enabled || material_planes == NULL || material_planes->len == 0 ||
       (clipping->rendering_shadows && !clip_shadows))
     {
       // there's no local clipping
@@ -157,18 +155,14 @@ gthree_clipping_set_material (GthreeClipping *clipping, GthreeCamera *camera, Gt
 
       /* TODO: We're not using the caching of materials clipping planes from three.js */
 
-      project_planes (clipping,
-                      (const graphene_plane_t *)material_planes->data,
-                      material_planes->len,
-                      camera,
-                      l_global, FALSE);
-
+      project_planes (clipping, (const graphene_plane_t *) material_planes->data,
+                      material_planes->len, camera, l_global, FALSE);
 
       /* Copy in global planes first */
       if (n_global > 0)
         {
-          float *src_array = (float *)clipping->global_state->data;
-          float *dst_array = (float *)clipping->state->data;
+          float *src_array = (float *) clipping->global_state->data;
+          float *dst_array = (float *) clipping->state->data;
 
           for (i = 0; i < l_global; i++)
             dst_array[i] = src_array[i];
@@ -176,8 +170,8 @@ gthree_clipping_set_material (GthreeClipping *clipping, GthreeCamera *camera, Gt
           clipping->num_planes += n_global;
         }
 
-      clipping->num_intersections = gthree_material_get_clip_intersection (material) ? material_planes->len :  0;
+      clipping->num_intersections =
+          gthree_material_get_clip_intersection (material) ? material_planes->len : 0;
       clipping->is_global = FALSE;
     }
 }
-

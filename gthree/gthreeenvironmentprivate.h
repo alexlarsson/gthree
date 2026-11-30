@@ -9,7 +9,9 @@ typedef struct _GthreeEnvironment GthreeEnvironment;
 GthreeEnvironment *gthree_environment_new (GthreeRenderer *renderer, GthreeGLState *state);
 void gthree_environment_free (GthreeEnvironment *environment);
 void gthree_environment_forget_texture (GthreeEnvironment *environment, GthreeTexture *texture);
-GthreeTexture *gthree_environment_get_pmrem (GthreeEnvironment *environment, GthreeTexture *texture, gboolean *regenerated);
+GthreeTexture *gthree_environment_get_pmrem (GthreeEnvironment *environment,
+                                             GthreeTexture *texture,
+                                             gboolean *regenerated);
 GthreeTexture *gthree_environment_get_dfg_lut (GthreeEnvironment *environment);
 
 #endif

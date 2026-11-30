@@ -6,7 +6,6 @@
 #include "gthreeprogram.h"
 #include "gthreeprivate.h"
 
-
 typedef struct {
   char *name;
   GPtrArray *defines;
@@ -45,12 +44,14 @@ gthree_shader_new (GPtrArray *defines,
   if (vertex_shader_text)
     priv->vertex_shader_text = g_strdup (vertex_shader_text);
   else
-    priv->vertex_shader_text = g_strdup ("void main() {\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}");
+    priv->vertex_shader_text = g_strdup (
+        "void main() {\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}");
 
   if (fragment_shader_text)
     priv->fragment_shader_text = g_strdup (fragment_shader_text);
   else
-    priv->fragment_shader_text = g_strdup ("void main() {\n\tgl_FragColor = vec4( 1.0, 0.0, 0.0, 1.0 );\n}");
+    priv->fragment_shader_text =
+        g_strdup ("void main() {\n\tgl_FragColor = vec4( 1.0, 0.0, 0.0, 1.0 );\n}");
 
   priv->owner_of_shader_text = NULL;
 
@@ -151,8 +152,7 @@ defines_hash (GPtrArray *a)
 }
 
 gboolean
-gthree_shader_equal (GthreeShader *a,
-                     GthreeShader *b)
+gthree_shader_equal (GthreeShader *a, GthreeShader *b)
 {
   GthreeShaderPrivate *priv_a = gthree_shader_get_instance_private (a);
   GthreeShaderPrivate *priv_b = gthree_shader_get_instance_private (b);
@@ -160,10 +160,9 @@ gthree_shader_equal (GthreeShader *a,
   if (a == b)
     return TRUE;
 
-  return
-    defines_equal (priv_a->defines, priv_b->defines) &&
-    str_equal (priv_a->vertex_shader_text, priv_b->vertex_shader_text) &&
-    str_equal (priv_a->fragment_shader_text, priv_b->fragment_shader_text);
+  return defines_equal (priv_a->defines, priv_b->defines) &&
+         str_equal (priv_a->vertex_shader_text, priv_b->vertex_shader_text) &&
+         str_equal (priv_a->fragment_shader_text, priv_b->fragment_shader_text);
 }
 
 static void
@@ -171,10 +170,8 @@ gthree_shader_init_hash (GthreeShader *shader)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
-  priv->hash =
-    defines_hash (priv->defines) ^
-    g_str_hash (priv->vertex_shader_text) ^
-    g_str_hash (priv->fragment_shader_text);
+  priv->hash = defines_hash (priv->defines) ^ g_str_hash (priv->vertex_shader_text) ^
+               g_str_hash (priv->fragment_shader_text);
 }
 
 guint64
@@ -193,8 +190,7 @@ gthree_shader_hash (GthreeShader *shader)
 }
 
 void
-gthree_shader_set_name (GthreeShader *shader,
-                        const char *name)
+gthree_shader_set_name (GthreeShader *shader, const char *name)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
@@ -211,12 +207,10 @@ gthree_shader_get_name (GthreeShader *shader)
 }
 
 void
-gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
-                                                    GthreeProgram *program)
+gthree_shader_update_uniform_locations_for_program (GthreeShader *shader, GthreeProgram *program)
 {
   gthree_uniforms_update_locations (gthree_shader_get_uniforms (shader), program);
 }
-
 
 /**
  * gthree_shader_get_defines:
@@ -224,7 +218,7 @@ gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
  * Returns: (transfer none) (element-type utf8):
  */
 GPtrArray *
-gthree_shader_get_defines (GthreeShader  *shader)
+gthree_shader_get_defines (GthreeShader *shader)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
@@ -236,8 +230,7 @@ gthree_shader_get_defines (GthreeShader  *shader)
  * @defines: (element-type utf8):
  */
 void
-gthree_shader_set_defines (GthreeShader *shader,
-                           GPtrArray *defines)
+gthree_shader_set_defines (GthreeShader *shader, GPtrArray *defines)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
@@ -252,7 +245,6 @@ gthree_shader_set_defines (GthreeShader *shader,
   priv->defines = copy;
   priv->version++;
   gthree_shader_init_hash (shader);
-
 }
 
 /**
@@ -261,7 +253,7 @@ gthree_shader_set_defines (GthreeShader *shader,
  * Returns: (transfer none):
  */
 GthreeUniforms *
-gthree_shader_get_uniforms (GthreeShader  *shader)
+gthree_shader_get_uniforms (GthreeShader *shader)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
@@ -269,7 +261,7 @@ gthree_shader_get_uniforms (GthreeShader  *shader)
 }
 
 const char *
-gthree_shader_get_vertex_shader_text (GthreeShader  *shader)
+gthree_shader_get_vertex_shader_text (GthreeShader *shader)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
@@ -277,7 +269,7 @@ gthree_shader_get_vertex_shader_text (GthreeShader  *shader)
 }
 
 const char *
-gthree_shader_get_fragment_shader_text (GthreeShader  *shader)
+gthree_shader_get_fragment_shader_text (GthreeShader *shader)
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
@@ -324,8 +316,7 @@ gthree_shader_clone (GthreeShader *orig)
 }
 
 static void
-parse_include (char *file,
-               GString *s)
+parse_include (char *file, GString *s)
 {
   GBytes *bytes;
   char *end;
@@ -363,9 +354,7 @@ parse_include (char *file,
     }
 
   g_string_append_printf (s, "// Include: %s\n", file);
-  g_string_append_len (s,
-                        g_bytes_get_data (bytes, NULL),
-                        g_bytes_get_size (bytes));
+  g_string_append_len (s, g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes));
   g_string_append_c (s, '\n');
   g_bytes_unref (bytes);
 }
@@ -401,7 +390,8 @@ parse_text_with_includes (const char *text)
 
 GthreeShader *
 gthree_shader_new_from_definitions (const char **lib_uniforms,
-                                    GthreeUniformsDefinition *uniform_defs, int defs_len,
+                                    GthreeUniformsDefinition *uniform_defs,
+                                    int defs_len,
                                     const char **defines,
                                     const char *vertex_shader_name,
                                     const char *fragment_shader_name)
@@ -435,7 +425,8 @@ gthree_shader_new_from_definitions (const char **lib_uniforms,
   priv->vertex_shader_text = parse_text_with_includes (g_bytes_get_data (vertex_bytes, NULL));
   g_assert (priv->vertex_shader_text != NULL);
 
-  fragment_path = g_strconcat ("/org/gnome/gthree/shader_lib/", fragment_shader_name, ".glsl", NULL);
+  fragment_path =
+      g_strconcat ("/org/gnome/gthree/shader_lib/", fragment_shader_name, ".glsl", NULL);
   fragment_bytes = g_resources_lookup_data (fragment_path, 0, NULL);
   g_assert (fragment_bytes != NULL);
   priv->fragment_shader_text = parse_text_with_includes (g_bytes_get_data (fragment_bytes, NULL));
@@ -472,165 +463,174 @@ static float zerov3[3] = { 0, 0, 0 };
 static float zerov2[2] = { 0, 0 };
 static float white[3] = { 1, 1, 1 };
 static float onev2[2] = { 1, 1 };
-static float one_matrix3[9] = { 1, 0, 0,
-                                0, 1, 0,
-                                0, 0, 1};
+static float one_matrix3[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
 
-static const char *basic_uniform_libs[] = { "common", "specularmap", "envmap", "aomap", "lightmap", "fog", NULL };
-static const char *lambert_uniform_libs[] = { "common", "specularmap", "envmap", "aomap", "lightmap", "emissivemap", "fog", "lights", NULL };
+static const char *basic_uniform_libs[] = { "common",   "specularmap", "envmap", "aomap",
+                                            "lightmap", "fog",         NULL };
+static const char *lambert_uniform_libs[] = { "common", "specularmap", "envmap",
+                                              "aomap",  "lightmap",    "emissivemap",
+                                              "fog",    "lights",      NULL };
 static GthreeUniformsDefinition lambert_uniforms[] = {
-  {"emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
+  { "emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
 };
 
-static const char *phong_uniform_libs[] = { "common", "specularmap", "envmap", "aomap", "lightmap", "emissivemap", "bumpmap", "normalmap", "displacementmap", "fog", "lights", NULL };
+static const char *phong_uniform_libs[] = { "common",  "specularmap", "envmap",
+                                            "aomap",   "lightmap",    "emissivemap",
+                                            "bumpmap", "normalmap",   "displacementmap",
+                                            "fog",     "lights",      NULL };
 static GthreeUniformsDefinition phong_uniforms[] = {
-  {"emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
-  {"specular", GTHREE_UNIFORM_TYPE_VECTOR3, &dark_grey },
-  {"shininess", GTHREE_UNIFORM_TYPE_FLOAT, &f30 },
+  { "emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
+  { "specular", GTHREE_UNIFORM_TYPE_VECTOR3, &dark_grey },
+  { "shininess", GTHREE_UNIFORM_TYPE_FLOAT, &f30 },
 };
 
-static const char *toon_uniform_libs[] = { "common", "envmap", "aomap", "lightmap", "emissivemap", "bumpmap", "normalmap", "displacementmap", "gradientmap", "fog", "lights", NULL };
-static GthreeUniformsDefinition toon_uniforms[] = {
-  {"emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black }
-};
+static const char *toon_uniform_libs[] = { "common",      "envmap",  "aomap",     "lightmap",
+                                           "emissivemap", "bumpmap", "normalmap", "displacementmap",
+                                           "gradientmap", "fog",     "lights",    NULL };
+static GthreeUniformsDefinition toon_uniforms[] = { { "emissive", GTHREE_UNIFORM_TYPE_VECTOR3,
+                                                      &black } };
 
-static const char *standard_uniform_libs[] = { "common", "envmap", "aomap", "lightmap", "emissivemap", "bumpmap", "normalmap", "displacementmap", "roughnessmap", "metalnessmap", "fog", "lights", NULL };
+static const char *standard_uniform_libs[] = {
+  "common",    "envmap",          "aomap",        "lightmap",     "emissivemap", "bumpmap",
+  "normalmap", "displacementmap", "roughnessmap", "metalnessmap", "fog",         "lights",
+  NULL
+};
 static GthreeUniformsDefinition standard_uniforms[] = {
-  {"emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
-  {"roughness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
-  {"metalness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
-  {"envMapIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
+  { "roughness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
+  { "metalness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
+  { "envMapIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
 };
 
-static const char *matcap_uniform_libs[] = { "common", "bumpmap", "normalmap", "displacementmap", "fog", NULL };
+static const char *matcap_uniform_libs[] = { "common",          "bumpmap", "normalmap",
+                                             "displacementmap", "fog",     NULL };
 static GthreeUniformsDefinition matcap_uniforms[] = {
-  {"emissive", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "emissive", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
 };
 
 static const char *points_uniform_libs[] = { "points", "fog", NULL };
 
 static const char *dashed_uniform_libs[] = { "common", "fog", NULL };
 static GthreeUniformsDefinition dashed_uniforms[] = {
-  {"scale", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"dashSize", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"totalSize", GTHREE_UNIFORM_TYPE_FLOAT, &f2 },
+  { "scale", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "dashSize", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "totalSize", GTHREE_UNIFORM_TYPE_FLOAT, &f2 },
 };
 
 static const char *depth_uniform_libs[] = { "common", "displacementmap", NULL };
 
-static const char *normal_uniform_libs[] = { "common", "bumpmap", "normalmap", "displacementmap", NULL };
+static const char *normal_uniform_libs[] = { "common", "bumpmap", "normalmap", "displacementmap",
+                                             NULL };
 static GthreeUniformsDefinition normal_uniforms[] = {
-  {"opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
 };
 
 static const char *sprite_uniform_libs[] = { "sprite", "fog", NULL };
 
 static const char *background_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition background_uniforms[] = {
-  {"backgroundIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1},
-  {"uvTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3},
-  {"t2D", GTHREE_UNIFORM_TYPE_TEXTURE, NULL},
+  { "backgroundIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "uvTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "t2D", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
 };
 
 static const char *cube_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition cube_uniforms[] = {
-  {"tCube", GTHREE_UNIFORM_TYPE_TEXTURE, NULL},
-  {"tFlip", GTHREE_UNIFORM_TYPE_FLOAT, &fm1},
-  {"opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "tCube", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "tFlip", GTHREE_UNIFORM_TYPE_FLOAT, &fm1 },
+  { "opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
 };
 
 static const char *equirect_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition equirect_uniforms[] = {
-  {"tEquirect", GTHREE_UNIFORM_TYPE_TEXTURE, NULL},
+  { "tEquirect", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
 };
 
 static const char *distanceRGBA_uniform_libs[] = { "common", "displacementmap", NULL };
 static GthreeUniformsDefinition distanceRGBA_uniforms[] = {
-  {"referencePosition", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3},
-  {"nearDistance", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"farDistance", GTHREE_UNIFORM_TYPE_FLOAT, &f1000 },
+  { "referencePosition", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3 },
+  { "nearDistance", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "farDistance", GTHREE_UNIFORM_TYPE_FLOAT, &f1000 },
 };
 
 static const char *shadow_uniform_libs[] = { "lights", "fog", NULL };
 static GthreeUniformsDefinition shadow_uniforms[] = {
-  {"color", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
-  {"opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "color", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
+  { "opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
 };
 
-static const char *physical_uniform_libs[] = { "common", "envmap", "aomap", "lightmap", "emissivemap", "bumpmap", "normalmap", "displacementmap", "roughnessmap", "metalnessmap", "fog", "lights", NULL };
-static GthreeUniformsDefinition physical_uniforms[] = {
-  {"emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
-  {"roughness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
-  {"metalness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
-  {"envMapIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"ior", GTHREE_UNIFORM_TYPE_FLOAT, &f1p5 },
-  {"specularIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"specularColor", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
-  {"specularColorMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"specularColorMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"specularIntensityMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"specularIntensityMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"clearcoat", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"clearcoatRoughness", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"clearcoatMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"clearcoatMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"clearcoatRoughnessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"clearcoatRoughnessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"clearcoatNormalMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"clearcoatNormalMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"clearcoatNormalScale", GTHREE_UNIFORM_TYPE_VECTOR2, &onev2 },
-  {"iridescence", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"iridescenceIOR", GTHREE_UNIFORM_TYPE_FLOAT, &f1p3 },
-  {"iridescenceThicknessMinimum", GTHREE_UNIFORM_TYPE_FLOAT, &f100 },
-  {"iridescenceThicknessMaximum", GTHREE_UNIFORM_TYPE_FLOAT, &f400 },
-  {"iridescenceMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"iridescenceMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"iridescenceThicknessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"iridescenceThicknessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"sheenColor", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
-  {"sheenColorMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"sheenColorMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"sheenRoughness", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
-  {"sheenRoughnessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"sheenRoughnessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"transmission", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"transmissionMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"transmissionMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"transmissionSamplerMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"transmissionSamplerSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
-  {"thickness", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-  {"thicknessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"thicknessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"attenuationDistance", GTHREE_UNIFORM_TYPE_FLOAT, &finf },
-  {"attenuationColor", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
-  {"anisotropyVector", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
-  {"anisotropyMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  {"anisotropyMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  {"dispersion", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
-};
-static const char *physical_defines[] = {
-  "PHYSICAL", "",
+static const char *physical_uniform_libs[] = {
+  "common",    "envmap",          "aomap",        "lightmap",     "emissivemap", "bumpmap",
+  "normalmap", "displacementmap", "roughnessmap", "metalnessmap", "fog",         "lights",
   NULL
 };
+static GthreeUniformsDefinition physical_uniforms[] = {
+  { "emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
+  { "roughness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
+  { "metalness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
+  { "envMapIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "ior", GTHREE_UNIFORM_TYPE_FLOAT, &f1p5 },
+  { "specularIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "specularColor", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
+  { "specularColorMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "specularColorMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "specularIntensityMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "specularIntensityMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "clearcoat", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "clearcoatRoughness", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "clearcoatMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "clearcoatMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "clearcoatRoughnessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "clearcoatRoughnessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "clearcoatNormalMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "clearcoatNormalMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "clearcoatNormalScale", GTHREE_UNIFORM_TYPE_VECTOR2, &onev2 },
+  { "iridescence", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "iridescenceIOR", GTHREE_UNIFORM_TYPE_FLOAT, &f1p3 },
+  { "iridescenceThicknessMinimum", GTHREE_UNIFORM_TYPE_FLOAT, &f100 },
+  { "iridescenceThicknessMaximum", GTHREE_UNIFORM_TYPE_FLOAT, &f400 },
+  { "iridescenceMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "iridescenceMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "iridescenceThicknessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "iridescenceThicknessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "sheenColor", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
+  { "sheenColorMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "sheenColorMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "sheenRoughness", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "sheenRoughnessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "sheenRoughnessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "transmission", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "transmissionMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "transmissionMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "transmissionSamplerMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "transmissionSamplerSize", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
+  { "thickness", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "thicknessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "thicknessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "attenuationDistance", GTHREE_UNIFORM_TYPE_FLOAT, &finf },
+  { "attenuationColor", GTHREE_UNIFORM_TYPE_VECTOR3, &white },
+  { "anisotropyVector", GTHREE_UNIFORM_TYPE_VECTOR2, &zerov2 },
+  { "anisotropyMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "anisotropyMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "dispersion", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+};
+static const char *physical_defines[] = { "PHYSICAL", "", NULL };
 
 static const char *copy_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition copy_uniforms[] = {
-  {"tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL},
-  {"opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
 };
 
 static float convolution_default_increment[2] = { 0.001953125, 0.0 };
 static const char *convolution_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition convolution_uniforms[] = {
-  {"tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL},
-  {"uImageIncrement", GTHREE_UNIFORM_TYPE_VECTOR2, &convolution_default_increment},
-  {"cKernel", GTHREE_UNIFORM_TYPE_FLOAT_ARRAY, NULL },
+  { "tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "uImageIncrement", GTHREE_UNIFORM_TYPE_VECTOR2, &convolution_default_increment },
+  { "cKernel", GTHREE_UNIFORM_TYPE_FLOAT_ARRAY, NULL },
 };
-static const char *convolution_defines[] = {
-  "KERNEL_SIZE_FLOAT", "25.0",
-  "KERNEL_SIZE_INT", "25",
-  NULL
-};
+static const char *convolution_defines[] = { "KERNEL_SIZE_FLOAT", "25.0", "KERNEL_SIZE_INT", "25",
+                                             NULL };
 
 static const char *sky_uniform_libs[] = { NULL };
 static float f0p005 = 0.005;
@@ -640,21 +640,22 @@ static float f0p0001 = 0.0001;
 static float f0p4 = 0.4;
 static float upv3[3] = { 0, 1, 0 };
 static GthreeUniformsDefinition sky_uniforms[] = {
-  {"turbidity", GTHREE_UNIFORM_TYPE_FLOAT, &f2},
-  {"rayleigh", GTHREE_UNIFORM_TYPE_FLOAT, &f1},
-  {"mieCoefficient", GTHREE_UNIFORM_TYPE_FLOAT, &f0p005},
-  {"mieDirectionalG", GTHREE_UNIFORM_TYPE_FLOAT, &f0p8},
-  {"sunPosition", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3},
-  {"up", GTHREE_UNIFORM_TYPE_VECTOR3, &upv3},
-  {"cloudScale", GTHREE_UNIFORM_TYPE_FLOAT, &f0p0002},
-  {"cloudSpeed", GTHREE_UNIFORM_TYPE_FLOAT, &f0p0001},
-  {"cloudCoverage", GTHREE_UNIFORM_TYPE_FLOAT, &f0p4},
-  {"cloudDensity", GTHREE_UNIFORM_TYPE_FLOAT, &f0p4},
-  {"cloudElevation", GTHREE_UNIFORM_TYPE_FLOAT, &fp5},
-  {"time", GTHREE_UNIFORM_TYPE_FLOAT, &f0},
+  { "turbidity", GTHREE_UNIFORM_TYPE_FLOAT, &f2 },
+  { "rayleigh", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "mieCoefficient", GTHREE_UNIFORM_TYPE_FLOAT, &f0p005 },
+  { "mieDirectionalG", GTHREE_UNIFORM_TYPE_FLOAT, &f0p8 },
+  { "sunPosition", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3 },
+  { "up", GTHREE_UNIFORM_TYPE_VECTOR3, &upv3 },
+  { "cloudScale", GTHREE_UNIFORM_TYPE_FLOAT, &f0p0002 },
+  { "cloudSpeed", GTHREE_UNIFORM_TYPE_FLOAT, &f0p0001 },
+  { "cloudCoverage", GTHREE_UNIFORM_TYPE_FLOAT, &f0p4 },
+  { "cloudDensity", GTHREE_UNIFORM_TYPE_FLOAT, &f0p4 },
+  { "cloudElevation", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
+  { "time", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
 };
 
-static GthreeShader *basic, *lambert, *phong, *toon, *standard, *matcap, *points, *dashed, *depth, *normal, *sprite, *background;
+static GthreeShader *basic, *lambert, *phong, *toon, *standard, *matcap, *points, *dashed, *depth,
+    *normal, *sprite, *background;
 static GthreeShader *cube, *equirect, *distance, *shadow, *physical, *copy, *convolution, *sky;
 
 static void
@@ -669,124 +670,99 @@ gthree_shader_init_libs ()
 
   gthree_register_resource ();
 
-  basic = gthree_shader_new_from_definitions (basic_uniform_libs,
-                                              NULL, 0,
-                                              NULL,
-                                              "meshbasic_vert", "meshbasic_frag");
+  basic = gthree_shader_new_from_definitions (basic_uniform_libs, NULL, 0, NULL, "meshbasic_vert",
+                                              "meshbasic_frag");
   gthree_shader_set_name (basic, "basic");
 
-  lambert = gthree_shader_new_from_definitions (lambert_uniform_libs,
-                                                lambert_uniforms, G_N_ELEMENTS (lambert_uniforms),
-                                                NULL,
+  lambert = gthree_shader_new_from_definitions (lambert_uniform_libs, lambert_uniforms,
+                                                G_N_ELEMENTS (lambert_uniforms), NULL,
                                                 "meshlambert_vert", "meshlambert_frag");
   gthree_shader_set_name (lambert, "lambert");
 
-  phong = gthree_shader_new_from_definitions (phong_uniform_libs,
-                                              phong_uniforms, G_N_ELEMENTS (phong_uniforms),
-                                              NULL,
-                                              "meshphong_vert", "meshphong_frag");
+  phong = gthree_shader_new_from_definitions (phong_uniform_libs, phong_uniforms,
+                                              G_N_ELEMENTS (phong_uniforms), NULL, "meshphong_vert",
+                                              "meshphong_frag");
   gthree_shader_set_name (phong, "phong");
 
-  toon = gthree_shader_new_from_definitions (toon_uniform_libs,
-                                             toon_uniforms, G_N_ELEMENTS (toon_uniforms),
-                                             NULL,
-                                             "meshtoon_vert", "meshtoon_frag");
+  toon = gthree_shader_new_from_definitions (toon_uniform_libs, toon_uniforms,
+                                             G_N_ELEMENTS (toon_uniforms), NULL, "meshtoon_vert",
+                                             "meshtoon_frag");
   gthree_shader_set_name (toon, "toon");
 
-  standard = gthree_shader_new_from_definitions (standard_uniform_libs,
-                                                 standard_uniforms, G_N_ELEMENTS (standard_uniforms),
-                                                 NULL,
+  standard = gthree_shader_new_from_definitions (standard_uniform_libs, standard_uniforms,
+                                                 G_N_ELEMENTS (standard_uniforms), NULL,
                                                  "meshphysical_vert", "meshphysical_frag");
   gthree_shader_set_name (standard, "standard");
 
-  matcap = gthree_shader_new_from_definitions (matcap_uniform_libs,
-                                               matcap_uniforms, G_N_ELEMENTS (matcap_uniforms),
-                                               NULL,
+  matcap = gthree_shader_new_from_definitions (matcap_uniform_libs, matcap_uniforms,
+                                               G_N_ELEMENTS (matcap_uniforms), NULL,
                                                "meshmatcap_vert", "meshmatcap_frag");
   gthree_shader_set_name (matcap, "matcap");
 
-  points = gthree_shader_new_from_definitions (points_uniform_libs,
-                                               NULL, 0,
-                                               NULL,
-                                              "points_vert", "points_frag");
+  points = gthree_shader_new_from_definitions (points_uniform_libs, NULL, 0, NULL, "points_vert",
+                                               "points_frag");
   gthree_shader_set_name (points, "points");
 
-  dashed = gthree_shader_new_from_definitions (dashed_uniform_libs,
-                                               dashed_uniforms, G_N_ELEMENTS (dashed_uniforms),
-                                               NULL,
+  dashed = gthree_shader_new_from_definitions (dashed_uniform_libs, dashed_uniforms,
+                                               G_N_ELEMENTS (dashed_uniforms), NULL,
                                                "linedashed_vert", "linedashed_frag");
   gthree_shader_set_name (dashed, "dashed");
 
-  depth = gthree_shader_new_from_definitions (depth_uniform_libs,
-                                              NULL, 0,
-                                              NULL,
-                                              "depth_vert", "depth_frag");
+  depth = gthree_shader_new_from_definitions (depth_uniform_libs, NULL, 0, NULL, "depth_vert",
+                                              "depth_frag");
   gthree_shader_set_name (depth, "depth");
 
-  normal = gthree_shader_new_from_definitions (normal_uniform_libs,
-                                               normal_uniforms, G_N_ELEMENTS (normal_uniforms),
-                                               NULL,
+  normal = gthree_shader_new_from_definitions (normal_uniform_libs, normal_uniforms,
+                                               G_N_ELEMENTS (normal_uniforms), NULL,
                                                "meshnormal_vert", "meshnormal_frag");
   gthree_shader_set_name (normal, "normal");
 
-  sprite = gthree_shader_new_from_definitions (sprite_uniform_libs,
-                                               NULL, 0,
-                                               NULL,
-                                              "sprite_vert", "sprite_frag");
+  sprite = gthree_shader_new_from_definitions (sprite_uniform_libs, NULL, 0, NULL, "sprite_vert",
+                                               "sprite_frag");
   gthree_shader_set_name (sprite, "sprite");
 
-  background = gthree_shader_new_from_definitions (background_uniform_libs,
-                                                   background_uniforms, G_N_ELEMENTS (background_uniforms),
-                                                   NULL,
+  background = gthree_shader_new_from_definitions (background_uniform_libs, background_uniforms,
+                                                   G_N_ELEMENTS (background_uniforms), NULL,
                                                    "background_vert", "background_frag");
   gthree_shader_set_name (background, "background");
 
-  cube = gthree_shader_new_from_definitions (cube_uniform_libs,
-                                             cube_uniforms, G_N_ELEMENTS (cube_uniforms),
-                                             NULL,
-                                             "cube_vert", "cube_frag");
+  cube = gthree_shader_new_from_definitions (cube_uniform_libs, cube_uniforms,
+                                             G_N_ELEMENTS (cube_uniforms), NULL, "cube_vert",
+                                             "cube_frag");
   gthree_shader_set_name (cube, "cube");
 
-  equirect = gthree_shader_new_from_definitions (equirect_uniform_libs,
-                                                 equirect_uniforms, G_N_ELEMENTS (equirect_uniforms),
-                                                 NULL,
+  equirect = gthree_shader_new_from_definitions (equirect_uniform_libs, equirect_uniforms,
+                                                 G_N_ELEMENTS (equirect_uniforms), NULL,
                                                  "equirect_vert", "equirect_frag");
   gthree_shader_set_name (equirect, "equirect");
 
-  distance = gthree_shader_new_from_definitions (distanceRGBA_uniform_libs,
-                                                   distanceRGBA_uniforms, G_N_ELEMENTS (distanceRGBA_uniforms),
-                                                   NULL,
-                                                   "distance_vert", "distance_frag");
+  distance = gthree_shader_new_from_definitions (distanceRGBA_uniform_libs, distanceRGBA_uniforms,
+                                                 G_N_ELEMENTS (distanceRGBA_uniforms), NULL,
+                                                 "distance_vert", "distance_frag");
   gthree_shader_set_name (distance, "distance");
 
-  shadow = gthree_shader_new_from_definitions (shadow_uniform_libs,
-                                               shadow_uniforms, G_N_ELEMENTS (shadow_uniforms),
-                                               NULL,
-                                               "shadow_vert", "shadow_frag");
+  shadow = gthree_shader_new_from_definitions (shadow_uniform_libs, shadow_uniforms,
+                                               G_N_ELEMENTS (shadow_uniforms), NULL, "shadow_vert",
+                                               "shadow_frag");
   gthree_shader_set_name (shadow, "shadow");
 
-  physical = gthree_shader_new_from_definitions (physical_uniform_libs,
-                                                 physical_uniforms, G_N_ELEMENTS (physical_uniforms),
-                                                 physical_defines,
+  physical = gthree_shader_new_from_definitions (physical_uniform_libs, physical_uniforms,
+                                                 G_N_ELEMENTS (physical_uniforms), physical_defines,
                                                  "meshphysical_vert", "meshphysical_frag");
   gthree_shader_set_name (physical, "physical");
 
-  copy = gthree_shader_new_from_definitions (copy_uniform_libs,
-                                             copy_uniforms, G_N_ELEMENTS (copy_uniforms),
-                                             NULL,
-                                             "copy_vert", "copy_frag");
+  copy = gthree_shader_new_from_definitions (copy_uniform_libs, copy_uniforms,
+                                             G_N_ELEMENTS (copy_uniforms), NULL, "copy_vert",
+                                             "copy_frag");
   gthree_shader_set_name (copy, "copy");
 
-  convolution = gthree_shader_new_from_definitions (convolution_uniform_libs,
-                                                    convolution_uniforms, G_N_ELEMENTS (convolution_uniforms),
-                                                    convolution_defines,
-                                                    "convolution_vert", "convolution_frag");
+  convolution = gthree_shader_new_from_definitions (
+      convolution_uniform_libs, convolution_uniforms, G_N_ELEMENTS (convolution_uniforms),
+      convolution_defines, "convolution_vert", "convolution_frag");
   gthree_shader_set_name (convolution, "convolution");
 
-  sky = gthree_shader_new_from_definitions (sky_uniform_libs,
-                                            sky_uniforms, G_N_ELEMENTS (sky_uniforms),
-                                            NULL,
-                                            "sky_vert", "sky_frag");
+  sky = gthree_shader_new_from_definitions (
+      sky_uniform_libs, sky_uniforms, G_N_ELEMENTS (sky_uniforms), NULL, "sky_vert", "sky_frag");
   gthree_shader_set_name (sky, "sky");
 }
 
@@ -885,7 +861,7 @@ gthree_clone_shader_from_library (const char *name)
 static float
 gauss (float x, float sigma)
 {
-  return expf( - (x * x) / (2.0 * sigma * sigma));
+  return expf (-(x * x) / (2.0 * sigma * sigma));
 }
 
 /**
@@ -915,11 +891,11 @@ gthree_convolution_shader_build_kernel (float sigma)
       float value = gauss (i - halfWidth, sigma);
       sum += value;
       g_array_append_val (values, value);
-  }
+    }
 
   // normalize the kernel
   for (i = 0; i < kernelSize; i++)
-    g_array_index(values, float, i) /= sum;
+    g_array_index (values, float, i) /= sum;
 
   return values;
 }

@@ -22,7 +22,8 @@ typedef struct {
   GthreeRenderTarget *transmission_render_target;
 } GthreeRenderState;
 
-GthreeRenderState *gthree_render_state_new (GthreeRenderer *renderer, GthreeBindingStates *bindings);
+GthreeRenderState *gthree_render_state_new (GthreeRenderer *renderer,
+                                            GthreeBindingStates *bindings);
 void gthree_render_state_free (GthreeRenderState *state);
 void gthree_render_state_begin (GthreeRenderState *state, GthreeScene *scene);
 void gthree_render_state_end (GthreeRenderState *state);

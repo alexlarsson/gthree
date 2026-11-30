@@ -42,13 +42,14 @@ gthree_resource_group_init (GthreeResourceGroup *group)
 {
   GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (group);
   priv->shaders = g_hash_table_new_full (shader_entry_hash, shader_entry_equal,
-                                        (GDestroyNotify) shader_entry_free, NULL);
+                                         (GDestroyNotify) shader_entry_free, NULL);
 }
 
 static void
 gthree_resource_group_finalize (GObject *object)
 {
-  GthreeResourceGroupPrivate *priv = gthree_resource_group_get_instance_private (GTHREE_RESOURCE_GROUP (object));
+  GthreeResourceGroupPrivate *priv =
+      gthree_resource_group_get_instance_private (GTHREE_RESOURCE_GROUP (object));
 
   g_assert (priv->realize_count == 0);
   g_assert (g_hash_table_size (priv->shaders) == 0);
@@ -144,7 +145,7 @@ gthree_resource_group_get_shader (GthreeResourceGroup *group, GLenum type, const
       g_autofree char *log = g_malloc0 (length + 1);
       glGetShaderInfoLog (entry->shader, length, NULL, log);
       g_warning ("Compile failure in %s shader:\n%s\n",
-                  type == GL_VERTEX_SHADER ? "vertex" : "fragment", log);
+                 type == GL_VERTEX_SHADER ? "vertex" : "fragment", log);
     }
   g_hash_table_add (priv->shaders, entry);
   return entry->shader;

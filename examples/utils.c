@@ -1,91 +1,106 @@
 #include "utils.h"
 #include "config.h"
 
-const graphene_vec3_t *black (void)
+const graphene_vec3_t *
+black (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0, 0, 0);
 }
 
-const graphene_vec3_t *white (void)
+const graphene_vec3_t *
+white (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 1, 1, 1);
 }
 
-const graphene_vec3_t *red (void)
+const graphene_vec3_t *
+red (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 1, 0, 0);
 }
 
-const graphene_vec3_t *green (void)
+const graphene_vec3_t *
+green (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0, 1, 0);
 }
 
-const graphene_vec3_t *blue (void)
+const graphene_vec3_t *
+blue (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0, 0, 1);
 }
 
-const graphene_vec3_t *yellow (void)
+const graphene_vec3_t *
+yellow (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 1, 1, 0);
 }
 
-const graphene_vec3_t *cyan (void)
+const graphene_vec3_t *
+cyan (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0, 1, 1);
 }
 
-const graphene_vec3_t *magenta (void)
+const graphene_vec3_t *
+magenta (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 1, 0, 1);
 }
 
-const graphene_vec3_t *very_dark_grey (void)
+const graphene_vec3_t *
+very_dark_grey (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0.012, 0.012, 0.012);
 }
 
-const graphene_vec3_t *dark_grey (void)
+const graphene_vec3_t *
+dark_grey (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0.07, 0.07, 0.07);
 }
 
-const graphene_vec3_t *medium_grey (void)
+const graphene_vec3_t *
+medium_grey (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0.4, 0.4, 0.4);
 }
 
-const graphene_vec3_t *grey (void)
+const graphene_vec3_t *
+grey (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0.5, 0.5, 0.5);
 }
 
-const graphene_vec3_t *light_grey (void)
+const graphene_vec3_t *
+light_grey (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0.87, 0.87, 0.87);
 }
 
-const graphene_vec3_t *dark_green (void)
+const graphene_vec3_t *
+dark_green (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 0, 0.6, 0);
 }
 
-const graphene_vec3_t *orange (void)
+const graphene_vec3_t *
+orange (void)
 {
   static graphene_vec3_t v;
   return graphene_vec3_init (&v, 1, 0.67, 0);
@@ -134,9 +149,7 @@ examples_load_texture (const char *file)
 GthreeCubeTexture *
 examples_load_cube_texture (const char *dir)
 {
-  const char *files[] = {"px.jpg", "nx.jpg",
-                         "py.jpg", "ny.jpg",
-                         "pz.jpg", "nz.jpg"};
+  const char *files[] = { "px.jpg", "nx.jpg", "py.jpg", "ny.jpg", "pz.jpg", "nz.jpg" };
   GBytes *face_bytes[6];
   int size = 0;
   gsize stride = 0;
@@ -151,15 +164,16 @@ examples_load_cube_texture (const char *dir)
           size = gdk_pixbuf_get_width (pixbuf);
           g_assert (gdk_pixbuf_get_height (pixbuf) == size);
           stride = gdk_pixbuf_get_rowstride (pixbuf);
-          fmt = gdk_pixbuf_get_has_alpha (pixbuf) ? GTHREE_MEMORY_FORMAT_R8G8B8A8 : GTHREE_MEMORY_FORMAT_R8G8B8;
+          fmt = gdk_pixbuf_get_has_alpha (pixbuf) ? GTHREE_MEMORY_FORMAT_R8G8B8A8
+                                                  : GTHREE_MEMORY_FORMAT_R8G8B8;
         }
       else
         {
           g_assert (gdk_pixbuf_get_width (pixbuf) == size);
           g_assert (gdk_pixbuf_get_height (pixbuf) == size);
         }
-      face_bytes[i] = g_bytes_new (gdk_pixbuf_get_pixels (pixbuf),
-                                   gdk_pixbuf_get_height (pixbuf) * stride);
+      face_bytes[i] =
+          g_bytes_new (gdk_pixbuf_get_pixels (pixbuf), gdk_pixbuf_get_height (pixbuf) * stride);
     }
 
   GthreeCubeTexture *tex = gthree_cube_texture_new_from_bytes (face_bytes, size, stride, fmt);
@@ -232,8 +246,7 @@ examples_load_gltl (const char *name)
 }
 
 void
-examples_quit_cb (GtkWidget *widget,
-                  gpointer   data)
+examples_quit_cb (GtkWidget *widget, gpointer data)
 {
   gboolean *done = data;
 
@@ -243,9 +256,7 @@ examples_quit_cb (GtkWidget *widget,
 }
 
 GtkWidget *
-examples_init (const char *title,
-               GtkWidget **box,
-               gboolean   *done)
+examples_init (const char *title, GtkWidget **box, gboolean *done)
 {
   GtkWidget *window, *outer_box, *button;
   g_autofree char *full_title = NULL;
@@ -268,7 +279,7 @@ examples_init (const char *title,
 #else
                                 "gtk 3"
 #endif
-                                );
+  );
   gtk_window_set_title (GTK_WINDOW (window), full_title);
   gtk_window_set_default_size (GTK_WINDOW (window), 800, 600);
 #ifdef USE_GTK3
@@ -326,7 +337,6 @@ motion_controller_for (GtkWidget *widget)
   return motion;
 }
 
-
 GtkEventController *
 scroll_controller_for (GtkWidget *widget)
 {
@@ -337,7 +347,7 @@ scroll_controller_for (GtkWidget *widget)
   gtk_widget_add_controller (widget, controller);
 #else
   controller = gtk_event_controller_scroll_new (widget, GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
-  gtk_widget_add_events (widget, GDK_SCROLL_MASK|GDK_SMOOTH_SCROLL_MASK);
+  gtk_widget_add_events (widget, GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
 #endif
 
   return controller;
@@ -369,17 +379,15 @@ drag_controller_for (GtkWidget *widget)
   gtk_widget_add_controller (widget, controller);
 #else
   controller = GTK_EVENT_CONTROLLER (gtk_gesture_drag_new (widget));
-  gtk_widget_add_events (widget, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
+  gtk_widget_add_events (widget,
+                         GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
 #endif
 
   return controller;
 }
 
 void
-rgb_init_from_hsl (graphene_vec3_t *color,
-                   double   hue,
-                   double   saturation,
-                   double   lightness)
+rgb_init_from_hsl (graphene_vec3_t *color, double hue, double saturation, double lightness)
 {
   gdouble original_hue;
   gdouble m1, m2;
@@ -471,27 +479,16 @@ quaternion_from_unit_vectors (graphene_quaternion_t *q,
     {
       r = 0;
       if (fabs (graphene_vec3_get_x (from)) > fabs (graphene_vec3_get_z (from)))
-        graphene_quaternion_init (q,
-                                  -graphene_vec3_get_y (from),
-                                  graphene_vec3_get_x (from),
-                                  0,
-                                  r);
+        graphene_quaternion_init (q, -graphene_vec3_get_y (from), graphene_vec3_get_x (from), 0, r);
       else
-        graphene_quaternion_init (q,
-                                  0,
-                                  -graphene_vec3_get_z (from),
-                                  graphene_vec3_get_y (from),
-                                  r);
+        graphene_quaternion_init (q, 0, -graphene_vec3_get_z (from), graphene_vec3_get_y (from), r);
     }
   else
     {
       graphene_vec3_cross (from, to, &cross);
-      graphene_quaternion_init (q,
-                                graphene_vec3_get_x (&cross),
-                                graphene_vec3_get_y (&cross),
-                                graphene_vec3_get_z (&cross),
-                                r);
-  }
+      graphene_quaternion_init (q, graphene_vec3_get_x (&cross), graphene_vec3_get_y (&cross),
+                                graphene_vec3_get_z (&cross), r);
+    }
 
   graphene_quaternion_normalize (q, q);
 }
@@ -521,34 +518,27 @@ vec3_apply_quaternion (const graphene_vec3_t *v,
   float ix = qw * x + qy * z - qz * y;
   float iy = qw * y + qz * x - qx * z;
   float iz = qw * z + qx * y - qy * x;
-  float iw = - qx * x - qy * y - qz * z;
+  float iw = -qx * x - qy * y - qz * z;
 
   // calculate result * inverse quat
 
-  graphene_vec3_init (res,
-                      ix * qw + iw * - qx + iy * - qz - iz * - qy,
-                      iy * qw + iw * - qy + iz * - qx - ix * - qz,
-                      iz * qw + iw * - qz + ix * - qy - iy * - qx);
+  graphene_vec3_init (res, ix * qw + iw * -qx + iy * -qz - iz * -qy,
+                      iy * qw + iw * -qy + iz * -qx - ix * -qz,
+                      iz * qw + iw * -qz + ix * -qy - iy * -qx);
 }
 
 graphene_vec3_t *
-vec3_init_from_spherical (graphene_vec3_t *v,
-                          const Spherical *s)
+vec3_init_from_spherical (graphene_vec3_t *v, const Spherical *s)
 {
   float radius = s->radius;
   float sinPhiRadius = sinf (s->phi) * radius;
-  graphene_vec3_init (v,
-                      sinPhiRadius * sinf (s->theta),
-                      cosf (s->phi) * radius,
+  graphene_vec3_init (v, sinPhiRadius * sinf (s->theta), cosf (s->phi) * radius,
                       sinPhiRadius * cosf (s->theta));
   return v;
 }
 
 Spherical *
-spherical_init (Spherical *s,
-                float radius,
-                float phi,
-                float theta)
+spherical_init (Spherical *s, float radius, float phi, float theta)
 {
   s->radius = radius;
   s->phi = phi;
@@ -557,8 +547,7 @@ spherical_init (Spherical *s,
 }
 
 void
-spherical_set_from_vec3 (Spherical *s,
-                         const graphene_vec3_t *v)
+spherical_set_from_vec3 (Spherical *s, const graphene_vec3_t *v)
 {
   float radius = graphene_vec3_length (v);
   float theta = 0;

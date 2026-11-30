@@ -45,9 +45,7 @@ init_scene (void)
       gthree_object_set_position_point3d (GTHREE_OBJECT (mesh), &pos);
       scale.x = scale.y = scale.z = g_random_double_range (0, 50) + 100;
       gthree_object_set_scale_point3d (GTHREE_OBJECT (mesh), &scale);
-      graphene_euler_init (&rot,
-                           g_random_double_range (0, 360.0),
-                           g_random_double_range (0, 360.0),
+      graphene_euler_init (&rot, g_random_double_range (0, 360.0), g_random_double_range (0, 360.0),
                            0);
       gthree_object_set_rotation (GTHREE_OBJECT (mesh), &rot);
       objects = g_list_prepend (objects, mesh);
@@ -57,17 +55,14 @@ init_scene (void)
 }
 
 static gboolean
-tick (GtkWidget     *widget,
-      GdkFrameClock *frame_clock,
-      gpointer       user_data)
+tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
   graphene_euler_t rot;
   const graphene_euler_t *old_rot;
   graphene_point3d_t pos;
   GList *l;
 
-  graphene_point3d_init_from_vec3 (&pos,
-                                   gthree_object_get_position (GTHREE_OBJECT (camera)));
+  graphene_point3d_init_from_vec3 (&pos, gthree_object_get_position (GTHREE_OBJECT (camera)));
 
   pos.x += (pointer_x * 8000 - pos.x) * 0.5;
   pos.y += (pointer_y * 8000 - pos.y) * 0.5;
@@ -79,10 +74,8 @@ tick (GtkWidget     *widget,
       GthreeObject *obj = l->data;
 
       old_rot = gthree_object_get_rotation (obj);
-      graphene_euler_init (&rot,
-                           graphene_euler_get_x (old_rot) + 0.5,
-                           graphene_euler_get_y (old_rot) + 1.0,
-                           0);
+      graphene_euler_init (&rot, graphene_euler_get_x (old_rot) + 0.5,
+                           graphene_euler_get_y (old_rot) + 1.0, 0);
       gthree_object_set_rotation (obj, &rot);
     }
 
@@ -92,23 +85,19 @@ tick (GtkWidget     *widget,
 }
 
 static void
-resize_area (GthreeArea *area,
-             gint width,
-             gint height,
-             GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
 {
-  gthree_perspective_camera_set_aspect (camera, (float)width / (float)(height));
+  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
 static gboolean
-motion_event (GtkEventControllerMotion *controller,
-              gdouble                   x,
-              gdouble                   y,
-              gpointer                  user_data)
+motion_event (GtkEventControllerMotion *controller, gdouble x, gdouble y, gpointer user_data)
 {
   GtkWidget *widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (controller));
-  pointer_x = (x - gtk_widget_get_width (widget) / 2) / (double)(gtk_widget_get_width (widget) / 2);
-  pointer_y = (y - gtk_widget_get_height (widget) / 2) / (double)(gtk_widget_get_height (widget) / 2);
+  pointer_x =
+      (x - gtk_widget_get_width (widget) / 2) / (double) (gtk_widget_get_width (widget) / 2);
+  pointer_y =
+      (y - gtk_widget_get_height (widget) / 2) / (double) (gtk_widget_get_height (widget) / 2);
   return FALSE;
 }
 
@@ -126,8 +115,7 @@ main (int argc, char *argv[])
   camera = gthree_perspective_camera_new (60, 1, 1, 10000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera),
-                                  0, 0, 3200);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3200);
 
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);
@@ -136,7 +124,7 @@ main (int argc, char *argv[])
   gtk_box_append (GTK_BOX (box), area);
 
   motion = motion_controller_for (GTK_WIDGET (area));
-  g_signal_connect (motion, "motion", (GCallback)motion_event, NULL);
+  g_signal_connect (motion, "motion", (GCallback) motion_event, NULL);
 
   gtk_widget_add_tick_callback (GTK_WIDGET (area), tick, area, NULL);
 

@@ -9,9 +9,8 @@
 
 #include "wayland-source.h"
 
-typedef struct
-{
-  GSource            source;
+typedef struct {
+  GSource source;
   struct wl_display *display;
 } WaylandSource;
 
@@ -41,9 +40,9 @@ wayland_source_check (GSource *base)
 }
 
 static gboolean
-wayland_source_dispatch (GSource                  *base,
+wayland_source_dispatch (GSource *base,
                          G_GNUC_UNUSED GSourceFunc callback,
-                         G_GNUC_UNUSED void       *data)
+                         G_GNUC_UNUSED void *data)
 {
   WaylandSource *source = WAYLAND_SOURCE (base);
   struct wl_event_loop *loop = wl_display_get_event_loop (source->display);
@@ -63,14 +62,11 @@ GSource *
 wayland_source_new (struct wl_display *display)
 {
   struct wl_event_loop *loop = wl_display_get_event_loop (display);
-  GSource *source = g_source_new (&wayland_source_funcs,
-                                  sizeof (WaylandSource));
+  GSource *source = g_source_new (&wayland_source_funcs, sizeof (WaylandSource));
 
   WAYLAND_SOURCE (source)->display = display;
 
-  g_source_add_unix_fd (source,
-                        wl_event_loop_get_fd (loop),
-                        G_IO_IN | G_IO_ERR);
+  g_source_add_unix_fd (source, wl_event_loop_get_fd (loop), G_IO_IN | G_IO_ERR);
 
   return source;
 }
