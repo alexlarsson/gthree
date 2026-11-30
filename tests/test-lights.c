@@ -111,6 +111,46 @@ test_shadow (GthreeScene **scene, GthreeCamera **camera)
 }
 
 static void
+test_rect_area_lights (GthreeScene **scene, GthreeCamera **camera)
+{
+  *scene = gthree_scene_new ();
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 2.2, 6);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (*camera), 0, 0.7, 0);
+
+  const float colors[3][3] = { { 1, 0.15, 0.05 }, { 0.1, 1, 0.2 }, { 0.1, 0.3, 1 } };
+  graphene_vec3_t color;
+  for (int i = 0; i < 3; i++)
+    {
+      g_autoptr(GthreeRectAreaLight) light = gthree_rect_area_light_new (
+          graphene_vec3_init (&color, colors[i][0], colors[i][1], colors[i][2]), 6, 1, 2);
+      gthree_object_set_position_xyz (GTHREE_OBJECT (light), (i - 1) * 2.5, 2.5, 2);
+      gthree_object_look_at_xyz (GTHREE_OBJECT (light), 0, 0.7, 0);
+      gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (light));
+
+      g_autoptr(GthreeMeshPhysicalMaterial) material = gthree_mesh_physical_material_new ();
+      gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (material),
+                                                   i * 0.5);
+      gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material),
+                                                   0.15 + i * 0.15);
+      gthree_mesh_physical_material_set_clearcoat (material, i == 1 ? 1 : 0);
+      g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_sphere (0.65, 64, 32);
+      g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+      gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), (i - 1) * 1.65, 0.65, 0);
+      gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
+    }
+
+  g_autoptr(GthreeMeshStandardMaterial) floor_material = gthree_mesh_standard_material_new ();
+  gthree_mesh_standard_material_set_color (floor_material,
+                                           graphene_vec3_init (&color, 0.3, 0.3, 0.3));
+  gthree_mesh_standard_material_set_roughness (floor_material, 0.65);
+  g_autoptr(GthreeGeometry) floor_geometry = gthree_geometry_new_plane (8, 8, 1, 1);
+  g_autoptr(GthreeMesh) floor = gthree_mesh_new (floor_geometry, GTHREE_MATERIAL (floor_material));
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (floor), -90, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (floor));
+}
+
+static void
 shadow_renderer_setup (GthreeRenderer *renderer)
 {
   gthree_renderer_set_shadow_map_enabled (renderer, TRUE);
@@ -121,5 +161,6 @@ register_light_tests (void)
 {
   register_test ("point-light", test_point_light);
   register_test ("hemisphere-light", test_hemisphere_light);
+  register_test ("rect-area-lights", test_rect_area_lights);
   register_test_full ("shadow", test_shadow, shadow_renderer_setup);
 }

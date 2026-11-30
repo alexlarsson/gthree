@@ -25,6 +25,7 @@ struct _GthreeEnvironment {
   GthreePMREMGenerator *generator;
   GHashTable *cache;
   GthreeTexture *dfg_lut;
+  GthreeTexture *ltc[2];
 };
 
 static gboolean should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer);
@@ -48,6 +49,8 @@ gthree_environment_free (GthreeEnvironment *environment)
     gthree_pmrem_generator_unrealize (environment->generator);
   g_clear_object (&environment->generator);
   g_clear_object (&environment->dfg_lut);
+  for (guint i = 0; i < G_N_ELEMENTS (environment->ltc); i++)
+    g_clear_object (&environment->ltc[i]);
   g_free (environment);
 }
 
@@ -119,6 +122,33 @@ gthree_environment_get_dfg_lut (GthreeEnvironment *environment)
   gthree_texture_set_wrap_s (environment->dfg_lut, GTHREE_WRAPPING_CLAMP);
   gthree_texture_set_wrap_t (environment->dfg_lut, GTHREE_WRAPPING_CLAMP);
   return environment->dfg_lut;
+}
+
+GthreeTexture *
+gthree_environment_get_ltc (GthreeEnvironment *environment, guint index)
+{
+  g_return_val_if_fail (index < G_N_ELEMENTS (environment->ltc), NULL);
+  if (!environment->ltc[index])
+    {
+      g_autofree char *path = g_strdup_printf ("/org/gnome/gthree/ltc/ltc_%u.bin", index + 1);
+      g_autoptr(GBytes) bytes = g_resources_lookup_data (path, 0, NULL);
+#if G_BYTE_ORDER == G_BIG_ENDIAN
+      gsize size = g_bytes_get_size (bytes);
+      guint16 *native = g_malloc (size);
+      memcpy (native, g_bytes_get_data (bytes, NULL), size);
+      for (gsize i = 0; i < size / sizeof (guint16); i++)
+        native[i] = GUINT16_FROM_LE (native[i]);
+      g_bytes_unref (bytes);
+      bytes = g_bytes_new_take (native, size);
+#endif
+      GthreeTexture *texture = gthree_texture_new_from_bytes (
+          bytes, 64, 64, 64 * 8, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT, 0);
+      gthree_texture_set_generate_mipmaps (texture, FALSE);
+      gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR);
+      gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
+      environment->ltc[index] = texture;
+    }
+  return environment->ltc[index];
 }
 
 static int

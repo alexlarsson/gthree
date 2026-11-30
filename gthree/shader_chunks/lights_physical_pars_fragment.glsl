@@ -260,7 +260,9 @@ vec3 LTC_Evaluate( const in vec3 N, const in vec3 V, const in vec3 P, const in m
 
 	// construct orthonormal basis around N
 	vec3 T1, T2;
-	T1 = normalize( V - N * dot( V, N ) );
+	T1 = V - N * dot( V, N );
+	T1 = dot( T1, T1 ) > 1e-7 ? normalize( T1 ) :
+		normalize( cross( N, abs( N.z ) < 0.999 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 ) ) );
 	T2 = - cross( N, T1 ); // negated from paper; possibly due to a different handedness of world coordinate system
 
 	// compute transform

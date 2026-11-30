@@ -19,9 +19,10 @@ gthree_lights_init (GthreeLights *lighting)
   lighting->setup.spot_light_shadows = g_ptr_array_new_with_free_func (g_object_unref);
   lighting->setup.shadow = g_ptr_array_new ();
   lighting->setup.hemi = g_ptr_array_new ();
+  lighting->setup.rect_area = g_ptr_array_new ();
 
   lighting->shadow_textures = g_ptr_array_new_with_free_func (g_object_unref);
-  for (int i = 0; i < 4; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (lighting->uniforms); i++)
     lighting->uniforms[i] = g_ptr_array_new_with_free_func (g_object_unref);
 }
 
@@ -49,8 +50,9 @@ gthree_lights_clear (GthreeLights *lighting)
   g_ptr_array_free (lighting->setup.spot_light_shadows, TRUE);
   g_ptr_array_free (lighting->setup.shadow, TRUE);
   g_ptr_array_free (lighting->setup.hemi, TRUE);
+  g_ptr_array_free (lighting->setup.rect_area, TRUE);
 
-  for (int i = 0; i < 4; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (lighting->uniforms); i++)
     g_ptr_array_unref (lighting->uniforms[i]);
   g_ptr_array_unref (lighting->shadow_textures);
 }
@@ -75,11 +77,12 @@ static void
 snapshot_lights (GthreeLights *lighting)
 {
   GthreeLightSetup *lights = &lighting->setup;
-  GPtrArray *values[] = { lights->directional, lights->point, lights->spot, lights->hemi };
+  GPtrArray *values[] = { lights->directional, lights->point, lights->spot, lights->hemi,
+                          lights->rect_area };
   GPtrArray *maps[] = { lights->directional_shadow_map, lights->point_shadow_map,
                         lights->spot_shadow_map };
 
-  for (int i = 0; i < 4; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (values); i++)
     snapshot_uniforms (values[i], lighting->uniforms[i]);
   for (int i = 0; i < 3; i++)
     for (guint j = 0; j < maps[i]->len; j++)
@@ -111,6 +114,7 @@ gthree_lights_setup (GthreeLights *lighting, GList *collected, GthreeCamera *cam
   g_array_set_size (setup->spot_shadow_map_matrix, 0);
   g_ptr_array_set_size (setup->spot_light_shadows, 0);
   g_ptr_array_set_size (setup->hemi, 0);
+  g_ptr_array_set_size (setup->rect_area, 0);
 
   for (l = collected; l != NULL; l = l->next)
     {
@@ -130,6 +134,7 @@ gthree_lights_setup (GthreeLights *lighting, GList *collected, GthreeCamera *cam
   setup->hash.num_point = setup->point->len;
   setup->hash.num_spot = setup->spot->len;
   setup->hash.num_hemi = setup->hemi->len;
+  setup->hash.num_rect_area = setup->rect_area->len;
   setup->hash.num_shadow = setup->shadow->len;
   setup->hash.num_dir_shadows = setup->directional_light_shadows->len;
   setup->hash.num_spot_shadows = setup->spot_light_shadows->len;
@@ -150,6 +155,7 @@ gthree_lights_apply_uniforms (GthreeLights *lighting,
   gthree_uniforms_set_uarray (m_uniforms, "pointLights", light_setup->point, update_only);
   gthree_uniforms_set_uarray (m_uniforms, "spotLights", light_setup->spot, update_only);
   gthree_uniforms_set_uarray (m_uniforms, "hemisphereLights", light_setup->hemi, update_only);
+  gthree_uniforms_set_uarray (m_uniforms, "rectAreaLights", light_setup->rect_area, update_only);
 
   gthree_uniforms_set_texture_array (m_uniforms, "directionalShadowMap",
                                      light_setup->directional_shadow_map);
@@ -177,7 +183,7 @@ void
 gthree_lights_mark_uniforms (GthreeUniforms *uniforms, gboolean needs_update)
 {
   static const char *names[] = { "ambientLightColor", "directionalLights", "pointLights",
-                                 "hemisphereLights", "spotLights" };
+                                 "hemisphereLights",  "spotLights",        "rectAreaLights" };
   static GQuark quarks[G_N_ELEMENTS (names)];
 
   for (guint i = 0; i < G_N_ELEMENTS (names); i++)

@@ -1505,6 +1505,7 @@ init_material (GthreeRenderer *renderer,
   parameters.num_point_lights = priv->render_state->lighting.setup.point->len;
   parameters.num_spot_lights = priv->render_state->lighting.setup.spot->len;
   parameters.num_hemi_lights = priv->render_state->lighting.setup.hemi->len;
+  parameters.num_rect_area_lights = priv->render_state->lighting.setup.rect_area->len;
   parameters.num_dir_light_shadows =
       priv->render_state->lighting.setup.directional_light_shadows->len;
   parameters.num_point_light_shadows = priv->render_state->lighting.setup.point_light_shadows->len;
@@ -2038,6 +2039,22 @@ set_program (GthreeRenderer *renderer,
         glUniform1i (dfg_location, unit);
       }
   }
+
+  if (priv->render_state->lighting.setup.rect_area->len > 0)
+    {
+      const char *names[] = { "ltc_1", "ltc_2" };
+      for (guint i = 0; i < G_N_ELEMENTS (names); i++)
+        {
+          gint location = gthree_program_lookup_uniform_location_from_string (program, names[i]);
+          if (location >= 0)
+            {
+              guint unit = gthree_renderer_allocate_texture_unit (renderer);
+              gthree_texture_load (gthree_environment_get_ltc (priv->environment, i), renderer,
+                                   unit);
+              glUniform1i (location, unit);
+            }
+        }
+    }
 
   return program;
 }

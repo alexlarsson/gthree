@@ -13,5 +13,6 @@ GthreeTexture *gthree_environment_get_pmrem (GthreeEnvironment *environment,
                                              GthreeTexture *texture,
                                              gboolean *regenerated);
 GthreeTexture *gthree_environment_get_dfg_lut (GthreeEnvironment *environment);
+GthreeTexture *gthree_environment_get_ltc (GthreeEnvironment *environment, guint index);
 
 #endif

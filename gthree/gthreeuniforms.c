@@ -1163,6 +1163,7 @@ static GthreeUniformsDefinition lights_lib[] = {
   { "spotLightShadows", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL },
 
   { "hemisphereLights", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL },
+  { "rectAreaLights", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL },
   /*
     properties: {
     direction: {},
@@ -1170,18 +1171,6 @@ static GthreeUniformsDefinition lights_lib[] = {
     groundColor: {}
     }
   */
-
-  /*
-  lightProbe: { value: [] },
-  // TODO (abelnation): RectAreaLight BRDF data needs to be moved from example to main src
-  rectAreaLights: { value: [], properties: {
-    color: {},
-    position: {},
-    width: {},
-    height: {}
-  } }
-  },
-*/
 
 };
 

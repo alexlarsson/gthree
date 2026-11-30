@@ -51,6 +51,7 @@ typedef struct {
   guint8 num_spot;
   guint8 num_shadow;
   guint8 num_hemi;
+  guint8 num_rect_area;
   guint8 num_dir_shadows;
   guint8 num_spot_shadows;
   guint8 num_point_shadows;
@@ -75,6 +76,7 @@ struct _GthreeLightSetup {
   GPtrArray *spot_light_shadows;
   GPtrArray *shadow;
   GPtrArray *hemi;
+  GPtrArray *rect_area;
 
   GthreeLightSetupHash hash;
 };

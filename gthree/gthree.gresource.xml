@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/org/gnome/gthree">
+    <file compressed="true">ltc/ltc_1.bin</file>
+    <file compressed="true">ltc/ltc_2.bin</file>
     <file>shader_chunks/alphahash_fragment.glsl</file>
     <file>shader_chunks/alphahash_pars_fragment.glsl</file>
     <file>shader_chunks/alphamap_fragment.glsl</file>

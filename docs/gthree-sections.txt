@@ -1169,6 +1169,22 @@ GTHREE_TYPE_POINT_LIGHT
 gthree_point_light_get_type
 </SECTION>
 
+<SECTION>
+<FILE>gthreerectarealight</FILE>
+GthreeRectAreaLight
+GthreeRectAreaLightClass
+gthree_rect_area_light_new
+gthree_rect_area_light_get_width
+gthree_rect_area_light_set_width
+gthree_rect_area_light_get_height
+gthree_rect_area_light_set_height
+<SUBSECTION Standard>
+GTHREE_RECT_AREA_LIGHT
+GTHREE_IS_RECT_AREA_LIGHT
+GTHREE_TYPE_RECT_AREA_LIGHT
+gthree_rect_area_light_get_type
+</SECTION>
+
 
 
 <SECTION>

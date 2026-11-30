@@ -118,6 +118,14 @@
       The legacy CubeUV mapping remains available for existing atlas textures.
     </para>
     <para>
+      Rectangular area lights use LTC lookup tables embedded in the library,
+      initialized lazily as half-float textures by the environment service.
+      No application initialization is required. Each render call snapshots
+      area-light color, position and half-axis vectors independently, including
+      nested renders with different cameras. Renderer shutdown releases the
+      lookup allocations along with the other environment resources.
+    </para>
+    <para>
       Renderer unrealization unbinds the program/framebuffer and destroys binding
       states first, removing their weak callbacks before cached meshes, materials
       or programs can disappear. It then releases environment generation/cache,
