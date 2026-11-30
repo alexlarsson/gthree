@@ -44,6 +44,17 @@ typedef struct {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderTarget, gthree_render_target, GTHREE_TYPE_RESOURCE)
 
+static GLenum
+take_gl_error (void)
+{
+  GLenum result = GL_NO_ERROR;
+  GLenum error;
+  while ((error = glGetError ()) != GL_NO_ERROR)
+    if (result == GL_NO_ERROR || error == GL_OUT_OF_MEMORY)
+      result = error;
+  return result;
+}
+
 static GthreeTexture *
 create_render_target_texture (GthreeMemoryFormat format)
 {
@@ -716,7 +727,7 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
       if (status != GL_FRAMEBUFFER_COMPLETE)
         break;
     }
-  GLenum gl_error = glGetError ();
+  GLenum gl_error = take_gl_error ();
   if (status != GL_FRAMEBUFFER_COMPLETE || gl_error != GL_NO_ERROR)
     {
       g_set_error (error, GTHREE_RENDERER_ERROR,
@@ -777,7 +788,7 @@ gthree_render_target_bind (GthreeRenderTarget *target,
             target, priv->is_cube ? data->gl_cube_depthbuffers[face] : data->gl_depthbuffer, FALSE,
             level);
       GLenum status = glCheckFramebufferStatus (GL_FRAMEBUFFER);
-      GLenum gl_error = glGetError ();
+      GLenum gl_error = take_gl_error ();
       if (status != GL_FRAMEBUFFER_COMPLETE || gl_error != GL_NO_ERROR)
         {
           g_set_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
@@ -900,11 +911,15 @@ gthree_render_target_read_pixels (GthreeRenderTarget *target,
     }
   if (!realized->gl_read_framebuffer)
     glGenFramebuffers (1, &realized->gl_read_framebuffer);
-  glBindFramebuffer (GL_READ_FRAMEBUFFER, realized->gl_read_framebuffer);
-  glFramebufferTexture2D (GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                          priv->is_cube ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : GL_TEXTURE_2D,
-                          gthree_texture_get_gl_texture (priv->texture, renderer), level);
-  GLenum status = glCheckFramebufferStatus (GL_READ_FRAMEBUFFER);
+  GLenum status = GL_FRAMEBUFFER_UNDEFINED;
+  if (realized->gl_read_framebuffer)
+    {
+      glBindFramebuffer (GL_READ_FRAMEBUFFER, realized->gl_read_framebuffer);
+      glFramebufferTexture2D (GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                              priv->is_cube ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : GL_TEXTURE_2D,
+                              gthree_texture_get_gl_texture (priv->texture, renderer), level);
+      status = glCheckFramebufferStatus (GL_READ_FRAMEBUFFER);
+    }
   glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
   glPixelStorei (GL_PACK_ALIGNMENT, 1);
   glPixelStorei (GL_PACK_SKIP_PIXELS, 0);
@@ -920,7 +935,7 @@ gthree_render_target_read_pixels (GthreeRenderTarget *target,
         for (int y = 0; y < area->height; y++)
           glReadPixels (area->x, area->y + y, area->width, 1, GL_RGBA, type, data + y * stride);
     }
-  GLenum gl_error = glGetError ();
+  GLenum gl_error = take_gl_error ();
   glPixelStorei (GL_PACK_ALIGNMENT, alignment);
   glPixelStorei (GL_PACK_ROW_LENGTH, row_length);
   glPixelStorei (GL_PACK_SKIP_PIXELS, skip_pixels);
