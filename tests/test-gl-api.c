@@ -562,11 +562,13 @@ shader_variant (Fixture *fixture, gconstpointer data)
       parameters.skinning = TRUE;
       parameters.num_dir_lights = 1;
     }
-  else if (g_str_equal (name, "shadow"))
+  else if (g_str_equal (name, "shadow") || g_str_equal (name, "point-shadow"))
     {
       library = "phong";
-      parameters.num_dir_lights = 1;
-      parameters.num_dir_light_shadows = 1;
+      if (g_str_equal (name, "point-shadow"))
+        parameters.num_point_lights = parameters.num_point_light_shadows = 1;
+      else
+        parameters.num_dir_lights = parameters.num_dir_light_shadows = 1;
       parameters.shadow_map_enabled = TRUE;
       parameters.shadow_map_type = GTHREE_SHADOW_MAP_TYPE_PCF;
     }
@@ -915,8 +917,8 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
 int
 main (int argc, char **argv)
 {
-  const char *variants[] = { "basic",  "morph",      "instanced-morph", "skinning",
-                             "shadow", "normal-map", "displacement" };
+  const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow",
+                             "point-shadow", "normal-map", "displacement" };
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/gl-api/readback-validation", Fixture, NULL, setup, readback_validation, teardown);
   g_test_add ("/gl-api/readback-cube-mips", Fixture, NULL, setup, readback_cube_mips, teardown);
