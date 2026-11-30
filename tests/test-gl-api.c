@@ -300,12 +300,20 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
   graphene_vec3_t color;
   GLint viewport[4], scissor[4], framebuffer;
-  GLuint pack_buffer;
+  GLuint pack_buffer, sampler;
+  const guint8 white[16] = { 255, 255, 255, 255, 255, 255, 255, 255,
+                             255, 255, 255, 255, 255, 255, 255, 255 };
+  g_autoptr(GBytes) bytes = g_bytes_new_static (white, sizeof white);
+  g_autoptr(GthreeTexture) texture =
+                gthree_texture_new_from_bytes (bytes, 2, 2, 8, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
   guint8 pixel[4];
 
   if (!fixture->renderer)
     return;
 
+  gthree_texture_set_generate_mipmaps (texture, FALSE);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
+  gthree_mesh_basic_material_set_map (material, texture);
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&color, 1, 0, 0));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
@@ -335,6 +343,15 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   glBindBuffer (GL_PIXEL_PACK_BUFFER, pack_buffer);
   glBufferData (GL_PIXEL_PACK_BUFFER, 64, NULL, GL_STREAM_READ);
   glPixelStorei (GL_PACK_ROW_LENGTH, 7);
+  glGenSamplers (1, &sampler);
+  glSamplerParameteri (sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+  glBindSampler (0, sampler);
+  if (epoxy_is_desktop_gl ())
+    {
+      glPolygonMode (GL_FRONT_AND_BACK, GL_LINE);
+      glPixelStorei (GL_PACK_SWAP_BYTES, GL_TRUE);
+      glPixelStorei (GL_UNPACK_SWAP_BYTES, GL_TRUE);
+    }
 
   gthree_renderer_reset_state (fixture->renderer);
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &viewport[0]);
@@ -356,6 +373,7 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   const guint8 red[] = { 255, 0, 0, 255 };
   g_assert_cmpmem (pixel, sizeof pixel, red, sizeof red);
   glDeleteBuffers (1, &pack_buffer);
+  glDeleteSamplers (1, &sampler);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 

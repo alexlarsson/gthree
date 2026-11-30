@@ -323,7 +323,8 @@ gthree_renderer_init (GthreeRenderer *renderer)
 
   priv->gl_state.framebuffer = 0;
 
-  gthree_gl_state_init (&priv->gl_state);
+  gthree_capabilities_init (&priv->capabilities);
+  gthree_gl_state_init (&priv->gl_state, priv->capabilities.max_textures);
   gthree_renderer_set_viewport (renderer, 0, 0, 1, 1);
   graphene_rect_init (&priv->scissor, 0, 0, 1, 1);
 
@@ -335,7 +336,6 @@ gthree_renderer_init (GthreeRenderer *renderer)
 
   priv->environment = gthree_environment_new (renderer, &priv->gl_state);
 
-  gthree_capabilities_init (&priv->capabilities);
   gthree_shadow_map_init (&priv->shadow_map, renderer, &priv->gl_state, priv->bindings,
                           priv->capabilities.max_texture_size, render_item);
 
@@ -719,7 +719,7 @@ gthree_renderer_reset_state (GthreeRenderer *renderer)
   graphene_rect_t viewport = priv->gl_state.viewport;
   graphene_rect_t scissor = priv->gl_state.scissor;
   gboolean scissor_test = priv->gl_state.scissor_test;
-  gthree_gl_state_init (&priv->gl_state);
+  gthree_gl_state_init (&priv->gl_state, priv->capabilities.max_textures);
   gthree_renderer_set_render_target (renderer, priv->current_render_target,
                                      priv->current_active_cube_face,
                                      priv->current_active_mipmap_level, NULL);

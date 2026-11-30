@@ -5,7 +5,7 @@
 #include "gthreeprogramprivate.h"
 
 void
-gthree_gl_state_init (GthreeGLState *state)
+gthree_gl_state_init (GthreeGLState *state, int texture_units)
 {
   *state = (GthreeGLState){ 0 };
   state->blending = -1;
@@ -38,6 +38,8 @@ gthree_gl_state_init (GthreeGLState *state)
   glDepthMask (GL_TRUE);
   glUseProgram (0);
   glBindVertexArray (0);
+  for (int unit = 0; unit < texture_units; unit++)
+    glBindSampler (unit, 0);
   glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
   glBindBuffer (GL_PIXEL_UNPACK_BUFFER, 0);
   glPixelStorei (GL_PACK_ALIGNMENT, 4);
@@ -53,6 +55,9 @@ gthree_gl_state_init (GthreeGLState *state)
 
   if (epoxy_is_desktop_gl ())
     {
+      glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+      glPixelStorei (GL_PACK_SWAP_BYTES, GL_FALSE);
+      glPixelStorei (GL_UNPACK_SWAP_BYTES, GL_FALSE);
       glEnable (GL_PROGRAM_POINT_SIZE);
       glDisable (GL_FRAMEBUFFER_SRGB);
       glDisable (GL_COLOR_LOGIC_OP);
