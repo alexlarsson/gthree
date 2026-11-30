@@ -263,6 +263,46 @@ diffuse_energy (Fixture *fixture, gconstpointer data)
   g_assert_cmpmem (pixel, sizeof pixel, expected, sizeof expected);
 }
 
+static void
+wireframe_bump_map (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+      GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (1.5, 1.5, 2, 2);
+  g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
+  gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (material), TRUE);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  graphene_vec3_t white;
+  g_autoptr(GthreeDirectionalLight) light =
+      gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), 1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 2);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  const guint8 heights[] = { 0, 255, 255, 0 };
+  g_autoptr(GBytes) bytes = g_bytes_new_static (heights, sizeof heights);
+  g_autoptr(GthreeTexture) bump =
+      gthree_texture_new_from_bytes (bytes, 2, 2, 2, GTHREE_MEMORY_FORMAT_R8, 0);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 32);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  guint8 expected[32 * 32 * 4], actual[sizeof expected];
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, expected);
+  gboolean lit = FALSE;
+  for (guint i = 0; i < sizeof expected; i += 4)
+    lit |= expected[i] > 0;
+  g_assert_true (lit);
+  gthree_mesh_standard_material_set_bump_map (material, bump);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  g_assert_cmpmem (actual, sizeof actual, expected, sizeof expected);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -273,6 +313,8 @@ main (int argc, char **argv)
   g_test_add ("/render-regressions/direct-multiscattering", Fixture, NULL, setup,
               direct_multiscattering, teardown);
   g_test_add ("/render-regressions/diffuse-energy", Fixture, NULL, setup, diffuse_energy, teardown);
+  g_test_add ("/render-regressions/wireframe-bump-map", Fixture, NULL, setup, wireframe_bump_map,
+              teardown);
   g_test_add ("/render-regressions/back-face-tangents", Fixture, GINT_TO_POINTER (FALSE), setup,
               back_face_normals, teardown);
   g_test_add ("/render-regressions/back-face-flat-normals", Fixture, GINT_TO_POINTER (TRUE), setup,

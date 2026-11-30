@@ -176,7 +176,8 @@ gthree_mesh_standard_material_real_set_params (GthreeMaterial *material,
   if (params->emissive_map)
     params->emissive_map_channel = gthree_texture_get_channel (priv->emissive_map);
 
-  params->bump_map = priv->bump_map != NULL;
+  params->bump_map = priv->bump_map != NULL &&
+                     !gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material));
   if (params->bump_map)
     params->bump_map_channel = gthree_texture_get_channel (priv->bump_map);
   params->normal_map = priv->normal_map != NULL;
