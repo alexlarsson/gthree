@@ -370,11 +370,11 @@ area_resource_group_incompatible (void)
   GtkWidget *areas[2];
 
   g_assert_nonnull (display);
+  /* gdk_display_open() returns a display-manager-owned reference. */
+  g_object_ref (display);
 #ifdef USE_GTK4
   gtk_window_set_display (GTK_WINDOW (windows[1]), display);
 #else
-  /* GTK3 returns a display-manager-owned reference. */
-  g_object_ref (display);
   gtk_window_set_screen (GTK_WINDOW (windows[1]), gdk_display_get_default_screen (display));
 #endif
   for (int i = 0; i < 2; i++)
