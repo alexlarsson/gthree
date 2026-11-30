@@ -1,5 +1,72 @@
 #include "resource-test-utils.h"
 
+static char *
+shader_chunks (const char *const *names, const char *body)
+{
+  GString *source = g_string_new (NULL);
+  for (int i = 0; names[i]; i++)
+    {
+      g_autofree char *path =
+          g_strdup_printf ("/org/gnome/gthree/shader_chunks/%s.glsl", names[i]);
+      g_autoptr(GBytes) bytes = g_resources_lookup_data (path, 0, NULL);
+      g_assert_nonnull (bytes);
+      g_string_append_len (source, g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes));
+      g_string_append_c (source, '\n');
+    }
+  g_string_append (source, body);
+  return g_string_free (source, FALSE);
+}
+
+static void
+shader_pixel (Fixture *fixture,
+              const char *fragment,
+              const char *define,
+              guint8 pixel[4])
+{
+  const char *vertex =
+      "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
+  g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, NULL, vertex, fragment);
+  if (define)
+    gthree_shader_set_define (shader, define, "");
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+      GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_autoptr(GError) error = NULL;
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, &error));
+  g_assert_no_error (error);
+  gboolean rendered = gthree_renderer_render (fixture->renderer, scene, camera, &error);
+  if (error)
+    g_test_message ("%s", error->message);
+  g_assert_true (rendered);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+anisotropy_grazing (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  const char *chunks[] = { "common", "bsdfs", "lights_physical_pars_fragment", NULL };
+  const char *body =
+      "void main() {\n"
+      "float v = V_GGX_SmithCorrelated_Anisotropic(1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0);\n"
+      "gl_FragColor = vec4(isinf(v) || isnan(v) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), 1.0);\n"
+      "}";
+  g_autofree char *fragment = shader_chunks (chunks, body);
+  guint8 pixel[4];
+  shader_pixel (fixture, fragment, "USE_ANISOTROPY", pixel);
+  const guint8 expected[] = { 0, 255, 0, 255 };
+  g_assert_cmpmem (pixel, sizeof pixel, expected, sizeof expected);
+}
+
 static void
 morph_alpha (Fixture *f, gconstpointer data)
 {
@@ -77,6 +144,9 @@ int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
+  g_test_add ("/render-regressions/anisotropy-grazing", Fixture, NULL, setup, anisotropy_grazing,
+              teardown);
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
   g_test_add ("/render-regressions/target-pixel-ratio", Fixture, NULL, setup, target_pixel_ratio,
               teardown);
