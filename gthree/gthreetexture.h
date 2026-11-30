@@ -43,6 +43,9 @@ GTHREE_API
 GType gthree_texture_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
+GthreeTexture *gthree_texture_new_empty (int width, int height, GthreeMemoryFormat format);
+
+GTHREE_API
 GthreeTexture *gthree_texture_new_from_memory (const guchar *data,
                                                int width,
                                                int height,
@@ -75,7 +78,9 @@ void gthree_texture_set_from_bytes (GthreeTexture *texture,
                                     GthreeMemoryFormat format);
 GTHREE_API
 void
-gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer, guint gl_texture);
+gthree_texture_take_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer, guint gl_texture);
+GTHREE_API
+void gthree_texture_notify_gl_changed (GthreeTexture *texture, GthreeRenderer *renderer);
 GTHREE_API
 gboolean gthree_texture_set_from_dmabuf (GthreeTexture *texture,
                                          GthreeRenderer *renderer,
@@ -147,7 +152,8 @@ GTHREE_API
 void gthree_texture_set_uuid (GthreeTexture *texture, const char *uuid);
 GTHREE_API
 const char *gthree_texture_get_uuid (GthreeTexture *texture);
-int gthree_texture_get_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer);
+GTHREE_API
+guint gthree_texture_get_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer);
 GTHREE_API
 void gthree_texture_set_needs_update (GthreeTexture *texture);
 

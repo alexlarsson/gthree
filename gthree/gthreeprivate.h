@@ -247,8 +247,6 @@ void gthree_swizzle_bgra_to_rgba (guchar *dst,
                                   gsize stride,
                                   gboolean flip_y);
 
-GthreeTexture *gthree_texture_new_empty (int width, int height, GthreeMemoryFormat format);
-
 void gthree_texture_setup_framebuffer (GthreeTexture *texture,
                                        GthreeRenderer *renderer,
                                        int width,

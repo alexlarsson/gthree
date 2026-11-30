@@ -424,6 +424,14 @@ gthree_texture_set_from_pixbuf (GthreeTexture *texture, GdkPixbuf *pixbuf)
   gthree_texture_set_needs_update (texture);
 }
 
+/**
+ * gthree_texture_new_empty:
+ * @width: image width in pixels
+ * @height: image height in pixels
+ * @format: image memory format
+ *
+ * Returns: (transfer full): a texture description without CPU image data
+ */
 GthreeTexture *
 gthree_texture_new_empty (int width, int height, GthreeMemoryFormat format)
 {
@@ -973,10 +981,22 @@ gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer)
     }
 }
 
+/**
+ * gthree_texture_take_gl_texture:
+ * @texture: a texture describing the supplied image's dimensions and format
+ * @renderer: the renderer owning the realization
+ * @gl_texture: a nonzero GL texture name whose ownership is transferred
+ *
+ * Adopts a texture in the renderer's current context. Its target must match
+ * @texture. Gthree applies the texture's sampler settings and deletes the name
+ * on replacement or unrealization. The supplied image replaces this renderer's
+ * CPU upload snapshot; other renderers keep their own realizations.
+ */
 void
-gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer, guint gl_texture)
+gthree_texture_take_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer, guint gl_texture)
 {
   g_return_if_fail (gthree_renderer_is_active (renderer));
+  g_return_if_fail (gl_texture != 0);
 
   GthreeTextureRealizeData *data =
       gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
@@ -991,7 +1011,30 @@ gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer,
 
   data->gl_texture = gl_texture;
   data->sampler_version = 0;
-  gthree_texture_mark_image_changed (texture, renderer);
+  gthree_texture_notify_gl_changed (texture, renderer);
+}
+
+/**
+ * gthree_texture_notify_gl_changed:
+ * @texture: a texture already realized for @renderer
+ * @renderer: the renderer whose image was modified
+ *
+ * Publishes completed external GPU writes with the renderer's context current.
+ * All required faces and mip levels must be valid. This invalidates derived
+ * images without uploading CPU data. Raw GL callers must also reset renderer
+ * state before resuming rendering if they changed GL state.
+ */
+void
+gthree_texture_notify_gl_changed (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+  g_return_if_fail (gthree_resource_is_realized_for (GTHREE_RESOURCE (texture), renderer));
+
+  GthreeTextureRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  data->pmrem_update_in_progress = FALSE;
+  data->pmrem_ready = TRUE;
+  gthree_texture_mark_uploaded (texture, renderer);
 }
 
 gboolean
@@ -1076,7 +1119,7 @@ gthree_texture_set_from_dmabuf (GthreeTexture *texture,
 
   eglDestroyImage (egl_display, image);
 
-  gthree_texture_set_gl_texture (texture, renderer, gl_tex);
+  gthree_texture_take_gl_texture (texture, renderer, gl_tex);
 
   int old_width = priv->width;
   int old_height = priv->height;
@@ -1390,7 +1433,14 @@ gthree_texture_get_channel (GthreeTexture *texture)
   return priv->channel;
 }
 
-int
+/**
+ * gthree_texture_get_gl_texture:
+ * @texture: a texture
+ * @renderer: the renderer owning the realization
+ *
+ * Returns: the borrowed GL name, or zero before realization; do not delete it
+ */
+guint
 gthree_texture_get_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   GthreeTextureRealizeData *data =
