@@ -27,13 +27,11 @@ typedef struct {
   gboolean alpha_hash;
 
   GthreeShader *shader;
-  guint32 valid_for_renderer_id;
+  guint64 version;
 
   GArray *clipping_planes;
   gboolean clip_intersection;
 
-  /* modified by the renderer to track state */
-  GthreeMaterialProperties properties;
 } GthreeMaterialPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeMaterial, gthree_material, G_TYPE_OBJECT);
@@ -92,6 +90,7 @@ gthree_material_init (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
+  priv->version = 1;
   priv->visible = TRUE;
   priv->transparent = FALSE;
   priv->opacity = 1.0;
@@ -120,6 +119,7 @@ gthree_material_finalize (GObject *obj)
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
   g_free (priv->name);
+  g_clear_object (&priv->shader);
   g_array_free (priv->clipping_planes, TRUE);
 
   G_OBJECT_CLASS (gthree_material_parent_class)->finalize (obj);
@@ -390,7 +390,7 @@ gthree_material_set_is_visible (GthreeMaterial *material,
 
   priv->visible = !!visible;
 
-  priv->valid_for_renderer_id = 0;
+  gthree_material_set_needs_update (material);
 }
 
 float
@@ -467,13 +467,11 @@ gthree_material_get_blend_mode (GthreeMaterial *material,
   return priv->blend_mode;
 }
 
-gboolean
-gthree_material_is_valid_for (GthreeMaterial *material,
-                              guint32         renderer_id)
+guint64
+gthree_material_get_version (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
-
-  return priv->valid_for_renderer_id == renderer_id;
+  return priv->version;
 }
 
 void
@@ -481,16 +479,7 @@ gthree_material_set_needs_update (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  priv->valid_for_renderer_id = 0;
-}
-
-void
-gthree_material_mark_valid_for   (GthreeMaterial *material,
-                                  guint32         renderer_id)
-{
-  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
-
-  priv->valid_for_renderer_id = renderer_id;
+  priv->version++;
 }
 
 void
@@ -649,7 +638,7 @@ gthree_material_get_vertex_colors (GthreeMaterial *material)
 /**
  * gthree_material_get_shader:
  *
- * Returns: (transfer full):
+ * Returns: (transfer none):
  */
 GthreeShader *
 gthree_material_get_shader (GthreeMaterial *material)
@@ -679,12 +668,7 @@ gthree_material_load_default_attribute (GthreeMaterial       *material,
     class->load_default_attribute (material, attribute_location, attribute);
 }
 
-GthreeMaterialProperties *
-gthree_material_get_properties (GthreeMaterial  *material)
-{
-  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
-  return &priv->properties;
-}
+
 
 /**
  * gthree_material_get_clipping_planes:

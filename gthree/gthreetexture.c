@@ -67,7 +67,9 @@ typedef struct {
 
   guint max_mip_level;
 
-  guint pmrem_version;
+  guint64 source_version;
+  guint64 sampler_version;
+  guint64 shader_version;
 
   int channel;
 } GthreeTexturePrivate;
@@ -75,6 +77,11 @@ typedef struct {
 typedef struct {
   GthreeResourceRealizeData parent;
   guint gl_texture;
+  guint64 uploaded_version;
+  guint64 sampler_version;
+  guint64 image_version;
+  gboolean pmrem_ready;
+  gboolean pmrem_update_in_progress;
 } GthreeTextureRealizeData;
 
 
@@ -96,6 +103,7 @@ gthree_memory_format_bytes_per_pixel (GthreeMemoryFormat format)
     case GTHREE_MEMORY_FORMAT_R8G8B8A8_PREMULTIPLIED:
     case GTHREE_MEMORY_FORMAT_B8G8R8A8_PREMULTIPLIED:
     case GTHREE_MEMORY_FORMAT_A8R8G8B8_PREMULTIPLIED:
+    case GTHREE_MEMORY_FORMAT_R16G16_FLOAT:
       return 4;
     case GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT:
       return 8;
@@ -146,6 +154,12 @@ gthree_memory_format_to_gl (GthreeMemoryFormat format,
       info->gl_format = GL_RGBA;
       info->gl_type = GL_HALF_FLOAT;
       info->gl_internal_format = GL_RGBA16F;
+      info->gl_internal_format_srgb = 0;
+      break;
+    case GTHREE_MEMORY_FORMAT_R16G16_FLOAT:
+      info->gl_format = GL_RG;
+      info->gl_type = GL_HALF_FLOAT;
+      info->gl_internal_format = GL_RG16F;
       info->gl_internal_format_srgb = 0;
       break;
     case GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT:
@@ -457,6 +471,9 @@ gthree_texture_init (GthreeTexture *texture)
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
   priv->uuid = g_uuid_string_random ();
+  priv->source_version = 1;
+  priv->sampler_version = 1;
+  priv->shader_version = 1;
 
   priv->anisotropy = 1;
   priv->unpack_alignment = 4;
@@ -494,6 +511,10 @@ gthree_texture_copy_settings (GthreeTexture        *texture,
   priv->generate_mipmaps = source_priv->generate_mipmaps;
   priv->premultiply_alpha = source_priv->premultiply_alpha;
   priv->unpack_alignment = source_priv->unpack_alignment;
+  priv->channel = source_priv->channel;
+  priv->sampler_version++;
+  priv->shader_version++;
+  gthree_texture_set_needs_update (texture);
 }
 
 static void
@@ -624,21 +645,89 @@ gthree_texture_get_memory_format (GthreeTexture *texture)
 void
 gthree_texture_set_needs_update (GthreeTexture *texture)
 {
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  priv->source_version++;
   gthree_resource_mark_dirty (GTHREE_RESOURCE (texture));
 }
 
-void
-gthree_texture_set_needs_pmrem_update (GthreeTexture *texture)
+gboolean
+gthree_texture_get_needs_update (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
-  priv->pmrem_version++;
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  return data->uploaded_version != priv->source_version;
 }
 
-guint
-gthree_texture_get_pmrem_version (GthreeTexture *texture)
+void
+gthree_texture_mark_image_changed (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  data->image_version++;
+}
+
+void
+gthree_texture_mark_uploaded (GthreeTexture *texture, GthreeRenderer *renderer)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
-  return priv->pmrem_version;
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  data->uploaded_version = priv->source_version;
+  gthree_texture_mark_image_changed (texture, renderer);
+  gthree_resource_mark_clean_for (GTHREE_RESOURCE (texture), renderer);
+}
+
+void
+gthree_texture_begin_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  data->pmrem_update_in_progress = TRUE;
+}
+
+gboolean
+gthree_texture_get_pmrem_update_in_progress (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  return data->pmrem_update_in_progress;
+}
+
+void
+gthree_texture_set_needs_pmrem_update (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  data->pmrem_update_in_progress = FALSE;
+  data->pmrem_ready = TRUE;
+  gthree_texture_mark_image_changed (texture, renderer);
+}
+
+gboolean
+gthree_texture_get_pmrem_ready (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  return data->pmrem_ready;
+}
+
+guint64
+gthree_texture_get_image_version (GthreeTexture *texture, GthreeRenderer *renderer)
+{
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  return data->image_version;
+}
+
+guint64
+gthree_texture_get_shader_version (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  return priv->shader_version;
+}
+
+void
+gthree_texture_set_dimensions (GthreeTexture *texture, int width, int height)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  int old_width = priv->width;
+  int old_height = priv->height;
+  priv->width = width;
+  priv->height = height;
+  gthree_texture_notify_data_props (texture, old_width, old_height, priv->memory_format);
 }
 
 void
@@ -647,7 +736,15 @@ gthree_texture_set_mapping (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->mapping = mapping;
+  if (priv->mapping != mapping)
+    {
+      gboolean was_cube = priv->mapping == GTHREE_MAPPING_CUBE_REFLECTION || priv->mapping == GTHREE_MAPPING_CUBE_REFRACTION;
+      gboolean is_cube = mapping == GTHREE_MAPPING_CUBE_REFLECTION || mapping == GTHREE_MAPPING_CUBE_REFRACTION;
+      if (was_cube != is_cube)
+        gthree_resource_unrealize_all (GTHREE_RESOURCE (texture));
+      priv->mapping = mapping;
+      priv->shader_version++;
+    }
 }
 
 GthreeMapping
@@ -665,7 +762,11 @@ gthree_texture_set_wrap_s (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->wrap_s = wrap_s;
+  if (priv->wrap_s != wrap_s)
+    {
+      priv->wrap_s = wrap_s;
+      priv->sampler_version++;
+    }
 }
 
 GthreeWrapping
@@ -682,7 +783,11 @@ gthree_texture_set_wrap_t (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->wrap_t = wrap_t;
+  if (priv->wrap_t != wrap_t)
+    {
+      priv->wrap_t = wrap_t;
+      priv->sampler_version++;
+    }
 }
 
 GthreeWrapping
@@ -699,7 +804,11 @@ gthree_texture_set_mag_filter (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->mag_filter = mag_filter;
+  if (priv->mag_filter != mag_filter)
+    {
+      priv->mag_filter = mag_filter;
+      priv->sampler_version++;
+    }
 }
 
 GthreeFilter
@@ -716,7 +825,11 @@ gthree_texture_set_min_filter (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->min_filter = min_filter;
+  if (priv->min_filter != min_filter)
+    {
+      priv->min_filter = min_filter;
+      priv->sampler_version++;
+    }
 }
 
 GthreeFilter
@@ -741,7 +854,11 @@ gthree_texture_set_generate_mipmaps (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->generate_mipmaps = generate_mipmaps;
+  if (priv->generate_mipmaps != generate_mipmaps)
+    {
+      priv->generate_mipmaps = generate_mipmaps;
+      priv->sampler_version++;
+    }
 }
 
 void
@@ -830,6 +947,27 @@ gthree_texture_set_parameters (guint texture_type, GthreeTexture *texture)
   glTexParameteri (texture_type, GL_TEXTURE_MIN_FILTER, filter_to_gl (priv->min_filter));
 }
 
+void
+gthree_texture_update_parameters (GthreeTexture *texture, GthreeRenderer *renderer,
+                                  guint target, gboolean uploaded)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
+  gboolean changed = data->sampler_version != priv->sampler_version;
+
+  if (changed)
+    {
+      gthree_texture_set_parameters (target, texture);
+      data->sampler_version = priv->sampler_version;
+    }
+
+  if ((changed || uploaded) && priv->generate_mipmaps && data->image_version > 0)
+    {
+      glGenerateMipmap (target);
+      gthree_texture_set_max_mip_level (texture, log2 (MAX (priv->width, priv->height)));
+    }
+}
+
 static void
 gthree_texture_real_unrealize (GthreeResource *resource,
                                GthreeRenderer *renderer)
@@ -841,11 +979,18 @@ gthree_texture_real_unrealize (GthreeResource *resource,
   gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_TEXTURE, data->gl_texture);
 
   data->gl_texture = 0;
+  data->uploaded_version = 0;
+  data->sampler_version = 0;
+  data->image_version = 0;
+  data->pmrem_ready = FALSE;
+  data->pmrem_update_in_progress = FALSE;
 }
 
 void
 gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (!data->gl_texture)
@@ -867,6 +1012,8 @@ gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer)
 void
 gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer, guint gl_texture)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (data->gl_texture && data->gl_texture != gl_texture)
@@ -874,8 +1021,12 @@ gthree_texture_set_gl_texture (GthreeTexture *texture, GthreeRenderer *renderer,
 
   if (!data->parent.realized_for)
     gthree_resource_set_realized_for (GTHREE_RESOURCE (texture), renderer);
+  else if (data->gl_texture != gl_texture)
+    gthree_resource_update_allocation_id (GTHREE_RESOURCE (texture), renderer);
 
   data->gl_texture = gl_texture;
+  data->sampler_version = 0;
+  gthree_texture_mark_image_changed (texture, renderer);
 }
 
 gboolean
@@ -890,6 +1041,8 @@ gthree_texture_set_from_dmabuf (GthreeTexture  *texture,
                                 uint32_t        stride,
                                 GError        **error)
 {
+  g_return_val_if_fail (gthree_renderer_is_active (renderer), FALSE);
+
   if (!epoxy_has_egl ())
     {
       g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
@@ -975,6 +1128,8 @@ gthree_texture_set_from_dmabuf (GthreeTexture  *texture,
 void
 gthree_texture_bind (GthreeTexture *texture, GthreeRenderer *renderer, int slot, int target)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
   if (!data->gl_texture)
@@ -1041,6 +1196,21 @@ gthree_swizzle_bgra_to_rgba (guchar *dst, const guchar *src, guint width, guint 
     }
 }
 
+void
+gthree_expand_rgb_to_rgba (guchar *dst, const guchar *src, guint width, guint height, gsize stride, gboolean flip_y)
+{
+  for (guint y = 0; y < height; y++)
+    {
+      const guchar *row = src + (flip_y ? height - 1 - y : y) * stride;
+      guchar *out = dst + y * width * 4;
+      for (guint x = 0; x < width; x++)
+        {
+          memcpy (out + x * 4, row + x * 3, 3);
+          out[x * 4 + 3] = 255;
+        }
+    }
+}
+
 static void
 gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot)
 {
@@ -1049,13 +1219,18 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
 
   gthree_texture_bind (texture, renderer, slot, gl_target);
 
-  if (gthree_resource_get_dirty_for (GTHREE_RESOURCE (texture), renderer) && priv->data)
+  gboolean uploaded = FALSE;
+
+  if (gthree_texture_get_needs_update (texture, renderer) && priv->data)
     {
       GthreeGLFormatInfo gl_info;
       guint gl_internal_format;
       const guchar *data;
       guchar *tmp = NULL;
       gboolean needs_swizzle;
+      gboolean expand_rgb = !epoxy_is_desktop_gl () &&
+        priv->encoding == GTHREE_ENCODING_FORMAT_SRGB &&
+        priv->memory_format == GTHREE_MEMORY_FORMAT_R8G8B8;
       int bpp;
 
       gthree_memory_format_to_gl (priv->memory_format, &gl_info);
@@ -1064,6 +1239,12 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
       if (priv->encoding == GTHREE_ENCODING_FORMAT_SRGB && gl_info.gl_internal_format_srgb)
         gl_internal_format = gl_info.gl_internal_format_srgb;
 
+      if (expand_rgb)
+        {
+          gl_internal_format = GL_SRGB8_ALPHA8;
+          gl_info.gl_format = GL_RGBA;
+        }
+
       glPixelStorei (GL_UNPACK_ALIGNMENT, priv->unpack_alignment);
 
       bpp = gthree_memory_format_bytes_per_pixel (priv->memory_format);
@@ -1071,18 +1252,20 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
       if (priv->stride != (gsize)(priv->width * bpp))
         glPixelStorei (GL_UNPACK_ROW_LENGTH, priv->stride / bpp);
 
-      gthree_texture_set_parameters (GL_TEXTURE_2D, texture);
-
       data = priv->data;
       needs_swizzle = gthree_memory_format_needs_bgra_swizzle (priv->memory_format);
 
       gboolean needs_flip = (priv->flags & GTHREE_TEXTURE_DATA_FLIP_Y) &&
                              (priv->flags & GTHREE_TEXTURE_DATA_KEEP_LIVE);
 
-      if (needs_swizzle)
+      if (needs_swizzle || expand_rgb)
         {
           tmp = g_malloc (priv->width * priv->height * 4);
-          gthree_swizzle_bgra_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+          if (expand_rgb)
+            gthree_expand_rgb_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+          else
+            gthree_swizzle_bgra_to_rgba (tmp, data, priv->width, priv->height, priv->stride, needs_flip);
+          glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
           data = tmp;
           if (priv->stride != (gsize)(priv->width * bpp))
             glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
@@ -1106,19 +1289,18 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
       if (priv->stride != (gsize)(priv->width * bpp))
         glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
 
-      if (priv->generate_mipmaps)
-        {
-          glGenerateMipmap (GL_TEXTURE_2D);
-          gthree_texture_set_max_mip_level (texture, log2 (MAX (priv->width, priv->height)));
-        }
-
-      gthree_resource_mark_clean_for (GTHREE_RESOURCE (texture), renderer);
+      gthree_texture_mark_uploaded (texture, renderer);
+      uploaded = TRUE;
     }
+
+  gthree_texture_update_parameters (texture, renderer, gl_target, uploaded);
 }
 
 void
 gthree_texture_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeTextureClass *class = GTHREE_TEXTURE_GET_CLASS(texture);
 
   class->load (texture, renderer, slot);
@@ -1147,7 +1329,12 @@ gthree_texture_set_encoding (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->encoding = encoding;
+  if (priv->encoding != encoding)
+    {
+      priv->encoding = encoding;
+      priv->shader_version++;
+      gthree_texture_set_needs_update (texture);
+    }
 }
 
 GthreeEncodingFormat
@@ -1200,7 +1387,11 @@ gthree_texture_set_anisotropy (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->anisotropy = anisotropy;
+  if (priv->anisotropy != anisotropy)
+    {
+      priv->anisotropy = anisotropy;
+      priv->sampler_version++;
+    }
 }
 
 int
@@ -1217,7 +1408,11 @@ gthree_texture_set_channel (GthreeTexture *texture,
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->channel = channel;
+  if (priv->channel != channel)
+    {
+      priv->channel = channel;
+      priv->shader_version++;
+    }
 }
 
 int
@@ -1235,4 +1430,12 @@ gthree_texture_get_gl_texture (GthreeTexture *texture,
   GthreeTextureRealizeData *data = gthree_resource_get_data_for ((GthreeResource *)texture, renderer);
 
   return data->gl_texture;
+}
+
+gboolean
+gthree_texture_is_cube_mapping (GthreeTexture *texture)
+{
+  GthreeMapping mapping = gthree_texture_get_mapping (texture);
+  return mapping == GTHREE_MAPPING_CUBE_REFLECTION ||
+         mapping == GTHREE_MAPPING_CUBE_REFRACTION;
 }

@@ -22,6 +22,8 @@
 
     <xi:include href="overview.xml" />
     <xi:include href="resources.xml" />
+    <xi:include href="versioning.xml" />
+    <xi:include href="renderer-state.xml" />
 
     <chapter>
       <title>Object hierarchy</title>
@@ -38,6 +40,7 @@
       <xi:include href="xml/gthreecamera.xml" />
       <xi:include href="xml/gthreelight.xml" />
       <xi:include href="xml/gthreeresource.xml" />
+      <xi:include href="xml/gthreeresourcegroup.xml" />
       <xi:include href="xml/gthreematerial.xml" />
       <xi:include href="xml/gthreemesh.xml" />
       <xi:include href="xml/gthreegeometry.xml" />

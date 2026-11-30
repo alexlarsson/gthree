@@ -116,9 +116,7 @@ gthree_scene_set_background_texture (GthreeScene   *scene,
 {
   GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
 
-  g_object_ref (texture);
-  g_clear_object (&priv->bg_texture);
-  priv->bg_texture = texture;
+  g_set_object (&priv->bg_texture, texture);
 }
 
 /**

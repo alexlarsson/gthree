@@ -15,6 +15,7 @@ typedef struct {
   char *fragment_shader_text;
   GthreeShader *owner_of_shader_text;
   guint hash;
+  guint64 version;
 } GthreeShaderPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeShader, gthree_shader, G_TYPE_OBJECT);
@@ -38,8 +39,6 @@ gthree_shader_new (GPtrArray *defines,
   shader = g_object_new (gthree_shader_get_type (), NULL);
   priv = gthree_shader_get_instance_private (shader);
 
-  if (defines)
-    priv->defines = g_ptr_array_ref (defines);
   if (uniforms)
     priv->uniforms = g_object_ref (uniforms);
 
@@ -55,7 +54,7 @@ gthree_shader_new (GPtrArray *defines,
 
   priv->owner_of_shader_text = NULL;
 
-  gthree_shader_init_hash (shader);
+  gthree_shader_set_defines (shader, defines);
 
   return shader;
 }
@@ -66,6 +65,7 @@ gthree_shader_init (GthreeShader *shader)
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
   priv->owner_of_shader_text = NULL;
+  priv->version = 1;
 }
 
 static void
@@ -177,6 +177,13 @@ gthree_shader_init_hash (GthreeShader *shader)
     g_str_hash (priv->fragment_shader_text);
 }
 
+guint64
+gthree_shader_get_version (GthreeShader *shader)
+{
+  GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
+  return priv->version;
+}
+
 guint
 gthree_shader_hash (GthreeShader *shader)
 {
@@ -207,65 +214,9 @@ void
 gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
                                                     GthreeProgram *program)
 {
-  GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
-  GList *unis, *l, *ll;
-
-  unis = gthree_uniforms_get_all (priv->uniforms);
-  for (l = unis; l != NULL; l = l->next)
-    {
-      GthreeUniform *uni = l->data;
-      GthreeUniformType uni_type = gthree_uniform_get_type (uni);
-      gint location;
-
-      if (uni_type == GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY)
-        {
-          GPtrArray *uarray = gthree_uniform_get_uarray (uni);
-          int i;
-
-          for (i = 0; uarray && i < uarray->len; i++)
-            {
-              GthreeUniforms *child_unis = g_ptr_array_index (uarray, i);
-              GList *child_unis_list;
-              const char *child_name;
-              g_autofree char *full_name = NULL;
-
-              if (child_unis == NULL)
-                continue;
-
-              child_unis_list = gthree_uniforms_get_all (child_unis);
-
-              for (ll = child_unis_list; ll != NULL; ll = ll->next)
-                {
-                  GthreeUniform *child_uni = ll->data;
-
-                  child_name = gthree_uniform_get_name (child_uni);
-
-                  full_name = g_strdup_printf ("%s[%d].%s",
-                                               gthree_uniform_get_name (uni), i, child_name);
-
-                  location = gthree_program_lookup_uniform_location_from_string (program, full_name);
-                  gthree_uniform_set_location (child_uni, location);
-                }
-            }
-        }
-      else
-        {
-          const char *u_name;
-          g_autofree char *real_name = NULL;
-
-          u_name = gthree_uniform_get_name (uni);
-          if (gthree_uniform_is_array (uni))
-            {
-              real_name = g_strdup_printf ("%s[0]", u_name);
-              u_name = real_name;
-            }
-
-          location = gthree_program_lookup_uniform_location_from_string (program, u_name);
-          gthree_uniform_set_location (uni, location);
-        }
-    }
-  g_list_free (unis);
+  gthree_uniforms_update_locations (gthree_shader_get_uniforms (shader), program);
 }
+
 
 /**
  * gthree_shader_get_defines:
@@ -290,14 +241,16 @@ gthree_shader_set_defines (GthreeShader *shader,
 {
   GthreeShaderPrivate *priv = gthree_shader_get_instance_private (shader);
 
+  GPtrArray *copy = NULL;
   if (defines)
-    g_ptr_array_ref (defines);
-
-  if (priv->defines)
-    g_ptr_array_unref (priv->defines);
-
-  priv->defines = defines;
-
+    {
+      copy = g_ptr_array_new_with_free_func (g_free);
+      for (guint i = 0; i < defines->len; i++)
+        g_ptr_array_add (copy, g_strdup (g_ptr_array_index (defines, i)));
+    }
+  g_clear_pointer (&priv->defines, g_ptr_array_unref);
+  priv->defines = copy;
+  priv->version++;
   gthree_shader_init_hash (shader);
 
 }
@@ -574,6 +527,7 @@ static const char *sprite_uniform_libs[] = { "sprite", "fog", NULL };
 
 static const char *background_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition background_uniforms[] = {
+  {"backgroundIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1},
   {"uvTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3},
   {"t2D", GTHREE_UNIFORM_TYPE_TEXTURE, NULL},
 };

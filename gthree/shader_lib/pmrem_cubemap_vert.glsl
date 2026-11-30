@@ -1,5 +1,3 @@
-attribute vec3 position;
-attribute vec2 uv;
 attribute float faceIndex;
 
 varying vec3 vOutputDirection;

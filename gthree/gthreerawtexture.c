@@ -178,6 +178,8 @@ guint
 gthree_raw_texture_realize (GthreeRawTexture *texture,
                             GthreeRenderer   *renderer)
 {
+  g_return_val_if_fail (gthree_renderer_is_active (renderer), 0);
+
   GthreeRawTexturePrivate *priv = gthree_raw_texture_get_instance_private (texture);
   GthreeRawTextureRealizeData *data = gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 

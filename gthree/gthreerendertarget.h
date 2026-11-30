@@ -7,6 +7,7 @@
 
 #include <gio/gio.h>
 #include <cairo.h>
+#include <graphene.h>
 #include <gthree/gthreeenums.h>
 #include <gthree/gthreetypes.h>
 #include <gthree/gthreeresource.h>
@@ -57,7 +58,31 @@ void           gthree_render_target_set_size          (GthreeRenderTarget *targe
                                                        int                 width,
                                                        int                 height);
 GTHREE_API
+const graphene_rect_t *gthree_render_target_get_viewport (GthreeRenderTarget *target);
+GTHREE_API
+void           gthree_render_target_set_viewport      (GthreeRenderTarget *target,
+                                                       float               x,
+                                                       float               y,
+                                                       float               width,
+                                                       float               height);
+GTHREE_API
+const graphene_rect_t *gthree_render_target_get_scissor (GthreeRenderTarget *target);
+GTHREE_API
+void           gthree_render_target_set_scissor       (GthreeRenderTarget *target,
+                                                       float               x,
+                                                       float               y,
+                                                       float               width,
+                                                       float               height);
+GTHREE_API
+gboolean       gthree_render_target_get_scissor_test  (GthreeRenderTarget *target);
+GTHREE_API
+void           gthree_render_target_set_scissor_test  (GthreeRenderTarget *target,
+                                                       gboolean            scissor_test);
+GTHREE_API
 GthreeTexture *gthree_render_target_get_texture       (GthreeRenderTarget *target);
+GTHREE_API
+void           gthree_render_target_set_texture_format (GthreeRenderTarget *target,
+                                                        GthreeMemoryFormat  format);
 GTHREE_API
 gboolean       gthree_render_target_get_depth_buffer  (GthreeRenderTarget *target);
 GTHREE_API

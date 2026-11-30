@@ -1,0 +1,479 @@
+#include "resource-test-utils.h"
+#include <math.h>
+
+static void
+context_version (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  gboolean desktop = epoxy_is_desktop_gl ();
+  g_assert_cmpint (desktop, ==, g_strcmp0 (g_getenv ("GTHREE_TEST_GL_API"), "gles") != 0);
+  g_assert_cmpint (epoxy_gl_version (), >=, desktop ? 33 : 30);
+  g_test_message ("GL: %s; GLSL: %s", glGetString (GL_VERSION), glGetString (GL_SHADING_LANGUAGE_VERSION));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+target_download (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeRenderTarget) source = NULL;
+  g_autoptr(GthreeRenderTarget) other = NULL;
+  const cairo_rectangle_int_t area = { 1, 1, 2, 2 };
+  graphene_vec3_t color;
+
+  if (!fixture->renderer)
+    return;
+
+  source = gthree_render_target_new (4, 4);
+  other = gthree_render_target_new (4, 4);
+  gthree_renderer_set_render_target (fixture->renderer, source, 0, 0);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+  gthree_render_target_set_scissor (source, 0, 2, 4, 2);
+  gthree_render_target_set_scissor_test (source, TRUE);
+  gthree_renderer_set_render_target (fixture->renderer, source, 0, 0);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 0, 1));
+  gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+  gthree_render_target_set_scissor_test (source, FALSE);
+  gthree_renderer_set_render_target (fixture->renderer, other, 0, 0);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 1, 0));
+  gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
+
+  for (int pass = 0; pass < 2; pass++)
+    {
+      GthreeRenderTarget *current = pass == 0 ? other : NULL;
+      GLint read_fbo, draw_fbo, restored;
+      guint8 pixels[24];
+
+      gthree_renderer_set_render_target (fixture->renderer, current, 0, 0);
+      glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+      glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+      memset (pixels, 0x5a, sizeof pixels);
+      gthree_render_target_download_area (source, fixture->renderer, &area, pixels, 12, pass != 0);
+      for (int y = 0; y < 2; y++)
+        {
+          gboolean red = (y == 0) == (pass == 0);
+          for (int x = 0; x < 2; x++)
+            {
+              guint8 *pixel = pixels + y * 12 + x * 4;
+              g_assert_cmpint (pixel[0], ==, red ? 255 : 0);
+              g_assert_cmpint (pixel[1], ==, 0);
+              g_assert_cmpint (pixel[2], ==, red ? 0 : 255);
+              g_assert_cmpint (pixel[3], ==, 255);
+            }
+          for (int x = 8; x < 12; x++)
+            g_assert_cmpint (pixels[y * 12 + x], ==, 0x5a);
+        }
+      g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == current);
+      glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &restored);
+      g_assert_cmpint (restored, ==, read_fbo);
+      glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &restored);
+      g_assert_cmpint (restored, ==, draw_fbo);
+    }
+  gthree_renderer_set_render_target (fixture->renderer, other, 0, 0);
+  guint8 pixel[4];
+  glReadPixels (2, 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (pixel[0], ==, 0);
+  g_assert_cmpint (pixel[1], ==, 255);
+  g_assert_cmpint (pixel[2], ==, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+shader_variant (Fixture *fixture, gconstpointer data)
+{
+  const char *name = data;
+  const char *library = "basic";
+  GthreeProgramParameters parameters = {0};
+  GthreeShader *shader;
+  GthreeProgram *program;
+  GLint handle, linked;
+
+  if (!fixture->renderer)
+    return;
+
+  parameters.precision = GTHREE_PRECISION_HIGH;
+  if (g_str_equal (name, "morph") || g_str_equal (name, "instanced-morph"))
+    {
+      parameters.morph_targets = TRUE;
+      parameters.morph_targets_count = 2;
+      parameters.morph_texture_stride = 1;
+      parameters.instancing = parameters.instancing_morph = g_str_equal (name, "instanced-morph");
+    }
+  else if (g_str_equal (name, "skinning"))
+    {
+      library = "phong";
+      parameters.skinning = TRUE;
+      parameters.num_dir_lights = 1;
+    }
+  else if (g_str_equal (name, "shadow"))
+    {
+      library = "phong";
+      parameters.num_dir_lights = 1;
+      parameters.num_dir_light_shadows = 1;
+      parameters.shadow_map_enabled = TRUE;
+      parameters.shadow_map_type = GTHREE_SHADOW_MAP_TYPE_PCF;
+    }
+  else if (g_str_equal (name, "normal-map"))
+    {
+      library = "phong";
+      parameters.normal_map = parameters.normal_map_tangent_space = TRUE;
+      parameters.map = TRUE;
+      parameters.num_dir_lights = 1;
+    }
+  else if (g_str_equal (name, "displacement"))
+    parameters.displacement_map = TRUE;
+
+  shader = gthree_clone_shader_from_library (library);
+  program = gthree_program_new (shader, &parameters, fixture->renderer);
+  gthree_program_use (program);
+  glGetIntegerv (GL_CURRENT_PROGRAM, &handle);
+  glGetProgramiv (handle, GL_LINK_STATUS, &linked);
+  g_assert_true (linked);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_object_unref (program);
+  g_object_unref (shader);
+}
+
+static void
+texture_pixels (Fixture *fixture, gconstpointer data)
+{
+  gboolean cube = GPOINTER_TO_INT (data) & 1;
+  gboolean srgb = GPOINTER_TO_INT (data) & 2;
+  gboolean rgba = GPOINTER_TO_INT (data) & 4;
+  int channels = rgba ? 4 : 3;
+  guint8 pixels[4 * 4 * 4];
+  GthreeUniformsDefinition definition = { "source", GTHREE_UNIFORM_TYPE_TEXTURE, NULL };
+  GthreeUniforms *uniforms;
+  g_autoptr(GthreeTexture) texture = NULL;
+  g_autoptr(GthreeShader) shader = NULL;
+  g_autoptr(GthreeShaderMaterial) material = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  guint8 actual[4];
+  const guint8 color[4] = { 128, 64, 32, 255 };
+
+  if (!fixture->renderer)
+    return;
+
+  for (int i = 0; i < 16; i++)
+    memcpy (pixels + i * channels, color, channels);
+  g_autoptr(GBytes) bytes = g_bytes_new (pixels, 16 * channels);
+  GthreeMemoryFormat format = rgba ? GTHREE_MEMORY_FORMAT_R8G8B8A8 : GTHREE_MEMORY_FORMAT_R8G8B8;
+  if (cube)
+    {
+      GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
+      texture = GTHREE_TEXTURE (gthree_cube_texture_new_from_bytes (faces, 4, 4 * channels, format));
+    }
+  else
+    texture = gthree_texture_new_from_bytes (bytes, 4, 4, 4 * channels, format, 0);
+  gthree_texture_set_encoding (texture, srgb ? GTHREE_ENCODING_FORMAT_SRGB : GTHREE_ENCODING_FORMAT_LINEAR);
+  uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  gthree_uniforms_set_texture (uniforms, "source", texture);
+  shader = gthree_shader_new (NULL, uniforms, NULL,
+                              cube ? "uniform samplerCube source; void main() { gl_FragColor = textureCube(source, vec3(1.0, 0.0, 0.0)); }" :
+                                     "uniform sampler2D source; void main() { gl_FragColor = texture2D(source, vec2(0.5)); }");
+  material = gthree_shader_material_new (shader);
+  geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  for (int i = 0; i < 3; i++)
+    {
+      float c = color[i] / 255.f;
+      int expected = srgb ? roundf (255 * (c <= 0.04045f ? c / 12.92f : powf ((c + 0.055f) / 1.055f, 2.4f))) : color[i];
+      g_assert_cmpint (actual[i], >=, expected - 1);
+      g_assert_cmpint (actual[i], <=, expected + 1);
+    }
+  g_object_unref (uniforms);
+}
+
+static void
+sky_cube_faces (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeSky) sky = NULL;
+  g_autoptr(GthreeCubeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  graphene_vec3_t sun;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  sky = gthree_sky_new ();
+  gthree_sky_set_turbidity (sky, 0);
+  gthree_sky_set_rayleigh (sky, 3);
+  gthree_sky_set_mie_directional_g (sky, 0.7);
+  gthree_sky_set_cloud_coverage (sky, 0);
+  gthree_sky_set_sun_position (sky, graphene_vec3_init (&sun, -0.8, 0.19, 0.56));
+  gthree_object_set_scale_uniform (GTHREE_OBJECT (sky), 450000);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (sky));
+  target = gthree_render_target_new_cube (16);
+  camera = gthree_cube_camera_new (1, 500000, target);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  for (int face = 0; face < 6; face++)
+    {
+      guint8 pixel[4];
+      gthree_renderer_set_render_target (fixture->renderer, target, face, 0);
+      glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_test_message ("face %d: %u %u %u", face, pixel[0], pixel[1], pixel[2]);
+      g_assert_cmpint (pixel[0] + pixel[1] + pixel[2], >, 0);
+    }
+}
+
+static void
+sprite_center (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeSpriteMaterial) material = NULL;
+  g_autoptr(GthreeSprite) sprite = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  graphene_vec3_t red;
+  graphene_vec2_t center;
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  material = gthree_sprite_material_new ();
+  gthree_sprite_material_set_color (material, graphene_vec3_init (&red, 1, 0, 0));
+  sprite = gthree_sprite_new (GTHREE_MATERIAL (material));
+  gthree_object_set_scale_uniform (GTHREE_OBJECT (sprite), 2);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (sprite));
+  camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 2, -2, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (32, 32);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  for (int i = 0; i < 2; i++)
+    {
+      guint8 pixel[4];
+      gthree_sprite_set_center (sprite, graphene_vec2_init (&center, i, i));
+      gthree_renderer_render (fixture->renderer, scene, camera);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+      int inside = i ? 8 : 24, outside = i ? 24 : 8;
+      glReadPixels (inside, inside, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (pixel[0], ==, 255);
+      glReadPixels (outside, outside, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (pixel[0], ==, 0);
+    }
+}
+
+static void
+depth_texture_sampling (Fixture *fixture, gconstpointer data)
+{
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeTexture) depth = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) output = NULL;
+  g_autoptr(GthreeShader) shader = NULL;
+  g_autoptr(GthreeShaderMaterial) material = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  GthreeUniformsDefinition definition = { "source", GTHREE_UNIFORM_TYPE_TEXTURE, NULL };
+  GthreeUniforms *uniforms;
+  guint8 pixel[4];
+
+  if (!fixture->renderer)
+    return;
+
+  target = gthree_render_target_new (8, 8);
+  depth = gthree_texture_new_empty (0, 0, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_texture_set_min_filter (depth, GPOINTER_TO_INT (data));
+  gthree_texture_set_mag_filter (depth, GTHREE_FILTER_LINEAR);
+  gthree_render_target_set_depth_texture (target, depth);
+  gthree_render_target_set_stencil_buffer (target, FALSE);
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0);
+  gthree_texture_load (depth, fixture->renderer, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  gthree_uniforms_set_texture (uniforms, "source", depth);
+  shader = gthree_shader_new (NULL, uniforms, NULL,
+                              "uniform sampler2DShadow source; void main() { gl_FragColor = vec4(texture(source, vec3(0.5)), 0.0, 0.0, 1.0); }");
+  material = gthree_shader_material_new (shader);
+  geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  output = gthree_render_target_new (8, 8);
+  gthree_renderer_set_render_target (fixture->renderer, output, 0, 0);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_assert_cmpint (pixel[0], ==, 255);
+  g_object_unref (uniforms);
+}
+
+static void
+physical_environment_pixels (Fixture *fixture, gconstpointer data)
+{
+  const int size = 33;
+  g_autoptr(GthreeCubeTexture) environment = NULL;
+  g_autoptr(GthreeMeshPhysicalMaterial) material = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  g_autoptr(GthreeDirectionalLight) light = NULL;
+  GBytes *faces[6];
+  const float roughness[] = { 0, 0.01, 0.1, 0.5, 1 };
+  graphene_vec3_t white;
+
+  if (!fixture->renderer)
+    return;
+
+  for (int face = 0; face < 6; face++)
+    {
+      guint16 pixels[16 * 16 * 4];
+      /* Half floats: RGB = 100, alpha = 1. */
+      for (int i = 0; i < 16 * 16; i++)
+        {
+          pixels[4 * i] = pixels[4 * i + 1] = pixels[4 * i + 2] = 0x5640;
+          pixels[4 * i + 3] = 0x3c00;
+        }
+      faces[face] = g_bytes_new (pixels, sizeof pixels);
+    }
+  environment = gthree_cube_texture_new_from_bytes (faces, 16, 16 * 8, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  for (int face = 0; face < 6; face++)
+    g_bytes_unref (faces[face]);
+  scene = gthree_scene_new ();
+  gthree_scene_set_environment (scene, GTHREE_TEXTURE (environment));
+  material = gthree_mesh_physical_material_new ();
+  gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (material), graphene_vec3_init (&white, 1, 1, 1));
+  light = gthree_directional_light_new (&white, 100);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 3);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  geometry = gthree_geometry_new_sphere (1, 64, 32);
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  target = gthree_render_target_new (size, size);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  gthree_renderer_set_clear_alpha (fixture->renderer, 0);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  for (int variant = 0; variant < 4; variant++)
+    for (guint r = 0; r < G_N_ELEMENTS (roughness); r++)
+      {
+        float pixels[size * size * 4];
+        int covered = 0;
+        gthree_mesh_physical_material_set_clearcoat (material, variant & 2 ? 1 : 0);
+        gthree_mesh_standard_material_set_metalness (GTHREE_MESH_STANDARD_MATERIAL (material), variant & 1);
+        gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material), roughness[r]);
+        gthree_renderer_render (fixture->renderer, scene, camera);
+        glReadPixels (0, 0, size, size, GL_RGBA, GL_FLOAT, pixels);
+        g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+        for (int i = 0; i < size * size; i++)
+          if (pixels[4 * i + 3] > 0.5)
+            {
+              covered++;
+              for (int c = 0; c < 3; c++)
+                {
+                  g_assert_true (isfinite (pixels[4 * i + c]));
+                  g_assert_cmpfloat (pixels[4 * i + c], >, 1);
+                }
+            }
+        g_assert_cmpint (covered, >, 200);
+      }
+}
+
+static void
+tone_mapping_pixels (Fixture *fixture, gconstpointer data)
+{
+  GthreeToneMapping mapping = GPOINTER_TO_INT (data);
+  g_autoptr(GthreeScene) scene = NULL;
+  g_autoptr(GthreeCamera) camera = NULL;
+  g_autoptr(GthreeGeometry) geometry = NULL;
+  g_autoptr(GthreeMeshBasicMaterial) material = NULL;
+  g_autoptr(GthreeMesh) mesh = NULL;
+  g_autoptr(GthreeRenderTarget) target = NULL;
+  graphene_vec3_t color;
+  const float source[] = { 0.5, 0.25, 0.125 };
+  float pixel[4];
+
+  if (!fixture->renderer)
+    return;
+
+  scene = gthree_scene_new ();
+  camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  material = gthree_mesh_basic_material_new ();
+  gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&color, source[0], source[1], source[2]));
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  target = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  gthree_renderer_set_tone_mapping (fixture->renderer, mapping);
+  gthree_renderer_set_tone_mapping_exposure (fixture->renderer, 1.5);
+  gthree_renderer_render (fixture->renderer, scene, camera);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  for (int c = 0; c < 3; c++)
+    {
+      g_assert_true (isfinite (pixel[c]));
+      g_assert_cmpfloat (pixel[c], >, 0);
+      g_assert_cmpfloat (pixel[c], <, 1);
+      if (mapping == GTHREE_TONE_MAPPING_CINEON)
+        {
+          float x = source[c] * 1.5f - 0.004f;
+          float expected = powf ((x * (6.2f * x + 0.5f)) / (x * (6.2f * x + 1.7f) + 0.06f), 2.2f);
+          g_assert_cmpfloat_with_epsilon (pixel[c], expected, 0.0001f);
+        }
+    }
+}
+
+int
+main (int argc, char **argv)
+{
+  const char *variants[] = { "basic", "morph", "instanced-morph", "skinning", "shadow", "normal-map", "displacement" };
+  g_test_init (&argc, &argv, NULL);
+  g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
+  g_test_add ("/gl-api/target-download", Fixture, NULL, setup, target_download, teardown);
+  for (guint i = 0; i < G_N_ELEMENTS (variants); i++)
+    {
+      g_autofree char *path = g_strdup_printf ("/gl-api/shaders/%s", variants[i]);
+      g_test_add (path, Fixture, variants[i], setup, shader_variant, teardown);
+    }
+  for (int i = 0; i < 8; i++)
+    {
+      g_autofree char *path = g_strdup_printf ("/gl-api/textures/%s-%s-%s", i & 1 ? "cube" : "2d", i & 2 ? "srgb" : "linear", i & 4 ? "rgba" : "rgb");
+      g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, texture_pixels, teardown);
+    }
+  g_test_add ("/gl-api/sky-cube-faces", Fixture, NULL, setup, sky_cube_faces, teardown);
+  g_test_add ("/gl-api/sprite-center", Fixture, NULL, setup, sprite_center, teardown);
+  for (int i = GTHREE_FILTER_NEAREST; i <= GTHREE_FILTER_LINEAR_MIPMAP_LINEAR; i++)
+    {
+      g_autofree char *path = g_strdup_printf ("/gl-api/depth-texture-sampling/%d", i);
+      g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, depth_texture_sampling, teardown);
+    }
+  g_test_add ("/gl-api/physical-environment", Fixture, NULL, setup, physical_environment_pixels, teardown);
+  for (int i = GTHREE_TONE_MAPPING_LINEAR; i <= GTHREE_TONE_MAPPING_NEUTRAL; i++)
+    {
+      g_autofree char *path = g_strdup_printf ("/gl-api/tone-mapping/%d", i);
+      g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, tone_mapping_pixels, teardown);
+    }
+  return g_test_run ();
+}

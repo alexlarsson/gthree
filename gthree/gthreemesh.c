@@ -142,6 +142,9 @@ gthree_mesh_update_morph_targets (GthreeMesh *mesh)
   const char *first_name;
   GPtrArray *attributes;
 
+  if (priv->geometry == NULL)
+    return;
+
   names = gthree_geometry_get_morph_attributes_names (priv->geometry);
   if (names == NULL)
     return;
@@ -629,6 +632,15 @@ gthree_mesh_get_geometry (GthreeMesh *mesh)
   GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
 
   return priv->geometry;
+}
+
+void
+gthree_mesh_set_geometry (GthreeMesh     *mesh,
+                          GthreeGeometry *geometry)
+{
+  GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
+
+  g_set_object (&priv->geometry, geometry);
 }
 
 static void

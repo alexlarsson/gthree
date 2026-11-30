@@ -1,169 +1,119 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TEST_BIN="$SCRIPT_DIR/gthree-visual-tests"
-
-# Find reference dir relative to source
-REF_DIR=""
-for candidate in \
-    "$SCRIPT_DIR/../../tests/reference" \
-    "$(dirname "$SCRIPT_DIR")/tests/reference" \
-    ; do
-    if [ -d "$candidate" ]; then
-        REF_DIR="$(cd "$candidate" && pwd)"
-        break
-    fi
-done
-
-OUT_DIR="$SCRIPT_DIR/test-output"
-DIFF_DIR="$SCRIPT_DIR/test-diffs"
-
-if [ ! -x "$TEST_BIN" ]; then
-    echo "Test binary not found at $TEST_BIN"
-    echo "Build first with: meson compile -C <builddir>"
-    exit 1
+REF_DIR="$SCRIPT_DIR/../../tests/reference"
+if [ ! -d "$REF_DIR" ]; then
+    REF_DIR="$(dirname "$SCRIPT_DIR")/tests/reference"
 fi
+OUT_DIR="$SCRIPT_DIR/test-output"
+MODE=compare
 
-# Parse arguments
-MODE="compare"
-CUSTOM_REF_DIR=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        --update-ref)
-            MODE="update-ref"
-            shift
-            ;;
-        --ref-dir)
-            CUSTOM_REF_DIR="$2"
+        --update-ref) MODE=update-ref; shift ;;
+        --ref-dir|--test-bin|--output-dir)
+            [ $# -ge 2 ] || { echo "Missing value for $1" >&2; exit 1; }
+            case "$1" in
+                --ref-dir) REF_DIR="$2" ;;
+                --test-bin) TEST_BIN="$2" ;;
+                --output-dir) OUT_DIR="$2" ;;
+            esac
             shift 2
             ;;
         *)
-            echo "Usage: $0 [--update-ref] [--ref-dir DIR]"
-            echo "  (no args)     Run tests and compare with reference"
-            echo "  --update-ref  Regenerate all reference images"
-            echo "  --ref-dir DIR Use DIR as reference image directory"
+            echo "Usage: $0 [--update-ref] [--ref-dir DIR] [--test-bin FILE] [--output-dir DIR]" >&2
             exit 1
             ;;
     esac
 done
 
-if [ -n "$CUSTOM_REF_DIR" ]; then
-    if [ -d "$CUSTOM_REF_DIR" ]; then
-        REF_DIR="$(cd "$CUSTOM_REF_DIR" && pwd)"
-    else
-        echo "Reference directory not found: $CUSTOM_REF_DIR"
-        exit 1
-    fi
-fi
+[ -x "$TEST_BIN" ] || { echo "Test binary not found: $TEST_BIN" >&2; exit 1; }
+[ -d "$REF_DIR" ] || { echo "Reference directory not found: $REF_DIR" >&2; exit 1; }
 
-# Fuzzy-compare two images. Returns 0 if they match within tolerance.
-# Sets DIFF_RESULT to the AE metric string on mismatch.
 fuzzy_compare() {
-    local ref="$1" img="$2"
-    local diff diff_num
-
-    if ! command -v compare &>/dev/null; then
-        cmp -s "$ref" "$img"
+    local metric status=0 pixels
+    if ! command -v compare >/dev/null; then
+        cmp -s "$1" "$2"
         return $?
     fi
-
-    diff=$(compare -metric AE -fuzz 5% "$ref" "$img" /dev/null 2>&1 || true)
-    # Extract pixel count from "131070 (2)" or "0" format
-    diff_num=$(echo "$diff" | grep -oP '\(\K[0-9]+' || echo "$diff" | cut -d' ' -f1)
-    DIFF_RESULT="$diff"
-    # Allow up to 10 pixels to differ (sub-pixel rasterization noise)
-    [ "$diff_num" -le 10 ] 2>/dev/null
+    metric=$(compare -metric AE -fuzz 5% "$1" "$2" /dev/null 2>&1) || status=$?
+    DIFF_RESULT="$metric"
+    if [ "$status" -gt 1 ]; then
+        echo "Image comparison failed: $metric" >&2
+        return 2
+    fi
+    read -r pixels _ <<< "$metric"
+    if [[ ! "$pixels" =~ ^[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$ ]]; then
+        echo "Invalid comparison metric: $metric" >&2
+        return 2
+    fi
+    awk -v pixels="$pixels" 'BEGIN { exit !(pixels <= 10) }'
 }
 
+listing=$("$TEST_BIN" --list)
+mapfile -t TESTS < <(sed -n 's/^  //p' <<< "$listing")
+[ "${#TESTS[@]}" -gt 0 ] || { echo "No visual tests listed" >&2; exit 1; }
 mkdir -p "$OUT_DIR"
-
-if [ "$MODE" = "update-ref" ]; then
-    [ -n "$REF_DIR" ] && mkdir -p "$REF_DIR" || { echo "Cannot find reference dir"; exit 1; }
-    TMPDIR=$(mktemp -d)
-    echo "Generating reference images..."
-    echo "Output: $REF_DIR"
-    echo ""
-    "$TEST_BIN" --output-dir "$TMPDIR" --all 2>/dev/null
-    echo ""
-
-    UPDATED=0
-    KEPT=0
-    for f in "$TMPDIR"/*.png; do
-        name=$(basename "$f")
-        ref="$REF_DIR/$name"
-        if [ -f "$ref" ] && fuzzy_compare "$ref" "$f"; then
-            KEPT=$((KEPT + 1))
-            continue
-        elif [ -f "$ref" ]; then
-            RMSE=$(compare -metric RMSE "$ref" "$f" /dev/null 2>&1 || true)
-            echo "  Changed: $name (AE=$DIFF_RESULT, RMSE=$RMSE)"
-        fi
-        cp "$f" "$ref"
-        UPDATED=$((UPDATED + 1))
-    done
-    rm -rf "$TMPDIR"
-    echo ""
-    echo "Reference images: $UPDATED updated, $KEPT unchanged."
-    exit 0
-fi
-
-# Compare mode
+RUN_DIR=$(mktemp -d "$OUT_DIR/run-XXXXXX")
+DIFF_DIR="$RUN_DIR/diffs"
 mkdir -p "$DIFF_DIR"
-rm -f "$DIFF_DIR"/*.png
+echo "Binary: $TEST_BIN"
+echo "Output: $RUN_DIR"
+echo "Reference: $REF_DIR"
 
-TESTS=$("$TEST_BIN" --list 2>/dev/null | grep "^  " | sed 's/^ *//')
-
-echo "Running visual regression tests..."
-echo "Binary:    $TEST_BIN"
-echo "Output:    $OUT_DIR"
-echo "Reference: ${REF_DIR:-(none)}"
-echo "Diffs:     $DIFF_DIR"
-echo ""
-
-PASS=0
 FAIL=0
-NEW=0
-
-for test in $TESTS; do
-    printf "  %-30s" "$test"
-
-    "$TEST_BIN" --output-dir "$OUT_DIR" "$test" 2>/dev/null || true
-
-    OUT_FILE="$OUT_DIR/$test.png"
-    REF_FILE="$REF_DIR/$test.png"
-
-    if [ ! -f "$OUT_FILE" ]; then
-        echo "SKIP (no output)"
-        continue
-    fi
-
-    if [ -z "$REF_DIR" ] || [ ! -f "$REF_FILE" ]; then
-        echo "NEW (no reference)"
-        NEW=$((NEW + 1))
-        continue
-    fi
-
-    if fuzzy_compare "$REF_FILE" "$OUT_FILE"; then
-        echo "PASS"
-        PASS=$((PASS + 1))
-    else
-        if command -v compare &>/dev/null; then
-            compare "$REF_FILE" "$OUT_FILE" -compose src "$DIFF_DIR/$test-delta.png" 2>/dev/null || true
-            convert "$REF_FILE" "$OUT_FILE" "$DIFF_DIR/$test-delta.png" +append "$DIFF_DIR/$test-compare.png" 2>/dev/null || true
-            echo "DIFF ($DIFF_RESULT px) -> $test-compare.png"
-        else
-            echo "DIFF"
-        fi
+for test in "${TESTS[@]}"; do
+    log="$RUN_DIR/$test.log"
+    if ! "$TEST_BIN" --output-dir "$RUN_DIR" "$test" >"$log" 2>&1; then
+        echo "  $test: FAIL (render process)"
+        cat "$log" >&2
+        FAIL=$((FAIL + 1))
+    elif grep -Eq 'CRITICAL|Compile failure|Linker failure|assertion failed' "$log"; then
+        echo "  $test: FAIL (render diagnostics)"
+        cat "$log" >&2
+        FAIL=$((FAIL + 1))
+    elif [ ! -f "$RUN_DIR/$test.png" ]; then
+        echo "  $test: FAIL (no output)"
+        cat "$log" >&2
         FAIL=$((FAIL + 1))
     fi
 done
+[ "$FAIL" -eq 0 ] || { echo "$FAIL render failures" >&2; exit 1; }
 
-echo ""
-echo "Results: $PASS passed, $FAIL changed, $NEW new"
+PASS=0
+CHANGED=0
+NEW=0
+updates=()
+for test in "${TESTS[@]}"; do
+    image="$RUN_DIR/$test.png"
+    ref="$REF_DIR/$test.png"
+    if [ ! -f "$ref" ]; then
+        echo "  $test: NEW (no reference)"
+        NEW=$((NEW + 1))
+        updates+=("$test")
+    elif fuzzy_compare "$ref" "$image"; then
+        echo "  $test: PASS"
+        PASS=$((PASS + 1))
+    else
+        status=$?
+        [ "$status" -eq 1 ] || exit 1
+        echo "  $test: DIFF ($DIFF_RESULT px)"
+        CHANGED=$((CHANGED + 1))
+        updates+=("$test")
+        if command -v compare >/dev/null; then
+            compare "$ref" "$image" -compose src "$DIFF_DIR/$test-delta.png" 2>/dev/null || true
+        fi
+    fi
+done
 
-if [ "$FAIL" -gt 0 ]; then
-    echo ""
-    echo "Delta images in: $DIFF_DIR"
-    echo "To update reference: $0 --update-ref"
+if [ "$MODE" = update-ref ]; then
+    for test in "${updates[@]}"; do
+        cp "$RUN_DIR/$test.png" "$REF_DIR/$test.png"
+    done
+    echo "Reference images: ${#updates[@]} updated, $PASS unchanged."
+else
+    echo "Results: $PASS passed, $CHANGED changed, $NEW new"
+    [ "$CHANGED" -eq 0 ] && [ "$NEW" -eq 0 ]
 fi

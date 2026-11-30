@@ -76,11 +76,9 @@ gthree_resource_get_data_for (GthreeResource  *resource,
   return gthree_resource_get_data_at (resource, gthree_renderer_get_resource_id (renderer));
 }
 
-static void
-gthree_resource_finalize (GObject *obj)
+void
+gthree_resource_unrealize_all (GthreeResource *resource)
 {
-  GthreeResource *resource = GTHREE_RESOURCE (obj);
-  GthreeResourcePrivate *priv = gthree_resource_get_instance_private (resource);
   guint32 id, n_data;
 
   n_data = gthree_resource_get_n_realize_data (resource);
@@ -91,6 +89,21 @@ gthree_resource_finalize (GObject *obj)
       if (data->realized_for)
         gthree_resource_unrealize (resource, data->realized_for);
     }
+
+}
+
+static void
+gthree_resource_dispose (GObject *obj)
+{
+  gthree_resource_unrealize_all (GTHREE_RESOURCE (obj));
+  G_OBJECT_CLASS (gthree_resource_parent_class)->dispose (obj);
+}
+
+static void
+gthree_resource_finalize (GObject *obj)
+{
+  GthreeResource *resource = GTHREE_RESOURCE (obj);
+  GthreeResourcePrivate *priv = gthree_resource_get_instance_private (resource);
 
   if (priv->realize_data)
     g_array_unref (priv->realize_data);
@@ -113,6 +126,7 @@ gthree_resource_class_init (GthreeResourceClass *klass)
 
   klass->realize_data_size = sizeof (GthreeResourceRealizeData);
 
+  gobject_class->dispose = gthree_resource_dispose;
   gobject_class->finalize = gthree_resource_finalize;
   klass->set_used = gthree_resource_real_set_used;
 }
@@ -133,6 +147,7 @@ gthree_resource_set_realized_for (GthreeResource *resource,
   GthreeResourceRealizeData *data;
 
   g_assert (renderer != NULL);
+  g_assert (gthree_renderer_is_active (renderer));
 
   data = gthree_resource_get_data_for (resource, renderer);
 
@@ -142,7 +157,24 @@ gthree_resource_set_realized_for (GthreeResource *resource,
      finalized it must be unrealized first which will NULL this out */
   data->realized_for = renderer;
   data->dirty = TRUE;
+  data->allocation_id = gthree_renderer_next_allocation_id (renderer);
   gthree_renderer_mark_realized (renderer, resource);
+}
+
+guint64
+gthree_resource_get_allocation_id (GthreeResource *resource, GthreeRenderer *renderer)
+{
+  GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
+
+  return data && data->realized_for ? data->allocation_id : 0;
+}
+
+void
+gthree_resource_update_allocation_id (GthreeResource *resource, GthreeRenderer *renderer)
+{
+  GthreeResourceRealizeData *data = gthree_resource_get_data_for (resource, renderer);
+
+  data->allocation_id = gthree_renderer_next_allocation_id (renderer);
 }
 
 void
@@ -183,6 +215,12 @@ gthree_resource_get_dirty_for (GthreeResource  *resource,
 }
 
 
+/**
+ * gthree_resource_unrealize:
+ *
+ * Releases the realization for @renderer, deferring GL deletion if its
+ * context is not current. Does nothing if the resource is already unrealized.
+ */
 void
 gthree_resource_unrealize (GthreeResource *resource,
                            GthreeRenderer *renderer)
@@ -190,12 +228,15 @@ gthree_resource_unrealize (GthreeResource *resource,
   GthreeResourceClass *class = GTHREE_RESOURCE_GET_CLASS(resource);
   GthreeResourceRealizeData *data = gthree_resource_peek_data_for (resource, renderer);
 
+  if (data == NULL || data->realized_for == NULL)
+    return;
+
   class->unrealize (resource, renderer);
 
-  gthree_renderer_mark_unrealized (renderer, resource);
+  data->realized_for = NULL;
+  data->dirty = FALSE;
 
-  if (data)
-    data->realized_for = NULL;
+  gthree_renderer_mark_unrealized (renderer, resource);
 }
 
 gboolean

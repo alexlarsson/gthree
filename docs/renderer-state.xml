@@ -1,0 +1,321 @@
+<?xml version="1.0"?>
+<!DOCTYPE refentry PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                          "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+
+<refentry id="chap-renderer-state">
+  <refmeta>
+    <refentrytitle>Renderer state</refentrytitle>
+    <manvolnum>3</manvolnum>
+    <refmiscinfo>Gthree</refmiscinfo>
+  </refmeta>
+  <refnamediv>
+    <refname>Renderer state</refname>
+    <refpurpose>Material bindings, persistent GL state and render-call state</refpurpose>
+  </refnamediv>
+
+  <refsect1 id="renderer-state-ownership">
+    <title>Ownership domains</title>
+    <para>
+      Renderer configuration, GL state, material bindings and render-call data
+      have separate owners. The context and shutdown requirements remain those
+      in <link linkend="resources-renderer-contract">the renderer contract</link>.
+      These internal structures do not make a context current or change that
+      contract.
+    </para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead><row><entry>Owner</entry><entry>Data</entry><entry>Lifetime</entry></row></thead>
+        <tbody>
+          <row><entry>Material and shader</entry>
+            <entry>Properties, shader source/defines and application uniform values</entry>
+            <entry>Ordinary object references; shareable between renderers</entry></row>
+          <row><entry>Renderer material cache</entry>
+            <entry>Selected parameters, program variants, upload locations and renderer uniform overrides</entry>
+            <entry>Until material destruction, layout invalidation or renderer shutdown</entry></row>
+          <row><entry>Resource group</entry>
+            <entry>Compiled shader stages shared by compatible contexts</entry>
+            <entry>Until the last active renderer or explicit realization hold releases the group</entry></row>
+          <row><entry>GL state</entry>
+            <entry>Known bindings, rasterization state and uniform-upload cache markers</entry>
+            <entry>One renderer's active GL lifetime</entry></row>
+          <row><entry>Render state</entry>
+            <entry>Frustum, projection, clipping, lights, render lists, environment and transmission data</entry>
+            <entry>One render call; storage reused at the same nesting depth</entry></row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+  </refsect1>
+
+  <refsect1 id="renderer-state-services">
+    <title>Renderer services</title>
+    <para>
+      The renderer coordinates traversal, pass order, program selection, uniform
+      uploads and draws. Independent services own the following implementation
+      details. Their boundaries follow the corresponding three.js WebGL modules;
+      the environment service groups PMREM and DFG lookup data. These are private
+      C structures and functions, without new public objects or virtual dispatch
+      around ordinary draws.
+    </para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead><row><entry>Implementation</entry><entry>Responsibility</entry><entry>Owner</entry></row></thead>
+        <tbody>
+          <row><entry><filename>gthreecapabilities.c</filename></entry>
+            <entry>Context limits and supported texture capabilities, queried at initialization</entry>
+            <entry>Renderer</entry></row>
+          <row><entry><filename>gthreebindingstates.c</filename></entry>
+            <entry>VAOs and complete vertex/index binding descriptors</entry>
+            <entry>Renderer</entry></row>
+          <row><entry><filename>gthreerenderlist.c</filename></entry>
+            <entry>Reusable item storage, opaque/transmissive/transparent/background buckets and sorting</entry>
+            <entry>Render state at each nesting depth</entry></row>
+          <row><entry><filename>gthreeclipping.c</filename></entry>
+            <entry>Camera-space plane projection and global/local material clipping state</entry>
+            <entry>Render state at each nesting depth</entry></row>
+          <row><entry><filename>gthreelights.c</filename></entry>
+            <entry>Light setup, reusable camera-dependent snapshots and uniform assignment</entry>
+            <entry>Render state at each nesting depth</entry></row>
+          <row><entry><filename>gthreeenvironment.c</filename></entry>
+            <entry>PMREM eligibility, dependency tracking, generation/cache and DFG texture</entry>
+            <entry>Renderer; selected environment references belong to the render call</entry></row>
+          <row><entry><filename>gthreebackground.c</filename></entry>
+            <entry>Clear-color selection and cached cube/plane background meshes</entry>
+            <entry>Render state at each nesting depth</entry></row>
+          <row><entry><filename>gthreeshadowmap.c</filename></entry>
+            <entry>Shadow cameras/passes, atlas viewports and depth/distance material variants</entry>
+            <entry>Renderer; shadow map targets belong to light shadows</entry></row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>
+      Services receive their dependencies explicitly. Binding, environment,
+      background and shadow services borrow the renderer and relevant services;
+      none retains the renderer or reads its private structure. Backgrounds add
+      items to a supplied render list, leaving clear policy in the renderer.
+      Shadow rendering receives the collected lights and saved target/face/mip,
+      and calls the renderer's ordinary draw path through a private callback.
+      Clipping and lighting work on the selected call's storage.
+    </para>
+    <para>
+      All services use the same persistent GL-state cache. PMREM restores the
+      caller's program after nested generation. PMREM also retains the caller's
+      target and restores its face/mip, clear color/alpha and autoclear setting.
+      Shadow and transmission passes restore the target's selected face/mip.
+      Services rely on the existing current-context boundary and do not discover or switch contexts. Capability queries happen
+      during renderer initialization; extraction adds no per-draw GL state
+      queries.
+    </para>
+    <para>
+      Renderer unrealization unbinds the program/framebuffer and destroys binding
+      states first, removing their weak callbacks before cached meshes, materials
+      or programs can disappear. It then releases environment generation/cache,
+      shadow material variants, every render-call state including its background
+      meshes, and material/program caches. The resource registry releases
+      remaining GL allocations and pending deletions before shutdown completes. Services do
+      not create a second GL resource lifetime or bypass the allocation/version
+      rules in <link linkend="chap-versioning">resource versioning</link>.
+    </para>
+    <para>
+      VAO cache keys borrow geometry, program and instanced-object identities.
+      Weak callbacks discard entries when any key object dies; buffer allocation
+      identities and binding descriptors detect reallocation and layout changes
+      while those objects remain alive. PMREM cache entries are invalidated when
+      their source texture is unrealized. Shutdown clears the environment service
+      pointer before releasing its contents so resource callbacks cannot reenter
+      a cache being destroyed.
+    </para>
+  </refsect1>
+
+  <refsect1 id="renderer-state-materials">
+    <title>Materials and uniform bindings</title>
+    <para>
+      <filename>gthreematerialproperties.c</filename> implements a renderer-owned
+      cache with weak material keys. Rendering does not attach a renderer's
+      program or uniform locations to the material. Destroying a material removes
+      its cache entry, and shutdown removes weak callbacks before freeing the
+      cache. Keeping a material alive does not keep a renderer alive.
+    </para>
+    <para>
+      Each entry retains uniform bindings for every selected program variant.
+      Alternating ordinary and instanced objects can reuse their existing slots
+      and locations. Program references keep cache keys valid, while resource
+      unrealization still releases the GL handles. Selecting an unrealized
+      program creates a replacement and discards obsolete bindings. Material and
+      shader revisions plus the complete program parameters determine whether
+      selection needs updating; see <link linkend="versioning-programs">program
+      versioning</link>.
+    </para>
+    <para>
+      Built-in material uniforms are local to the renderer and program. Material
+      setters populate those uniforms, including texture choices, fog and light
+      values. Another renderer can use the same material without overwriting its
+      upload locations or derived values.
+    </para>
+    <para>
+      A #GthreeShaderMaterial keeps application uniforms in its source shader.
+      Its renderer bindings form an overlay: each slot has a program-local
+      location, and reads application values directly unless a renderer setter
+      supplies an override. Arrays and nested structures are read without copying
+      their values on each draw. Clipping, lighting and other renderer-generated
+      uniforms use local overrides and do not modify the source table.
+    </para>
+    <para>
+      Application scalar, texture and array setters remain live. In-place edits
+      to retained numeric array values are visible at the next upload. The
+      explicit needs-update flag still suppresses uploads when requested. Structural
+      changes through uniform-table and nested-array setters or copy operations
+      invalidate binding layouts; ordinary value changes retain them. Locations are resolved for new bindings,
+      using the program's cached lookups, rather than queried each draw.
+    </para>
+    <para>
+      The public shader location-update and uniform-load functions remain
+      available for manual rendering. Normal renderer operation binds its own
+      slots and leaves application uniform locations untouched.
+    </para>
+  </refsect1>
+
+  <refsect1 id="renderer-state-gl">
+    <title>Persistent GL state</title>
+    <para>
+      <filename>gthreeglstate.c</filename> and its private header hold known GL
+      state and cached setters: program, framebuffer, VAO, viewport, scissor,
+      blending, depth, culling, line width, polygon offset and clear color.
+      The renderer chooses desired values; this module applies them and records
+      what is known. It has no scene traversal or material-variant policy.
+    </para>
+    <para>
+      GL state describes the actual context after a nested render. Returning from
+      a call does not restore it by copying an earlier cache structure. Subsequent
+      setters apply the caller's desired state, and material/camera upload markers
+      are invalidated at call boundaries so outer uniforms are refreshed even
+      when a nested call used the same program. PMREM explicitly rebinds the
+      caller's program when returning into an upload already in progress.
+    </para>
+    <para>
+      The existing GTK boundary handling remains explicit: rendering accounts
+      for GTK's depth-test changes and default framebuffer, and target binding
+      reapplies framebuffer and viewport state. The separation adds no GL state
+      readbacks. GL state is not a general snapshot/restore API for arbitrary
+      external GL code.
+    </para>
+  </refsect1>
+
+  <refsect1 id="renderer-state-calls">
+    <title>One state per active render call</title>
+    <para>
+      <filename>gthreerenderstate.c</filename> owns reusable storage indexed by
+      render-call depth. Entering render selects and initializes that depth's
+      state. Leaving render restores the previous state pointer. Frustum and
+      projection matrices, projected clipping planes and counts, render lists,
+      collected lights/shadows, environment references and the texture-unit
+      allocator therefore remain independent during recursion.
+    </para>
+    <para>
+      Every call performs its own light setup, including nested renders. Light
+      objects produce camera-dependent values, which the call snapshots into
+      reusable uniform storage. An inner render with the same lights and a
+      different camera cannot change the outer call's values. Shadow texture
+      references and environment/PMREM references are held for the call. Each
+      depth owns its background meshes and uniforms as well as its reusable
+      transmission target, so inner backgrounds cannot change an outer pass and
+      nested transmission work cannot replace the outer call's target.
+    </para>
+    <para>
+      Arrays and binding records retain their capacity between calls; there is
+      no copy of the whole GL state or the outer light setup on entry. Additional
+      storage is allocated when a new nesting depth or larger input is first
+      encountered. Shutdown releases every depth's storage and targets before
+      ending the renderer's GL lifetime.
+    </para>
+    <para>
+      A before-render callback may render another view. If it changes the selected
+      render target, face/mip, or renderer configuration, it must restore those
+      application-visible choices before continuing the outer draw. Scene graphs,
+      material definitions and camera objects are ordinary application objects;
+      render-call isolation does not copy them.
+    </para>
+  </refsect1>
+
+  <refsect1 id="renderer-state-maintenance">
+    <title>Extending the renderer</title>
+    <para>
+      Add driver binding/rasterization caches to GL state. Add camera- or
+      scene-derived working data to render state. Keep material definitions on
+      materials and renderer/program-specific binding data in the material cache.
+      New renderer-generated uniforms should be written through the local slots;
+      new application uniforms should remain source data. Preserve the terminal
+      renderer lifecycle when adding either cache ownership or reusable targets.
+    </para>
+    <para>
+      The resource tests cover two independent contexts sharing a material,
+      live and nested shader uniforms, variant binding reuse, program
+      unrealization, and three recursive renders with shared lights and different
+      cameras. The recursive test compares outer pixels, light directions and
+      clipping coefficients against a non-recursive render. Background shutdown
+      tests check texture and VAO cleanup. Directional and point shadow tests
+      check target ownership, framebuffer deletion and restoration of the caller's
+      cube face.
+    </para>
+  </refsect1>
+  <refsect1 id="renderer-state-testing">
+    <title>Checking renderer changes</title>
+    <para>
+      Run <command>meson test -C build --print-errorlogs</command> for CPU,
+      resource, uniform, binding, renderer-state and GTK lifecycle tests.
+      GTest suites use TAP so skipped GL coverage is visible. Set
+      <envar>GTHREE_TEST_REQUIRE_GL</envar> to <literal>1</literal> when a usable
+      GL context is required, such as in CI. A missing context then
+      fails rather than skipping the GL cases. GTK tests additionally need a
+      display, for example through <command>xvfb-run -a</command>.
+    </para>
+    <para>
+      The <literal>gl-api-gl</literal> and <literal>gl-api-gles</literal> suites
+      explicitly create desktop GL and GLES 3 contexts. They compile morph,
+      instanced morph, skinning, shadow and normal-map variants, and check sampled
+      RGB/RGBA textures in linear and sRGB encodings, including mipmapped cubemaps.
+      Pixel tests also cover all six sky capture faces, sprite centers, depth
+      comparison samplers and finite HDR physical-material highlights. GTK
+      lifecycle tests check GL errors, offscreen target restoration before the
+      first draw, and rendered pixels across realization cycles.
+    </para>
+    <para>
+      The <literal>resource-group-gl</literal> and
+      <literal>resource-group-gles</literal> suites check shared shader identities,
+      distinct linked programs and independent uniforms across sharing EGL
+      contexts. They also check private groups, complete source/stage cache keys,
+      explicit holds across renderer recreation, and final shader deletion.
+      GTK tests cover automatic sharing within and across windows, explicit
+      overrides, replacement of the original area contexts while a hold exists,
+      and rejection of a group active on an incompatible display.
+    </para>
+    <para>
+      Run the visual suite with GTK's default GL selection as well as desktop GL
+      when both are available. GTK4 may select GLES while GTK3 selects desktop GL;
+      forcing desktop GL in every run misses GLES shader precision and texture
+      format restrictions. Shader-only tests cannot detect incomplete textures
+      that sample black. The visual driver draws the current frame before
+      capture and rejects GL errors at entry, after rendering and after readback.
+      Test-only error queries do not add readbacks to normal library rendering.
+    </para>
+    <para>
+      The visual targets rebuild their executable before running. Each run uses
+      a fresh output directory, retains diagnostic logs, rejects failed renders
+      and missing images, and exits unsuccessfully on image differences. The
+      fuzzy comparison allows ten differing pixels at five percent color fuzz;
+      it reads the first absolute-error field from ImageMagick's metric.
+      Reference updates require all renders and comparisons to complete before
+      copying any changed images. Commit reference changes separately.
+    </para>
+    <para>
+      To compare revisions, build them separately and use
+      <filename>tests/run-tests.sh</filename> with <option>--test-bin</option>,
+      <option>--ref-dir</option> and <option>--output-dir</option>. Use the same GL
+      backend, scale and reference set for every revision, and compare the new
+      captures directly with earlier captures to distinguish existing reference
+      mismatches from regressions. A successful render alone does not establish
+      an image match. The current reference set uses a scale factor of two;
+      use <envar>GDK_SCALE=2</envar> when comparing against it under Xvfb.
+    </para>
+  </refsect1>
+
+</refentry>

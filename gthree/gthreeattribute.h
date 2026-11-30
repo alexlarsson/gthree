@@ -43,6 +43,8 @@ GthreeAttributeArray *gthree_attribute_array_ref                (GthreeAttribute
 GTHREE_API
 void                  gthree_attribute_array_unref              (GthreeAttributeArray *array);
 GTHREE_API
+void                  gthree_attribute_array_set_needs_update   (GthreeAttributeArray *array);
+GTHREE_API
 GthreeAttributeType   gthree_attribute_array_get_attribute_type (GthreeAttributeArray *array);
 GTHREE_API
 int                   gthree_attribute_array_get_len            (GthreeAttributeArray *array);

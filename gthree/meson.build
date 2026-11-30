@@ -40,6 +40,7 @@ gthree_sources = [
     'gthreeline.c',
     'gthreeloader.c',
     'gthreematerial.c',
+    'gthreematerialproperties.c',
     'gthreemesh.c',
     'gthreeskinnedmesh.c',
     'gthreeinstancedmesh.c',
@@ -58,8 +59,19 @@ gthree_sources = [
     'gthreeprimitives.c',
     'gthreehelpers.c',
     'gthreeprogram.c',
+    'gthreeresourcegroup.c',
     'gthreeraycaster.c',
     'gthreerenderer.c',
+    'gthreeglstate.c',
+    'gthreecapabilities.c',
+    'gthreebindingstates.c',
+    'gthreerenderstate.c',
+    'gthreerenderlist.c',
+    'gthreeclipping.c',
+    'gthreelights.c',
+    'gthreeenvironment.c',
+    'gthreebackground.c',
+    'gthreeshadowmap.c',
     'gthreerendertarget.c',
     'gthreerawtexture.c',
     'gthreeresource.c',
@@ -144,6 +156,7 @@ gthree_headers = [
     'gthreeresource.h',
     'gthreescene.h',
     'gthreeshader.h',
+    'gthreeresourcegroup.h',
     'gthreeshadermaterial.h',
     'gthreesprite.h',
     'gthreespritematerial.h',
@@ -171,7 +184,7 @@ gthree_headers = [
 
 gthree_private_headers = [
     'gthreepmremgeneratorprivate.h',
-    'gthreeprogramprivate.h',
+    'gthreeresourcegroupprivate.h',
     'gthreepropertymixerprivate.h',
     'gthreepropertybindingprivate.h',
     'gthreeobjectprivate.h',
@@ -271,6 +284,7 @@ libgthree_dep = declare_dependency(sources: gthree_dep_sources,
 
 if get_option('gtk3')
   gthree_gtk3_sources = [
+    'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
 
@@ -329,6 +343,7 @@ endif
 
 if get_option('gtk4')
   gthree_gtk4_sources = [
+    'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
 

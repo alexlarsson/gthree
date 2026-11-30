@@ -1,0 +1,326 @@
+#include <math.h>
+#include <epoxy/gl.h>
+
+#include "gthreeglstateprivate.h"
+#include "gthreeprogram.h"
+
+void
+gthree_gl_state_init (GthreeGLState *state)
+{
+  *state = (GthreeGLState) {0};
+  state->blending = -1;
+  state->blend_equation = -1;
+  state->blend_src = -1;
+  state->blend_dst = -1;
+  state->depth_write = -1;
+  state->depth_test = TRUE;
+  state->scissor_test = -1;
+
+  glClearColor (0, 0, 0, 1);
+  graphene_vec4_init (&state->clear_color, 0, 0, 0, 1);
+  if (epoxy_is_desktop_gl ())
+    glClearDepth (1);
+  else
+    glClearDepthf (1);
+  glClearStencil (0);
+
+  GLint scissor_box[4];
+  glGetIntegerv (GL_SCISSOR_BOX, scissor_box);
+  graphene_rect_init (&state->scissor,
+                      scissor_box[0], scissor_box[1],
+                      scissor_box[2], scissor_box[3]);
+
+  if (epoxy_is_desktop_gl ())
+    glEnable (GL_VERTEX_PROGRAM_POINT_SIZE);
+
+  glEnable (GL_DEPTH_TEST);
+  glDepthFunc (GL_LEQUAL);
+
+  glFrontFace (GL_CCW);
+  glCullFace (GL_BACK);
+  glEnable (GL_CULL_FACE);
+
+  glEnable (GL_BLEND);
+  glBlendEquation (GL_FUNC_ADD);
+  glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+}
+
+void
+gthree_gl_state_set_side (GthreeGLState *state, GthreeSide side)
+{
+  gboolean double_sided = side == GTHREE_SIDE_DOUBLE;
+  gboolean flip_sided = side == GTHREE_SIDE_BACK;
+
+  if (state->double_sided != double_sided )
+    {
+      if (double_sided)
+        glDisable (GL_CULL_FACE);
+      else
+        glEnable (GL_CULL_FACE);
+
+      state->double_sided = double_sided;
+    }
+
+  if (state->flip_sided != flip_sided ) {
+    if (flip_sided)
+      glFrontFace (GL_CW);
+    else
+      glFrontFace (GL_CCW);
+
+    state->flip_sided = flip_sided;
+  }
+}
+
+void
+gthree_gl_state_set_scissor_rect (GthreeGLState *state,
+                  const graphene_rect_t *rect)
+{
+
+  if (!graphene_rect_equal (rect, &state->scissor))
+    {
+      glScissor (graphene_rect_get_x (rect),
+                 graphene_rect_get_y (rect),
+                 graphene_rect_get_width (rect),
+                 graphene_rect_get_height (rect));
+      state->scissor = *rect;
+    }
+}
+
+void
+gthree_gl_state_set_scissor_test (GthreeGLState *state,
+                  gboolean        scissor_test)
+{
+
+  if (state->scissor_test != scissor_test)
+    {
+      if (scissor_test)
+        glEnable (GL_SCISSOR_TEST);
+      else
+        glDisable (GL_SCISSOR_TEST);
+
+      state->scissor_test = scissor_test;
+    }
+}
+
+void
+gthree_gl_state_set_depth_test (GthreeGLState *state,
+                gboolean depth_test)
+{
+
+  if (state->depth_test != depth_test)
+    {
+      if (depth_test)
+        glEnable (GL_DEPTH_TEST);
+      else
+        glDisable (GL_DEPTH_TEST);
+
+      state->depth_test = depth_test;
+    }
+}
+
+void
+gthree_gl_state_set_depth_write (GthreeGLState *state,
+                 gboolean depth_write)
+{
+
+  if (state->depth_write != depth_write)
+    {
+      glDepthMask (depth_write);
+      state->depth_write = depth_write;
+    }
+}
+
+void
+gthree_gl_state_set_line_width (GthreeGLState *state,
+                float line_width)
+{
+
+  if (state->line_width != line_width)
+    {
+      if (epoxy_is_desktop_gl () || line_width == 1.0f)
+        glLineWidth (line_width);
+      state->line_width = line_width;
+    }
+}
+
+void
+gthree_gl_state_set_polygon_offset (GthreeGLState *state,
+                    gboolean polygon_offset,
+                    float factor, float units)
+{
+
+  if (state->polygon_offset != polygon_offset)
+    {
+      if (polygon_offset)
+        glEnable (GL_POLYGON_OFFSET_FILL);
+      else
+        glDisable (GL_POLYGON_OFFSET_FILL);
+
+      state->polygon_offset = polygon_offset;
+    }
+
+  if (polygon_offset && (state->polygon_offset_factor != factor || state->polygon_offset_units != units ))
+    {
+      glPolygonOffset (factor, units);
+      state->polygon_offset_factor = factor;
+      state->polygon_offset_units = units;
+    }
+}
+
+static float
+linear_to_srgb (float c)
+{
+  if (c <= 0.0031308f)
+    return c * 12.92f;
+  else
+    return 1.055f * powf (c, 1.0f / 2.4f) - 0.055f;
+}
+
+void
+gthree_color_to_colorspace (graphene_vec4_t *color, GthreeColorSpace color_space)
+{
+  if (color_space == GTHREE_COLOR_SPACE_SRGB)
+    graphene_vec4_init (color,
+                        linear_to_srgb (graphene_vec4_get_x (color)),
+                        linear_to_srgb (graphene_vec4_get_y (color)),
+                        linear_to_srgb (graphene_vec4_get_z (color)),
+                        graphene_vec4_get_w (color));
+}
+
+void
+gthree_gl_state_set_clear_color (GthreeGLState *state,
+                 const graphene_vec3_t *color,
+                 float alpha, GthreeColorSpace color_space)
+{
+  graphene_vec4_t c4;
+
+  graphene_vec4_init_from_vec3 (&c4, color, alpha);
+  if (!graphene_vec4_equal (&c4, &state->clear_color) ||
+      color_space != state->clear_color_space)
+    {
+      graphene_vec4_t converted = c4;
+      gthree_color_to_colorspace (&converted, color_space);
+      glClearColor (graphene_vec4_get_x (&converted),
+                    graphene_vec4_get_y (&converted),
+                    graphene_vec4_get_z (&converted),
+                    graphene_vec4_get_w (&converted));
+      state->clear_color = c4;
+      state->clear_color_space = color_space;
+    }
+}
+
+void
+gthree_gl_state_set_blending (GthreeGLState *state,
+              GthreeBlendMode blending,
+              guint blend_equation,
+              guint blend_src,
+              guint blend_dst)
+{
+
+  if (blending != state->blending)
+    {
+      switch (blending)
+        {
+        default:
+        case GTHREE_BLEND_NO:
+          glDisable (GL_BLEND);
+          break;
+
+        case GTHREE_BLEND_NORMAL:
+          glEnable (GL_BLEND);
+          glBlendEquationSeparate (GL_FUNC_ADD, GL_FUNC_ADD);
+          glBlendFuncSeparate (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+          break;
+
+        case GTHREE_BLEND_ADDITIVE:
+          glEnable (GL_BLEND);
+          glBlendEquation (GL_FUNC_ADD);
+          glBlendFunc (GL_SRC_ALPHA, GL_ONE);
+          break;
+
+        case GTHREE_BLEND_SUBTRACTIVE:
+          // TODO: Find blendFuncSeparate() combination
+          glEnable (GL_BLEND);
+          glBlendEquation (GL_FUNC_ADD);
+          glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
+          break;
+
+        case GTHREE_BLEND_MULTIPLY:
+          // TODO: Find blendFuncSeparate() combination
+          glEnable (GL_BLEND);
+          glBlendEquation (GL_FUNC_ADD);
+          glBlendFunc (GL_ZERO, GL_SRC_COLOR);
+          break;
+
+        case GTHREE_BLEND_CUSTOM:
+          glEnable (GL_BLEND);
+          break;
+        }
+      state->blending = blending;
+    }
+
+  if (blending == GTHREE_BLEND_CUSTOM)
+    {
+      if (blend_equation != state->blend_equation)
+        {
+          glBlendEquation (blend_equation);
+          state->blend_equation = blend_equation;
+        }
+
+      if (blend_src != state->blend_src || blend_dst != state->blend_dst)
+        {
+          glBlendFunc (blend_src, blend_dst);
+
+          state->blend_src = blend_src;
+          state->blend_dst = blend_dst;
+        }
+    }
+  else
+    {
+      state->blend_equation = -1;
+      state->blend_src = -1;
+      state->blend_dst = -1;
+    }
+}
+
+void
+gthree_gl_state_use_program (GthreeGLState *state, GthreeProgram *program)
+{
+  if (program)
+    gthree_program_use (program);
+  else
+    glUseProgram (0);
+  state->program = program;
+}
+
+void
+gthree_gl_state_bind_vertex_array (GthreeGLState *state, guint vao)
+{
+  if (state->vao != vao)
+    {
+      glBindVertexArray (vao);
+      state->vao = vao;
+    }
+}
+
+void
+gthree_gl_state_bind_framebuffer (GthreeGLState *state, guint framebuffer)
+{
+  glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+  state->framebuffer = framebuffer;
+}
+
+void
+gthree_gl_state_set_viewport (GthreeGLState *state, const graphene_rect_t *rect, int pixel_ratio)
+{
+  graphene_rect_init (&state->viewport,
+                       graphene_rect_get_x (rect) * pixel_ratio,
+                       graphene_rect_get_y (rect) * pixel_ratio,
+                       graphene_rect_get_width (rect) * pixel_ratio,
+                       graphene_rect_get_height (rect) * pixel_ratio);
+  glViewport (graphene_rect_get_x (&state->viewport),
+              graphene_rect_get_y (&state->viewport),
+              graphene_rect_get_width (&state->viewport),
+              graphene_rect_get_height (&state->viewport));
+}

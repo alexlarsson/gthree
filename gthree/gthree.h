@@ -23,6 +23,7 @@
 #include <gthree/gthreeobject.h>
 #include <gthree/gthreegroup.h>
 #include <gthree/gthreerenderer.h>
+#include <gthree/gthreeresourcegroup.h>
 #include <gthree/gthreescene.h>
 #include <gthree/gthreetexture.h>
 #include <gthree/gthreecubetexture.h>

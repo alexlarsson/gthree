@@ -11,8 +11,83 @@ test_sources = [
 
 test_c_args = ['-DSRCDIR="@0@"'.format(meson.current_source_dir())]
 
+resource_tests = executable('gthree-resource-tests',
+  'test-resources.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+test('resources', resource_tests, protocol: 'tap')
+
+foreach suite : ['uniforms', 'resource-lifetimes', 'render-services', 'renderer-state', 'binding-states']
+  regression_tests = executable('gthree-' + suite + '-tests',
+    'test-' + suite + '.c',
+    dependencies: [libgthree_dep, epoxy_dep, libm],
+    c_args: ['-DGTHREE_COMPILATION'],
+    install: false,
+  )
+  test(suite, regression_tests, protocol: 'tap')
+endforeach
+
+gl_api_tests = executable('gthree-gl-api-tests',
+  'test-gl-api.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('gl-api-' + api, gl_api_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
+test('gl-api-gl33', gl_api_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gl',
+  'MESA_GL_VERSION_OVERRIDE=3.3FC',
+  'MESA_GLSL_VERSION_OVERRIDE=330',
+  'MESA_EXTENSION_OVERRIDE=-GL_ARB_ES2_compatibility',
+])
+test('gl-api-gles30', gl_api_tests, protocol: 'tap', env: [
+  'GTHREE_TEST_GL_API=gles',
+  'MESA_GLES_VERSION_OVERRIDE=3.0',
+])
+
+pmrem_tests = executable('gthree-pmrem-tests',
+  'test-pmrem.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('pmrem-' + api, pmrem_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
+test('visual-runner', find_program('python3'), args: files('test-visual-runner.py'))
+
+resource_group_tests = executable('gthree-resource-group-tests',
+  'test-resource-group.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('resource-group-' + api, resource_group_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
 if get_option('gtk4')
-  executable('gthree-visual-tests',
+  area_tests_gtk4 = executable('gthree-area-tests-gtk4',
+    'test-area.c',
+    dependencies: [libgthree_gtk4_dep, epoxy_dep, libm],
+    c_args: ['-DGTHREE_COMPILATION', '-DUSE_GTK4'],
+    install: false,
+  )
+  test('area-gtk4', area_tests_gtk4, protocol: 'tap')
+
+  visual_tests = executable('gthree-visual-tests',
     test_sources,
     dependencies: [libgthree_dep, gtk4_dep, epoxy_dep, libm],
     link_with: [libgthree, libgthree_gtk4],
@@ -27,20 +102,31 @@ if get_option('gtk4')
   )
 
   run_target('visual-test',
+    depends: visual_tests,
     command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh'],
   )
 
   run_target('visual-test-update-ref',
+    depends: visual_tests,
     command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh', '--update-ref'],
   )
 
   run_target('visual-test-threejs',
+    depends: visual_tests,
     command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh',
               '--ref-dir', meson.current_source_dir() / 'reference-three.js'],
   )
 endif
 
 if get_option('gtk3')
+  area_tests_gtk3 = executable('gthree-area-tests-gtk3',
+    'test-area.c',
+    dependencies: [libgthree_gtk3_dep, epoxy_dep, libm],
+    c_args: ['-DGTHREE_COMPILATION', '-DUSE_GTK3'],
+    install: false,
+  )
+  test('area-gtk3', area_tests_gtk3, protocol: 'tap')
+
   executable('gthree-visual-tests-gtk3',
     test_sources,
     dependencies: [libgthree_dep, gtk3_dep, epoxy_dep, libm],

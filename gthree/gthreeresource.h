@@ -37,6 +37,7 @@ typedef struct {
 typedef struct {
   GthreeRenderer *realized_for;
   gboolean dirty;
+  guint64 allocation_id;
 } GthreeResourceRealizeData;
 
 GTHREE_API

@@ -1,122 +1,363 @@
 <?xml version="1.0"?>
 <!DOCTYPE refentry PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
-                          "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd" [
-]>
+                          "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
 
 <refentry id="chap-resources">
   <refmeta>
     <refentrytitle>Resources</refentrytitle>
-    <refmiscinfo>Gthree</refmiscinfo>
     <manvolnum>3</manvolnum>
+    <refmiscinfo>Gthree</refmiscinfo>
   </refmeta>
+  <refnamediv>
+    <refname>Resources</refname>
+    <refpurpose>Renderer, widget and GL allocation lifetimes</refpurpose>
+  </refnamediv>
 
   <refsect1 id="resources">
-    <title>Resources</title>
-
+    <title>Resources and renderer lifetime</title>
     <para>
-      There are two types of state in Gthree, regular data, and GL resources.
+      Gthree separates ordinary object data from OpenGL allocations. Scenes,
+      transforms, vertex data, texture pixels and shader source can outlive
+      any renderer. A realization is the GL allocation used by one renderer
+      for that data. Textures, attributes and render targets keep separate
+      realizations for each renderer, so the same scene can be used with
+      several renderers without sharing their GL handles. Content updates and
+      cache dependencies are described in <link linkend="chap-versioning">Versioning</link>.
+      Compiled shader stages have a separate owner, #GthreeResourceGroup, so
+      compatible contexts can reuse them while linking independent programs.
     </para>
 
-    <para>
-      Regular data is things like the object in the scene, their positions
-      and relations, but also host side geometry data like the vertex
-      position and colors as well as the pixbuf data for textures. Another
-      form is GLSL code (in textual form).
-    </para>
-
-    <para>
-      GL resources are something that are tied to the OpenGL context, and
-      any time such contents is manipulated or referenced the GL context
-      must be active. GL resources are of several types: buffers
-      (i.e. geometry data), textures, programs.
-    </para>
-
-    <para>
-      This is particularly sensitive when it comes to destroying state, such
-      as when finalizing a widget, or even more so when moving between different
-      GL contexts (such as when a widget moves to a new toplevel window). The main
-      problem here is that finalization can be arbitrary delayed by a reference
-      being held somewhere, and by the time we're finalizing we may no longer
-      have access to the GL context.
-    </para>
-
-    <para>
-      GL resources are transient and generated from regular data when
-      needed. As such it can be destroyed and recreated as needed. This is
-      called realization/unrealization. For example, to realize a texture
-      means allocating a gl texture id for it and uploading the data, and
-      unrealizing it means freeing the data and deleting the id.
-    </para>
-
-    <refsect2 id="resources-data-ownership">
-      <title>Data Ownership</title>
-
+    <refsect2 id="resources-gl-requirements">
+      <title>GL requirements</title>
       <para>
-        The toplevel owner of data is the #GThreeArea widget. It owns the
-        scene, as well as as camera object (which is typically also part of
-        the scenen. It also has a renderer object, but only while the widget
-        is realized. A more complex program might have multiple scenes and/or
-        cameras, but only one renderer per GL context, because the renderer
-        keeps track of the GL state and would be confused if something else
-        re-used the context.
+        Rendering requires desktop OpenGL 3.3 with GLSL 3.30, or OpenGL ES 3.0
+        with GLSL ES 3.00, or newer. Generated desktop shaders use
+        <literal>#version 330 core</literal>; GLES shaders use
+        <literal>#version 300 es</literal>. Shader source supplied by applications
+        receives the same generated prefix, including compatibility definitions
+        for <literal>attribute</literal>, <literal>varying</literal>,
+        <literal>texture2D</literal>, <literal>textureCube</literal> and
+        <literal>gl_FragColor</literal>.
       </para>
-
       <para>
-        The scene contains both regular data and GL state. For example, it
-        indirectly references vertex arrays and textures, which are created
-        and uploaded to the GPU on when needed. This means a scene can only be
-        used by one GL context at a time. However, by unrealizing and then
-        re-realizing the resources it can be switched to a different context.
+        These minimums provide instanced vertex attributes, vertex texture
+        sampling, texture arrays, floating-point textures and vertex-array
+        objects without requiring extensions. They match the features used by
+        the renderer and keep the GLES baseline aligned with three.js's WebGL 2
+        renderer. They do not imply support for compute shaders, persistent
+        buffer mapping, direct state access, or optional texture formats and
+        filtering modes. Numeric resource limits remain context-dependent.
+      </para>
+      <para>
+        Creating a core renderer with an unsupported current context is a
+        programming error. #GthreeArea lets GTK select the GL API, then checks
+        the actual API and version before creating its renderer. GTK 4 areas
+        request at least version 3.0, which both APIs can satisfy; GTK 3 retains
+        GDK's API-dependent default request. An unsupported context is reported through
+        gtk_gl_area_get_error(). Applications providing their own contexts must
+        meet the same requirements.
+      </para>
+      <para>
+        The GL regression suites request desktop core contexts and GLES 3
+        contexts. On Mesa, the additional <literal>gl-api-gl33</literal> and
+        <literal>gl-api-gles30</literal> runs restrict the reported GL and GLSL
+        versions to these minimums. The desktop minimum run also disables
+        <literal>ARB_ES2_compatibility</literal>, so initialization must use
+        <literal>glClearDepth</literal> rather than relying on the newer desktop
+        <literal>glClearDepthf</literal> entry point.
+      </para>
+    </refsect2>
+
+    <refsect2 id="resources-gl-baseline-audit">
+      <title>Maintaining the GL baseline</title>
+      <para>
+        Shader generation shares its input/output and texture-function
+        definitions between the two APIs. Vertex texture sampling is always
+        enabled; there is no separate shader variant for its availability.
+        The <literal>VERTEX_TEXTURES</literal> definition remains available to
+        application shaders. Capability discovery retains the texture-unit and
+        texture-size limits used by the renderer, rather than querying unused
+        limits or checking extension names for features already in core.
+      </para>
+      <para>
+        API differences still matter. GLES requires sampler precision
+        declarations, while desktop GL controls programmable point sizes with
+        an enable state. BGRA uploads still use different paths, and GLES RGB
+        sRGB textures need RGBA storage for mipmap generation. Floating-point
+        texture sampling does not guarantee that every floating-point format
+        is renderable or supports linear filtering. Debug output, anisotropic
+        filtering and external-image import have their own capability
+        requirements; raising the GL minimum does not remove those requirements.
+      </para>
+      <para>
+        Larger changes should be justified independently. Uniform buffers and
+        sampler objects are available on both baseline APIs, but adopting them
+        changes upload or resource ownership policy. Immutable texture storage
+        is core in GLES 3.0 and requires desktop GL 4.2 or
+        <literal>ARB_texture_storage</literal>. Persistent buffer mapping requires
+        GL 4.4 or <literal>ARB_buffer_storage</literal>, and core direct state
+        access requires GL 4.5; neither is core in GLES 3.2. These are potential
+        future implementations, not assumptions of the current renderer.
+      </para>
+    </refsect2>
+
+    <refsect2 id="resources-renderer-contract">
+      <title>Using a renderer</title>
+      <para>
+        A #GthreeRenderer does not own a widget or make a GL context current.
+        Its caller manages the context and obeys these rules:
+      </para>
+      <orderedlist>
+        <listitem><para>
+          Create the renderer with its context current and its default
+          framebuffer bound. Use that same context for the renderer's entire
+          active lifetime.
+        </para></listitem>
+        <listitem><para>
+          Run GL-facing operations on the rendering thread with that context
+          current. This includes rendering, setting a render target, clearing,
+          uploading, importing and downloading textures, and renderer
+          unrealization. Setters that only change ordinary object data do not
+          require a current context. Resource mutation and destruction must be
+          serialized with rendering; the resource registry is not thread-safe.
+        </para></listitem>
+        <listitem><para>
+          Before destroying or abandoning the context, make it current and
+          call gthree_renderer_unrealize(). This ends the renderer's GL
+          lifetime. Do not render or allocate resources with it again; create
+          a new renderer for subsequent rendering.
+        </para></listitem>
+        <listitem><para>
+          References to the renderer, scenes and resources may remain after
+          shutdown. Releasing these references must not require a current
+          context. Keeping a renderer reference does not keep its context or
+          widget alive.
+        </para></listitem>
+      </orderedlist>
+      <para>
+        Shutdown must run outside an active rendering or resource-operation
+        call. It rejects reentrant shutdown while a rendering scope is active.
+        Once shut down, GL-facing operations are rejected using the renderer's
+        ordinary lifecycle state. Repeating shutdown does nothing and does not
+        require a current context.
+      </para>
+      <para>
+        Gthree records the current renderer during operations whose caller
+        guarantees currentness. This is CPU bookkeeping, not a context switch
+        or a query of GL state. Code called during rendering must preserve
+        this guarantee. The renderer also caches GL state, so applications
+        must not change bindings or raster state behind its back while relying
+        on those caches. Context sharing does not make two contexts
+        interchangeable, particularly for framebuffer and vertex-array objects.
+      </para>
+      <para>
+        Shutdown releases ownership of GL objects and submits their deletion.
+        The driver may defer reclaiming storage until queued work completes;
+        no glFinish() is required. Unexpected context loss is not a substitute
+        for the explicit shutdown contract.
+      </para>
+      <para>
+        gthree_render_target_download() and gthree_render_target_download_area()
+        read an already-realized 2D target as RGBA bytes, independently of the
+        current draw target. They preserve the read and draw framebuffer bindings
+        and do not reattach textures to the caller's framebuffer. Readback uses
+        the core read-framebuffer API available on both supported GL APIs.
+      </para>
+    </refsect2>
+
+    <refsect2 id="resources-widget-contract">
+      <title>Using GthreeArea</title>
+      <para>
+        #GthreeArea owns references to its scene and camera. It creates a
+        renderer when the widget is realized, with its context current. Buffer
+        attachment is left to GTK after widget allocation; attaching zero-sized
+        buffers during realization can fail on GLES. The resize callback records
+        the window framebuffer before application render callbacks can switch to
+        offscreen targets. GTK guarantees the appropriate context and framebuffer
+        when it invokes the render callback.
+        If context creation fails, no renderer is created; inspect
+        gtk_gl_area_get_error() for the failure.
+      </para>
+      <para>
+        When the widget is unrealized, it makes its context current,
+        unrealizes its renderer and drops its renderer reference before
+        chaining to GTK's unrealize implementation. Applications must not
+        shut down the area-owned renderer themselves. A later realization
+        creates a new renderer; scene and camera data can survive this cycle.
+      </para>
+      <para>
+        gthree_area_get_renderer() returns a borrowed reference, available
+        only after successful widget realization and until unrealization.
+        An application may retain a reference, but the retained renderer
+        becomes inactive when the widget is unrealized. Applications doing
+        their own rendering or texture operations outside GTK's render
+        callback must explicitly make the area's context current and attach
+        the area's buffers as needed. GTK owns the area's framebuffer;
+        Gthree borrows its handle and must not delete it.
+      </para>
+    </refsect2>
+
+    <refsect2 id="resources-groups">
+      <title>Shared resource groups</title>
+      <para>
+        #GthreeResourceGroup owns GL allocations shared by compatible contexts.
+        It currently caches compiled vertex and fragment shaders, keyed by shader
+        stage and the complete expanded GLSL source, including generated defines.
+        Linked programs and their uniform values remain renderer-local. Textures,
+        buffers, framebuffer objects and vertex arrays retain their existing
+        renderer ownership. Creating a group does not create a context or arrange
+        native context sharing.
+      </para>
+      <para>
+        gthree_resource_group_new() is CPU-only. Ordinary GObject references keep
+        the group object alive. A separate realization count controls its GL
+        allocations: active renderers contribute one hold each, and applications
+        may add balanced gthree_resource_group_ref_realized() and
+        gthree_resource_group_unref_realized() holds. These calls require a
+        compatible context current and do not change the GObject reference count.
+        All access must be serialized with rendering. Gthree trusts the caller's
+        context guarantee and does not query the driver to establish membership.
+      </para>
+      <para>
+        Shader compilation is lazy. Shaders remain cached while any realization
+        hold exists, including when unused linked programs are discarded. Renderer
+        shutdown deletes its programs and other allocations before releasing its
+        group hold. The last hold releases every cached shader with a compatible
+        context current. A later hold can reuse the CPU group object and compile
+        shaders again. Group finalization requires no remaining holds or GL
+        allocations and performs no GL operations.
+      </para>
+      <para>
+        gthree_renderer_new() creates a private group.
+        gthree_renderer_new_with_resource_group() accepts an explicit group and
+        retains both an ordinary reference and an automatic realization hold.
+        The construct-only <literal>resource-group</literal> property selects the
+        same owner. gthree_renderer_get_resource_group() returns a borrowed
+        reference, which remains available after renderer unrealization until
+        the renderer is freed.
+      </para>
+      <para>
+        An explicit hold can preserve compiled shaders while renderers are
+        replaced. The application must retain both the group and at least one
+        compatible native context throughout the hold. The group does not retain
+        contexts or make them current. For standalone renderers, with the same
+        compatible context current throughout, an application's scene and camera
+        can be rendered by successive renderers as follows:
+      </para>
+      <programlisting>GthreeResourceGroup *group = gthree_resource_group_new ();
+gthree_resource_group_ref_realized (group);
+
+for (int i = 0; i &lt; 2; i++)
+  {
+    GthreeRenderer *renderer = gthree_renderer_new_with_resource_group (group);
+    gthree_renderer_render (renderer, scene, camera);
+    gthree_renderer_unrealize (renderer);
+    g_object_unref (renderer);
+  }
+
+gthree_resource_group_unref_realized (group);
+g_object_unref (group);</programlisting>
+      <para>
+        The second renderer links its own programs using the retained shader
+        stages. Releasing the final hold must precede loss of the last usable
+        compatible context. Holding only a GObject reference preserves neither
+        compiled shaders nor a native context.
+      </para>
+      <para>
+        #GthreeArea selects a group automatically after its context is realized.
+        GTK3 uses the shared paint-context root, normally shared within one native
+        window. GTK4 uses the display and compatible context properties, checking
+        gdk_gl_context_is_shared() against a live representative when available.
+        Compatible areas across GTK4 windows can therefore share compiled stages.
+        GTK lookup records use weak context references and retain only CPU group
+        references; they do not keep widget contexts alive. Automatic selection
+        does not itself add a realization hold beyond the renderer's hold.
+      </para>
+      <para>
+        gthree_area_set_resource_group() overrides selection while the area is
+        unrealized; %NULL restores automatic selection. The area retains an
+        explicit group across realization cycles. gthree_area_get_resource_group()
+        returns the explicit group, or the automatic group while realized, or
+        %NULL before automatic selection. These methods back the
+        <literal>resource-group</literal> property. A group already realized for
+        incompatible GTK contexts causes area realization to fail; inspect
+        gtk_gl_area_get_error(). A group with no realization holds can be assigned
+        to a new share group because all its GL allocations have been released.
+      </para>
+      <para>
+        To hold an area's automatic group across replacement, retain the group
+        returned by its getter and acquire an explicit realization hold while its
+        context is current. Keep a compatible context alive independently of the
+        area, then release the hold with that context current after replacement
+        work is complete. Applications must still let the area shut down its own
+        renderer during widget unrealization.
       </para>
     </refsect2>
 
     <refsect2 id="resources-realization">
-      <title>Realization</title>
-
+      <title>Realization and deferred deletion</title>
       <para>
-        The fact that some object store both regular data and GPU resources
-        makes it lifetime management somewhat complicated. Take for example a
-        scene. You can dynamically add objects to a scene either before or
-        after it is displayed without problem, because this just adds regular
-        data. The data can then be realized as needed during rendering, when
-        we're guaranteed to have an active GL context. However, if you remove
-        an object (to free it or add it back later), or move it to another
-        scene, then there is no guarantee that the the corresponding GL
-        context is active, so you can't directly unrealize it.
+        #GthreeResource stores realization records indexed by renderer.
+        Each record identifies its renderer and whether its data needs an
+        upload. Realization registers the resource in the renderer's
+        non-owning resource list. The resource does not retain the renderer,
+        and the renderer does not retain the resource through this list.
+        Higher-level objects and caches own the ordinary references.
       </para>
-
       <para>
-        All objects that may hold GL resources are of the type
-        GthreeResource<footnote><para>Actually programs are not, but all
-        programs are owned by the renderer which is tied to realization of
-        the widget.</para></footnote>, and are realized for one single GL
-        Context at a time (or are unrealized and independent). You can
-        call gthree_resources_unrealize_all_for() to unrealize all the
-        resources for a Context, but this is typically done automatically
-        when unrealizing the GthreeArea widget that owns the Context.
+        Unrealization releases a resource's GL allocation for one renderer,
+        clears its handles and unregisters it. Other renderers' realizations
+        remain intact. Resource disposal performs this operation before
+        subclass finalizers release backing data. Shared attribute arrays
+        count their realized attribute views so their buffer is released
+        when the last view for that renderer is unrealized.
       </para>
-
       <para>
-        The only points we can guarantee that the GL context is active is
-        during rendering, widget realization and widget unrealization. This
-        means all unrealization must be postponed until one of these points.
-        For finalization at odd times (i.e. when the context is not active)
-        this means it frees all the regular data, but keeps the GPU data
-        around in an queue which is freed at the next oportune moment.
-        Every time you render this queue is flushed, but you can also
-        trigger it manually i needed by calling gthree_resources_unrealize_all_for().
+        A resource can be disposed when its renderer is not current. Its GL
+        handles are then queued in the renderer for deferred deletion while
+        its ordinary data can be freed immediately. Rendering flushes queued
+        deletions, and renderer shutdown must flush them before returning.
+        Renderer shutdown also detaches surviving resources, making their
+        later disposal independent of the renderer's lifetime. Individual
+        resource unrealization does not end a renderer's lifetime: resources
+        backed by ordinary data can be realized again on an active renderer.
+        Imported textures require their producer to provide a replacement
+        handle or repeat the import.
       </para>
+    </refsect2>
 
+    <refsect2 id="resources-internal-ownership">
+      <title>Internal allocation ownership</title>
       <para>
-        It is sometimes hard to track what resources are in use, and which you
-        may want to allocate, but gthree has some simple mark-and-sweep system
-        that lets you find it. You call gthree_resources_set_all_unused_for()
-        on a context, then iterate over all important resources, calling
-        gthree_resource_set_used (). Then you can call gthree_resources_unrealize_unused_for()
-        to unrealize all resources that are still realize but not actually
-        in use.
+        Every persistent GL allocation must have an explicit path to renderer
+        shutdown or the final realization release of its resource group, through
+        a registered resource or an owning cache. Programs must release their handles even if application
+        references retain their objects. Renderer-owned lookup textures and
+        vertex-array caches must also be released before shutdown returns.
+        Compiled shader handles belong to the group's internal shader cache;
+        their deletion is independent of any one renderer's lifetime. Temporary
+        EGL images are destroyed after texture import.
       </para>
-
+      <para>
+        Finalizers release ordinary data; they must not assume a context is
+        current. Renderer shutdown must leave no owned GL handles, registered
+        realizations, or pending deletions. A repeated unrealize call should
+        be harmless and require no GL work.
+      </para>
+      <para>
+        Programs are resources specific to their creating renderer. Their
+        caches own references, but external references do not prevent renderer
+        shutdown from releasing their GL allocations. An unrealized program
+        cannot be used again; create a new program instead.
+      </para>
+      <para>
+        The renderer's DFG lookup table is an ordinary texture resource with
+        two half-float channels. Its GL allocation follows texture realization
+        and renderer shutdown. Vertex arrays remain owned by the renderer's
+        binding cache. Shutdown unbinds and releases this cache before
+        unrealizing buffers and programs, and removes its weak callbacks so
+        later geometry destruction cannot access the renderer.
+      </para>
     </refsect2>
   </refsect1>
 </refentry>

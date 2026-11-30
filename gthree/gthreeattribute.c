@@ -10,7 +10,7 @@ struct _GthreeAttributeArray {
   GthreeAttributeType type;
   int stride; /* in nr of type items */
   int count;  /* in nr of stride items */
-  int version;
+  guint64 version;
   gboolean dynamic;
 
   GArray *realize_data; /* Used by GthreeAttribute * for sharing gl resources */
@@ -21,6 +21,8 @@ struct _GthreeAttributeArray {
 typedef struct {
   guint32 realize_count;
   guint gl_buffer;
+  guint64 uploaded_version;
+  guint64 allocation_id;
   int update_range_offset;
   int update_range_count;
 } GthreeAttributeArrayRealizeData;
@@ -60,6 +62,7 @@ gthree_attribute_array_new   (GthreeAttributeType   type,
 
   array = g_malloc0 (sizeof (GthreeAttributeArray) + attribute_type_size[type] * len);
   array->ref_count = 1;
+  array->version = 1;
   array->type = type;
   array->count = count;
   array->stride = stride;
@@ -187,7 +190,10 @@ gthree_attribute_array_unref (GthreeAttributeArray *array)
   array->ref_count--;
 
   if (array->ref_count == 0)
-    g_free (array);
+    {
+      g_clear_pointer (&array->realize_data, g_array_unref);
+      g_free (array);
+    }
 }
 
 GthreeAttributeType
@@ -941,6 +947,7 @@ struct _GthreeAttribute {
   int item_size;    /* typically same as array->stride, but not of interleaved */
   int item_offset;  /* typically 0, but not if interleaved or stacked */
   int count;        /* May be smaller than the entire array if stacking */
+  gboolean follows_array_count;
   gboolean normalized;
 };
 
@@ -982,6 +989,7 @@ gthree_attribute_new_with_array_interleaved (const char *name,
   attr->item_size = item_size;
   attr->item_offset = item_offset;
   attr->count = count;
+  attr->follows_array_count = item_offset == 0 && count == array->count;
 
   return attr;
 }
@@ -1166,18 +1174,47 @@ gthree_attribute_get_array (GthreeAttribute *attribute)
 void
 gthree_attribute_set_needs_update (GthreeAttribute *attribute)
 {
-  gthree_resource_mark_dirty (GTHREE_RESOURCE (attribute));
+  g_return_if_fail (attribute->array != NULL);
+  gthree_attribute_array_set_needs_update (attribute->array);
+}
+
+void
+gthree_attribute_array_set_needs_update (GthreeAttributeArray *array)
+{
+  array->version++;
+}
+
+guint64
+gthree_attribute_get_version (GthreeAttribute *attribute)
+{
+  return attribute->array->version;
 }
 
 void
 gthree_attribute_set_array (GthreeAttribute      *attribute,
                             GthreeAttributeArray *array)
 {
+  int count = attribute->count;
+
+  if (attribute->array == array)
+    return;
+
+  if (array)
+    {
+      if (attribute->follows_array_count)
+        count = array->count;
+      g_return_if_fail (count == 0 ||
+                       (gsize)(count - 1) * array->stride + attribute->item_offset + attribute->item_size <=
+                       (gsize)array->count * array->stride);
+    }
+
+  gthree_resource_unrealize_all (GTHREE_RESOURCE (attribute));
   if (array)
     gthree_attribute_array_ref (array);
   if (attribute->array)
     gthree_attribute_array_unref (attribute->array);
   attribute->array = array;
+  attribute->count = count;
 }
 
 int
@@ -1244,7 +1281,8 @@ gthree_attribute_copy_at (GthreeAttribute      *attribute,
 
 static void
 gthree_attribute_array_realize (GthreeAttributeArray *array,
-                                GthreeAttributeArrayRealizeData *data)
+                                GthreeAttributeArrayRealizeData *data,
+                                GthreeRenderer *renderer)
 {
   data->realize_count++;
   if (data->gl_buffer == 0)
@@ -1253,6 +1291,7 @@ gthree_attribute_array_realize (GthreeAttributeArray *array,
       data->update_range_offset = 0;
 
       glGenBuffers (1, &data->gl_buffer);
+      data->allocation_id = gthree_renderer_next_allocation_id (renderer);
     }
 }
 
@@ -1267,6 +1306,7 @@ gthree_attribute_array_unrealize (GthreeAttributeArray *array,
     {
       gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_BUFFER, data->gl_buffer);
       data->gl_buffer = 0;
+      data->uploaded_version = 0;
     }
 }
 
@@ -1705,21 +1745,22 @@ gthree_attribute_array_update (GthreeAttributeArray *array,
 void
 gthree_attribute_update (GthreeAttribute *attribute, GthreeRenderer *renderer, gint buffer_type)
 {
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+
   GthreeAttributeArray *array = attribute->array;
   GthreeAttributeArrayRealizeData *array_data = gthree_attribute_array_get_realize_data_at (array, gthree_renderer_get_resource_id (renderer));
-  gboolean allocate = FALSE;
+  guint64 version = array->version;
 
   if (!gthree_resource_is_realized_for (GTHREE_RESOURCE (attribute), renderer))
     {
-      gthree_attribute_array_realize (array, array_data);
+      gthree_attribute_array_realize (array, array_data, renderer);
       gthree_resource_set_realized_for (GTHREE_RESOURCE (attribute), renderer);
-      allocate = TRUE;
     }
 
-  if (gthree_resource_get_dirty_for (GTHREE_RESOURCE (attribute), renderer))
+  if (array_data->uploaded_version != version)
     {
-      gthree_attribute_array_update (array, array_data, allocate, buffer_type);
-      gthree_resource_mark_clean_for (GTHREE_RESOURCE (attribute), renderer);
+      gthree_attribute_array_update (array, array_data, array_data->uploaded_version == 0, buffer_type);
+      array_data->uploaded_version = version;
     }
 }
 
@@ -1728,6 +1769,14 @@ gthree_attribute_get_gl_buffer (GthreeAttribute *attribute, GthreeRenderer *rend
 {
   GthreeAttributeArrayRealizeData *data = gthree_attribute_array_get_realize_data_at (attribute->array, gthree_renderer_get_resource_id (renderer));
   return data->gl_buffer;
+}
+
+guint64
+gthree_attribute_get_buffer_allocation (GthreeAttribute *attribute, GthreeRenderer *renderer)
+{
+  GthreeAttributeArrayRealizeData *data = gthree_attribute_array_get_realize_data_at (attribute->array, gthree_renderer_get_resource_id (renderer));
+
+  return data->gl_buffer ? data->allocation_id : 0;
 }
 
 int

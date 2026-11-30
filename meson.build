@@ -34,7 +34,7 @@ gdkpixbuf_dep  = dependency('gdk-pixbuf-2.0')
 cairo_dep      = dependency('cairo-gobject')
 gtk3_dep       = dependency('gtk+-3.0', version: '>= 3.22',
                             required: get_option('gtk3'))
-gtk4_dep       = dependency('gtk4', version: '>= 4.0',
+gtk4_dep       = dependency('gtk4', version: '>= 4.4',
                             required: get_option('gtk4'),
                             fallback: ['gtk', 'libgtk_dep'],
                             default_options: ['media=none', 'print-backends=none',
@@ -84,7 +84,7 @@ gthree_conf.set_quoted('DATADIR', gthree_datadir)
 gthree_packages = ' '.join([ 'glib-2.0', 'gobject-2.0', 'graphene-gobject-1.0' ])
 gthree_private_packages = ' '.join([ 'epoxy', 'json-glib-1.0' ])
 gthree_gtk3_packages = ' '.join([ 'gthree-1.0', 'gtk+-3.0' ])
-gthree_gtk4_packages = ' '.join([ 'gthree-1.0', 'gtk4' ])
+gthree_gtk4_packages = ' '.join([ 'gthree-1.0', 'gtk4 >= 4.4' ])
 
 # Compat variables for pkgconfig
 pkgconf = configuration_data()

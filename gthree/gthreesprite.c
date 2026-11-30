@@ -121,19 +121,8 @@ gthree_sprite_set_direct_uniforms  (GthreeObject *object,
 {
   GthreeSprite *sprite = GTHREE_SPRITE (object);
   GthreeSpritePrivate *priv = gthree_sprite_get_instance_private (sprite);
-  GthreeShader *shader;
-  GthreeUniforms *uniforms;
-  GthreeUniform *uni;
-
-  shader = gthree_material_get_shader (priv->material);
-  uniforms = gthree_shader_get_uniforms (shader);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "center");
-  if (uni != NULL)
-    {
-      gthree_uniform_set_vec2 (uni, &priv->center);
-      gthree_uniform_load (uni, renderer);
-    }
+  gint location = gthree_program_lookup_uniform_location_from_string (program, "center");
+  glUniform2f (location, graphene_vec2_get_x (&priv->center), graphene_vec2_get_y (&priv->center));
 
   GTHREE_OBJECT_CLASS (gthree_sprite_parent_class)->set_direct_uniforms (object, program, renderer);
 }

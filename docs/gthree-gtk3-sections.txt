@@ -9,6 +9,8 @@ gthree_area_get_camera
 gthree_area_set_scene
 gthree_area_get_scene
 gthree_area_get_renderer
+gthree_area_set_resource_group
+gthree_area_get_resource_group
 <SUBSECTION Standard>
 GTHREE_AREA
 GTHREE_IS_AREA

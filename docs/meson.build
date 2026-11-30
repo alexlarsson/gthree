@@ -1,6 +1,19 @@
 private_headers = [
+  'gthreeresourcegroupprivate.h',
+  'gthreegtkresourcegroupprivate.h',
   'gthreeobjectprivate.h',
   'gthreeprivate.h',
+  'gthreeglstateprivate.h',
+  'gthreerenderstateprivate.h',
+  'gthreecapabilitiesprivate.h',
+  'gthreebindingstatesprivate.h',
+  'gthreerenderlistprivate.h',
+  'gthreeclippingprivate.h',
+  'gthreelightsprivate.h',
+  'gthreeenvironmentprivate.h',
+  'gthreebackgroundprivate.h',
+  'gthreeshadowmapprivate.h',
+  'gthreedebugprivate.h',
   'gthreepropertybindingprivate.h',
   'gthreepropertymixerprivate.h',
 ]
@@ -12,10 +25,14 @@ gtk3_headers = [
 content_files = [
   'overview.xml',
   'resources.xml',
+  'versioning.xml',
+  'renderer-state.xml',
 ]
 
 expand_content_files = [
   'resources.xml',
+  'versioning.xml',
+  'renderer-state.xml',
 ]
 
 graphene_prefix = dependency('graphene-1.0').get_pkgconfig_variable('prefix')

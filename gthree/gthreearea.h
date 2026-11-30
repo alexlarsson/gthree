@@ -43,6 +43,10 @@ void            gthree_area_set_camera   (GthreeArea   *area,
                                           GthreeCamera *camera);
 GTHREE_API
 GthreeRenderer *gthree_area_get_renderer (GthreeArea   *area);
+GTHREE_API
+void gthree_area_set_resource_group (GthreeArea *area, GthreeResourceGroup *group);
+GTHREE_API
+GthreeResourceGroup *gthree_area_get_resource_group (GthreeArea *area);
 
 G_END_DECLS
 

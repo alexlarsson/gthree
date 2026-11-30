@@ -146,6 +146,10 @@ typedef struct {
   char *output_file;
   int frame_count;
   gboolean done;
+  gboolean rendered;
+  gboolean failed;
+  gboolean saved;
+  guint timeout_id;
   gboolean interactive;
   TestRendererFunc renderer_setup;
   TestPreRenderFunc pre_render;
@@ -158,6 +162,13 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
 {
   RenderData *data = user_data;
   GthreeArea *area = GTHREE_AREA (gl_area);
+  GLenum gl_error = glGetError ();
+  if (gl_error != GL_NO_ERROR)
+    {
+      g_warning ("GL error entering render callback: 0x%x", gl_error);
+      data->failed = data->done = TRUE;
+      return TRUE;
+    }
 
   if (!data->renderer_configured && data->renderer_setup)
     {
@@ -168,13 +179,24 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
   if (data->pre_render)
     data->pre_render (gthree_area_get_renderer (area));
 
+  gthree_renderer_render (gthree_area_get_renderer (area), data->scene, data->camera);
+  gl_error = glGetError ();
+  if (gl_error != GL_NO_ERROR)
+    {
+      g_warning ("GL error after rendering: 0x%x", gl_error);
+      data->failed = data->done = TRUE;
+      return TRUE;
+    }
+
   data->frame_count++;
 
   if (data->frame_count < 5)
     {
       gtk_widget_queue_draw (GTK_WIDGET (area));
-      return FALSE;
+      return TRUE;
     }
+
+  data->rendered = TRUE;
 
   if (data->output_file && !data->done)
     {
@@ -192,6 +214,15 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
           guchar *pixels = g_malloc (width * height * 4);
           glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 
+          gl_error = glGetError ();
+          if (gl_error != GL_NO_ERROR)
+            {
+              g_warning ("GL error reading capture: 0x%x", gl_error);
+              g_free (pixels);
+              data->failed = data->done = TRUE;
+              return TRUE;
+            }
+
           guchar *flipped = g_malloc (width * height * 4);
           for (int y = 0; y < height; y++)
             memcpy (flipped + y * width * 4,
@@ -204,7 +235,10 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
           if (!gdk_pixbuf_savev (pixbuf, data->output_file, "png", NULL, NULL, &error))
             g_warning ("Failed to save %s: %s", data->output_file, error->message);
           else
-            g_print ("Saved %s\n", data->output_file);
+            {
+              data->saved = TRUE;
+              g_print ("Saved %s\n", data->output_file);
+            }
 
           g_object_unref (pixbuf);
           g_free (pixels);
@@ -215,7 +249,7 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
   if (!data->interactive)
     data->done = TRUE;
 
-  return FALSE;
+  return TRUE;
 }
 
 static gboolean
@@ -229,6 +263,7 @@ static gboolean
 timeout_cb (gpointer user_data)
 {
   RenderData *data = user_data;
+  data->timeout_id = 0;
   data->done = TRUE;
   return G_SOURCE_REMOVE;
 }
@@ -253,9 +288,13 @@ run_test (TestCase *test, const char *output_file, gboolean interactive, int tim
   if (!scene || !camera)
     {
       g_warning ("Test %s failed to create scene/camera", test->name);
+      g_clear_object (&scene);
+      g_clear_object (&camera);
       return 1;
     }
 
+  data.scene = scene;
+  data.camera = camera;
   data.renderer_setup = test->renderer_setup;
   data.pre_render = test->pre_render;
 
@@ -292,12 +331,15 @@ run_test (TestCase *test, const char *output_file, gboolean interactive, int tim
 #endif
 
   if (interactive && timeout_ms > 0)
-    g_timeout_add (timeout_ms, timeout_cb, &data);
+    data.timeout_id = g_timeout_add (timeout_ms, timeout_cb, &data);
   else if (!interactive)
-    g_timeout_add (5000, timeout_cb, &data);
+    data.timeout_id = g_timeout_add (timeout_ms > 0 ? timeout_ms : 5000, timeout_cb, &data);
 
   while (!data.done)
     g_main_context_iteration (NULL, TRUE);
+
+  if (data.timeout_id)
+    g_source_remove (data.timeout_id);
 
 #ifdef USE_GTK4
   gtk_window_destroy (GTK_WINDOW (window));
@@ -310,8 +352,9 @@ run_test (TestCase *test, const char *output_file, gboolean interactive, int tim
 
   g_free (data.output_file);
   g_object_unref (scene);
+  g_object_unref (camera);
 
-  return 0;
+  return !data.failed && data.rendered && (!output_file || data.saved) ? 0 : 1;
 }
 
 extern void register_basic_tests (void);
@@ -395,7 +438,8 @@ test_main (int argc, char *argv[])
       if (output_dir)
         output_file = g_strdup_printf ("%s/%s.png", output_dir, name);
 
-      run_test (tc, output_file, interactive, timeout_ms);
+      if (run_test (tc, output_file, interactive, timeout_ms) != 0)
+        return 1;
     }
 
   return 0;

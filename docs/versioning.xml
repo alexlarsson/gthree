@@ -1,0 +1,265 @@
+<?xml version="1.0"?>
+<!DOCTYPE refentry PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                          "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+
+<refentry id="chap-versioning">
+  <refmeta>
+    <refentrytitle>Versioning</refentrytitle>
+    <manvolnum>3</manvolnum>
+    <refmiscinfo>Gthree</refmiscinfo>
+  </refmeta>
+  <refnamediv>
+    <refname>Versioning</refname>
+    <refpurpose>Content updates, allocation identities and cache dependencies</refpurpose>
+  </refnamediv>
+
+  <refsect1 id="versioning-model">
+    <title>What a version identifies</title>
+    <para>
+      Gthree keeps ordinary data separate from its realizations in each renderer.
+      A content version belongs to the data that changed. Each realization records
+      the version it has uploaded; uploading in one renderer does not acknowledge
+      the change for another renderer. Versions and dependency checks use ordinary
+      C data and do not query GL state.
+    </para>
+    <para>
+      Content versions, configuration versions and allocation identities answer
+      different questions. Changing buffer contents does not necessarily change
+      a vertex binding. Replacing a GL buffer requires a new binding even if its
+      contents are identical. Changing a texture's filter does not require
+      uploading its pixels again. These cases use separate records rather than
+      a single resource-wide generation.
+    </para>
+    <para>
+      Internal revision counters are 64-bit values. A zero upload snapshot means
+      that nothing has been uploaded. Treat revisions as equality tokens within
+      their owning object or realization; values from different objects or
+      renderers are not comparable. Mutation, upload and destruction are serialized
+      with rendering, as described in <link linkend="resources-renderer-contract">the
+      renderer contract</link>. The counters do not provide synchronization.
+    </para>
+  </refsect1>
+
+  <refsect1 id="versioning-attributes">
+    <title>Attribute contents and vertex bindings</title>
+    <para>
+      An attribute describes a view into a #GthreeAttributeArray. Several views,
+      including interleaved position and normal attributes, can share one array.
+      The array owns the content version and the per-renderer buffer/upload
+      records. Each renderer uploads a changed array once, whichever view first
+      requests it.
+    </para>
+    <para>
+      Attribute setters, copy operations and writable peek pointers support
+      batching. After changing an array's values, call
+      gthree_attribute_set_needs_update() on any view, or
+      gthree_attribute_array_set_needs_update() on the backing array. Both advance
+      the same array version. Merely writing through a pointer does not notify
+      Gthree. For example:
+    </para>
+    <programlisting><![CDATA[
+float *xyz = gthree_attribute_peek_float_at (position, vertex);
+xyz[0] += delta;
+gthree_attribute_set_needs_update (position);
+gthree_geometry_invalidate_bounds (geometry);
+]]></programlisting>
+    <para>
+      gthree_attribute_set_array() detaches the attribute's realizations from the
+      old array before replacing it. Other views retain their old shared buffers.
+      A view covering the whole array follows the replacement's item count;
+      other views retain their count and must fit the replacement storage.
+      Layout changes are expressed by constructing a new attribute view.
+    </para>
+    <para>
+      Each renderer assigns monotonically increasing allocation IDs to new GL
+      allocations. Zero identifies an unrealized allocation. IDs are scoped to
+      that renderer and are never derived from GL object names, which drivers
+      may reuse. Attribute buffers expose the backing array's allocation ID,
+      so all views of that buffer have the same identity.
+    </para>
+    <para>
+      The VAO cache compares each active binding's allocation ID, location, item
+      size, type, normalization, stride, offset and divisor, plus the index-buffer
+      allocation ID. Content-only updates retain bindings. A replacement buffer
+      or a different view rebuilds the bindings, even if the driver reuses a GL
+      name. The cache reuses its dependency arrays between draws.
+    </para>
+  </refsect1>
+
+  <refsect1 id="versioning-textures">
+    <title>Texture sources, settings and rendered images</title>
+    <variablelist>
+      <varlistentry>
+        <term>Source content</term>
+        <listitem><para>
+          A texture owns a source version. Replacing its pixel data or calling
+          gthree_texture_set_needs_update() advances it; each realization records
+          its uploaded version. Changes to retained live memory require explicit
+          notification after the batch. Encoding changes also require a new
+          upload because they can change the GL internal format.
+        </para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Sampling settings</term>
+        <listitem><para>
+          Wrap, filter and mipmap-policy setters advance a separate sampler
+          version. Loading the texture applies changed parameters to the current
+          realization and generates mipmaps when needed, without uploading its
+          pixels again. Offset and repeat are uniform data.
+        </para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Shader settings</term>
+        <listitem><para>
+          Mapping, UV-channel and encoding setters advance the texture's shader
+          version. Program selection reads the effective texture settings for
+          every draw, so changing a shared texture's UV channel does not require
+          manually marking every material that uses it. Switching between 2D and
+          cube targets unrealizes old allocations because a GL texture name
+          cannot change its target.
+        </para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Effective image</term>
+        <listitem><para>
+          Each realization has its own image revision. Uploads, imported handles,
+          render-target storage allocation, rendering and explicit clears advance
+          the revision for that renderer. A GPU write does not request a CPU
+          upload or invalidate an independent image in another renderer. Internal
+          GPU producers must call gthree_texture_mark_image_changed() after
+          writing an image; gthree_texture_mark_uploaded() also acknowledges the
+          source version.
+        </para></listitem>
+      </varlistentry>
+    </variablelist>
+    <para>
+      PMREM entries belong to a renderer and depend on both the source allocation
+      ID and its effective image revision. The source is uploaded before checking
+      these dependencies. A sampler-only change retains the PMREM result.
+      Cube-camera updates bracket their six faces: an existing PMREM remains
+      usable while the faces are being written, and regeneration waits until
+      the complete update is published. Completion/readiness is local to the
+      renderer; rendering a cube in one renderer does not initialize another
+      renderer's image.
+    </para>
+    <para>
+      Unrealizing a texture clears its upload/settings snapshots, image revision
+      and PMREM readiness. Ordinary sources can be uploaded again. GPU-only
+      contents need to be rendered or imported again. The new allocation ID
+      distinguishes recreated storage even when its image revision restarts.
+    </para>
+  </refsect1>
+
+  <refsect1 id="versioning-targets">
+    <title>Render-target configuration</title>
+    <para>
+      A render target owns a configuration version. Size, color format,
+      depth/stencil enablement and depth-texture replacement advance it.
+      Realization compares the configuration version and the allocation IDs of
+      the current color/depth attachments. A mismatch rebuilds that renderer's
+      framebuffer and storage when the target is next bound. Other renderers
+      rebuild on their next use. Storage rebuilding discards previous contents;
+      it does not preserve or resize an existing rendered image.
+    </para>
+    <para>
+      Viewport, scissor and scissor-test changes are drawing state and do not
+      rebuild storage. Attachment allocation IDs detect individual texture
+      unrealization or handle replacement even when target settings are unchanged.
+      Render targets do not own another renderer's attachment handles.
+    </para>
+  </refsect1>
+
+  <refsect1 id="versioning-derived">
+    <title>Derived geometry data</title>
+    <para>
+      Wireframe indices record the indexed source's array identity, version,
+      count and view layout. Replacing an index array with another array at the
+      same numeric version still invalidates the cache. For non-indexed geometry,
+      only the position count matters; moving vertices retains the edge indices.
+    </para>
+    <para>
+      Morph packing records the position, normal and color attribute lists and
+      each source's array identity, version, count and layout. Changed inputs
+      repack the CPU data and mark the packed texture dirty for every renderer,
+      reusing the texture allocation. Removing position targets clears the packed
+      texture. Raw textures used for morph and bone data retain per-renderer
+      dirty flags: their setters own and replace complete packed data, so a
+      separate public version API is unnecessary.
+    </para>
+    <para>
+      After changing morph-target lists, call gthree_mesh_update_morph_targets()
+      for affected meshes to update their influence arrays. Corresponding morph
+      attribute lists must have consistent target and vertex counts. Updating
+      instanced influences with gthree_instanced_mesh_set_morph_at() resizes the
+      packed instance texture when the influence count changes.
+    </para>
+    <para>
+      Bounds remain an explicit application policy. Call
+      gthree_geometry_invalidate_bounds() after position or morph edits that
+      change the geometry's extent, or supply suitable bounds directly. Upload
+      notifications and derived texture rebuilding do not invalidate bounds
+      automatically.
+    </para>
+  </refsect1>
+
+  <refsect1 id="versioning-programs">
+    <title>Materials and program keys</title>
+    <para>
+      gthree_material_set_needs_update() advances the material revision. Material
+      properties are stored in the renderer's material cache, with independent
+      uniform bindings for each program variant. Materials keep their definition
+      and revision, while source shader uniforms remain application data. See
+      <link linkend="renderer-state-materials">material and uniform ownership</link>
+      for binding lifetime and live uniform inputs.
+    </para>
+    <para>
+      A valid material revision alone cannot select a program. Every draw builds
+      a zero-initialized <type>GthreeProgramParameters</type> value from the material,
+      textures, geometry, object and renderer. This includes instancing and its
+      color/morph inputs, vertex alpha/tangents, morph count/stride, lighting,
+      clipping, fog, output color space and tone mapping. Unchanged parameters
+      retain the current wiring without a program-cache lookup. A different
+      variant looks up or compiles its program and selects its retained uniform
+      bindings. Locations are resolved when bindings are first created or their
+      source layout changes.
+    </para>
+    <para>
+      Program-cache keys contain the complete parameter value and immutable
+      copies of shader source and defines. They do not retain mutable uniform
+      values as part of the key. gthree_shader_set_defines() copies the supplied
+      defines and advances the shader revision; editing the caller's array after
+      passing it to the setter has no effect. Use the setter to publish define
+      changes. Returning to a previous definition can reuse its cached program.
+    </para>
+  </refsect1>
+
+  <refsect1 id="versioning-lifecycle">
+    <title>Renderer lifetime and future changes</title>
+    <para>
+      Allocation IDs do not introduce context generations. A renderer uses one
+      context and has a terminal unrealize operation. A widget realization after
+      unrealize creates a new renderer. Renderer resource-slot IDs may be reused
+      after shutdown has detached every realization; they are storage indices,
+      not allocation identities. No cache may compare allocation IDs across
+      renderers or carry borrowed GL objects into a new renderer.
+    </para>
+    <para>
+      When adding a mutable input or derived cache, identify the data owner,
+      advance its revision at the mutation boundary, and record the dependencies
+      acknowledged by each consumer. Include source identity as well as its
+      version. Track binding layout separately from content, and give GPU writes
+      a renderer-local notification. A dirty flag is sufficient when every
+      consumer has an independent flag and no cache needs the previous revision.
+      Avoid adding another generation counter when an existing allocation ID or
+      explicit descriptor comparison already expresses the dependency.
+    </para>
+    <para>
+      Regression coverage lives in <filename>tests/test-resources.c</filename>.
+      It exercises shared views, independent renderer uploads, replacement
+      allocations, unchanged sampler uploads, target reconfiguration, PMREM
+      publication, derived geometry caches and material/shader variant changes.
+      Add coverage for both a changed dependency and an unchanged dependency
+      when extending these rules.
+    </para>
+  </refsect1>
+</refentry>

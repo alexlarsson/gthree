@@ -9,8 +9,44 @@
 #include "gthreerawtexture.h"
 
 typedef struct {
+  GthreeAttributeArray *array;
+  guint64 version;
+  int count;
+  int offset;
+  int size;
+} AttributeDependency;
+
+static void
+attribute_dependency_clear (AttributeDependency *dependency)
+{
+  g_clear_pointer (&dependency->array, gthree_attribute_array_unref);
+}
+
+static gboolean
+attribute_dependency_matches (AttributeDependency *dependency, GthreeAttribute *attribute)
+{
+  return dependency->array == gthree_attribute_get_array (attribute) &&
+    dependency->version == gthree_attribute_get_version (attribute) &&
+    dependency->count == gthree_attribute_get_count (attribute) &&
+    dependency->offset == gthree_attribute_get_item_offset (attribute) &&
+    dependency->size == gthree_attribute_get_item_size (attribute);
+}
+
+static void
+attribute_dependency_set (AttributeDependency *dependency, GthreeAttribute *attribute)
+{
+  attribute_dependency_clear (dependency);
+  dependency->array = gthree_attribute_array_ref (gthree_attribute_get_array (attribute));
+  dependency->version = gthree_attribute_get_version (attribute);
+  dependency->count = gthree_attribute_get_count (attribute);
+  dependency->offset = gthree_attribute_get_item_offset (attribute);
+  dependency->size = gthree_attribute_get_item_size (attribute);
+}
+
+typedef struct {
   GthreeAttribute *index;
   GthreeAttribute *wireframe_index;
+  AttributeDependency wireframe_dependency;
   GHashTable *attributes; // intern string to GthreeAttribute
   GArray *groups;
 
@@ -28,6 +64,8 @@ typedef struct {
   gint draw_range_count;
 
   GthreeRawTexture *morph_texture;
+  GArray *morph_dependencies;
+  guint morph_lengths[3];
   int morph_texture_width;
   int morph_texture_height;
   int morph_target_count;
@@ -50,6 +88,8 @@ gthree_geometry_init (GthreeGeometry *geometry)
 
   priv->attributes = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, (GDestroyNotify)drop_attribute);
   priv->groups = g_array_new (FALSE, TRUE, sizeof (GthreeGeometryGroup));
+  priv->morph_dependencies = g_array_new (FALSE, TRUE, sizeof (AttributeDependency));
+  g_array_set_clear_func (priv->morph_dependencies, (GDestroyNotify) attribute_dependency_clear);
 
   priv->draw_range_start = 0;
   priv->draw_range_count = -1;
@@ -63,12 +103,14 @@ gthree_geometry_finalize (GObject *obj)
 
   g_clear_object (&priv->index);
   g_clear_object (&priv->wireframe_index);
+  attribute_dependency_clear (&priv->wireframe_dependency);
   g_hash_table_unref (priv->attributes);
   if (priv->morph_attributes)
     g_hash_table_unref (priv->morph_attributes);
   g_array_unref (priv->groups);
 
   g_clear_object (&priv->morph_texture);
+  g_array_unref (priv->morph_dependencies);
 
   if (geometry->influences)
     g_array_unref (geometry->influences);
@@ -176,34 +218,36 @@ GthreeAttribute *
 gthree_geometry_get_wireframe_index (GthreeGeometry *geometry)
 {
   GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
-  int i;
+  GthreeAttribute *position = gthree_geometry_get_position (geometry);
+  int count = priv->index ? gthree_attribute_get_count (priv->index) :
+    (position ? gthree_attribute_get_count (position) : 0);
+
+  if (priv->wireframe_index &&
+      ((priv->index && !attribute_dependency_matches (&priv->wireframe_dependency, priv->index)) ||
+       (!priv->index && priv->wireframe_dependency.count != count)))
+    g_clear_object (&priv->wireframe_index);
 
   if (priv->wireframe_index == NULL)
     {
-      if (priv->index != NULL)
+      int triangles = count / 3;
+      priv->wireframe_index = gthree_attribute_new ("wireframeIndex", GTHREE_ATTRIBUTE_TYPE_UINT32,
+                                                   triangles * 6, 1, FALSE);
+      for (int i = 0; i < triangles; i++)
         {
-          int orig_count = gthree_attribute_get_count (priv->index);
-          priv->wireframe_index = gthree_attribute_new ("wireframeIndex",
-                                                        GTHREE_ATTRIBUTE_TYPE_UINT32,
-                                                        orig_count * 2, 1, FALSE);
-          for (i = 0; i < orig_count; i += 3)
-            {
-              int a = gthree_attribute_get_uint (priv->index, i + 0);
-              int b = gthree_attribute_get_uint (priv->index, i + 1);
-              int c = gthree_attribute_get_uint (priv->index, i + 2);
-
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 0, a);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 1, b);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 2, b);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 3, c);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 4, c);
-              gthree_attribute_set_uint (priv->wireframe_index, i * 2 + 5, a);
-            }
+          guint a = priv->index ? gthree_attribute_get_uint (priv->index, i * 3) : i * 3;
+          guint b = priv->index ? gthree_attribute_get_uint (priv->index, i * 3 + 1) : i * 3 + 1;
+          guint c = priv->index ? gthree_attribute_get_uint (priv->index, i * 3 + 2) : i * 3 + 2;
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6, a);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 1, b);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 2, b);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 3, c);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 4, c);
+          gthree_attribute_set_uint (priv->wireframe_index, i * 6 + 5, a);
         }
+      if (priv->index)
+        attribute_dependency_set (&priv->wireframe_dependency, priv->index);
       else
-        {
-          g_error ("TODO: Implement wgthree_geometry_get_wireframe_index for non-indexed geometries");
-        }
+        priv->wireframe_dependency.count = count;
     }
 
   return priv->wireframe_index;
@@ -215,11 +259,11 @@ gthree_geometry_set_index (GthreeGeometry  *geometry,
 {
   GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
 
-  g_object_ref (index);
-
-  g_clear_object (&priv->index);
-  g_clear_object (&priv->wireframe_index);
-  priv->index = index;
+  if (g_set_object (&priv->index, index))
+    {
+      g_clear_object (&priv->wireframe_index);
+      attribute_dependency_clear (&priv->wireframe_dependency);
+    }
 }
 
 /**
@@ -367,6 +411,39 @@ gthree_geometry_get_morph_attributes_names (GthreeGeometry  *geometry)
   return g_hash_table_get_keys (priv->morph_attributes);
 }
 
+static gboolean
+morph_dependencies_match (GthreeGeometryPrivate *priv, GPtrArray **sources)
+{
+  guint n = 0;
+  for (int i = 0; i < 3; i++)
+    {
+      guint length = sources[i] ? sources[i]->len : 0;
+      if (priv->morph_lengths[i] != length)
+        return FALSE;
+      for (guint j = 0; j < length; j++, n++)
+        if (!attribute_dependency_matches (&g_array_index (priv->morph_dependencies, AttributeDependency, n),
+                                           g_ptr_array_index (sources[i], j)))
+          return FALSE;
+    }
+  return TRUE;
+}
+
+static void
+set_morph_dependencies (GthreeGeometryPrivate *priv, GPtrArray **sources)
+{
+  g_array_set_size (priv->morph_dependencies, 0);
+  for (int i = 0; i < 3; i++)
+    {
+      priv->morph_lengths[i] = sources[i] ? sources[i]->len : 0;
+      for (guint j = 0; j < priv->morph_lengths[i]; j++)
+        {
+          AttributeDependency dependency = {0};
+          attribute_dependency_set (&dependency, g_ptr_array_index (sources[i], j));
+          g_array_append_val (priv->morph_dependencies, dependency);
+        }
+    }
+}
+
 void
 gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
 {
@@ -377,15 +454,24 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
   float *buffer;
   int buf_size;
 
-  if (priv->morph_texture != NULL)
-    return;
-
   morph_positions = gthree_geometry_get_morph_attributes (geometry, "position");
   if (morph_positions == NULL || morph_positions->len == 0)
-    return;
+    {
+      g_clear_object (&priv->morph_texture);
+      g_array_set_size (priv->morph_dependencies, 0);
+      memset (priv->morph_lengths, 0, sizeof priv->morph_lengths);
+      priv->morph_target_count = 0;
+      priv->morph_texture_width = 0;
+      priv->morph_texture_height = 0;
+      priv->morph_texture_stride = 0;
+      return;
+    }
 
   morph_normals = gthree_geometry_get_morph_attributes (geometry, "normal");
   morph_colors = gthree_geometry_get_morph_attributes (geometry, "color");
+  GPtrArray *sources[] = { morph_positions, morph_normals, morph_colors };
+  if (priv->morph_texture && morph_dependencies_match (priv, sources))
+    return;
 
   stride = 1;
   if (morph_normals != NULL && morph_normals->len > 0)
@@ -411,6 +497,7 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
     {
       GthreeAttribute *pos_attr = g_ptr_array_index (morph_positions, i);
       GthreeAttribute *norm_attr = (morph_normals && i < (int)morph_normals->len) ? g_ptr_array_index (morph_normals, i) : NULL;
+      GthreeAttribute *color_attr = (morph_colors && i < (int)morph_colors->len) ? g_ptr_array_index (morph_colors, i) : NULL;
       int layer_offset = width * height * 4 * i;
 
       for (int j = 0; j < vertex_count; j++)
@@ -423,7 +510,7 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
           buffer[base + 2] = pos_data[2];
           buffer[base + 3] = 0;
 
-          if (stride >= 2 && norm_attr)
+          if (stride >= 2 && norm_attr && j < gthree_attribute_get_count (norm_attr))
             {
               float *norm_data = gthree_attribute_peek_float_at (norm_attr, j);
               buffer[base + 4] = norm_data[0];
@@ -431,11 +518,23 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
               buffer[base + 6] = norm_data[2];
               buffer[base + 7] = 0;
             }
+          if (stride >= 3 && color_attr && j < gthree_attribute_get_count (color_attr))
+            {
+              float *color_data = gthree_attribute_peek_float_at (color_attr, j);
+              buffer[base + 8] = color_data[0];
+              buffer[base + 9] = color_data[1];
+              buffer[base + 10] = color_data[2];
+              buffer[base + 11] = gthree_attribute_get_item_size (color_attr) == 4 ? color_data[3] : 1;
+            }
         }
     }
 
-  priv->morph_texture = gthree_raw_texture_new_2d_array (width, height, morph_target_count,
+  if (priv->morph_texture)
+    gthree_raw_texture_set_data (priv->morph_texture, width, height, morph_target_count, buffer);
+  else
+    priv->morph_texture = gthree_raw_texture_new_2d_array (width, height, morph_target_count,
                                                          GL_RGBA32F, GL_RGBA, buffer);
+  set_morph_dependencies (priv, sources);
   priv->morph_texture_width = width;
   priv->morph_texture_height = height;
   priv->morph_target_count = morph_target_count;

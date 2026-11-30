@@ -1240,6 +1240,8 @@ GthreeRenderer
 GthreeRendererClass
 <SUBSECTION>
 gthree_renderer_new
+gthree_renderer_new_with_resource_group
+gthree_renderer_get_resource_group
 gthree_renderer_render
 gthree_renderer_clear
 gthree_renderer_clear_color
@@ -1650,4 +1652,19 @@ GTHREE_VECTOR_KEYFRAME_TRACK_GET_CLASS
 GTHREE_IS_VECTOR_KEYFRAME_TRACK
 GTHREE_TYPE_VECTOR_KEYFRAME_TRACK
 gthree_vector_keyframe_track_get_type
+</SECTION>
+
+<SECTION>
+<FILE>gthreeresourcegroup</FILE>
+GthreeResourceGroup
+GthreeResourceGroupClass
+<SUBSECTION>
+gthree_resource_group_new
+gthree_resource_group_ref_realized
+gthree_resource_group_unref_realized
+<SUBSECTION Standard>
+GTHREE_RESOURCE_GROUP
+GTHREE_IS_RESOURCE_GROUP
+GTHREE_TYPE_RESOURCE_GROUP
+gthree_resource_group_get_type
 </SECTION>
