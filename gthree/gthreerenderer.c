@@ -2228,7 +2228,7 @@ render_objects (GthreeRenderer *renderer,
       GthreeRenderListItem *item = &g_array_index (priv->render_state->render_list->items,
                                                    GthreeRenderListItem, render_list_index);
 
-      gthree_object_call_before_render_callback (item->object, scene, camera);
+      gthree_object_call_before_render_callback (item->object, renderer, scene, camera);
 
       gthree_object_update_matrix_view (item->object,
                                         gthree_camera_get_world_inverse_matrix (camera));

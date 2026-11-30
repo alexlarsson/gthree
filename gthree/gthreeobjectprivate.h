@@ -11,6 +11,7 @@ void gthree_object_set_direct_uniforms (GthreeObject *object,
                                         GthreeRenderer *renderer);
 void gthree_object_fill_render_list (GthreeObject *object, GthreeRenderList *list);
 void gthree_object_call_before_render_callback (GthreeObject *object,
+                                                GthreeRenderer *renderer,
                                                 GthreeScene *scene,
                                                 GthreeCamera *camera);
 

@@ -57,8 +57,10 @@ GTHREE_API
 GthreeObject *gthree_object_new (void);
 
 typedef void (*GthreeBeforeRenderCallback) (GthreeObject *object,
+                                            GthreeRenderer *renderer,
                                             GthreeScene *scene,
-                                            GthreeCamera *camera);
+                                            GthreeCamera *camera,
+                                            gpointer user_data);
 
 typedef gboolean (*GthreeTraverseCallback) (GthreeObject *object, gpointer user_data);
 
@@ -209,7 +211,9 @@ GTHREE_API
 void gthree_object_destroy_all_children (GthreeObject *object);
 GTHREE_API
 void gthree_object_set_before_render_callback (GthreeObject *object,
-                                               GthreeBeforeRenderCallback callback);
+                                               GthreeBeforeRenderCallback callback,
+                                               gpointer user_data,
+                                               GDestroyNotify notify);
 GTHREE_API
 void gthree_object_get_mesh_extents (GthreeObject *object, graphene_box_t *box);
 GTHREE_API

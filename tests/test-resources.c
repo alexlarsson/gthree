@@ -1224,9 +1224,13 @@ typedef struct {
 } NestedRender;
 
 static void
-nested_render_callback (GthreeObject *object, GthreeScene *scene, GthreeCamera *camera)
+nested_render_callback (GthreeObject *object,
+                        GthreeRenderer *renderer,
+                        GthreeScene *scene,
+                        GthreeCamera *camera,
+                        gpointer user_data)
 {
-  NestedRender *nested = g_object_get_data (G_OBJECT (object), "nested-render");
+  NestedRender *nested = user_data;
   nested->calls++;
   if (nested->depth == 2)
     return;
@@ -1298,8 +1302,8 @@ nested_render_state (Fixture *fixture, gconstpointer data)
   glGetUniformfv (program, direction_location, direction);
   glGetUniformfv (program, clip_location, clip);
 
-  g_object_set_data (G_OBJECT (mesh), "nested-render", &nested);
-  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), nested_render_callback);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), nested_render_callback, &nested,
+                                            NULL);
   gthree_renderer_render (fixture->renderer, scene, nested.cameras[0]);
   glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   glGetUniformfv (program, direction_location, final_direction);
@@ -1310,7 +1314,7 @@ nested_render_state (Fixture *fixture, gconstpointer data)
   g_assert_cmpmem (final_clip, sizeof final_clip, clip, sizeof clip);
   g_assert_true (memcmp (direction, nested.inner_direction, sizeof direction) != 0);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
-  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), NULL);
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), NULL, NULL, NULL);
   gthree_renderer_remove_all_clipping_planes (fixture->renderer);
   gthree_renderer_render (fixture->renderer, scene, nested.cameras[0]);
   g_assert_cmpint (gthree_renderer_get_material_properties (fixture->renderer, material)

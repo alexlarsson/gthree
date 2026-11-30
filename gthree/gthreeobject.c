@@ -24,6 +24,23 @@ static guint object_signals[LAST_SIGNAL] = {
 };
 
 typedef struct {
+  int refs;
+  GthreeBeforeRenderCallback callback;
+  gpointer user_data;
+  GDestroyNotify notify;
+} BeforeRenderCallback;
+
+static void
+before_render_callback_unref (BeforeRenderCallback *callback)
+{
+  if (--callback->refs != 0)
+    return;
+  if (callback->notify)
+    callback->notify (callback->user_data);
+  g_free (callback);
+}
+
+typedef struct {
   char *name;
   char *uuid;
 
@@ -44,7 +61,7 @@ typedef struct {
   gboolean receive_shadow;
   guint32 layer_mask;
 
-  GthreeBeforeRenderCallback before_render_cb;
+  BeforeRenderCallback *before_render_cb;
 
   /* object graph */
   GthreeObject *parent;
@@ -182,6 +199,7 @@ gthree_object_finalize (GObject *obj)
 
   g_free (priv->uuid);
   g_free (priv->name);
+  g_clear_pointer (&priv->before_render_cb, before_render_callback_unref);
 
   G_OBJECT_CLASS (gthree_object_parent_class)->finalize (obj);
 }
@@ -1219,24 +1237,50 @@ gthree_object_set_direct_uniforms (GthreeObject *object,
 
 /**
  * gthree_object_set_before_render_callback:
- * @callback: (scope forever):
+ * @object: an object
+ * @callback: (nullable) (scope notified) (closure user_data) (destroy notify): callback before each draw
+ * @user_data: (nullable): callback data
+ * @notify: (nullable): releases @user_data on replacement or object destruction
+ *
+ * Called with the current renderer, scene and camera before drawing the object.
+ * The callback may update values or perform nested renders. It must preserve
+ * the current GL context and must not remove objects from the active render list.
+ * Replacing a callback from inside itself defers its data cleanup until it returns.
  */
 void
-gthree_object_set_before_render_callback (GthreeObject *object, GthreeBeforeRenderCallback callback)
+gthree_object_set_before_render_callback (GthreeObject *object,
+                                          GthreeBeforeRenderCallback callback,
+                                          gpointer user_data,
+                                          GDestroyNotify notify)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
-  priv->before_render_cb = callback;
+  BeforeRenderCallback *previous = priv->before_render_cb;
+  g_return_if_fail (callback != NULL || (user_data == NULL && notify == NULL));
+  priv->before_render_cb = NULL;
+  if (callback)
+    {
+      priv->before_render_cb = g_new (BeforeRenderCallback, 1);
+      *priv->before_render_cb = (BeforeRenderCallback){ 1, callback, user_data, notify };
+    }
+  if (previous)
+    before_render_callback_unref (previous);
 }
 
 void
 gthree_object_call_before_render_callback (GthreeObject *object,
+                                           GthreeRenderer *renderer,
                                            GthreeScene *scene,
                                            GthreeCamera *camera)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  if (priv->before_render_cb)
-    priv->before_render_cb (object, scene, camera);
+  BeforeRenderCallback *callback = priv->before_render_cb;
+  if (callback)
+    {
+      callback->refs++;
+      callback->callback (object, renderer, scene, camera, callback->user_data);
+      before_render_callback_unref (callback);
+    }
 }
 
 typedef struct _RealObjectIter {
