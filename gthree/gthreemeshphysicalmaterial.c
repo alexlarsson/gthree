@@ -760,7 +760,7 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
   obj_props[PROP_CLEARCOAT_NORMAL_SCALE] = g_param_spec_boxed (
       "clearcoat-normal-scale", "Clearcoat normal scale", "Clearcoat normal scale",
       GRAPHENE_TYPE_VEC2, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_IOR] = g_param_spec_float ("ior", "IOR", "IOR", 0.f, 10.f, 1.5f,
+  obj_props[PROP_IOR] = g_param_spec_float ("ior", "IOR", "IOR", 0.f, 1000.f, 1.5f,
                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE] =
       g_param_spec_float ("iridescence", "Iridescence", "Iridescence", 0.f, 1.f, 0.f,

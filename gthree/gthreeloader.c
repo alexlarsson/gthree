@@ -1344,8 +1344,10 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
                 {
                   JsonObject *ext = json_object_get_object_member (extensions, "KHR_materials_ior");
                   if (json_object_has_member (ext, "ior"))
-                    gthree_mesh_physical_material_set_ior (
-                        phys, json_object_get_double_member (ext, "ior"));
+                    {
+                      float ior = json_object_get_double_member (ext, "ior");
+                      gthree_mesh_physical_material_set_ior (phys, ior == 0 ? 1000 : ior);
+                    }
                 }
 
               if (extensions && json_object_has_member (extensions, "KHR_materials_clearcoat"))

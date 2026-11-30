@@ -55,10 +55,40 @@ morph_hierarchy (gconstpointer data)
     }
 }
 
+static void
+zero_ior (void)
+{
+  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  JsonArray *materials = json_array_new ();
+  JsonObject *material = json_object_new ();
+  JsonObject *extensions = json_object_new ();
+  JsonObject *ior = json_object_new ();
+  json_object_set_double_member (ior, "ior", 0);
+  json_object_set_object_member (extensions, "KHR_materials_ior", ior);
+  json_object_set_object_member (material, "extensions", extensions);
+  json_object_set_object_member (material, "pbrMetallicRoughness", json_object_new ());
+  json_array_add_object_element (materials, material);
+  json_object_set_array_member (root, "materials", materials);
+  JsonArray *meshes = json_object_get_array_member (root, "meshes");
+  for (guint i = 0; i < json_array_get_length (meshes); i++)
+    {
+      JsonArray *primitives =
+          json_object_get_array_member (json_array_get_object_element (meshes, i), "primitives");
+      json_object_set_int_member (json_array_get_object_element (primitives, 0), "material", 0);
+    }
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeMaterial *loaded = gthree_loader_get_material (loader, 0);
+  g_assert_true (GTHREE_IS_MESH_PHYSICAL_MATERIAL (loaded));
+  g_assert_cmpfloat (gthree_mesh_physical_material_get_ior (GTHREE_MESH_PHYSICAL_MATERIAL (loaded)),
+                     ==, 1000);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_data_func ("/loader/morph-hierarchy", GINT_TO_POINTER (FALSE), morph_hierarchy);
   g_test_add_data_func ("/loader/morph-hierarchy-multiple-primitives", GINT_TO_POINTER (TRUE),
                         morph_hierarchy);
