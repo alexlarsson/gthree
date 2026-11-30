@@ -217,7 +217,7 @@ static void
 render_target_pre_render (GthreeRenderer *renderer)
 {
   gthree_renderer_set_render_target (renderer, rt_target, 0, 0);
-  gthree_renderer_render (renderer, rt_inner_scene, rt_inner_camera);
+  gthree_renderer_render (renderer, rt_inner_scene, rt_inner_camera, NULL);
 
   gthree_mesh_basic_material_set_map (rt_cube_material,
                                       gthree_render_target_get_texture (rt_target));

@@ -80,7 +80,7 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glGetIntegerv (GL_CURRENT_PROGRAM, &program);
   assert_strength (program, 0, 0.25);
   assert_strength (program, 1, 0.5);
@@ -90,7 +90,7 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
   copy_lights (uniforms, payload, copy_table);
   gthree_uniforms_set_float (removed, "strength", 1);
   g_assert_cmpuint (gthree_uniforms_get_version (uniforms), >, version);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   assert_strength (program, 0, 0.375);
   assert_strength (program, 1, 0.5);
 
@@ -101,7 +101,7 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
   copy_lights (uniforms, payload, copy_table);
   gthree_uniforms_set_float (removed, "strength", 1);
   g_assert_cmpuint (gthree_uniforms_get_version (uniforms), >, version);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   assert_strength (program, 0, 0.375);
   assert_strength (program, 1, 0.5);
 
@@ -110,7 +110,7 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
   payload = new_light_uniforms (2, 0.125, 0.25);
   copy_lights (uniforms, payload, copy_table);
   g_assert_cmpuint (gthree_uniforms_get_version (uniforms), >, version);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   assert_strength (program, 0, 0.125);
   assert_strength (program, 1, 0.25);
 
@@ -124,7 +124,7 @@ nested_copy_layout (Fixture *fixture, gconstpointer data)
   gthree_uniforms_set_float (g_ptr_array_index (payload_lights, 1), "strength", 0.75);
   copy_lights (uniforms, payload, copy_table);
   g_assert_cmpuint (gthree_uniforms_get_version (uniforms), ==, version);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   g_assert_true (properties->uniforms == bindings);
   assert_strength (program, 0, 0.5);
   assert_strength (program, 1, 0.75);
@@ -190,7 +190,7 @@ texture_array_upload (Fixture *fixture, gconstpointer data)
                                      ? NULL
                                      : g_ptr_array_index (textures, indices[iteration][i]));
       gthree_uniforms_set_texture_array (uniforms, "sources", values);
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       glGetIntegerv (GL_CURRENT_PROGRAM, &program);
       for (guint i = 0; i < 3; i++)
         {
@@ -272,7 +272,7 @@ single_texture_upload (Fixture *fixture, gconstpointer data)
       GthreeTexture *texture = indices[i] < 0 ? NULL : g_ptr_array_index (textures, indices[i]);
       guint8 actual[4];
       gthree_uniforms_set_texture (uniforms, "source", texture);
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
       g_assert_cmpmem (actual, sizeof actual, expected[i], sizeof expected[i]);
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);

@@ -22,6 +22,7 @@ typedef struct {
 
 struct _GthreeProgramCache {
   GHashTable *hash;
+  GHashTable *failures;
 };
 
 static void gthree_program_cache_remove (GthreeProgramCache *cache, GthreeProgram *program);
@@ -188,8 +189,8 @@ unroll_loops (GString *str)
   return g_regex_replace_eval (regex, str->str, str->len, 0, 0, unroll_replace_cb, NULL, NULL);
 }
 
-static void
-parse_include (char *file, GString *s)
+static gboolean
+parse_include (char *file, GString *s, GError **error)
 {
   GBytes *bytes;
   char *end;
@@ -200,8 +201,9 @@ parse_include (char *file, GString *s)
 
   if (*file == 0)
     {
-      g_warning ("No initial \" in include");
-      return;
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER,
+                           "Missing opening < in shader include");
+      return FALSE;
     }
 
   file++;
@@ -212,8 +214,9 @@ parse_include (char *file, GString *s)
 
   if (*end == 0)
     {
-      g_warning ("No final \" in include");
-      return;
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER,
+                           "Missing closing > in shader include");
+      return FALSE;
     }
 
   *end = 0;
@@ -222,18 +225,20 @@ parse_include (char *file, GString *s)
   bytes = g_resources_lookup_data (full_path, 0, NULL);
   if (bytes == NULL)
     {
-      g_warning ("shader snipped %s not found", file);
-      return;
+      g_set_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER,
+                   "Shader chunk %s not found", file);
+      return FALSE;
     }
 
   g_string_append_printf (s, "// Include: %s\n", file);
   g_string_append_len (s, g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes));
   g_string_append_c (s, '\n');
   g_bytes_unref (bytes);
+  return TRUE;
 }
 
 static char *
-parse_text_with_includes (const char *text)
+parse_text_with_includes (const char *text, GError **error)
 {
   GString *s;
   char **lines;
@@ -248,7 +253,14 @@ parse_text_with_includes (const char *text)
       while (g_ascii_isspace (*line))
         line++;
       if (g_str_has_prefix (line, "#include"))
-        parse_include (lines[i] + strlen ("#include"), s);
+        {
+          if (!parse_include (line + strlen ("#include"), s, error))
+            {
+              g_strfreev (lines);
+              g_string_free (s, TRUE);
+              return NULL;
+            }
+        }
       else
         {
           g_string_append (s, lines[i]);
@@ -336,7 +348,8 @@ append_uv_channel_define (GString *str,
 GthreeProgram *
 gthree_program_new (GthreeShader *shader,
                     GthreeProgramParameters *parameters,
-                    GthreeRenderer *renderer)
+                    GthreeRenderer *renderer,
+                    GError **error)
 {
   GthreeProgram *program;
   GthreeProgramPrivate *priv;
@@ -358,6 +371,7 @@ gthree_program_new (GthreeShader *shader,
   GLint status;
 
   g_return_val_if_fail (gthree_renderer_is_active (renderer), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
 
   program = g_object_new (gthree_program_get_type (), NULL);
   priv = gthree_program_get_instance_private (program);
@@ -410,6 +424,14 @@ gthree_program_new (GthreeShader *shader,
     }
 
   gl_program = glCreateProgram ();
+  if (gl_program == 0)
+    {
+      glGetError ();
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_ALLOCATION,
+                           "Unable to allocate a GL program");
+      g_object_unref (program);
+      return NULL;
+    }
 
   vertex = g_string_new ("");
   fragment = g_string_new ("");
@@ -893,8 +915,14 @@ gthree_program_new (GthreeShader *shader,
   vertex_unrolled = unroll_loops (vertex);
   fragment_unrolled = unroll_loops (fragment);
 
-  vertex_expanded = parse_text_with_includes (vertex_unrolled);
-  fragment_expanded = parse_text_with_includes (fragment_unrolled);
+  g_string_free (vertex, TRUE);
+  g_string_free (fragment, TRUE);
+  vertex_expanded = parse_text_with_includes (vertex_unrolled, error);
+  if (!vertex_expanded)
+    goto failed;
+  fragment_expanded = parse_text_with_includes (fragment_unrolled, error);
+  if (!fragment_expanded)
+    goto failed;
 
   if (0)
     {
@@ -906,13 +934,15 @@ gthree_program_new (GthreeShader *shader,
     }
 
   GthreeResourceGroup *resource_group = gthree_renderer_get_resource_group (renderer);
-  glVertexShader =
-      gthree_resource_group_get_shader (resource_group, GL_VERTEX_SHADER, vertex_expanded);
-  glFragmentShader =
-      gthree_resource_group_get_shader (resource_group, GL_FRAGMENT_SHADER, fragment_expanded);
 
-  g_string_free (vertex, TRUE);
-  g_string_free (fragment, TRUE);
+  glVertexShader =
+      gthree_resource_group_get_shader (resource_group, GL_VERTEX_SHADER, vertex_expanded, error);
+  if (glVertexShader == 0)
+    goto failed;
+  glFragmentShader = gthree_resource_group_get_shader (resource_group, GL_FRAGMENT_SHADER,
+                                                       fragment_expanded, error);
+  if (glFragmentShader == 0)
+    goto failed;
 
   glAttachShader (gl_program, glVertexShader);
   glAttachShader (gl_program, glFragmentShader);
@@ -940,14 +970,26 @@ gthree_program_new (GthreeShader *shader,
 
       buffer = g_malloc (log_len + 1);
       glGetProgramInfoLog (gl_program, log_len, NULL, buffer);
-      g_warning ("Linker failure: %s\n", buffer);
+      GLenum gl_error = glGetError ();
+      g_set_error (error, GTHREE_RENDERER_ERROR,
+                   gl_error == GL_OUT_OF_MEMORY ? GTHREE_RENDERER_ERROR_ALLOCATION
+                                                : GTHREE_RENDERER_ERROR_LINK,
+                   "Linker failure: %s", buffer);
       g_free (buffer);
+      goto failed;
     }
 
   priv->gl_program = gl_program;
   gthree_resource_set_realized_for (GTHREE_RESOURCE (program), renderer);
 
   return program;
+
+failed:
+  if (error && *error && shader_name)
+    g_prefix_error (error, "%s: ", shader_name);
+  glDeleteProgram (gl_program);
+  g_object_unref (program);
+  return NULL;
 }
 
 static void
@@ -1124,6 +1166,13 @@ gthree_program_priv_equal (GthreeProgramPrivate *a, GthreeProgramPrivate *b)
  *
  * Returns: (skip) (transfer full):
  */
+static void
+failed_program_key_free (GthreeProgramPrivate *key)
+{
+  g_object_unref (key->shader);
+  g_free (key);
+}
+
 GthreeProgramCache *
 gthree_program_cache_new (void)
 {
@@ -1134,6 +1183,9 @@ gthree_program_cache_new (void)
   cache->hash =
       g_hash_table_new_full ((GHashFunc) gthree_program_priv_hash,
                              (GEqualFunc) gthree_program_priv_equal, NULL, g_object_unref);
+  cache->failures = g_hash_table_new_full (
+      (GHashFunc) gthree_program_priv_hash, (GEqualFunc) gthree_program_priv_equal,
+      (GDestroyNotify) failed_program_key_free, (GDestroyNotify) g_error_free);
 
   return cache;
 }
@@ -1155,13 +1207,15 @@ GthreeProgram *
 gthree_program_cache_get (GthreeProgramCache *cache,
                           GthreeShader *shader,
                           GthreeProgramParameters *parameters,
-                          GthreeRenderer *renderer)
+                          GthreeRenderer *renderer,
+                          GError **error)
 {
   GthreeProgramPrivate *priv;
   GthreeProgramPrivate key = { NULL };
   GthreeProgram *program;
 
   g_return_val_if_fail (gthree_renderer_is_active (renderer), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
 
   key.shader = shader;
   memcpy (&key.params, parameters, sizeof (GthreeProgramParameters));
@@ -1172,7 +1226,30 @@ gthree_program_cache_get (GthreeProgramCache *cache,
   if (program)
     gthree_program_cache_remove (cache, program);
 
-  program = gthree_program_new (shader, parameters, renderer);
+  GError *cached_error = g_hash_table_lookup (cache->failures, &key);
+  if (cached_error)
+    {
+      if (error)
+        *error = g_error_copy (cached_error);
+      return NULL;
+    }
+  g_autoptr(GError) compile_error = NULL;
+  program = gthree_program_new (shader, parameters, renderer, &compile_error);
+  if (program == NULL)
+    {
+      if (compile_error->code == GTHREE_RENDERER_ERROR_SHADER ||
+          compile_error->code == GTHREE_RENDERER_ERROR_LINK)
+        {
+          GthreeProgramPrivate *failed_key = g_new0 (GthreeProgramPrivate, 1);
+          failed_key->shader = gthree_shader_new (gthree_shader_get_defines (shader), NULL,
+                                                  gthree_shader_get_vertex_shader_text (shader),
+                                                  gthree_shader_get_fragment_shader_text (shader));
+          failed_key->params = *parameters;
+          g_hash_table_insert (cache->failures, failed_key, g_error_copy (compile_error));
+        }
+      g_propagate_error (error, g_steal_pointer (&compile_error));
+      return NULL;
+    }
   priv = gthree_program_get_instance_private (program);
   priv->cache = cache;
 
@@ -1198,5 +1275,6 @@ gthree_program_cache_free (GthreeProgramCache *cache)
     }
 
   g_hash_table_destroy (cache->hash);
+  g_hash_table_unref (cache->failures);
   g_free (cache);
 }

@@ -16,6 +16,7 @@ gthree_render_state_new (GthreeRenderer *renderer, GthreeBindingStates *bindings
 void
 gthree_render_state_end (GthreeRenderState *state)
 {
+  g_clear_error (&state->error);
   g_clear_pointer (&state->lights, g_list_free);
   g_clear_pointer (&state->shadows, g_list_free);
   g_clear_object (&state->scene_environment);

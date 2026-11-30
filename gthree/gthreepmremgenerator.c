@@ -357,7 +357,7 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
     gthree_render_target_set_scissor (cubeuv_target, 0, vp_y, 3 * size, 2 * size);
     gthree_render_target_set_scissor_test (cubeuv_target, TRUE);
     gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
-    gthree_renderer_render (renderer, priv->scene, priv->camera);
+    gthree_renderer_render (renderer, priv->scene, priv->camera, NULL);
   }
 
   /* Step 2: GGX filter for each subsequent LOD */
@@ -393,7 +393,7 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
       gthree_render_target_set_scissor (pingpong_target, x, y, vp_w, vp_h);
       gthree_render_target_set_scissor_test (pingpong_target, TRUE);
       gthree_renderer_set_render_target (renderer, pingpong_target, 0, 0);
-      gthree_renderer_render (renderer, priv->scene, priv->camera);
+      gthree_renderer_render (renderer, priv->scene, priv->camera, NULL);
 
       /* Pass 2: pingpong → cubeuv */
       gthree_uniforms_set_texture (priv->ggx_uniforms, "envMap", pingpong_tex);
@@ -404,7 +404,7 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
       gthree_render_target_set_scissor (cubeuv_target, x, y, vp_w, vp_h);
       gthree_render_target_set_scissor_test (cubeuv_target, TRUE);
       gthree_renderer_set_render_target (renderer, cubeuv_target, 0, 0);
-      gthree_renderer_render (renderer, priv->scene, priv->camera);
+      gthree_renderer_render (renderer, priv->scene, priv->camera, NULL);
     }
 
   /* Restore renderer state */

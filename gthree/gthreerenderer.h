@@ -29,7 +29,8 @@ typedef enum {
   GTHREE_RENDERER_ERROR_LINK,
   GTHREE_RENDERER_ERROR_FRAMEBUFFER,
   GTHREE_RENDERER_ERROR_READBACK,
-  GTHREE_RENDERER_ERROR_INACTIVE
+  GTHREE_RENDERER_ERROR_INACTIVE,
+  GTHREE_RENDERER_ERROR_ALLOCATION
 } GthreeRendererError;
 
 #define GTHREE_RENDERER_ERROR (gthree_renderer_error_quark ())
@@ -168,7 +169,15 @@ void gthree_renderer_clear_depth (GthreeRenderer *renderer);
 GTHREE_API
 void gthree_renderer_clear_color (GthreeRenderer *renderer);
 GTHREE_API
-void gthree_renderer_render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCamera *camera);
+gboolean gthree_renderer_render (GthreeRenderer *renderer,
+                                 GthreeScene *scene,
+                                 GthreeCamera *camera,
+                                 GError **error);
+GTHREE_API
+gboolean gthree_renderer_compile (GthreeRenderer *renderer,
+                                  GthreeScene *scene,
+                                  GthreeCamera *camera,
+                                  GError **error);
 GTHREE_API
 void gthree_renderer_unrealize (GthreeRenderer *renderer);
 

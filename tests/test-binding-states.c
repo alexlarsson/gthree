@@ -64,7 +64,7 @@ vertex_layouts (Fixture *fixture, gconstpointer data)
       gthree_geometry_add_attribute (geometry, "position", attribute);
       GthreeAttribute *index = i == 2 ? NULL : (i % 2 ? large_index : small_index);
       gthree_geometry_set_index (geometry, index);
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       GLint program, location, value;
       guint8 pixel[4];
       glGetIntegerv (GL_CURRENT_PROGRAM, &program);
@@ -132,7 +132,7 @@ instanced_bindings (Fixture *fixture, gconstpointer data)
       guint8 pixel[4];
       GLint program, location, value;
       gthree_object_set_visible (GTHREE_OBJECT (second), pass != 1);
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       glReadPixels (12, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
       g_assert_cmpint (pixel[0], ==, 255);
       g_assert_cmpint (pixel[2], ==, 0);

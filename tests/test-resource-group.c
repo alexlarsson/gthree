@@ -166,10 +166,11 @@ cache_keys (Fixture *fixture, gconstpointer data)
   GthreeResourceGroup *cache = gthree_renderer_get_resource_group (fixture->renderer);
   const char *source =
       epoxy_is_desktop_gl () ? "#version 330\nvoid main() {}" : "#version 300 es\nvoid main() {}";
-  GLuint vertex = gthree_resource_group_get_shader (cache, GL_VERTEX_SHADER, source);
-  GLuint fragment = gthree_resource_group_get_shader (cache, GL_FRAGMENT_SHADER, source);
+  GLuint vertex = gthree_resource_group_get_shader (cache, GL_VERTEX_SHADER, source, NULL);
+  GLuint fragment = gthree_resource_group_get_shader (cache, GL_FRAGMENT_SHADER, source, NULL);
   g_assert_cmpuint (vertex, !=, fragment);
-  g_assert_cmpuint (vertex, ==, gthree_resource_group_get_shader (cache, GL_VERTEX_SHADER, source));
+  g_assert_cmpuint (vertex, ==,
+                    gthree_resource_group_get_shader (cache, GL_VERTEX_SHADER, source, NULL));
   gthree_renderer_unrealize (fixture->renderer);
   for (int i = 0; i < 3; i++)
     {

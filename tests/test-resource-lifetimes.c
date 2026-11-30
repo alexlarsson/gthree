@@ -116,7 +116,7 @@ pmrem_target_ownership (Fixture *fixture, gconstpointer data)
   g_object_unref (target);
   for (int i = 0; i < 2; i++)
     {
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       g_assert_false (finalized);
       g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
       glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
@@ -163,7 +163,7 @@ pmrem_restore_state (Fixture *fixture, gconstpointer data)
   gthree_renderer_clear (fixture->renderer, TRUE, FALSE, FALSE);
   for (int i = 0; i < 2; i++)
     {
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == target);
       g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
       g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==,
@@ -301,7 +301,7 @@ cross_context_deletion (Fixture *fixture, gconstpointer data)
 
   scene = gthree_scene_new ();
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
-  gthree_renderer_render (other, scene, camera);
+  gthree_renderer_render (other, scene, camera, NULL);
   for (int i = 0; i < 2; i++)
     g_assert_false (glIsTexture (handles[1][i]));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
@@ -309,7 +309,7 @@ cross_context_deletion (Fixture *fixture, gconstpointer data)
       eglMakeCurrent (fixture->display, fixture->surface, fixture->surface, fixture->context));
   for (int i = 0; i < 2; i++)
     g_assert_true (glIsTexture (handles[0][i]));
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   for (int i = 0; i < 2; i++)
     g_assert_false (glIsTexture (handles[0][i]));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);

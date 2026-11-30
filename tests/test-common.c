@@ -187,7 +187,7 @@ on_render (GtkGLArea *gl_area, GdkGLContext *context, gpointer user_data)
   if (data->pre_render)
     data->pre_render (gthree_area_get_renderer (area));
 
-  gthree_renderer_render (gthree_area_get_renderer (area), data->scene, data->camera);
+  gthree_renderer_render (gthree_area_get_renderer (area), data->scene, data->camera, NULL);
   gl_error = glGetError ();
   if (gl_error != GL_NO_ERROR)
     {

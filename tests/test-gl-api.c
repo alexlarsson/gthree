@@ -16,6 +16,95 @@ context_version (Fixture *fixture, gconstpointer data)
 }
 
 static void
+count_render_callback (GthreeObject *object,
+                       GthreeRenderer *renderer,
+                       GthreeScene *scene,
+                       GthreeCamera *camera,
+                       gpointer data)
+{
+  (*(guint *) data)++;
+}
+
+static void
+shader_errors (Fixture *fixture, gconstpointer unused)
+{
+  const char *vertex =
+      "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
+  const char *fragments[] = {
+    "void main() { invalid_shader; }", "#include <missing_chunk>\nvoid main() {}",
+    "#include missing_delimiters\nvoid main() {}",
+    "varying vec3 mismatch; void main() { gl_FragColor = vec4(mismatch, 1.0); }"
+  };
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_autoptr(GError) error = NULL;
+  guint callback_count = 0;
+  guint8 pixel[4];
+  const guint8 green[] = { 0, 255, 0, 255 };
+  const guint8 red[] = { 255, 0, 0, 255 };
+
+  if (!fixture->renderer)
+    return;
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
+  for (guint i = 0; i <= G_N_ELEMENTS (fragments); i++)
+    {
+      g_autoptr(GthreeShader) shader = gthree_shader_new (
+          NULL, NULL,
+          i == G_N_ELEMENTS (fragments) ? "void main() { invalid_vertex; }"
+          : i == 3
+              ? "varying vec2 mismatch; void main() { mismatch = position.xy; gl_Position = vec4(position, 1.0); }"
+              : vertex,
+          i == G_N_ELEMENTS (fragments) ? "void main() { gl_FragColor = vec4(1.0); }"
+                                        : fragments[i]);
+      g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+      g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+      gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+      for (int pass = 0; pass < 2; pass++)
+        {
+          g_assert_false (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+          g_assert_error (error, GTHREE_RENDERER_ERROR,
+                          (i == 3 ? GTHREE_RENDERER_ERROR_LINK : GTHREE_RENDERER_ERROR_SHADER));
+          g_clear_error (&error);
+          g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+        }
+      gthree_object_remove_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+    }
+
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, NULL, vertex,
+      "#ifndef WORKING\ninvalid_fragment\n#endif\nvoid main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }");
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_set_before_render_callback (GTHREE_OBJECT (mesh), count_render_callback,
+                                            &callback_count, NULL);
+  glClearColor (0, 1, 0, 1);
+  glClear (GL_COLOR_BUFFER_BIT);
+  g_assert_false (gthree_renderer_compile (fixture->renderer, scene, camera, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER);
+  g_clear_error (&error);
+  gthree_shader_set_define (shader, "WORKING", NULL);
+  g_assert_true (gthree_renderer_compile (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  g_assert_cmpuint (callback_count, ==, 0);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 4, green, 4);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  g_assert_cmpuint (callback_count, ==, 1);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 4, red, 4);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_renderer_unrealize (fixture->renderer);
+  g_assert_false (gthree_renderer_compile (fixture->renderer, scene, camera, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE);
+}
+
+static void
 external_state_reset (Fixture *fixture, gconstpointer unused)
 {
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
@@ -38,7 +127,7 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
   gthree_renderer_set_viewport (fixture->renderer, 0, 0, 8, 8);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
   glClearColor (0, 1, 0, 1);
   glClear (GL_COLOR_BUFFER_BIT);
@@ -78,7 +167,7 @@ external_state_reset (Fixture *fixture, gconstpointer unused)
   g_assert_cmpfloat (graphene_rect_get_width (gthree_renderer_get_scissor (fixture->renderer)), ==,
                      4);
   gthree_renderer_set_scissor_test (fixture->renderer, FALSE);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   const guint8 red[] = { 255, 0, 0, 255 };
   g_assert_cmpmem (pixel, sizeof pixel, red, sizeof red);
@@ -132,7 +221,7 @@ external_texture (Fixture *fixture, gconstpointer data)
                             version);
         }
       gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       glReadPixels (2, 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
       g_assert_cmpmem (pixel, 4, colors[pass == 1 ? 2 : 1], 4);
     }
@@ -254,7 +343,7 @@ shader_variant (Fixture *fixture, gconstpointer data)
     parameters.displacement_map = TRUE;
 
   shader = gthree_clone_shader_from_library (library);
-  program = gthree_program_new (shader, &parameters, fixture->renderer);
+  program = gthree_program_new (shader, &parameters, fixture->renderer, NULL);
   gthree_program_use (program);
   glGetIntegerv (GL_CURRENT_PROGRAM, &handle);
   glGetProgramiv (handle, GL_LINK_STATUS, &linked);
@@ -318,7 +407,7 @@ texture_pixels (Fixture *fixture, gconstpointer data)
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   target = gthree_render_target_new (8, 8);
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
   for (int i = 0; i < 3; i++)
@@ -397,7 +486,7 @@ sprite_center (Fixture *fixture, gconstpointer data)
     {
       guint8 pixel[4];
       gthree_sprite_set_center (sprite, graphene_vec2_init (&center, i, i));
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
       int inside = i ? 8 : 24, outside = i ? 24 : 8;
       glReadPixels (inside, inside, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
@@ -435,7 +524,7 @@ depth_texture_sampling (Fixture *fixture, gconstpointer data)
   scene = gthree_scene_new ();
   camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 10));
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0);
   gthree_texture_load (depth, fixture->renderer, 0);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
@@ -452,7 +541,7 @@ depth_texture_sampling (Fixture *fixture, gconstpointer data)
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
   output = gthree_render_target_new (8, 8);
   gthree_renderer_set_render_target (fixture->renderer, output, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   g_assert_cmpint (pixel[0], ==, 255);
@@ -520,7 +609,7 @@ physical_environment_pixels (Fixture *fixture, gconstpointer data)
                                                      variant & 1);
         gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material),
                                                      roughness[r]);
-        gthree_renderer_render (fixture->renderer, scene, camera);
+        gthree_renderer_render (fixture->renderer, scene, camera, NULL);
         glReadPixels (0, 0, size, size, GL_RGBA, GL_FLOAT, pixels);
         g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
         for (int i = 0; i < size * size; i++)
@@ -568,7 +657,7 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
   gthree_renderer_set_tone_mapping (fixture->renderer, mapping);
   gthree_renderer_set_tone_mapping_exposure (fixture->renderer, 1.5);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   for (int c = 0; c < 3; c++)
@@ -591,6 +680,7 @@ main (int argc, char **argv)
   const char *variants[] = { "basic",  "morph",      "instanced-morph", "skinning",
                              "shadow", "normal-map", "displacement" };
   g_test_init (&argc, &argv, NULL);
+  g_test_add ("/gl-api/shader-errors", Fixture, NULL, setup, shader_errors, teardown);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
   g_test_add ("/gl-api/target-download", Fixture, NULL, setup, target_download, teardown);
   g_test_add ("/gl-api/external-texture", Fixture, NULL, setup, external_texture, teardown);

@@ -12,6 +12,7 @@ typedef struct {
   GthreeScene *scene;
   GthreeCamera *camera;
   GthreeResourceGroup *resource_group;
+  GError *render_error;
 } GthreeAreaPrivate;
 
 enum {
@@ -28,6 +29,7 @@ enum {
 static GParamSpec *obj_props[N_PROPS] = {
   NULL,
 };
+static guint render_error_signal;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeArea, gthree_area, GTK_TYPE_GL_AREA)
 
@@ -44,6 +46,7 @@ gthree_area_dispose (GObject *obj)
   g_clear_object (&priv->scene);
   g_clear_object (&priv->camera);
   g_clear_object (&priv->resource_group);
+  g_clear_error (&priv->render_error);
 
   G_OBJECT_CLASS (gthree_area_parent_class)->dispose (obj);
 }
@@ -120,6 +123,13 @@ gthree_area_real_resize (GtkGLArea *gl_area, int width, int height)
   gthree_renderer_update_window_framebuffer (priv->renderer);
 }
 
+static gboolean
+render_error_default (GthreeArea *area, GError *error)
+{
+  g_warning ("Rendering failed: %s", error->message);
+  return FALSE;
+}
+
 static void
 gthree_area_class_init (GthreeAreaClass *klass)
 {
@@ -155,6 +165,22 @@ gthree_area_class_init (GthreeAreaClass *klass)
       G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
+
+  /**
+   * GthreeArea::render-error:
+   * @area: the area
+   * @error: the rendering failure
+   *
+   * Emitted when the rendering diagnostic changes. Returning %TRUE handles the
+   * error; otherwise the default handler logs a warning. Context creation
+   * errors are reported by gtk_gl_area_get_error() instead.
+   *
+   * Returns: whether the error was handled
+   */
+  render_error_signal = g_signal_new_class_handler (
+      "render-error", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
+      G_CALLBACK (render_error_default), g_signal_accumulator_true_handled, NULL, NULL,
+      G_TYPE_BOOLEAN, 1, G_TYPE_ERROR);
 }
 
 static void
@@ -172,9 +198,36 @@ gthree_area_render (GtkGLArea *gl_area, GdkGLContext *context)
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
   if (priv->renderer && priv->scene && priv->camera)
-    gthree_renderer_render (priv->renderer, priv->scene, priv->camera);
+    {
+      g_autoptr(GError) error = NULL;
+      if (gthree_renderer_render (priv->renderer, priv->scene, priv->camera, &error))
+        g_clear_error (&priv->render_error);
+      else if (priv->render_error == NULL || priv->render_error->domain != error->domain ||
+               priv->render_error->code != error->code ||
+               g_strcmp0 (priv->render_error->message, error->message) != 0)
+        {
+          gboolean handled;
+          g_clear_error (&priv->render_error);
+          priv->render_error = g_steal_pointer (&error);
+          g_signal_emit (area, render_error_signal, 0, priv->render_error, &handled);
+        }
+    }
 
   return TRUE;
+}
+
+/**
+ * gthree_area_get_render_error:
+ * @area: an area
+ *
+ * Returns: (transfer none) (nullable): the last rendering failure, valid until
+ *   the next render or unrealize; cleared by a successful render
+ */
+const GError *
+gthree_area_get_render_error (GthreeArea *area)
+{
+  GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
+  return priv->render_error;
 }
 
 static void
@@ -231,6 +284,8 @@ gthree_area_unrealize (GtkWidget *widget)
   GtkGLArea *glarea = GTK_GL_AREA (widget);
   GthreeArea *area = GTHREE_AREA (widget);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
+
+  g_clear_error (&priv->render_error);
 
   if (priv->renderer)
     {

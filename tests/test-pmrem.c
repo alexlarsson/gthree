@@ -68,7 +68,7 @@ face_boundaries (Fixture *fixture, gconstpointer data)
   parameters.cubeuv_max_mip = max_mip;
   parameters.cubeuv_texel_width = 1.f / gthree_texture_get_width (filtered);
   parameters.cubeuv_texel_height = 1.f / gthree_texture_get_height (filtered);
-  program = gthree_program_new (shader, &parameters, fixture->renderer);
+  program = gthree_program_new (shader, &parameters, fixture->renderer, NULL);
   gthree_program_use (program);
   glGetIntegerv (GL_CURRENT_PROGRAM, &handle);
   position = glGetAttribLocation (handle, "position");

@@ -41,7 +41,7 @@ make_program (GthreeRenderer *renderer, GthreeShader *shader)
 {
   GthreeProgramParameters parameters = { 0 };
   parameters.precision = GTHREE_PRECISION_HIGH;
-  return gthree_program_new (shader, &parameters, renderer);
+  return gthree_program_new (shader, &parameters, renderer, NULL);
 }
 
 static GthreeShader *

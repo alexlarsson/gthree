@@ -218,10 +218,10 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
 
   gthree_renderer_set_autoclear (gthree_area_get_renderer (area), FALSE);
   gthree_renderer_clear (gthree_area_get_renderer (area), TRUE, TRUE, TRUE);
-  gthree_renderer_render (gthree_area_get_renderer (area), scene, GTHREE_CAMERA (camera));
+  gthree_renderer_render (gthree_area_get_renderer (area), scene, GTHREE_CAMERA (camera), NULL);
   gthree_renderer_clear_depth (gthree_area_get_renderer (area));
   gthree_renderer_render (gthree_area_get_renderer (area), ortho_scene,
-                          GTHREE_CAMERA (ortho_camera));
+                          GTHREE_CAMERA (ortho_camera), NULL);
   return TRUE;
 }
 

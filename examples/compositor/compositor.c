@@ -2864,7 +2864,7 @@ render_heightmap (CompositorState *state)
   GthreeRenderTarget *target = gthree_render_target_new (HEIGHTMAP_SIZE, HEIGHTMAP_SIZE);
   gthree_render_target_set_stencil_buffer (target, FALSE);
   gthree_renderer_set_render_target (renderer, target, 0, 0);
-  gthree_renderer_render (renderer, state->scene, GTHREE_CAMERA (ortho_cam));
+  gthree_renderer_render (renderer, state->scene, GTHREE_CAMERA (ortho_cam), NULL);
 
   /* Download while the render target FBO is still bound */
   state->heightmap_data = g_malloc (HEIGHTMAP_SIZE * HEIGHTMAP_SIZE * 4);

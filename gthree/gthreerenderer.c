@@ -1534,8 +1534,17 @@ init_material (GthreeRenderer *renderer,
 
   material_properties->parameters = parameters;
   material_properties->shader_version = gthree_shader_get_version (shader);
-  program = gthree_program_cache_get (priv->program_cache, shader, &parameters, renderer);
+  g_autoptr(GError) compile_error = NULL;
+  program =
+      gthree_program_cache_get (priv->program_cache, shader, &parameters, renderer, &compile_error);
   material_properties->program = program;
+  if (program == NULL)
+    {
+      material_properties->uniforms = NULL;
+      if (priv->render_state->error == NULL)
+        priv->render_state->error = g_steal_pointer (&compile_error);
+      return FALSE;
+    }
 
   m_uniforms = g_hash_table_lookup (material_properties->program_uniforms, program);
   gboolean new_bindings = m_uniforms == NULL;
@@ -1677,6 +1686,8 @@ set_program (GthreeRenderer *renderer,
   refreshMaterial = init_material (renderer, material, fog, object, geometry, material_properties);
 
   program = material_properties->program;
+  if (program == NULL)
+    return NULL;
   gthree_resource_set_used (GTHREE_RESOURCE (program), TRUE);
   m_uniforms = material_properties->uniforms;
 
@@ -2098,6 +2109,8 @@ render_item (GthreeRenderer *renderer,
     wireframe = TRUE;
 
   program = set_program (renderer, camera, fog, material, object, geometry);
+  if (program == NULL || priv->render_state->preparing)
+    return;
 
   /* Apply material GL state AFTER set_program(). This must come after
      set_program because init_material() inside set_program may trigger lazy
@@ -2332,7 +2345,8 @@ render_objects (GthreeRenderer *renderer,
       GthreeRenderListItem *item = &g_array_index (priv->render_state->render_list->items,
                                                    GthreeRenderListItem, render_list_index);
 
-      gthree_object_call_before_render_callback (item->object, renderer, scene, camera);
+      if (!priv->render_state->preparing)
+        gthree_object_call_before_render_callback (item->object, renderer, scene, camera);
 
       gthree_object_update_matrix_view (item->object,
                                         gthree_camera_get_world_inverse_matrix (camera));
@@ -2370,7 +2384,7 @@ gthree_renderer_render_background (GthreeRenderer *renderer, GthreeScene *scene)
   GthreeBackgroundClear background =
       gthree_background_get_clear (scene, &priv->clear_color, priv->clear_alpha);
 
-  if (priv->auto_clear || background.force_clear)
+  if (!priv->render_state->preparing && (priv->auto_clear || background.force_clear))
     {
       set_clear_color (renderer, &background.color, background.alpha);
       if (priv->auto_clear_depth)
@@ -2431,14 +2445,24 @@ gthree_renderer_update_window_framebuffer (GthreeRenderer *renderer)
   priv->window_framebuffer = current_fbo;
 }
 
-void
-gthree_renderer_render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCamera *camera)
+static gboolean
+render_scene (GthreeRenderer *renderer,
+              GthreeScene *scene,
+              GthreeCamera *camera,
+              gboolean preparing,
+              GError **error)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeMaterial *override_material;
   GthreeFog *fog;
 
-  g_return_if_fail (gthree_renderer_is_active (renderer));
+  g_return_val_if_fail (error == NULL || *error == NULL, FALSE);
+  if (!gthree_renderer_is_active (renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
+                           "The renderer has been unrealized");
+      return FALSE;
+    }
 
   /* The GtkGLArea code can change the GL_DEPTH_TEST state, so read current state back here */
   priv->gl_state.depth_test = glIsEnabled (GL_DEPTH_TEST) == GL_TRUE;
@@ -2454,6 +2478,7 @@ gthree_renderer_render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCame
     g_ptr_array_add (priv->render_states, gthree_render_state_new (renderer, priv->bindings));
   priv->render_state = g_ptr_array_index (priv->render_states, priv->render_nesting_depth++);
   gthree_render_state_begin (priv->render_state, scene);
+  priv->render_state->preparing = preparing;
   priv->gl_state.material = NULL;
   priv->gl_state.camera = NULL;
 
@@ -2490,9 +2515,10 @@ gthree_renderer_render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCame
 
   if (priv->render_state->clipping.enabled)
     gthree_clipping_set_shadows (&priv->render_state->clipping, TRUE);
-  gthree_shadow_map_render (&priv->shadow_map, scene, camera, priv->render_state->shadows,
-                            priv->current_render_target, priv->current_active_cube_face,
-                            priv->current_active_mipmap_level);
+  if (!preparing)
+    gthree_shadow_map_render (&priv->shadow_map, scene, camera, priv->render_state->shadows,
+                              priv->current_render_target, priv->current_active_cube_face,
+                              priv->current_active_mipmap_level);
   gthree_lights_setup (&priv->render_state->lighting, priv->render_state->lights, camera);
   if (priv->render_state->clipping.enabled)
     gthree_clipping_set_shadows (&priv->render_state->clipping, FALSE);
@@ -2545,15 +2571,18 @@ gthree_renderer_render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCame
                       NULL);
 
       // transmission pass
-      if (priv->render_state->render_list->transmissive->len > 0)
+      if (!preparing && priv->render_state->render_list->transmissive->len > 0)
         render_transmission_pass (renderer, scene, camera, fog);
+      if (preparing)
+        render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
+                        FALSE, NULL);
 
       // transparent pass (back-to-front order)
       render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog,
                       TRUE, NULL);
     }
 
-  if (priv->current_render_target != NULL)
+  if (!preparing && priv->current_render_target != NULL)
     {
       mark_render_target_changed (renderer, TRUE, TRUE);
       // Generate mipmap if we're using any kind of mipmap filtering
@@ -2564,6 +2593,7 @@ gthree_renderer_render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCame
 
   gthree_debug_pop ();
 
+  GError *render_error = g_steal_pointer (&priv->render_state->error);
   gthree_render_state_end (priv->render_state);
   priv->render_state = previous_state;
   priv->gl_state.material = NULL;
@@ -2571,6 +2601,55 @@ gthree_renderer_render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCame
   priv->render_nesting_depth--;
 
   gthree_renderer_pop_current (renderer);
+  if (render_error)
+    {
+      if (priv->render_nesting_depth > 0 && previous_state->error == NULL)
+        previous_state->error = g_error_copy (render_error);
+      g_propagate_error (error, render_error);
+      return FALSE;
+    }
+  return TRUE;
+}
+
+/**
+ * gthree_renderer_render:
+ * @renderer: an active renderer with its context current
+ * @scene: scene to render
+ * @camera: viewing camera
+ * @error: return location for the first rendering failure, including nested renders
+ *
+ * Returns: whether rendering succeeded; failed shader variants are skipped
+ */
+gboolean
+gthree_renderer_render (GthreeRenderer *renderer,
+                        GthreeScene *scene,
+                        GthreeCamera *camera,
+                        GError **error)
+{
+  return render_scene (renderer, scene, camera, FALSE, error);
+}
+
+/**
+ * gthree_renderer_compile:
+ * @renderer: an active renderer with its context current
+ * @scene: scene whose visible shader variants should be prepared
+ * @camera: viewing camera
+ * @error: return location for a preparation failure
+ *
+ * Warms the normal program and uniform-binding caches without clearing or
+ * drawing the selected framebuffer or invoking application render callbacks.
+ * Derived environment images may be generated offscreen. Normal rendering
+ * remains responsible for shadow passes and changes made by render callbacks.
+ *
+ * Returns: whether preparation succeeded
+ */
+gboolean
+gthree_renderer_compile (GthreeRenderer *renderer,
+                         GthreeScene *scene,
+                         GthreeCamera *camera,
+                         GError **error)
+{
+  return render_scene (renderer, scene, camera, TRUE, error);
 }
 
 guint

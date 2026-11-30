@@ -111,7 +111,7 @@ gthree_fullscreen_quad_pass_render (GthreePass *pass,
   gboolean old_auto_clear = gthree_renderer_get_autoclear (renderer);
 
   gthree_renderer_set_autoclear (renderer, FALSE);
-  gthree_renderer_render (renderer, fq_pass->scene, pass_class->camera);
+  gthree_renderer_render (renderer, fq_pass->scene, pass_class->camera, NULL);
   gthree_renderer_set_autoclear (renderer, old_auto_clear);
 }
 
@@ -327,7 +327,7 @@ gthree_render_pass_render (GthreePass *pass,
                            gthree_renderer_get_autoclear_depth (renderer),
                            gthree_renderer_get_autoclear_stencil (renderer));
 
-  gthree_renderer_render (renderer, render_pass->scene, render_pass->camera);
+  gthree_renderer_render (renderer, render_pass->scene, render_pass->camera, NULL);
 
   if (old_clipping_planes)
     gthree_renderer_set_clipping_planes (renderer, old_clipping_planes);

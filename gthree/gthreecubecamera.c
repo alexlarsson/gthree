@@ -121,7 +121,7 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
                                              generate_mipmaps);
 
       gthree_renderer_set_render_target (renderer, priv->render_target, i, 0);
-      gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]));
+      gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]), NULL);
     }
 
   gthree_renderer_set_render_target (renderer, NULL, 0, 0);

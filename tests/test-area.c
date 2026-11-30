@@ -65,7 +65,7 @@ capture_renderer (GtkGLArea *area, GdkGLContext *context, gpointer data)
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &restored_fbo);
   g_assert_cmpint (restored_fbo, ==, window_fbo);
   gthree_renderer_render (current, gthree_area_get_scene (gthree_area),
-                          gthree_area_get_camera (gthree_area));
+                          gthree_area_get_camera (gthree_area), NULL);
   glGetIntegerv (GL_VIEWPORT, viewport);
   glReadPixels (viewport[2] / 2, viewport[3] / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
@@ -453,6 +453,63 @@ area_context_failure (void)
   destroy_window (window);
 }
 
+static gboolean
+handle_render_error (GthreeArea *area, GError *error, gpointer data)
+{
+  (*(guint *) data)++;
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER);
+  g_assert_null (gtk_gl_area_get_error (GTK_GL_AREA (area)));
+  return TRUE;
+}
+
+static void
+area_shader_recovery (void)
+{
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, NULL,
+      "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      "#ifndef WORKING\ninvalid_fragment\n#endif\nvoid main() { gl_FragColor = vec4(1.0); }");
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  GtkWidget *window = create_window ();
+  GtkWidget *area = gthree_area_new (scene, camera);
+  guint errors = 0;
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_signal_connect (area, "render-error", G_CALLBACK (handle_render_error), &errors);
+  set_child (window, area);
+  present_window (window);
+  if (wait_for_renderer (area))
+    {
+      gint64 deadline = g_get_monotonic_time () + 10 * G_TIME_SPAN_SECOND;
+      while (errors == 0 && g_get_monotonic_time () < deadline)
+        {
+          g_main_context_iteration (NULL, FALSE);
+          g_usleep (1000);
+        }
+      g_assert_cmpuint (errors, ==, 1);
+      g_assert_nonnull (gthree_area_get_render_error (GTHREE_AREA (area)));
+      gtk_gl_area_queue_render (GTK_GL_AREA (area));
+      gtk_gl_area_make_current (GTK_GL_AREA (area));
+      gtk_gl_area_attach_buffers (GTK_GL_AREA (area));
+      gboolean handled;
+      g_signal_emit_by_name (area, "render", gtk_gl_area_get_context (GTK_GL_AREA (area)),
+                             &handled);
+      g_assert_cmpuint (errors, ==, 1);
+      gthree_shader_set_define (shader, "WORKING", NULL);
+      g_signal_emit_by_name (area, "render", gtk_gl_area_get_context (GTK_GL_AREA (area)),
+                             &handled);
+      g_assert_null (gthree_area_get_render_error (GTHREE_AREA (area)));
+      g_assert_null (gtk_gl_area_get_error (GTK_GL_AREA (area)));
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+  destroy_window (window);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -466,6 +523,7 @@ main (int argc, char **argv)
     return 77;
 
   g_test_add_func ("/area/realization-cycles", area_realization_cycles);
+  g_test_add_func ("/area/shader-recovery", area_shader_recovery);
   g_test_add_func ("/area/context-failure", area_context_failure);
   g_test_add_func ("/area/resource-group-sharing", area_resource_group_sharing);
   g_test_add_func ("/area/resource-group-hold", area_resource_group_hold);

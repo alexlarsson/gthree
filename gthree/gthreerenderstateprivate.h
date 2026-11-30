@@ -20,6 +20,8 @@ typedef struct {
   GthreeTexture *scene_environment_pmrem;
   float scene_environment_intensity;
   GthreeRenderTarget *transmission_render_target;
+  GError *error;
+  gboolean preparing;
 } GthreeRenderState;
 
 GthreeRenderState *gthree_render_state_new (GthreeRenderer *renderer,

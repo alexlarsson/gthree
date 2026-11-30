@@ -96,7 +96,7 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
   gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)),
                                      render_target, 0, 0);
   gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)), scene2,
-                          GTHREE_CAMERA (camera2));
+                          GTHREE_CAMERA (camera2), NULL);
 
   gthree_mesh_basic_material_set_map (material, gthree_render_target_get_texture (render_target));
 
@@ -105,7 +105,7 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
   gthree_renderer_set_render_target (gthree_area_get_renderer (GTHREE_AREA (gl_area)), NULL, 0, 0);
 
   gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)), scene,
-                          GTHREE_CAMERA (camera));
+                          GTHREE_CAMERA (camera), NULL);
   return TRUE;
 }
 

@@ -45,7 +45,7 @@ background_pixels (Fixture *fixture, gconstpointer data)
   for (int i = 0; i < 3; i++)
     {
       gthree_scene_set_background_texture (scene, textures[i]);
-      gthree_renderer_render (fixture->renderer, scene, camera);
+      gthree_renderer_render (fixture->renderer, scene, camera, NULL);
       assert_pixel (4, 4, colors[i][0], colors[i][1], colors[i][2]);
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
     }
@@ -107,7 +107,7 @@ unsupported_shadow_casters (Fixture *fixture, gconstpointer data)
                          "Unsupported object type for shadows: GthreeLineSegments");
   g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
                          "Unsupported object type for shadows: GthreePoints");
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   g_test_assert_expected_messages ();
   g_assert_nonnull (gthree_light_shadow_get_map (shadow));
   gthree_renderer_set_render_target (fixture->renderer, gthree_light_shadow_get_map (shadow), 0, 0);
@@ -150,14 +150,14 @@ grouped_material_pixels (Fixture *fixture, gconstpointer data)
   gthree_mesh_add_material (mesh, GTHREE_MATERIAL (blue));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   assert_pixel (8, 16, 255, 0, 0);
   assert_pixel (24, 16, 0, 0, 255);
 
   gthree_geometry_clear_groups (geometry);
   gthree_geometry_add_group (geometry, 0, 6, 1);
   gthree_geometry_add_group (geometry, 6, 6, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   assert_pixel (8, 16, 0, 0, 255);
   assert_pixel (24, 16, 255, 0, 0);
 
@@ -170,7 +170,7 @@ grouped_material_pixels (Fixture *fixture, gconstpointer data)
   gthree_geometry_clear_groups (geometry);
   gthree_geometry_add_group (geometry, 0, 12, 0);
   gthree_geometry_add_group (geometry, 0, 12, 1);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmpint (ABS (pixel[0] - 64), <=, 1);
   g_assert_cmpint (pixel[1], ==, 0);
@@ -178,7 +178,7 @@ grouped_material_pixels (Fixture *fixture, gconstpointer data)
   gthree_geometry_clear_groups (geometry);
   gthree_geometry_add_group (geometry, 0, 12, 1);
   gthree_geometry_add_group (geometry, 0, 12, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   glReadPixels (16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmpint (ABS (pixel[0] - 128), <=, 1);
   g_assert_cmpint (pixel[1], ==, 0);
@@ -196,7 +196,7 @@ assert_target_box (Fixture *fixture,
   g_autofree guint8 *pixels = g_malloc (size * size * 4);
   float depth;
   gthree_renderer_set_render_target (fixture->renderer, target, 0, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
   assert_pixel (size / 2, size / 2, 255, 0, 0);
   glReadPixels (size / 2, size / 2, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
@@ -288,7 +288,7 @@ target_cube_pixels (Fixture *fixture, gconstpointer data)
                               colors[face][2] / 255.f);
           gthree_scene_set_background_color (scene, &color);
           gthree_renderer_set_render_target (fixture->renderer, target, face, 0);
-          gthree_renderer_render (fixture->renderer, scene, camera);
+          gthree_renderer_render (fixture->renderer, scene, camera, NULL);
         }
       for (int face = 0; face < 6; face++)
         {
@@ -313,7 +313,7 @@ target_cube_pixels (Fixture *fixture, gconstpointer data)
                  gthree_render_target_get_texture (target));
   gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 1, 0, 0));
   gthree_renderer_set_render_target (fixture->renderer, clone, 1, 0);
-  gthree_renderer_render (fixture->renderer, scene, camera);
+  gthree_renderer_render (fixture->renderer, scene, camera, NULL);
   assert_pixel (8, 8, 255, 0, 0);
   gthree_renderer_set_render_target (fixture->renderer, target, 1, 0);
   assert_pixel (8, 8, 0, 255, 0);
