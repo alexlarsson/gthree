@@ -67,6 +67,7 @@ gnome.gtkdoc('gthree',
   ],
   mkdb_args: [
     '--default-include=gthree/gthree.h',
+    '--ignore-files=gthreegtkcolor.c',
   ],
   fixxref_args: [
     '--html-dir=@0@'.format(docpath),
@@ -95,6 +96,7 @@ if get_option('gtk3')
     ],
     mkdb_args: [
       '--default-include=gthree/gthreearea.h',
+      '--ignore-files=gthreecolor.c',
     ],
     fixxref_args: [
       '--html-dir=@0@'.format(docpath),
