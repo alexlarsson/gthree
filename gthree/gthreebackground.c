@@ -165,6 +165,9 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
 
   if (bg_mesh != NULL)
     {
+      gthree_material_set_tone_mapped (gthree_mesh_get_material (bg_mesh, 0),
+                                       gthree_texture_get_encoding (bg_texture) !=
+                                           GTHREE_ENCODING_FORMAT_SRGB);
       gthree_binding_states_reset (background->bindings);
       gthree_object_update (GTHREE_OBJECT (bg_mesh), renderer);
 

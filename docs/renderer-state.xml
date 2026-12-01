@@ -153,7 +153,9 @@
       Rendering a scene to a render target retains linear values without tone
       mapping, matching three.js. Screen rendering applies the renderer's tone
       mapping unless the material's <literal>tone-mapped</literal> property is
-      disabled; sRGB screen encoding is independent of that property.
+      disabled; sRGB screen encoding is independent of that property. sRGB image
+      backgrounds bypass direct screen tone mapping, while linear HDR backgrounds
+      use it. A final output pass tone-maps the entire composed image.
       #GthreeOutputPass explicitly applies the renderer's tone mapping, exposure
       and sRGB conversion, including when its output is another texture. Add it
       after HDR effects. Chains without an output pass retain linear intermediate

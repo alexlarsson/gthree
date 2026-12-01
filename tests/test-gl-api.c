@@ -834,6 +834,65 @@ texture_pixels (Fixture *fixture, gconstpointer data)
 }
 
 static void
+background_color_encoding (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const guint8 color[4] = { 128, 64, 32, 255 };
+  guint8 pixels[4 * 4 * 4];
+  for (int i = 0; i < 16; i++)
+    memcpy (pixels + 4 * i, color, 4);
+  g_autoptr(GBytes) bytes = g_bytes_new (pixels, sizeof pixels);
+  g_autoptr(GthreeTexture) texture = NULL;
+  if (GPOINTER_TO_INT (data))
+    {
+      GBytes *faces[6] = { bytes, bytes, bytes, bytes, bytes, bytes };
+      texture = GTHREE_TEXTURE (
+          gthree_cube_texture_new_from_bytes (faces, 4, 16, GTHREE_MEMORY_FORMAT_R8G8B8A8));
+    }
+  else
+    texture = gthree_texture_new_from_bytes (bytes, 4, 4, 16, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+  gthree_texture_set_generate_mipmaps (texture, FALSE);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_scene_set_background_texture (scene, texture);
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 100));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  gthree_renderer_set_size (fixture->renderer, 8, 8);
+  gthree_renderer_set_tone_mapping (fixture->renderer, GTHREE_TONE_MAPPING_REINHARD);
+  gthree_renderer_set_tone_mapping_exposure (fixture->renderer, 2);
+  for (int frame = 0; frame < 3; frame++)
+    {
+      gboolean srgb = frame != 1;
+      gthree_texture_set_encoding (texture, srgb ? GTHREE_ENCODING_FORMAT_SRGB
+                                                 : GTHREE_ENCODING_FORMAT_LINEAR);
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      guint8 actual[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+      for (int c = 0; c < 3; c++)
+        {
+          float value = color[c] / 255.f;
+          float mapped = 2 * value / (1 + 2 * value);
+          float expected = srgb ? value : 1.055f * powf (mapped, 1.f / 2.4f) - 0.055f;
+          g_assert_cmpfloat_with_epsilon (actual[c] / 255.f, expected, 2.f / 255);
+        }
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      float linear[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, linear);
+      for (int c = 0; c < 3; c++)
+        {
+          float value = color[c] / 255.f;
+          float expected = srgb ? powf ((value + 0.055f) / 1.055f, 2.4f) : value;
+          g_assert_cmpfloat_with_epsilon (linear[c], expected, 0.002);
+        }
+    }
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 sky_cube_faces (Fixture *fixture, gconstpointer data)
 {
   g_autoptr(GthreeScene) scene = NULL;
@@ -1153,5 +1212,9 @@ main (int argc, char **argv)
       g_autofree char *path = g_strdup_printf ("/gl-api/tone-mapping/%d", i);
       g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, tone_mapping_pixels, teardown);
     }
+  g_test_add ("/gl-api/background/2d-color-space", Fixture, GINT_TO_POINTER (FALSE), setup,
+              background_color_encoding, teardown);
+  g_test_add ("/gl-api/background/cube-color-space", Fixture, GINT_TO_POINTER (TRUE), setup,
+              background_color_encoding, teardown);
   return g_test_run ();
 }
