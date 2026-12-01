@@ -291,6 +291,98 @@ gtao (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+outline (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const int width = 64, height = 48;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+          GPOINTER_TO_INT (data)
+              ? GTHREE_CAMERA (gthree_perspective_camera_new (45, (float) width / height, 0.1, 20))
+              : GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 1.5, -1.5, 0.1, 20));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 5);
+  g_autoptr(GthreeGroup) group = gthree_group_new ();
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (1.5, 1.5, 1, 1);
+  g_autoptr(GthreeGeometry) cover_geometry = gthree_geometry_new_plane (4, 4, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) selected = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeMesh) occluder = gthree_mesh_new (cover_geometry, GTHREE_MATERIAL (material));
+  gthree_object_enable_layer (GTHREE_OBJECT (selected), 5);
+  gthree_object_add_child (GTHREE_OBJECT (group), GTHREE_OBJECT (selected));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (group));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (occluder));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (occluder), 0, 0, 1);
+  gthree_scene_set_override_material (scene, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (width, height);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (width, height);
+  gthree_render_target_set_texture_format (source, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_texture_format (dest, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  graphene_vec3_t color;
+  gthree_renderer_set_clear_color (fixture->renderer,
+                                   graphene_vec3_init (&color, 0.125, 0.25, 0.5));
+  gthree_renderer_set_clear_alpha (fixture->renderer, 0.375);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, source, 0, 0, NULL));
+  gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+  g_autoptr(GthreePass) effect = gthree_outline_pass_new (scene, camera);
+  GthreeOutlinePass *pass = GTHREE_OUTLINE_PASS (effect);
+  gthree_outline_pass_set_visible_edge_color (pass, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_outline_pass_set_hidden_edge_color (pass, graphene_vec3_init (&color, 0, 1, 0));
+  float pixels[width * height * 4];
+  for (int mode = 0; mode < 5; mode++)
+    {
+      if (mode == 1)
+        {
+          gthree_outline_pass_add_selected_object (pass, GTHREE_OBJECT (group));
+          gthree_outline_pass_add_selected_object (pass, GTHREE_OBJECT (group));
+          gthree_object_set_visible (GTHREE_OBJECT (occluder), FALSE);
+        }
+      if (mode == 2)
+        gthree_object_set_visible (GTHREE_OBJECT (occluder), TRUE);
+      if (mode == 3)
+        gthree_object_set_position_xyz (GTHREE_OBJECT (occluder), 1.75, 0, 1);
+      if (mode == 4)
+        gthree_outline_pass_remove_selected_object (pass, GTHREE_OBJECT (group));
+      gthree_pass_render (effect, fixture->renderer, dest, source, 0.016, FALSE, FALSE);
+      glReadPixels (0, 0, width, height, GL_RGBA, GL_FLOAT, pixels);
+      int red = 0, green = 0;
+      for (int p = 0; p < width * height; p++)
+        {
+          for (int c = 0; c < 4; c++)
+            g_assert_true (isfinite (pixels[4 * p + c]));
+          red += pixels[4 * p] > 0.15;
+          green += pixels[4 * p + 1] > 0.28;
+          g_assert_cmpfloat_with_epsilon (pixels[4 * p + 2], 0.5, 0.001);
+          g_assert_cmpfloat_with_epsilon (pixels[4 * p + 3], 0.375, 0.001);
+        }
+      if (mode == 1 || mode == 3)
+        g_assert_cmpint (red, >, 30);
+      else
+        g_assert_cmpint (red, ==, 0);
+      if (mode == 2 || mode == 3)
+        g_assert_cmpint (green, >, 30);
+      else
+        g_assert_cmpint (green, ==, 0);
+      g_assert_cmpuint (gthree_object_get_layer_mask (GTHREE_OBJECT (selected)), ==, 33);
+      g_assert_cmpuint (gthree_object_get_layer_mask (GTHREE_OBJECT (occluder)), ==, 1);
+      g_assert_true (gthree_scene_get_override_material (scene) == GTHREE_MATERIAL (material));
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+  gthree_outline_pass_add_selected_object (pass, GTHREE_OBJECT (group));
+  gthree_outline_pass_set_edge_thickness (pass, 0);
+  gthree_outline_pass_set_edge_glow (pass, 2);
+  gthree_outline_pass_set_pulse_period (pass, 1);
+  gthree_render_target_set_size (source, 1, 3);
+  gthree_render_target_set_size (dest, 1, 3);
+  gthree_pass_render (effect, fixture->renderer, dest, source, 0.5, FALSE, FALSE);
+  glReadPixels (0, 0, 1, 3, GL_RGBA, GL_FLOAT, pixels);
+  for (int i = 0; i < 12; i++)
+    g_assert_true (isfinite (pixels[i]));
+  gthree_outline_pass_clear_selection (pass);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -302,5 +394,9 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/postprocessing/gtao-orthographic", Fixture, GINT_TO_POINTER (FALSE), setup, gtao,
               teardown);
+  g_test_add ("/postprocessing/outline-perspective", Fixture, GINT_TO_POINTER (TRUE), setup,
+              outline, teardown);
+  g_test_add ("/postprocessing/outline-orthographic", Fixture, GINT_TO_POINTER (FALSE), setup,
+              outline, teardown);
   return g_test_run ();
 }

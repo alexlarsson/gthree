@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/org/gnome/gthree">
+    <file>shader_lib/outline_mask_frag.glsl</file>
+    <file>shader_lib/outline_edge_frag.glsl</file>
+    <file>shader_lib/outline_blur_frag.glsl</file>
+    <file>shader_lib/outline_composite_frag.glsl</file>
     <file>shader_lib/output_frag.glsl</file>
     <file>shader_lib/unreal_bloom_high_frag.glsl</file>
     <file>shader_lib/unreal_bloom_blur_frag.glsl</file>

@@ -164,6 +164,16 @@
       #GthreeUnrealBloomPass extracts HDR highlights and blurs five resolutions
       before compositing. Add bloom after AO and before the output pass.
     </para>
+    <para>
+      #GthreeOutlinePass outlines selected meshes and descendants of selected
+      groups, including edges hidden behind other meshes. Selection holds
+      references to the selected roots and follows changes to their children.
+      Visible and hidden colors, strength, thickness, glow and pulse period
+      are configurable. Add the pass before output conversion; the composer
+      delta time drives pulsing in seconds. AO and outlines preserve the scene's
+      background, override material, object layers and renderer settings during
+      their depth prepasses.
+    </para>
   </refsect1>
 
   <refsect1 id="renderer-state-materials">
