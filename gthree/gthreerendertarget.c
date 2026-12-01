@@ -405,7 +405,7 @@ setup_renderbuffer_storage (GthreeRenderTarget *render_target,
 #endif
         }
       else
-        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, MAX (1, priv->width >> level),
+        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, MAX (1, priv->width >> level),
                                MAX (1, priv->height >> level));
       glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
                                  gl_renderbuffer);

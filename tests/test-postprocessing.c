@@ -128,6 +128,48 @@ hdr_composer (Fixture *fixture, gconstpointer data)
 }
 
 static void
+render_target_depth_precision (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const int width = 256, height = 192;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_perspective_camera_new (40, (float) width / height, 1, 2000));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 180, 130, 450);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 15, 0);
+  g_autoptr(GthreeMeshBasicMaterial) box_material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMeshBasicMaterial) floor_material = gthree_mesh_basic_material_new ();
+  gthree_mesh_basic_material_set_color (box_material, graphene_vec3_x_axis ());
+  gthree_mesh_basic_material_set_color (floor_material, graphene_vec3_z_axis ());
+  g_autoptr(GthreeGeometry) box_geometry = gthree_geometry_new_box (80, 80, 80, 1, 1, 1);
+  g_autoptr(GthreeGeometry) floor_geometry = gthree_geometry_new_plane (2000, 2000, 1, 1);
+  g_autoptr(GthreeMesh) box = gthree_mesh_new (box_geometry, GTHREE_MATERIAL (box_material));
+  g_autoptr(GthreeMesh) floor = gthree_mesh_new (floor_geometry, GTHREE_MATERIAL (floor_material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (floor), 0, -40, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (floor), -90, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (box));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (floor));
+  g_autoptr(GthreeRenderTarget) reference = gthree_render_target_new (width, height);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (width, height);
+  gthree_render_target_set_stencil_buffer (target, FALSE);
+  g_autofree guint8 *expected = g_malloc (width * height * 4);
+  g_autofree guint8 *actual = g_malloc (width * height * 4);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, reference, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, expected);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+  int different = 0;
+  for (int p = 0; p < width * height; p++)
+    different += memcmp (expected + 4 * p, actual + 4 * p, 4) != 0;
+  g_test_message ("Disabling stencil changed %d pixels at the box/floor intersection", different);
+  g_assert_cmpint (different, ==, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 material_tone_mapping (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -491,5 +533,7 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/postprocessing/material-tone-mapping", Fixture, NULL, setup, material_tone_mapping,
               teardown);
+  g_test_add ("/postprocessing/render-target-depth-precision", Fixture, NULL, setup,
+              render_target_depth_precision, teardown);
   return g_test_run ();
 }
