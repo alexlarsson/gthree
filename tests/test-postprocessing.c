@@ -152,11 +152,58 @@ output_alpha (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+unreal_bloom (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (64, 32);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (64, 32);
+  gthree_render_target_set_texture_format (source, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_texture_format (dest, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  g_autoptr(GthreeUniforms) uniforms = gthree_uniforms_new ();
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, uniforms,
+      "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }",
+      "varying vec2 vUv; void main() { gl_FragColor = abs(vUv.x-0.5)<0.06 && abs(vUv.y-0.5)<0.12 ? vec4(8,4,2,1) : vec4(0.05,0.05,0.05,0.25); }");
+  g_autoptr(GthreePass) draw = gthree_shader_pass_new (shader, NULL);
+  gthree_pass_render (draw, fixture->renderer, source, source, 0, FALSE, FALSE);
+  g_autoptr(GthreePass) bloom = gthree_unreal_bloom_pass_new (0, 0, 1);
+  float pixel[4];
+  gthree_pass_render (bloom, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (40, 16, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 0.05, 0.001);
+  g_assert_cmpfloat_with_epsilon (pixel[3], 0.25, 0.001);
+  gthree_unreal_bloom_pass_set_strength (GTHREE_UNREAL_BLOOM_PASS (bloom), 1);
+  gthree_pass_render (bloom, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (40, 16, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat (pixel[0], >, 0.1);
+  glReadPixels (32, 16, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat (pixel[0], >, 8);
+  gthree_unreal_bloom_pass_set_radius (GTHREE_UNREAL_BLOOM_PASS (bloom), 1);
+  gthree_pass_render (bloom, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (40, 16, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_true (isfinite (pixel[0]));
+  gthree_unreal_bloom_pass_set_threshold (GTHREE_UNREAL_BLOOM_PASS (bloom), 20);
+  gthree_pass_render (bloom, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (40, 16, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 0.05, 0.001);
+  g_assert_cmpfloat_with_epsilon (pixel[3], 0.25, 0.001);
+  gthree_render_target_set_size (source, 1, 3);
+  gthree_render_target_set_size (dest, 1, 3);
+  gthree_pass_render (draw, fixture->renderer, source, source, 0, FALSE, FALSE);
+  gthree_pass_render (bloom, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (0, 1, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_true (isfinite (pixel[0]));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/postprocessing/hdr-composer", Fixture, NULL, setup, hdr_composer, teardown);
   g_test_add ("/postprocessing/output-alpha", Fixture, NULL, setup, output_alpha, teardown);
+  g_test_add ("/postprocessing/unreal-bloom", Fixture, NULL, setup, unreal_bloom, teardown);
   return g_test_run ();
 }

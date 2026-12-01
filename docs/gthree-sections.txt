@@ -1655,3 +1655,20 @@ GTHREE_IS_OUTPUT_PASS
 GTHREE_TYPE_OUTPUT_PASS
 gthree_output_pass_get_type
 </SECTION>
+
+<SECTION>
+<FILE>gthreeunrealbloompass</FILE>
+GthreeUnrealBloomPass
+gthree_unreal_bloom_pass_new
+gthree_unreal_bloom_pass_get_strength
+gthree_unreal_bloom_pass_set_strength
+gthree_unreal_bloom_pass_get_radius
+gthree_unreal_bloom_pass_set_radius
+gthree_unreal_bloom_pass_get_threshold
+gthree_unreal_bloom_pass_set_threshold
+<SUBSECTION Standard>
+GTHREE_UNREAL_BLOOM_PASS
+GTHREE_IS_UNREAL_BLOOM_PASS
+GTHREE_TYPE_UNREAL_BLOOM_PASS
+gthree_unreal_bloom_pass_get_type
+</SECTION>

@@ -4,6 +4,12 @@
 #include "gthreepass.h"
 #include "gthreeshadermaterial.h"
 
+static inline GthreeUniforms *
+gthree_postprocessing_uniforms (GthreeShaderMaterial *material)
+{
+  return gthree_shader_get_uniforms (gthree_shader_material_get_shader (material));
+}
+
 GthreeShaderMaterial *gthree_postprocessing_material (const char *name,
                                                       const char *fragment,
                                                       GthreeUniformsDefinition *definitions,

@@ -205,6 +205,29 @@ GType gthree_output_pass_get_type (void) G_GNUC_CONST;
 GTHREE_API
 GthreePass *gthree_output_pass_new (void);
 
+typedef struct _GthreeUnrealBloomPass GthreeUnrealBloomPass;
+#define GTHREE_TYPE_UNREAL_BLOOM_PASS (gthree_unreal_bloom_pass_get_type ())
+#define GTHREE_UNREAL_BLOOM_PASS(inst)                                                             \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_UNREAL_BLOOM_PASS, GthreeUnrealBloomPass))
+#define GTHREE_IS_UNREAL_BLOOM_PASS(inst)                                                          \
+  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_UNREAL_BLOOM_PASS))
+GTHREE_API
+GType gthree_unreal_bloom_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_unreal_bloom_pass_new (float strength, float radius, float threshold);
+GTHREE_API
+float gthree_unreal_bloom_pass_get_strength (GthreeUnrealBloomPass *pass);
+GTHREE_API
+void gthree_unreal_bloom_pass_set_strength (GthreeUnrealBloomPass *pass, float strength);
+GTHREE_API
+float gthree_unreal_bloom_pass_get_radius (GthreeUnrealBloomPass *pass);
+GTHREE_API
+void gthree_unreal_bloom_pass_set_radius (GthreeUnrealBloomPass *pass, float radius);
+GTHREE_API
+float gthree_unreal_bloom_pass_get_threshold (GthreeUnrealBloomPass *pass);
+GTHREE_API
+void gthree_unreal_bloom_pass_set_threshold (GthreeUnrealBloomPass *pass, float threshold);
+
 G_END_DECLS
 
 #endif /* __GTHREE_PASS_H__ */
