@@ -7,6 +7,7 @@
 #include <gthree/gthreetypes.h>
 #include <gthree/gthreetypebuiltins.h>
 #include <gthree/gthreeenums.h>
+#include <gthree/gthreecolor.h>
 #include <gthree/gthreeattribute.h>
 #include <gthree/gthreemeshmaterial.h>
 #include <gthree/gthreemeshbasicmaterial.h>

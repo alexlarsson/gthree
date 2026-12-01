@@ -18,3 +18,9 @@ GTHREE_IS_AREA
 GTHREE_TYPE_AREA
 gthree_area_get_type
 </SECTION>
+
+<SECTION>
+<FILE>gthreegtkcolor</FILE>
+gthree_color_from_gdk_rgba
+gthree_color_to_gdk_rgba
+</SECTION>

@@ -103,6 +103,7 @@
       <title>Shaders</title>
       <xi:include href="xml/gthreeshader.xml" />
       <xi:include href="xml/gthreeuniforms.xml" />
+      <xi:include href="xml/gthreecolor.xml" />
     </chapter>
 
   </part>

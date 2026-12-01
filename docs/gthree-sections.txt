@@ -1724,3 +1724,11 @@ GTHREE_IS_OUTLINE_PASS
 GTHREE_TYPE_OUTLINE_PASS
 gthree_outline_pass_get_type
 </SECTION>
+
+<SECTION>
+<FILE>gthreecolor</FILE>
+gthree_color_from_srgb
+gthree_color_from_srgb_hex
+gthree_color_srgb_to_linear
+gthree_color_linear_to_srgb
+</SECTION>

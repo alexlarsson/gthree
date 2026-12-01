@@ -2,6 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreeglstateprivate.h"
+#include "gthreecolor.h"
 #include "gthreeprogramprivate.h"
 
 void
@@ -199,22 +200,16 @@ gthree_gl_state_set_polygon_offset (GthreeGLState *state,
     }
 }
 
-static float
-linear_to_srgb (float c)
-{
-  if (c <= 0.0031308f)
-    return c * 12.92f;
-  else
-    return 1.055f * powf (c, 1.0f / 2.4f) - 0.055f;
-}
-
 void
 gthree_color_to_colorspace (graphene_vec4_t *color, GthreeColorSpace color_space)
 {
   if (color_space == GTHREE_COLOR_SPACE_SRGB)
-    graphene_vec4_init (color, linear_to_srgb (graphene_vec4_get_x (color)),
-                        linear_to_srgb (graphene_vec4_get_y (color)),
-                        linear_to_srgb (graphene_vec4_get_z (color)), graphene_vec4_get_w (color));
+    {
+      graphene_vec3_t rgb;
+      graphene_vec4_get_xyz (color, &rgb);
+      gthree_color_linear_to_srgb (&rgb, &rgb);
+      graphene_vec4_init_from_vec3 (color, &rgb, graphene_vec4_get_w (color));
+    }
 }
 
 void

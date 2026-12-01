@@ -4,6 +4,7 @@
 #include <gtk/gtk.h>
 
 #include <gthree/gthree.h>
+#include <gthree/gthreegtkcolor.h>
 
 G_BEGIN_DECLS
 

@@ -15,6 +15,7 @@ endif
 metadatadir = meson.current_source_dir() / 'metadata'
 
 gthree_sources = [
+    'gthreecolor.c',
     'gthreeattribute.c',
     'gthreeambientlight.c',
     'gthreemeshbasicmaterial.c',
@@ -112,6 +113,7 @@ gthree_sources = [
 
 gthree_headers = [
     'gthree.h',
+    'gthreecolor.h',
     'gthreeattribute.h',
     'gthreeambientlight.h',
     'gthreemeshbasicmaterial.h',
@@ -293,12 +295,14 @@ libgthree_dep = declare_dependency(sources: gthree_dep_sources,
 
 if get_option('gtk3')
   gthree_gtk3_sources = [
+    'gthreegtkcolor.c',
     'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
 
   gthree_gtk3_headers = [
     'gthreearea.h',
+    'gthreegtkcolor.h',
   ]
 
   install_headers(gthree_gtk3_headers, subdir: gthree_gtk3_api_path)
@@ -352,12 +356,14 @@ endif
 
 if get_option('gtk4')
   gthree_gtk4_sources = [
+    'gthreegtkcolor.c',
     'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
 
   gthree_gtk4_headers = [
     'gthreearea.h',
+    'gthreegtkcolor.h',
   ]
 
   install_headers(gthree_gtk4_headers, subdir: gthree_gtk4_api_path)

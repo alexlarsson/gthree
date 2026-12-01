@@ -21,6 +21,7 @@
     <title>Widget</title>
 
     <xi:include href="xml/gthreearea.xml" />
+    <xi:include href="xml/gthreegtkcolor.xml" />
   </part>
 
 </book>

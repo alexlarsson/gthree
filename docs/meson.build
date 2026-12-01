@@ -26,6 +26,7 @@ private_headers = [
 
 gtk3_headers = [
   'gthreearea.h',
+  'gthreegtkcolor.h',
 ]
 
 content_files = [

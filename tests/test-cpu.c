@@ -116,10 +116,36 @@ instance_colors (void)
   g_assert_true (graphene_vec3_equal (&color, graphene_vec3_x_axis ()));
 }
 
+static void
+color_conversions (void)
+{
+  const float input[] = { -0.5, 0, 0.003, 0.04045, 0.5, 1, 2, 4 };
+  for (int i = 0; i < G_N_ELEMENTS (input); i++)
+    {
+      graphene_vec3_t srgb, linear, roundtrip;
+      graphene_vec3_init (&srgb, input[i], input[i], input[i]);
+      gthree_color_srgb_to_linear (&srgb, &linear);
+      gthree_color_linear_to_srgb (&linear, &roundtrip);
+      g_assert_true (graphene_vec3_near (&srgb, &roundtrip, 0.00001));
+      gthree_color_srgb_to_linear (&srgb, &srgb);
+      g_assert_true (graphene_vec3_near (&srgb, &linear, 0.000001));
+      gthree_color_linear_to_srgb (&srgb, &srgb);
+      g_assert_true (graphene_vec3_near (&srgb, &roundtrip, 0.000001));
+    }
+  graphene_vec3_t value, expected;
+  gthree_color_from_srgb (0.5, 0.04045, 0, &value);
+  graphene_vec3_init (&expected, 0.21404114, 0.003130805, 0);
+  g_assert_true (graphene_vec3_near (&value, &expected, 0.000001));
+  gthree_color_from_srgb_hex (0x804020, &value);
+  graphene_vec3_init (&expected, 0.2158605, 0.05126946, 0.01444384);
+  g_assert_true (graphene_vec3_near (&value, &expected, 0.000001));
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/color/conversions", color_conversions);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);

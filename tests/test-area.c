@@ -510,6 +510,25 @@ area_shader_recovery (void)
   destroy_window (window);
 }
 
+static void
+color_conversion (void)
+{
+  GdkRGBA input = { 0.5, 0.25, 0.75, 0.3 }, output;
+  graphene_vec3_t linear;
+  gthree_color_from_gdk_rgba (&input, &linear);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&linear), 0.21404114, 0.000001);
+  gthree_color_to_gdk_rgba (&linear, input.alpha, &output);
+  g_assert_cmpfloat_with_epsilon (output.red, input.red, 0.000001);
+  g_assert_cmpfloat_with_epsilon (output.green, input.green, 0.000001);
+  g_assert_cmpfloat_with_epsilon (output.blue, input.blue, 0.000001);
+  g_assert_cmpfloat_with_epsilon (output.alpha, input.alpha, 0.000001);
+  graphene_vec3_init (&linear, -1, 0, 4);
+  gthree_color_to_gdk_rgba (&linear, 1, &output);
+  g_assert_cmpfloat (output.red, ==, 0);
+  g_assert_cmpfloat (output.green, ==, 0);
+  g_assert_cmpfloat (output.blue, ==, 1);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -522,6 +541,7 @@ main (int argc, char **argv)
 #endif
     return 77;
 
+  g_test_add_func ("/color/gdk-rgba", color_conversion);
   g_test_add_func ("/area/realization-cycles", area_realization_cycles);
   g_test_add_func ("/area/shader-recovery", area_shader_recovery);
   g_test_add_func ("/area/context-failure", area_context_failure);

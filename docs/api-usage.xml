@@ -12,6 +12,32 @@
     <refpurpose>Ownership, mutation, rendering boundaries and checked GPU operations</refpurpose>
   </refnamediv>
 
+  <refsect1 id="api-usage-colors">
+    <title>Color values</title>
+    <para>
+      RGB vectors passed to material, light, fog, background, clear and vertex-color
+      APIs are linear-sRGB values. They are never decoded implicitly. Convert sRGB
+      input with gthree_color_from_srgb(), gthree_color_from_srgb_hex() or
+      gthree_color_srgb_to_linear(). For example, an sRGB component of 0.5 becomes
+      approximately 0.214041 linear. gthree_color_linear_to_srgb() provides the
+      reverse conversion; the core helpers preserve HDR and negative values.
+    </para>
+    <para>
+      Both GTK libraries provide gthree_color_from_gdk_rgba() and
+      gthree_color_to_gdk_rgba(), also declared by gthree/gthreearea.h. Convert
+      picker values to linear when setting colors and back to sRGB when displaying
+      them. Alpha is separate from RGB conversion. The GTK output helper clamps
+      values to the range supported by GdkRGBA.
+    </para>
+    <para>
+      Tag ordinary albedo and emissive image textures with
+      <literal>GTHREE_ENCODING_FORMAT_SRGB</literal>. Normal, roughness, metalness
+      and other data textures retain the default
+      <literal>GTHREE_ENCODING_FORMAT_LINEAR</literal>. Floating-point color
+      textures and render-target intermediates also use linear values.
+    </para>
+  </refsect1>
+
   <refsect1 id="api-ownership">
     <title>Ownership and the public boundary</title>
     <para>
