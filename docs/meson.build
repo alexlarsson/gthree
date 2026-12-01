@@ -1,4 +1,5 @@
 private_headers = [
+  'gthreepostprocessingprivate.h',
   'gthreepmremgeneratorprivate.h',
   'gthreerawtexture.h',
   'gthreedraco.h',

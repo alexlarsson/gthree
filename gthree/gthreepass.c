@@ -231,6 +231,9 @@ gthree_shader_pass_new (GthreeShader *shader, const char *texture_id)
   pass->texture_id = g_strdup (texture_id);
 
   material = gthree_shader_material_new (shader);
+  gthree_material_set_depth_test (GTHREE_MATERIAL (material), FALSE);
+  gthree_material_set_depth_write (GTHREE_MATERIAL (material), FALSE);
+  gthree_material_set_blend_mode (GTHREE_MATERIAL (material), GTHREE_BLEND_NO, 0, 0, 0);
 
   pass->material = GTHREE_MATERIAL (material);
   pass->uniforms = gthree_shader_get_uniforms (shader);

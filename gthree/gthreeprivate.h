@@ -289,6 +289,8 @@ void gthree_texture_set_mip_levels (GthreeTexture *texture, int levels);
 int gthree_texture_get_mip_levels (GthreeTexture *texture);
 void gthree_texture_set_is_pmrem (GthreeTexture *texture, gboolean is_pmrem);
 gboolean gthree_texture_get_is_pmrem (GthreeTexture *texture);
+void gthree_texture_set_depth_compare (GthreeTexture *texture, gboolean compare);
+gboolean gthree_texture_get_depth_compare (GthreeTexture *texture);
 void gthree_texture_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot);
 gboolean gthree_texture_get_needs_update (GthreeTexture *texture, GthreeRenderer *renderer);
 void gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer);

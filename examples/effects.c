@@ -14,7 +14,13 @@ GthreeMesh *wire;
 GthreeMesh *mesh2;
 GthreeScene *scene2;
 GthreePerspectiveCamera *camera2;
-GthreeMeshBasicMaterial *material;
+GthreeMesh *glow_mesh, *occluder;
+GtkWidget *ao_check, *outline_check;
+gboolean animate = TRUE;
+float exposure = 1;
+GthreeToneMapping tone_mapping = GTHREE_TONE_MAPPING_AGX;
+float frame_delta;
+GthreePass *unreal_bloom_pass, *gtao_pass, *outline_pass, *output_pass;
 
 GthreePass *clear_pass;
 GthreePass *psycho_pass;
@@ -24,38 +30,68 @@ GthreePass *render2_pass;
 GthreePass *bloom_pass;
 GthreePass *greyscale_pass;
 
-GthreeRenderTarget *render_target;
+static GthreeMesh *
+add_surface (GthreeGeometry *geometry, const graphene_vec3_t *color, float x, float y, float z)
+{
+  g_autoptr(GthreeMeshStandardMaterial) surface = gthree_mesh_standard_material_new ();
+  gthree_mesh_standard_material_set_color (surface, color);
+  gthree_mesh_standard_material_set_roughness (surface, 0.8);
+  GthreeMesh *object = gthree_mesh_new (geometry, GTHREE_MATERIAL (surface));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (object), x, y, z);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (object));
+  return object;
+}
 
 void
 init_scene (void)
 {
-  GthreeGeometry *geometry;
-  GthreeTexture *texture;
-
-  geometry = gthree_geometry_new_box (80, 80, 80, 1, 1, 1);
-
   scene = gthree_scene_new ();
-
-  texture = examples_load_texture ("crate.gif");
-
-  material = gthree_mesh_basic_material_new ();
-  gthree_mesh_basic_material_set_map (GTHREE_MESH_BASIC_MATERIAL (material), texture);
-  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 0, 20, 0);
-
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_box (80, 80, 80, 1, 1, 1);
+  g_autoptr(GthreeTexture) texture = examples_load_texture ("crate.gif");
+  g_autoptr(GthreeMeshStandardMaterial) crate = gthree_mesh_standard_material_new ();
+  gthree_mesh_standard_material_set_map (crate, texture);
+  gthree_mesh_standard_material_set_roughness (crate, 0.65);
+  mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (crate));
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
 
-  material = gthree_mesh_basic_material_new ();
-  gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (material), TRUE);
-  gthree_mesh_material_set_wireframe_line_width (GTHREE_MESH_MATERIAL (material), 3.0);
-  gthree_mesh_basic_material_set_color (GTHREE_MESH_BASIC_MATERIAL (material), yellow ());
-  wire = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (wire), -80, 20, 0);
-
+  g_autoptr(GthreeMeshBasicMaterial) wire_material = gthree_mesh_basic_material_new ();
+  gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (wire_material), TRUE);
+  gthree_mesh_material_set_wireframe_line_width (GTHREE_MESH_MATERIAL (wire_material), 2);
+  gthree_mesh_basic_material_set_color (wire_material, yellow ());
+  wire = gthree_mesh_new (geometry, GTHREE_MATERIAL (wire_material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (wire), -110, 0, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (wire));
 
-  camera = gthree_perspective_camera_new (30, 1, 1, 10000);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 400);
+  g_autoptr(GthreeGeometry) sphere_geometry = gthree_geometry_new_sphere (35, 40, 24);
+  g_autoptr(GthreeMeshStandardMaterial) emitter = gthree_mesh_standard_material_new ();
+  gthree_mesh_standard_material_set_color (emitter, orange ());
+  gthree_mesh_standard_material_set_emissive_color (emitter, orange ());
+  gthree_mesh_standard_material_set_emissive_intensity (emitter, 4);
+  glow_mesh = gthree_mesh_new (sphere_geometry, GTHREE_MATERIAL (emitter));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (glow_mesh), 100, -5, -5);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (glow_mesh));
+
+  graphene_vec3_t color;
+  g_autoptr(GthreeGeometry) floor_geometry = gthree_geometry_new_plane (2000, 2000, 1, 1);
+  g_autoptr(GthreeMesh) floor = add_surface (
+      floor_geometry, graphene_vec3_init (&color, 0.35, 0.4, 0.48), 0, -40, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (floor), -90, 0, 0);
+  g_autoptr(GthreeGeometry) block_geometry = gthree_geometry_new_box (30, 50, 30, 1, 1, 1);
+  occluder =
+      add_surface (block_geometry, graphene_vec3_init (&color, 0.06, 0.22, 0.3), -25, -15, 65);
+  g_autoptr(GthreeGeometry) wall_geometry = gthree_geometry_new_plane (2000, 1200, 1, 1);
+  g_autoptr(GthreeMesh) wall = add_surface (
+      wall_geometry, graphene_vec3_init (&color, 0.22, 0.27, 0.34), 0, 560, -70);
+  g_autoptr(GthreeAmbientLight) ambient = gthree_ambient_light_new (white ());
+  gthree_light_set_intensity (GTHREE_LIGHT (ambient), 1.2);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient));
+  g_autoptr(GthreeDirectionalLight) light = gthree_directional_light_new (white (), 3);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 100, 300, 200);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+
+  camera = gthree_perspective_camera_new (40, 1, 1, 2000);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 180, 130, 450);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 15, 0);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 }
 
@@ -172,6 +208,7 @@ init_composer (void)
   clear_pass = gthree_clear_pass_new (black ());
   psycho_pass = gthree_shader_pass_new (psycho_shader, NULL);
   gthree_pass_set_clear (psycho_pass, FALSE);
+  gthree_pass_set_enabled (psycho_pass, FALSE);
   bloom_pass = gthree_bloom_pass_new (2, 4.0, 256);
   gthree_pass_set_enabled (bloom_pass, FALSE);
   greyscale_pass = gthree_shader_pass_new (shader2, NULL);
@@ -188,40 +225,48 @@ init_composer (void)
   gthree_pass_set_clear (render2_pass, FALSE);
   gthree_render_pass_set_clear_depth (GTHREE_RENDER_PASS (render2_pass), TRUE);
 
+  gthree_pass_set_enabled (render2_pass, FALSE);
+  unreal_bloom_pass = gthree_unreal_bloom_pass_new (0.25, 0.3, 1.2);
+  gtao_pass = gthree_gtao_pass_new (scene, GTHREE_CAMERA (camera));
+  outline_pass = gthree_outline_pass_new (scene, GTHREE_CAMERA (camera));
+  gthree_outline_pass_add_selected_object (GTHREE_OUTLINE_PASS (outline_pass),
+                                           GTHREE_OBJECT (mesh));
+  gthree_outline_pass_set_visible_edge_color (GTHREE_OUTLINE_PASS (outline_pass), cyan ());
+  gthree_outline_pass_set_hidden_edge_color (GTHREE_OUTLINE_PASS (outline_pass), orange ());
+  output_pass = gthree_output_pass_new ();
   composer = gthree_effect_composer_new ();
 
   gthree_effect_composer_add_pass (composer, clear_pass);
   gthree_effect_composer_add_pass (composer, psycho_pass);
   gthree_effect_composer_add_pass (composer, clear_depth_pass);
   gthree_effect_composer_add_pass (composer, render_pass);
+  gthree_effect_composer_add_pass (composer, gtao_pass);
+  gthree_effect_composer_add_pass (composer, outline_pass);
   gthree_effect_composer_add_pass (composer, bloom_pass);
   gthree_effect_composer_add_pass (composer, render2_pass);
+  gthree_effect_composer_add_pass (composer, unreal_bloom_pass);
   gthree_effect_composer_add_pass (composer, greyscale_pass);
+  gthree_effect_composer_add_pass (composer, output_pass);
+  g_object_unref (psycho_shader);
+  g_object_unref (shader2);
 }
 
 static gboolean
 tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 {
-  static gint64 first_frame_time = 0;
-  gint64 frame_time;
-  float relative_time;
-
-  frame_time = gdk_frame_clock_get_frame_time (frame_clock);
-  if (first_frame_time == 0)
-    first_frame_time = frame_time;
-
-  /* This converts to a (float) count of ideal 60hz frames, just so we
-     can use some nice numbers when defining animation speed below */
-  relative_time = (frame_time - first_frame_time) * 60 / (float) G_USEC_PER_SEC;
-
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh), 0.0 * relative_time, 2.0 * relative_time,
-                                  1.0 * relative_time);
-
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (wire), 2.0 * relative_time, 1.0 * relative_time,
-                                  1.0 * relative_time);
-
-  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh2), 2.0 * relative_time, 1.0 * relative_time,
-                                  3.0 * relative_time);
+  static gint64 previous_time;
+  static float animation_time;
+  gint64 frame_time = gdk_frame_clock_get_frame_time (frame_clock);
+  frame_delta =
+      previous_time ? MIN (0.1, (frame_time - previous_time) / (double) G_USEC_PER_SEC) : 0;
+  previous_time = frame_time;
+  if (animate)
+    animation_time += frame_delta;
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh), 0, animation_time * 20, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (wire), 0, -animation_time * 30, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh2), animation_time * 20, animation_time * 10,
+                                  0);
+  gthree_uniforms_set_float (psycho_shader_uniforms, "time", animation_time);
 
   gtk_widget_queue_draw (widget);
 
@@ -229,106 +274,312 @@ tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 }
 
 static void
-resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera *camera)
+resize_area (GthreeArea *area, gint width, gint height, gpointer data)
 {
-  gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
+  float aspect = (float) MAX (1, width) / MAX (1, height);
+  gthree_perspective_camera_set_aspect (camera, aspect);
+  gthree_perspective_camera_set_aspect (camera2, aspect);
+  gthree_effect_composer_set_size (composer, MAX (1, width), MAX (1, height));
 }
 
 static gboolean
 render_area (GtkGLArea *gl_area, GdkGLContext *context)
 {
-  gthree_effect_composer_render (composer, gthree_area_get_renderer (GTHREE_AREA (gl_area)), 0.1);
+  GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (gl_area));
+  gthree_renderer_set_tone_mapping (renderer, tone_mapping);
+  gthree_renderer_set_tone_mapping_exposure (renderer, exposure);
+  gthree_effect_composer_render (composer, renderer, frame_delta);
   return TRUE;
 }
 
-static void
-pass_toggled (GtkWidget *toggle_button, GthreePass *pass)
+static gboolean
+check_active (GtkWidget *check)
 {
-  gboolean enabled;
-
 #ifdef USE_GTK4
-  enabled = gtk_check_button_get_active (GTK_CHECK_BUTTON (toggle_button));
+  return gtk_check_button_get_active (GTK_CHECK_BUTTON (check));
 #else
-  enabled = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (toggle_button));
+  return gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (check));
 #endif
+}
 
-  gthree_pass_set_enabled (pass, enabled);
+static GtkWidget *
+add_check (GtkWidget *box, const char *label, gboolean active, GCallback callback, gpointer data)
+{
+  GtkWidget *check = gtk_check_button_new_with_label (label);
+#ifdef USE_GTK4
+  gtk_check_button_set_active (GTK_CHECK_BUTTON (check), active);
+#else
+  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (check), active);
+#endif
+  gtk_box_append (GTK_BOX (box), check);
+  g_signal_connect (check, "toggled", callback, data);
+  return check;
+}
+
+static void
+pass_toggled (GtkWidget *check, GthreePass *pass)
+{
+  gthree_pass_set_enabled (pass, check_active (check));
+}
+
+static void
+scene_toggled (GtkWidget *check, gpointer data)
+{
+  gboolean enabled = check_active (check);
+  gthree_pass_set_enabled (render_pass, enabled);
+  gthree_pass_set_enabled (gtao_pass, enabled && check_active (ao_check));
+  gthree_pass_set_enabled (outline_pass, enabled && check_active (outline_check));
+}
+
+static void
+ao_toggled (GtkWidget *check, gpointer data)
+{
+  gthree_pass_set_enabled (gtao_pass, check_active (check) && render_pass->enabled);
+}
+
+static void
+outline_toggled (GtkWidget *check, gpointer data)
+{
+  gthree_pass_set_enabled (outline_pass, check_active (check) && render_pass->enabled);
+}
+
+static void
+selection_toggled (GtkWidget *check, GthreeObject *object)
+{
+  if (check_active (check))
+    gthree_outline_pass_add_selected_object (GTHREE_OUTLINE_PASS (outline_pass), object);
+  else
+    gthree_outline_pass_remove_selected_object (GTHREE_OUTLINE_PASS (outline_pass), object);
+}
+
+static void
+occluder_toggled (GtkWidget *check, gpointer data)
+{
+  gthree_object_set_visible (GTHREE_OBJECT (occluder), check_active (check));
+}
+
+static void
+animate_toggled (GtkWidget *check, gpointer data)
+{
+  animate = check_active (check);
+}
+
+typedef enum {
+  EXPOSURE,
+  BLOOM_STRENGTH,
+  BLOOM_RADIUS,
+  BLOOM_THRESHOLD,
+  AO_RADIUS,
+  AO_INTENSITY,
+  AO_THICKNESS,
+  AO_DENOISE,
+  OUTLINE_STRENGTH,
+  OUTLINE_THICKNESS,
+  OUTLINE_GLOW,
+  OUTLINE_PULSE
+} Control;
+
+static void
+value_changed (GtkRange *range, gpointer data)
+{
+  float value = gtk_range_get_value (range);
+  GthreeUnrealBloomPass *bloom = GTHREE_UNREAL_BLOOM_PASS (unreal_bloom_pass);
+  GthreeGtaoPass *ao = GTHREE_GTAO_PASS (gtao_pass);
+  GthreeOutlinePass *outline = GTHREE_OUTLINE_PASS (outline_pass);
+  switch (GPOINTER_TO_INT (data))
+    {
+    case EXPOSURE:
+      exposure = value;
+      break;
+    case BLOOM_STRENGTH:
+      gthree_unreal_bloom_pass_set_strength (bloom, value);
+      break;
+    case BLOOM_RADIUS:
+      gthree_unreal_bloom_pass_set_radius (bloom, value);
+      break;
+    case BLOOM_THRESHOLD:
+      gthree_unreal_bloom_pass_set_threshold (bloom, value);
+      break;
+    case AO_RADIUS:
+      gthree_gtao_pass_set_radius (ao, value);
+      break;
+    case AO_INTENSITY:
+      gthree_gtao_pass_set_blend_intensity (ao, value);
+      break;
+    case AO_THICKNESS:
+      gthree_gtao_pass_set_thickness (ao, value);
+      break;
+    case AO_DENOISE:
+      gthree_gtao_pass_set_denoise_radius (ao, value);
+      break;
+    case OUTLINE_STRENGTH:
+      gthree_outline_pass_set_edge_strength (outline, value);
+      break;
+    case OUTLINE_THICKNESS:
+      gthree_outline_pass_set_edge_thickness (outline, value);
+      break;
+    case OUTLINE_GLOW:
+      gthree_outline_pass_set_edge_glow (outline, value);
+      break;
+    case OUTLINE_PULSE:
+      gthree_outline_pass_set_pulse_period (outline, value);
+      break;
+    }
+}
+
+static void
+add_slider (GtkWidget *box,
+            const char *label,
+            Control control,
+            double lower,
+            double upper,
+            double step,
+            double value)
+{
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+  GtkWidget *text = gtk_label_new (label);
+  gtk_widget_set_size_request (text, 80, -1);
+  gtk_label_set_xalign (GTK_LABEL (text), 0);
+  gtk_box_append (GTK_BOX (row), text);
+  GtkWidget *scale = gtk_scale_new_with_range (GTK_ORIENTATION_HORIZONTAL, lower, upper, step);
+  gtk_widget_set_hexpand (scale, TRUE);
+  gtk_scale_set_draw_value (GTK_SCALE (scale), TRUE);
+  gtk_scale_set_digits (GTK_SCALE (scale), step >= 1 ? 0 : 2);
+  gtk_scale_set_value_pos (GTK_SCALE (scale), GTK_POS_RIGHT);
+  gtk_range_set_value (GTK_RANGE (scale), value);
+  g_signal_connect (scale, "value-changed", G_CALLBACK (value_changed), GINT_TO_POINTER (control));
+  value_changed (GTK_RANGE (scale), GINT_TO_POINTER (control));
+  gtk_box_append (GTK_BOX (row), scale);
+  gtk_box_append (GTK_BOX (box), row);
+}
+
+static void
+ao_output_changed (GtkComboBox *combo, gpointer data)
+{
+  int output = gtk_combo_box_get_active (combo);
+  if (output >= 0)
+    gthree_gtao_pass_set_output (GTHREE_GTAO_PASS (gtao_pass), output);
+}
+
+static void
+tone_changed (GtkComboBox *combo, gpointer data)
+{
+  const GthreeToneMapping modes[] = { GTHREE_TONE_MAPPING_NONE, GTHREE_TONE_MAPPING_REINHARD,
+                                      GTHREE_TONE_MAPPING_ACES_FILMIC, GTHREE_TONE_MAPPING_AGX };
+  int selected = gtk_combo_box_get_active (combo);
+  if (selected >= 0)
+    tone_mapping = modes[selected];
+}
+
+static GtkWidget *
+add_section (GtkWidget *sidebar, const char *title)
+{
+  gtk_box_append (GTK_BOX (sidebar), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
+  GtkWidget *label = gtk_label_new (title);
+  gtk_label_set_xalign (GTK_LABEL (label), 0);
+  gtk_box_append (GTK_BOX (sidebar), label);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+  gtk_box_append (GTK_BOX (sidebar), box);
+  return box;
 }
 
 int
 main (int argc, char *argv[])
 {
-  GtkWidget *window, *box, *hbox, *area, *check;
+  GtkWidget *window, *box, *area;
   gboolean done = FALSE;
-
-  window = examples_init ("Effects", &box, &done);
-
+  window = examples_init ("Postprocessing", &box, &done);
+  gtk_window_set_default_size (GTK_WINDOW (window), 1120, 780);
   init_scene ();
   init_scene2 ();
   init_composer ();
-
+  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+  gtk_widget_set_vexpand (content, TRUE);
+  gtk_box_append (GTK_BOX (box), content);
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
-  g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);
+  g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
   g_signal_connect (area, "render", G_CALLBACK (render_area), NULL);
   gtk_widget_set_hexpand (area, TRUE);
   gtk_widget_set_vexpand (area, TRUE);
-  gtk_box_append (GTK_BOX (box), area);
+  gtk_widget_set_size_request (area, 400, 300);
+  gtk_box_append (GTK_BOX (content), area);
+  gtk_widget_add_tick_callback (area, tick, NULL, NULL);
 
-  gtk_widget_add_tick_callback (GTK_WIDGET (area), tick, area, NULL);
-
-  hbox = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, FALSE);
-  gtk_box_set_spacing (GTK_BOX (hbox), 6);
-  gtk_box_append (GTK_BOX (box), hbox);
-
-  check = gtk_check_button_new_with_label ("Fancy effect");
 #ifdef USE_GTK4
-  gtk_check_button_set_active (GTK_CHECK_BUTTON (check), TRUE);
+  GtkWidget *scroll = gtk_scrolled_window_new ();
 #else
-  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (check), TRUE);
+  GtkWidget *scroll = gtk_scrolled_window_new (NULL, NULL);
 #endif
-  gtk_box_append (GTK_BOX (hbox), check);
-  g_signal_connect (check, "toggled", G_CALLBACK (pass_toggled), psycho_pass);
-
-  check = gtk_check_button_new_with_label ("Scene 1");
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER,
+                                  GTK_POLICY_AUTOMATIC);
+  gtk_widget_set_size_request (scroll, 300, -1);
+  gtk_widget_set_hexpand (scroll, FALSE);
+  GtkWidget *sidebar = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
 #ifdef USE_GTK4
-  gtk_check_button_set_active (GTK_CHECK_BUTTON (check), TRUE);
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), sidebar);
 #else
-  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (check), TRUE);
+  gtk_container_add (GTK_CONTAINER (scroll), sidebar);
 #endif
-  gtk_box_append (GTK_BOX (hbox), check);
-  g_signal_connect (check, "toggled", G_CALLBACK (pass_toggled), render_pass);
+  gtk_box_append (GTK_BOX (content), scroll);
+  add_check (sidebar, "Animate", TRUE, G_CALLBACK (animate_toggled), NULL);
+  GtkWidget *settings = add_section (sidebar, "HDR output");
+  add_check (settings, "Output pass", TRUE, G_CALLBACK (pass_toggled), output_pass);
+  GtkWidget *combo = gtk_combo_box_text_new ();
+  const char *tones[] = { "No tone mapping", "Reinhard", "ACES Filmic", "AgX" };
+  for (int i = 0; i < G_N_ELEMENTS (tones); i++)
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), tones[i]);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 3);
+  g_signal_connect (combo, "changed", G_CALLBACK (tone_changed), NULL);
+  gtk_box_append (GTK_BOX (settings), combo);
+  add_slider (settings, "Exposure", EXPOSURE, 0.1, 3, 0.05, 1);
 
-  check = gtk_check_button_new_with_label ("Bloom");
+  settings = add_section (sidebar, "Ambient occlusion (GTAO)");
+  ao_check = add_check (settings, "GTAO", TRUE, G_CALLBACK (ao_toggled), NULL);
+  add_slider (settings, "Radius", AO_RADIUS, 1, 80, 1, 25);
+  add_slider (settings, "Intensity", AO_INTENSITY, 0, 1, 0.05, 1);
+  add_slider (settings, "Thickness", AO_THICKNESS, 1, 120, 1, 60);
+  add_slider (settings, "Denoise", AO_DENOISE, 0, 16, 1, 8);
+  combo = gtk_combo_box_text_new ();
+  const char *views[] = { "Composite", "Raw AO", "Denoised AO", "Normals", "Depth" };
+  for (int i = 0; i < G_N_ELEMENTS (views); i++)
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), views[i]);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
+  g_signal_connect (combo, "changed", G_CALLBACK (ao_output_changed), NULL);
+  gtk_box_append (GTK_BOX (settings), combo);
+
+  settings = add_section (sidebar, "Unreal bloom");
+  add_check (settings, "HDR bloom", TRUE, G_CALLBACK (pass_toggled), unreal_bloom_pass);
+  add_slider (settings, "Strength", BLOOM_STRENGTH, 0, 3, 0.05, 0.25);
+  add_slider (settings, "Radius", BLOOM_RADIUS, 0, 1, 0.05, 0.3);
+  add_slider (settings, "Threshold", BLOOM_THRESHOLD, 0, 4, 0.05, 1.2);
+
+  settings = add_section (sidebar, "Object outlines");
+  outline_check = add_check (settings, "Outline", TRUE, G_CALLBACK (outline_toggled), NULL);
+  add_slider (settings, "Strength", OUTLINE_STRENGTH, 0, 8, 0.1, 3);
+  add_slider (settings, "Thickness", OUTLINE_THICKNESS, 0, 4, 0.1, 1);
+  add_slider (settings, "Glow", OUTLINE_GLOW, 0, 3, 0.1, 0);
+  add_slider (settings, "Pulse (s)", OUTLINE_PULSE, 0, 4, 0.1, 0);
+  add_check (settings, "Select crate", TRUE, G_CALLBACK (selection_toggled), mesh);
+  add_check (settings, "Select wire cube", FALSE, G_CALLBACK (selection_toggled), wire);
+  add_check (settings, "Select emissive sphere", FALSE, G_CALLBACK (selection_toggled), glow_mesh);
+  add_check (settings, "Show occluder", TRUE, G_CALLBACK (occluder_toggled), NULL);
+  gtk_box_append (GTK_BOX (settings), gtk_label_new ("Visible: cyan  /  Hidden: orange"));
+
+  GtkWidget *expander = gtk_expander_new ("Other passes");
+  settings = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
 #ifdef USE_GTK4
-  gtk_check_button_set_active (GTK_CHECK_BUTTON (check), FALSE);
+  gtk_expander_set_child (GTK_EXPANDER (expander), settings);
 #else
-  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (check), FALSE);
+  gtk_container_add (GTK_CONTAINER (expander), settings);
 #endif
-  gtk_box_append (GTK_BOX (hbox), check);
-  g_signal_connect (check, "toggled", G_CALLBACK (pass_toggled), bloom_pass);
-
-  check = gtk_check_button_new_with_label ("Scene 2");
-#ifdef USE_GTK4
-  gtk_check_button_set_active (GTK_CHECK_BUTTON (check), TRUE);
-#else
-  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (check), TRUE);
-#endif
-  gtk_box_append (GTK_BOX (hbox), check);
-  g_signal_connect (check, "toggled", G_CALLBACK (pass_toggled), render2_pass);
-
-  check = gtk_check_button_new_with_label ("Greyscale");
-#ifdef USE_GTK4
-  gtk_check_button_set_active (GTK_CHECK_BUTTON (check), FALSE);
-#else
-  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (check), FALSE);
-#endif
-  gtk_box_append (GTK_BOX (hbox), check);
-  g_signal_connect (check, "toggled", G_CALLBACK (pass_toggled), greyscale_pass);
-
+  gtk_box_append (GTK_BOX (sidebar), expander);
+  add_check (settings, "Main scene", TRUE, G_CALLBACK (scene_toggled), NULL);
+  add_check (settings, "Overlay scene", FALSE, G_CALLBACK (pass_toggled), render2_pass);
+  add_check (settings, "Psychedelic background", FALSE, G_CALLBACK (pass_toggled), psycho_pass);
+  add_check (settings, "Classic bloom", FALSE, G_CALLBACK (pass_toggled), bloom_pass);
+  add_check (settings, "Greyscale", FALSE, G_CALLBACK (pass_toggled), greyscale_pass);
   gtk_window_present (GTK_WINDOW (window));
-
   while (!done)
     g_main_context_iteration (NULL, TRUE);
-
   return EXIT_SUCCESS;
 }

@@ -124,6 +124,10 @@
       <xi:include href="xml/gthreeshaderpass.xml" />
       <xi:include href="xml/gthreerenderpass.xml" />
       <xi:include href="xml/gthreebloompass.xml" />
+      <xi:include href="xml/gthreeoutputpass.xml" />
+      <xi:include href="xml/gthreeunrealbloompass.xml" />
+      <xi:include href="xml/gthreegtaopass.xml" />
+      <xi:include href="xml/gthreeoutlinepass.xml" />
       <xi:include href="xml/gthreeclearpass.xml" />
     </chapter>
   </part>

@@ -7,6 +7,7 @@
 
 #include <gio/gio.h>
 #include <gthree/gthreeenums.h>
+#include <gthree/gthreeobject.h>
 #include <gthree/gthreerendertarget.h>
 #include <gthree/gthreeshader.h>
 
@@ -192,6 +193,113 @@ GType gthree_bloom_pass_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
 GthreePass *gthree_bloom_pass_new (float strength, float sigma, int resolution);
+
+typedef struct _GthreeOutputPass GthreeOutputPass;
+
+#define GTHREE_TYPE_OUTPUT_PASS (gthree_output_pass_get_type ())
+#define GTHREE_OUTPUT_PASS(inst)                                                                   \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_OUTPUT_PASS, GthreeOutputPass))
+#define GTHREE_IS_OUTPUT_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_OUTPUT_PASS))
+
+GTHREE_API
+GType gthree_output_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_output_pass_new (void);
+
+typedef struct _GthreeUnrealBloomPass GthreeUnrealBloomPass;
+#define GTHREE_TYPE_UNREAL_BLOOM_PASS (gthree_unreal_bloom_pass_get_type ())
+#define GTHREE_UNREAL_BLOOM_PASS(inst)                                                             \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_UNREAL_BLOOM_PASS, GthreeUnrealBloomPass))
+#define GTHREE_IS_UNREAL_BLOOM_PASS(inst)                                                          \
+  (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_UNREAL_BLOOM_PASS))
+GTHREE_API
+GType gthree_unreal_bloom_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_unreal_bloom_pass_new (float strength, float radius, float threshold);
+GTHREE_API
+float gthree_unreal_bloom_pass_get_strength (GthreeUnrealBloomPass *pass);
+GTHREE_API
+void gthree_unreal_bloom_pass_set_strength (GthreeUnrealBloomPass *pass, float strength);
+GTHREE_API
+float gthree_unreal_bloom_pass_get_radius (GthreeUnrealBloomPass *pass);
+GTHREE_API
+void gthree_unreal_bloom_pass_set_radius (GthreeUnrealBloomPass *pass, float radius);
+GTHREE_API
+float gthree_unreal_bloom_pass_get_threshold (GthreeUnrealBloomPass *pass);
+GTHREE_API
+void gthree_unreal_bloom_pass_set_threshold (GthreeUnrealBloomPass *pass, float threshold);
+
+typedef struct _GthreeGtaoPass GthreeGtaoPass;
+#define GTHREE_TYPE_GTAO_PASS (gthree_gtao_pass_get_type ())
+#define GTHREE_GTAO_PASS(inst)                                                                     \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_GTAO_PASS, GthreeGtaoPass))
+#define GTHREE_IS_GTAO_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_GTAO_PASS))
+GTHREE_API
+GType gthree_gtao_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_gtao_pass_new (GthreeScene *scene, GthreeCamera *camera);
+GTHREE_API
+float gthree_gtao_pass_get_radius (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_radius (GthreeGtaoPass *pass, float radius);
+GTHREE_API
+float gthree_gtao_pass_get_blend_intensity (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_blend_intensity (GthreeGtaoPass *pass, float intensity);
+GTHREE_API
+float gthree_gtao_pass_get_thickness (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_thickness (GthreeGtaoPass *pass, float thickness);
+GTHREE_API
+float gthree_gtao_pass_get_denoise_radius (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_denoise_radius (GthreeGtaoPass *pass, float radius);
+GTHREE_API
+GthreeGtaoOutput gthree_gtao_pass_get_output (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_output (GthreeGtaoPass *pass, GthreeGtaoOutput output);
+
+typedef struct _GthreeOutlinePass GthreeOutlinePass;
+#define GTHREE_TYPE_OUTLINE_PASS (gthree_outline_pass_get_type ())
+#define GTHREE_OUTLINE_PASS(inst)                                                                  \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_OUTLINE_PASS, GthreeOutlinePass))
+#define GTHREE_IS_OUTLINE_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_OUTLINE_PASS))
+GTHREE_API
+GType gthree_outline_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_outline_pass_new (GthreeScene *scene, GthreeCamera *camera);
+GTHREE_API
+void gthree_outline_pass_add_selected_object (GthreeOutlinePass *pass, GthreeObject *object);
+GTHREE_API
+void gthree_outline_pass_remove_selected_object (GthreeOutlinePass *pass, GthreeObject *object);
+GTHREE_API
+void gthree_outline_pass_clear_selection (GthreeOutlinePass *pass);
+GTHREE_API
+const graphene_vec3_t *gthree_outline_pass_get_visible_edge_color (GthreeOutlinePass *pass);
+GTHREE_API
+void gthree_outline_pass_set_visible_edge_color (GthreeOutlinePass *pass,
+                                                 const graphene_vec3_t *color);
+GTHREE_API
+const graphene_vec3_t *gthree_outline_pass_get_hidden_edge_color (GthreeOutlinePass *pass);
+GTHREE_API
+void gthree_outline_pass_set_hidden_edge_color (GthreeOutlinePass *pass,
+                                                const graphene_vec3_t *color);
+GTHREE_API
+float gthree_outline_pass_get_edge_strength (GthreeOutlinePass *pass);
+GTHREE_API
+void gthree_outline_pass_set_edge_strength (GthreeOutlinePass *pass, float strength);
+GTHREE_API
+float gthree_outline_pass_get_edge_thickness (GthreeOutlinePass *pass);
+GTHREE_API
+void gthree_outline_pass_set_edge_thickness (GthreeOutlinePass *pass, float thickness);
+GTHREE_API
+float gthree_outline_pass_get_edge_glow (GthreeOutlinePass *pass);
+GTHREE_API
+void gthree_outline_pass_set_edge_glow (GthreeOutlinePass *pass, float glow);
+GTHREE_API
+float gthree_outline_pass_get_pulse_period (GthreeOutlinePass *pass);
+GTHREE_API
+void gthree_outline_pass_set_pulse_period (GthreeOutlinePass *pass, float seconds);
 
 G_END_DECLS
 

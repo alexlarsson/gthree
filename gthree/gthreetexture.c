@@ -45,6 +45,7 @@ typedef struct {
   char *uuid;
   int mip_levels;
   gboolean is_pmrem;
+  gboolean depth_compare;
   GthreeMapping mapping;
   GthreeWrapping wrap_s;
   GthreeWrapping wrap_t;
@@ -460,6 +461,7 @@ gthree_texture_init (GthreeTexture *texture)
   priv->anisotropy = 1;
   priv->unpack_alignment = 4;
   priv->generate_mipmaps = TRUE;
+  priv->depth_compare = TRUE;
   priv->mipmaps_auto_update = TRUE;
   priv->wrap_s = GTHREE_WRAPPING_CLAMP;
   priv->wrap_t = GTHREE_WRAPPING_CLAMP;
@@ -494,6 +496,7 @@ gthree_texture_copy_settings (GthreeTexture *texture, GthreeTexture *source)
   priv->mipmaps_auto_update = source_priv->mipmaps_auto_update;
   priv->mip_levels = source_priv->mip_levels;
   priv->is_pmrem = source_priv->is_pmrem;
+  priv->depth_compare = source_priv->depth_compare;
   priv->premultiply_alpha = source_priv->premultiply_alpha;
   priv->unpack_alignment = source_priv->unpack_alignment;
   priv->channel = source_priv->channel;
@@ -1400,6 +1403,20 @@ gthree_texture_get_is_pmrem (GthreeTexture *texture)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
   return priv->is_pmrem;
+}
+
+void
+gthree_texture_set_depth_compare (GthreeTexture *texture, gboolean compare)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  priv->depth_compare = compare;
+}
+
+gboolean
+gthree_texture_get_depth_compare (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  return priv->depth_compare;
 }
 
 int

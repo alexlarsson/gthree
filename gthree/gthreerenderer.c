@@ -1511,7 +1511,7 @@ init_material (GthreeRenderer *renderer,
   parameters.num_point_light_shadows = priv->render_state->lighting.setup.point_light_shadows->len;
   parameters.num_spot_light_shadows = priv->render_state->lighting.setup.spot_light_shadows->len;
 
-  parameters.skinning = GTHREE_IS_MESH_MATERIAL (material) &&
+  parameters.skinning = GTHREE_IS_SKINNED_MESH (object) && GTHREE_IS_MESH_MATERIAL (material) &&
                         gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
   parameters.instancing = GTHREE_IS_INSTANCED_MESH (object);
   parameters.instancing_color =
