@@ -324,6 +324,15 @@ pass_toggled (GtkWidget *check, GthreePass *pass)
 }
 
 static void
+samples_changed (GtkComboBox *combo, gpointer data)
+{
+  const int samples[] = { 0, 2, 4, 8 };
+  int selected = gtk_combo_box_get_active (combo);
+  if (selected >= 0)
+    gthree_effect_composer_set_samples (composer, samples[selected]);
+}
+
+static void
 scene_toggled (GtkWidget *check, gpointer data)
 {
   gboolean enabled = check_active (check);
@@ -523,9 +532,17 @@ main (int argc, char *argv[])
 #endif
   gtk_box_append (GTK_BOX (content), scroll);
   add_check (sidebar, "Animate", TRUE, G_CALLBACK (animate_toggled), NULL);
-  GtkWidget *settings = add_section (sidebar, "HDR output");
-  add_check (settings, "Output pass", TRUE, G_CALLBACK (pass_toggled), output_pass);
+  GtkWidget *settings = add_section (sidebar, "Antialiasing (MSAA)");
   GtkWidget *combo = gtk_combo_box_text_new ();
+  const char *samples[] = { "Off", "2×", "4×", "8×" };
+  for (int i = 0; i < G_N_ELEMENTS (samples); i++)
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), samples[i]);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
+  g_signal_connect (combo, "changed", G_CALLBACK (samples_changed), NULL);
+  gtk_box_append (GTK_BOX (settings), combo);
+  settings = add_section (sidebar, "HDR output");
+  add_check (settings, "Output pass", TRUE, G_CALLBACK (pass_toggled), output_pass);
+  combo = gtk_combo_box_text_new ();
   const char *tones[] = { "No tone mapping", "Reinhard", "ACES Filmic", "AgX" };
   for (int i = 0; i < G_N_ELEMENTS (tones); i++)
     gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), tones[i]);
