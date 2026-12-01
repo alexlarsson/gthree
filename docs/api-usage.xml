@@ -34,7 +34,11 @@
       <literal>GTHREE_ENCODING_FORMAT_SRGB</literal>. Normal, roughness, metalness
       and other data textures retain the default
       <literal>GTHREE_ENCODING_FORMAT_LINEAR</literal>. Floating-point color
-      textures and render-target intermediates also use linear values.
+      textures and render-target intermediates also use linear values. Scene
+      rendering to a render target skips tone mapping. With postprocessing, add
+      #GthreeOutputPass to perform tone mapping and sRGB encoding after HDR
+      effects. Materials can opt out of screen tone mapping with
+      gthree_material_set_tone_mapped().
     </para>
   </refsect1>
 

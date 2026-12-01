@@ -150,11 +150,15 @@
     <title>Postprocessing</title>
     <para>
       #GthreeEffectComposer allocates half-float intermediate targets by default.
-      An enabled #GthreeOutputPass keeps earlier passes in linear HDR, then
-      applies the renderer's tone mapping, exposure and sRGB conversion once at
-      output. Add it after HDR effects. Existing chains without an output pass
-      retain their tone-mapping behavior. The composer preserves the caller's
-      target, cube face, mip level and tone-mapping setting.
+      Rendering a scene to a render target retains linear values without tone
+      mapping, matching three.js. Screen rendering applies the renderer's tone
+      mapping unless the material's <literal>tone-mapped</literal> property is
+      disabled; sRGB screen encoding is independent of that property.
+      #GthreeOutputPass explicitly applies the renderer's tone mapping, exposure
+      and sRGB conversion, including when its output is another texture. Add it
+      after HDR effects. Chains without an output pass retain linear intermediate
+      values and need an explicit output conversion. The composer preserves the
+      caller's target, cube face, mip level and tone-mapping setting.
     </para>
     <para>
       #GthreeGtaoPass renders mesh normals and raw depth using its scene and

@@ -1070,6 +1070,13 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
   gthree_renderer_set_tone_mapping_exposure (fixture->renderer, 1.5);
   g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  for (int c = 0; c < 3; c++)
+    g_assert_cmpfloat_with_epsilon (pixel[c], source[c], 0.0001);
+  g_autoptr(GthreeRenderTarget) output = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (output, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  g_autoptr(GthreePass) pass = gthree_output_pass_new ();
+  gthree_pass_render (pass, fixture->renderer, output, target, 0, FALSE, FALSE);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
   for (int c = 0; c < 3; c++)
     {
@@ -1080,7 +1087,9 @@ tone_mapping_pixels (Fixture *fixture, gconstpointer data)
         {
           float x = source[c] * 1.5f - 0.004f;
           float expected = powf ((x * (6.2f * x + 0.5f)) / (x * (6.2f * x + 1.7f) + 0.06f), 2.2f);
-          g_assert_cmpfloat_with_epsilon (pixel[c], expected, 0.0001f);
+          expected = expected <= 0.0031308f ? 12.92f * expected
+                                            : 1.055f * powf (expected, 1.f / 2.4f) - 0.055f;
+          g_assert_cmpfloat_with_epsilon (pixel[c], expected, 0.0002f);
         }
     }
 }

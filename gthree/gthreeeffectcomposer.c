@@ -144,12 +144,6 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
   int saved_face = gthree_renderer_get_active_cube_face (renderer);
   int saved_mip = gthree_renderer_get_active_mipmap_level (renderer);
   GthreeToneMapping tone_mapping = gthree_renderer_get_tone_mapping (renderer);
-  gboolean has_output = FALSE;
-  for (guint j = 0; j < priv->passes->len; j++)
-    {
-      GthreePass *pass = g_ptr_array_index (priv->passes, j);
-      has_output |= pass->enabled && GTHREE_IS_OUTPUT_PASS (pass);
-    }
 
   current_render_target = gthree_renderer_get_render_target (renderer);
   if (current_render_target)
@@ -162,10 +156,6 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
 
       if (!pass->enabled)
         continue;
-
-      if (has_output)
-        gthree_renderer_set_tone_mapping (
-            renderer, GTHREE_IS_OUTPUT_PASS (pass) ? tone_mapping : GTHREE_TONE_MAPPING_NONE);
 
       should_render_to_screen =
           priv->render_to_screen && should_render_pass_to_screen (composer, i);

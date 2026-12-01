@@ -1,4 +1,5 @@
 #include "gthreepostprocessingprivate.h"
+#include "gthreerenderer.h"
 
 struct _GthreeOutputPass {
   GthreePass parent;
@@ -17,9 +18,11 @@ gthree_output_pass_init (GthreeOutputPass *pass)
 {
   GthreeUniformsDefinition definitions[] = {
     { "tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+    { "toneMappingExposure", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
   };
   pass->material = gthree_postprocessing_material ("output", "output_frag.glsl", definitions,
                                                    G_N_ELEMENTS (definitions));
+  gthree_material_set_tone_mapped (GTHREE_MATERIAL (pass->material), FALSE);
   pass->quad = gthree_fullscreen_quad_pass_new (GTHREE_MATERIAL (pass->material));
 }
 
@@ -44,6 +47,21 @@ gthree_output_pass_render (GthreePass *base,
   GthreeOutputPass *pass = GTHREE_OUTPUT_PASS (base);
   GthreeUniforms *uniforms =
       gthree_shader_get_uniforms (gthree_shader_material_get_shader (pass->material));
+  const char *functions[] = { NULL,
+                              "LinearToneMapping",
+                              "ReinhardToneMapping",
+                              "CineonToneMapping",
+                              "ACESFilmicToneMapping",
+                              "AgXToneMapping",
+                              "NeutralToneMapping" };
+  GthreeToneMapping mapping = gthree_renderer_get_tone_mapping (renderer);
+  GthreeShader *shader = gthree_shader_material_get_shader (pass->material);
+  if (mapping <= GTHREE_TONE_MAPPING_NONE || mapping >= G_N_ELEMENTS (functions))
+    gthree_shader_remove_define (shader, "OUTPUT_TONE_MAPPING");
+  else
+    gthree_shader_set_define (shader, "OUTPUT_TONE_MAPPING", functions[mapping]);
+  gthree_uniforms_set_float (uniforms, "toneMappingExposure",
+                             gthree_renderer_get_tone_mapping_exposure (renderer));
   gthree_uniforms_set_texture (uniforms, "tDiffuse",
                                gthree_render_target_get_texture (read_buffer));
   gthree_postprocessing_draw (pass->quad, pass->material, renderer,
@@ -62,9 +80,9 @@ gthree_output_pass_class_init (GthreeOutputPassClass *klass)
  * gthree_output_pass_new:
  *
  * Converts linear HDR input to sRGB using the renderer's tone mapping and
- * exposure. Add after HDR effects. A composer with an enabled output pass
- * disables tone mapping for its other passes and restores renderer settings
- * afterwards. Without an output pass, legacy tone-mapping behavior is retained.
+ * exposure. Add after HDR effects. Tone mapping is performed explicitly even
+ * when writing to a render target. Earlier scene passes retain linear HDR
+ * values in the composer's intermediate buffers.
  *
  * Returns: (transfer full): an output pass
  */

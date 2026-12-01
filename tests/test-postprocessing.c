@@ -99,29 +99,79 @@ hdr_composer (Fixture *fixture, gconstpointer data)
   gthree_effect_composer_render (composer, fixture->renderer, 0);
   gthree_effect_composer_add_pass (composer, after);
   g_assert_cmpint (((CapturePass *) after)->width, ==, 18);
-  for (int frame = 0; frame < 2; frame++)
+  for (int frame = 0; frame < 3; frame++)
     {
+      GthreeToneMapping mapping =
+          frame == 1 ? GTHREE_TONE_MAPPING_NONE : GTHREE_TONE_MAPPING_REINHARD;
+      float exposure = frame == 2 ? 0.7f : 1.3f;
+      gthree_renderer_set_tone_mapping (fixture->renderer, mapping);
+      gthree_renderer_set_tone_mapping_exposure (fixture->renderer, exposure);
       gthree_effect_composer_render (composer, fixture->renderer, 0);
       for (int c = 0; c < 3; c++)
         {
           g_assert_cmpfloat_with_epsilon (((CapturePass *) before)->pixel[c], input[c], 0.001);
-          float value = input[c] * 1.3f;
-          g_assert_cmpfloat_with_epsilon (((CapturePass *) after)->pixel[c],
-                                          srgb (value / (1 + value)), 0.002);
+          float value = input[c] * exposure;
+          float expected = mapping == GTHREE_TONE_MAPPING_NONE ? input[c] : value / (1 + value);
+          g_assert_cmpfloat_with_epsilon (((CapturePass *) after)->pixel[c], srgb (expected),
+                                          0.002);
         }
       g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == saved);
       g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
       g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, 1);
-      g_assert_cmpint (gthree_renderer_get_tone_mapping (fixture->renderer), ==,
-                       GTHREE_TONE_MAPPING_REINHARD);
+      g_assert_cmpint (gthree_renderer_get_tone_mapping (fixture->renderer), ==, mapping);
     }
   gthree_pass_set_enabled (output, FALSE);
   gthree_effect_composer_render (composer, fixture->renderer, 0);
   for (int c = 0; c < 3; c++)
+    g_assert_cmpfloat_with_epsilon (((CapturePass *) before)->pixel[c], input[c], 0.002);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+material_tone_mapping (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  graphene_vec3_t color;
+  const float input[] = { 0.5, 0.25, 0.125 };
+  gthree_mesh_basic_material_set_color (material,
+                                        graphene_vec3_init (&color, input[0], input[1], input[2]));
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  gthree_renderer_set_size (fixture->renderer, 8, 8);
+  gthree_renderer_set_tone_mapping (fixture->renderer, GTHREE_TONE_MAPPING_REINHARD);
+  gthree_renderer_set_tone_mapping_exposure (fixture->renderer, 1.5);
+  g_assert_true (gthree_material_get_tone_mapped (GTHREE_MATERIAL (material)));
+  for (int frame = 0; frame < 3; frame++)
     {
-      float value = input[c] * 1.3f;
-      g_assert_cmpfloat_with_epsilon (((CapturePass *) before)->pixel[c], value / (1 + value),
-                                      0.002);
+      gboolean enabled = frame != 1;
+      gthree_material_set_tone_mapped (GTHREE_MATERIAL (material), enabled);
+      g_autoptr(GthreeMaterial) clone = gthree_material_clone (GTHREE_MATERIAL (material));
+      g_assert_cmpint (gthree_material_get_tone_mapped (clone), ==, enabled);
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      float pixel[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+      for (int c = 0; c < 3; c++)
+        g_assert_cmpfloat_with_epsilon (pixel[c], input[c], 0.0001);
+      g_assert_true (gthree_renderer_set_render_target (fixture->renderer, NULL, 0, 0, NULL));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      guint8 screen[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, screen);
+      for (int c = 0; c < 3; c++)
+        {
+          float value = input[c] * 1.5f;
+          float expected = srgb (enabled ? value / (1 + value) : input[c]);
+          g_assert_cmpfloat_with_epsilon (screen[c] / 255.f, expected, 2.f / 255);
+        }
     }
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
@@ -438,6 +488,8 @@ main (int argc, char **argv)
   g_test_add ("/postprocessing/outline-orthographic", Fixture, GINT_TO_POINTER (FALSE), setup,
               outline, teardown);
   g_test_add ("/postprocessing/gtao-morph-normals", Fixture, NULL, setup, gtao_morph_normals,
+              teardown);
+  g_test_add ("/postprocessing/material-tone-mapping", Fixture, NULL, setup, material_tone_mapping,
               teardown);
   return g_test_run ();
 }

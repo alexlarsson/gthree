@@ -125,6 +125,11 @@ GTHREE_API
 gboolean gthree_material_get_vertex_colors (GthreeMaterial *material);
 
 GTHREE_API
+gboolean gthree_material_get_tone_mapped (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_tone_mapped (GthreeMaterial *material, gboolean tone_mapped);
+
+GTHREE_API
 void gthree_material_set_needs_update (GthreeMaterial *material);
 
 GTHREE_API

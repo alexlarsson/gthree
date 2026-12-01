@@ -1560,7 +1560,10 @@ init_material (GthreeRenderer *renderer,
                                   gthree_object_get_receive_shadow (object) &&
                                   priv->render_state->shadows != NULL;
   parameters.shadow_map_type = priv->shadow_map.type;
-  parameters.tone_mapping = priv->tone_mapping;
+  parameters.tone_mapping =
+      priv->current_render_target == NULL && gthree_material_get_tone_mapped (material)
+          ? priv->tone_mapping
+          : GTHREE_TONE_MAPPING_NONE;
 
   parameters.fog = fog != NULL;
   parameters.use_fog = gthree_material_get_fog (material);

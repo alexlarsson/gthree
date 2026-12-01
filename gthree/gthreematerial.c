@@ -24,6 +24,7 @@ typedef struct {
   GthreeSide side;
   gboolean vertex_colors;
   gboolean fog;
+  gboolean tone_mapped;
   gboolean alpha_hash;
 
   GthreeShader *shader;
@@ -47,6 +48,7 @@ enum {
   PROP_CLIP_INTERSECTION,
   PROP_FOG,
   PROP_ALPHA_HASH,
+  PROP_TONE_MAPPED,
 
   N_PROPS
 };
@@ -104,6 +106,7 @@ gthree_material_init (GthreeMaterial *material)
   priv->depth_write = TRUE;
   priv->vertex_colors = FALSE;
   priv->fog = TRUE;
+  priv->tone_mapped = TRUE;
 
   priv->polygon_offset = FALSE;
   priv->polygon_offset_factor = 0;
@@ -144,6 +147,10 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
 
     case PROP_VERTEX_COLORS:
       gthree_material_set_vertex_colors (material, g_value_get_boolean (value));
+      break;
+
+    case PROP_TONE_MAPPED:
+      gthree_material_set_tone_mapped (material, g_value_get_boolean (value));
       break;
 
     case PROP_FOG:
@@ -189,6 +196,10 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
 
     case PROP_VERTEX_COLORS:
       g_value_set_boolean (value, priv->vertex_colors);
+      break;
+
+    case PROP_TONE_MAPPED:
+      g_value_set_boolean (value, priv->tone_mapped);
       break;
 
     case PROP_FOG:
@@ -331,6 +342,10 @@ gthree_material_class_init (GthreeMaterialClass *klass)
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ALPHA_HASH] = g_param_spec_boolean (
       "alpha-hash", "Alpha Hash", "Alpha Hash", FALSE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  obj_props[PROP_TONE_MAPPED] = g_param_spec_boolean (
+      "tone-mapped", "Tone Mapped", "Apply renderer tone mapping when rendering to the screen",
+      TRUE, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -720,4 +735,38 @@ gthree_material_set_alpha_hash (GthreeMaterial *material, gboolean alpha_hash)
 
   priv->alpha_hash = alpha_hash;
   gthree_material_set_needs_update (material);
+}
+
+/**
+ * gthree_material_get_tone_mapped:
+ * @material: a material
+ *
+ * Returns: whether renderer tone mapping is applied to screen rendering
+ */
+gboolean
+gthree_material_get_tone_mapped (GthreeMaterial *material)
+{
+  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  return priv->tone_mapped;
+}
+
+/**
+ * gthree_material_set_tone_mapped:
+ * @material: a material
+ * @tone_mapped: whether to apply renderer tone mapping
+ *
+ * Enabled by default. Ordinary render targets always retain linear HDR values
+ * regardless of this setting. Color-space output conversion is independent of
+ * tone mapping, so disabling this does not disable screen sRGB encoding.
+ */
+void
+gthree_material_set_tone_mapped (GthreeMaterial *material, gboolean tone_mapped)
+{
+  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  tone_mapped = !!tone_mapped;
+  if (priv->tone_mapped == tone_mapped)
+    return;
+  priv->tone_mapped = tone_mapped;
+  gthree_material_set_needs_update (material);
+  g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_TONE_MAPPED]);
 }
