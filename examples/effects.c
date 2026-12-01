@@ -279,7 +279,8 @@ resize_area (GthreeArea *area, gint width, gint height, gpointer data)
   float aspect = (float) MAX (1, width) / MAX (1, height);
   gthree_perspective_camera_set_aspect (camera, aspect);
   gthree_perspective_camera_set_aspect (camera2, aspect);
-  gthree_effect_composer_set_size (composer, MAX (1, width), MAX (1, height));
+  int scale = gtk_widget_get_scale_factor (GTK_WIDGET (area));
+  gthree_effect_composer_set_size (composer, MAX (1, width / scale), MAX (1, height / scale));
 }
 
 static gboolean

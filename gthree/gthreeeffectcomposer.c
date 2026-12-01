@@ -17,12 +17,15 @@ typedef struct {
   int height;
   int pixel_ratio;
   gboolean size_set;
+  gboolean follows_renderer;
 
   GthreePass *copy_pass;
 
 } GthreeEffectComposerPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeEffectComposer, gthree_effect_composer, G_TYPE_OBJECT)
+
+static void resize_buffers (GthreeEffectComposer *composer);
 
 static void
 gthree_effect_composer_init (GthreeEffectComposer *composer)
@@ -140,6 +143,12 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
 
   if (priv->render_target1 == NULL)
     gthree_effect_composer_reset (composer, renderer, NULL);
+  else if (priv->follows_renderer &&
+           priv->pixel_ratio != gthree_renderer_get_pixel_ratio (renderer))
+    {
+      priv->pixel_ratio = gthree_renderer_get_pixel_ratio (renderer);
+      resize_buffers (composer);
+    }
 
   int saved_face = gthree_renderer_get_active_cube_face (renderer);
   int saved_mip = gthree_renderer_get_active_mipmap_level (renderer);
@@ -225,6 +234,7 @@ gthree_effect_composer_reset (GthreeEffectComposer *composer,
   if (priv->render_target2)
     g_object_unref (priv->render_target2);
 
+  priv->follows_renderer = render_target == NULL;
   if (render_target == NULL)
     {
       if (!priv->size_set)
@@ -275,15 +285,11 @@ gthree_effect_composer_set_render_to_screen (GthreeEffectComposer *composer,
   priv->render_to_screen = !!render_to_screen;
 }
 
-void
-gthree_effect_composer_set_size (GthreeEffectComposer *composer, int width, int height)
+static void
+resize_buffers (GthreeEffectComposer *composer)
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
   int effective_width, effective_height, i;
-
-  priv->width = width;
-  priv->height = height;
-  priv->size_set = TRUE;
 
   effective_width = priv->width * priv->pixel_ratio;
   effective_height = priv->height * priv->pixel_ratio;
@@ -298,4 +304,24 @@ gthree_effect_composer_set_size (GthreeEffectComposer *composer, int width, int 
       GthreePass *pass = g_ptr_array_index (priv->passes, i);
       gthree_pass_resize (pass, effective_width, effective_height);
     }
+}
+
+/**
+ * gthree_effect_composer_set_size:
+ * @composer: an effect composer
+ * @width: width in logical pixels, or target pixels for a custom target
+ * @height: height in logical pixels, or target pixels for a custom target
+ *
+ * Default intermediate buffers follow the renderer's pixel ratio, including
+ * changes between frames. Custom targets supplied to
+ * gthree_effect_composer_reset() use a pixel ratio of one.
+ */
+void
+gthree_effect_composer_set_size (GthreeEffectComposer *composer, int width, int height)
+{
+  GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
+  priv->width = width;
+  priv->height = height;
+  priv->size_set = TRUE;
+  resize_buffers (composer);
 }

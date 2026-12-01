@@ -120,6 +120,27 @@ hdr_composer (Fixture *fixture, gconstpointer data)
       g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, 1);
       g_assert_cmpint (gthree_renderer_get_tone_mapping (fixture->renderer), ==, mapping);
     }
+  gthree_renderer_set_pixel_ratio (fixture->renderer, 1);
+  gthree_effect_composer_render (composer, fixture->renderer, 0);
+  g_assert_cmpint (((CapturePass *) before)->width, ==, 9);
+  g_assert_cmpint (((CapturePass *) before)->height, ==, 7);
+  g_autoptr(GthreePass) late = g_object_new (capture_pass_get_type (), NULL);
+  gthree_effect_composer_add_pass (composer, late);
+  g_assert_cmpint (((CapturePass *) late)->width, ==, 9);
+  gthree_renderer_set_pixel_ratio (fixture->renderer, 2);
+  gthree_effect_composer_render (composer, fixture->renderer, 0);
+  g_assert_cmpint (((CapturePass *) before)->width, ==, 18);
+  g_assert_cmpint (((CapturePass *) before)->height, ==, 14);
+  g_assert_cmpint (((CapturePass *) late)->width, ==, 18);
+  g_autoptr(GthreeRenderTarget) custom = gthree_render_target_new (8, 6);
+  gthree_render_target_set_texture_format (custom, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_effect_composer_reset (composer, fixture->renderer, custom);
+  gthree_effect_composer_render (composer, fixture->renderer, 0);
+  g_assert_cmpint (((CapturePass *) before)->width, ==, 8);
+  gthree_renderer_set_pixel_ratio (fixture->renderer, 1);
+  gthree_effect_composer_render (composer, fixture->renderer, 0);
+  g_assert_cmpint (((CapturePass *) before)->width, ==, 8);
+  g_assert_cmpint (((CapturePass *) before)->height, ==, 6);
   gthree_pass_set_enabled (output, FALSE);
   gthree_effect_composer_render (composer, fixture->renderer, 0);
   for (int c = 0; c < 3; c++)

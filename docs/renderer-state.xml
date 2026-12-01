@@ -149,7 +149,10 @@
   <refsect1 id="renderer-state-postprocessing">
     <title>Postprocessing</title>
     <para>
-      #GthreeEffectComposer allocates half-float intermediate targets by default.
+      #GthreeEffectComposer allocates half-float intermediate targets with 24-bit
+      depth by default. Its size uses logical pixels and its default buffers
+      follow changes to the renderer's pixel ratio. Explicit custom targets
+      retain a pixel ratio of one.
       Rendering a scene to a render target retains linear values without tone
       mapping, matching three.js. Screen rendering applies the renderer's tone
       mapping unless the material's <literal>tone-mapped</literal> property is
