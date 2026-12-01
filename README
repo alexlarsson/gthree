@@ -7,3 +7,5 @@ Rendering requires OpenGL 3.3 (GLSL 3.30) or OpenGL ES 3.0
 the core library does not create or make a GL context current.
 
 For information about three.js, see: http://threejs.org
+
+For a Python example using PyGObject and GTK 4, see examples/README.md.
