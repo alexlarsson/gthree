@@ -285,6 +285,18 @@ on_anisotropy_rotation (GtkRange *r)
   gthree_mesh_physical_material_set_anisotropy_rotation (material, gtk_range_get_value (r));
 }
 
+static void
+on_environment_rotation (GtkRange *range)
+{
+  gthree_scene_set_environment_rotation_xyz (scene, 0, gtk_range_get_value (range), 0);
+}
+
+static void
+on_background_rotation (GtkRange *range)
+{
+  gthree_scene_set_background_rotation_xyz (scene, 0, gtk_range_get_value (range), 0);
+}
+
 int
 main (int argc, char *argv[])
 {
@@ -344,6 +356,11 @@ main (int argc, char *argv[])
   add_slider (grid, &row, "Emissive intensity", 0, 2, 1.0, 0.01,
               G_CALLBACK (on_emissive_intensity));
   add_slider (grid, &row, "Env map intensity", 0, 2, 1.0, 0.01, G_CALLBACK (on_env_map_intensity));
+
+  add_slider (grid, &row, "Environment yaw (deg)", -180, 180, 0, 1,
+              G_CALLBACK (on_environment_rotation));
+  add_slider (grid, &row, "Background yaw (deg)", -180, 180, 0, 1,
+              G_CALLBACK (on_background_rotation));
 
   /* Physical material properties */
   add_slider (grid, &row, "Clearcoat", 0, 1, 0, 0.01, G_CALLBACK (on_clearcoat));

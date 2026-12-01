@@ -109,6 +109,37 @@ resize_area (GthreeArea *area, gint width, gint height, GthreePerspectiveCamera 
   gthree_perspective_camera_set_aspect (camera, (float) width / (float) (height));
 }
 
+static void
+rotation_changed (GtkRange *range, gpointer data)
+{
+  float angle = gtk_range_get_value (range);
+  if (GPOINTER_TO_INT (data))
+    gthree_scene_set_background_rotation_xyz (scene, 0, angle, 0);
+  else
+    {
+      gthree_mesh_material_set_env_map_rotation_xyz (
+          GTHREE_MESH_MATERIAL (gthree_mesh_get_material (obj1, 0)), 0, angle, 0);
+      gthree_mesh_material_set_env_map_rotation_xyz (
+          GTHREE_MESH_MATERIAL (gthree_mesh_get_material (obj2, 0)), 0, angle, 0);
+    }
+}
+
+static void
+add_rotation_slider (GtkWidget *box, const char *label, gboolean background)
+{
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+  gtk_box_append (GTK_BOX (row), gtk_label_new (label));
+  GtkWidget *scale = gtk_scale_new_with_range (GTK_ORIENTATION_HORIZONTAL, -180, 180, 1);
+  gtk_scale_set_draw_value (GTK_SCALE (scale), TRUE);
+  gtk_scale_set_digits (GTK_SCALE (scale), 0);
+  gtk_range_set_value (GTK_RANGE (scale), 0);
+  gtk_widget_set_hexpand (scale, TRUE);
+  g_signal_connect (scale, "value-changed", G_CALLBACK (rotation_changed),
+                    GINT_TO_POINTER (background));
+  gtk_box_append (GTK_BOX (row), scale);
+  gtk_box_append (GTK_BOX (box), row);
+}
+
 int
 main (int argc, char *argv[])
 {
@@ -136,6 +167,8 @@ main (int argc, char *argv[])
 
   gtk_widget_add_tick_callback (GTK_WIDGET (area), tick, area, NULL);
 
+  add_rotation_slider (box, "Material yaw (degrees)", FALSE);
+  add_rotation_slider (box, "Background yaw (degrees)", TRUE);
   gtk_window_present (GTK_WINDOW (window));
 
   while (!done)
