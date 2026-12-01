@@ -108,8 +108,8 @@ add_color (GtkWidget *grid,
   GtkWidget *lbl = gtk_label_new (label);
   gtk_label_set_xalign (GTK_LABEL (lbl), 0);
 
-  GdkRGBA rgba = { graphene_vec3_get_x (initial), graphene_vec3_get_y (initial),
-                   graphene_vec3_get_z (initial), 1.0 };
+  GdkRGBA rgba;
+  gthree_color_to_gdk_rgba (initial, 1, &rgba);
 #ifdef USE_GTK4
   GtkWidget *btn = gtk_color_button_new_with_rgba (&rgba);
 #else
@@ -140,7 +140,7 @@ get_color_from_button (GtkColorButton *btn, graphene_vec3_t *color)
 #else
   gtk_color_chooser_get_rgba (GTK_COLOR_CHOOSER (btn), &rgba);
 #endif
-  graphene_vec3_init (color, rgba.red, rgba.green, rgba.blue);
+  gthree_color_from_gdk_rgba (&rgba, color);
 }
 
 /* --- Callbacks --- */

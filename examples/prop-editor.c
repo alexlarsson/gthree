@@ -191,11 +191,7 @@ rgb_changed (GObject *object, GParamSpec *pspec, gpointer data)
 
   color = g_value_get_boxed (&val);
   if (color != NULL)
-    {
-      rgba.red = graphene_vec3_get_x (color);
-      rgba.green = graphene_vec3_get_y (color);
-      rgba.blue = graphene_vec3_get_z (color);
-    }
+    gthree_color_to_gdk_rgba (color, 1, &rgba);
 
   gtk_color_chooser_get_rgba (GTK_COLOR_CHOOSER (cb), &cb_color);
 
@@ -220,7 +216,7 @@ rgb_modified (GtkColorButton *cb, GParamSpec *ignored, ObjectProperty *p)
   g_object_get_property (G_OBJECT (cb), "rgba", &val);
 
   rgba = g_value_get_boxed (&val);
-  graphene_vec3_init (&rgb, rgba->red, rgba->green, rgba->blue);
+  gthree_color_from_gdk_rgba (rgba, &rgb);
   g_value_unset (&val);
 
   g_value_init (&val2, GRAPHENE_TYPE_VEC3);
