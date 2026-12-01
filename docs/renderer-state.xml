@@ -172,7 +172,10 @@
       are configurable. Add the pass before output conversion; the composer
       delta time drives pulsing in seconds. AO and outlines preserve the scene's
       background, override material, object layers and renderer settings during
-      their depth prepasses.
+      their depth prepasses. The <filename>examples/effects.c</filename> demo
+      provides live controls for these effects, AO diagnostic views, tone mapping
+      and selection. Its scene has an emissive sphere for bloom and a floor and
+      wall for contact occlusion.
     </para>
   </refsect1>
 
