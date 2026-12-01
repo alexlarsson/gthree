@@ -141,10 +141,36 @@ color_conversions (void)
   g_assert_true (graphene_vec3_near (&value, &expected, 0.000001));
 }
 
+static void
+environment_rotations (void)
+{
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_assert_cmpfloat (graphene_euler_get_x (gthree_scene_get_background_rotation (scene)), ==, 0);
+  g_assert_cmpfloat (graphene_euler_get_y (gthree_scene_get_environment_rotation (scene)), ==, 0);
+  gthree_scene_set_environment_rotation_xyz (scene, 10, 20, 30);
+  const graphene_euler_t *env = gthree_scene_get_environment_rotation (scene);
+  g_assert_cmpint (graphene_euler_get_order (env), ==, GRAPHENE_EULER_ORDER_RXYZ);
+  g_assert_cmpfloat_with_epsilon (graphene_euler_get_y (env), 20, 0.00001);
+  g_assert_cmpfloat (graphene_euler_get_y (gthree_scene_get_background_rotation (scene)), ==, 0);
+  graphene_euler_t rotation;
+  graphene_euler_init_with_order (&rotation, 35, 40, 50, GRAPHENE_EULER_ORDER_RZXY);
+  g_object_set (scene, "background-rotation", &rotation, NULL);
+  g_assert_true (graphene_euler_equal (gthree_scene_get_background_rotation (scene), &rotation));
+  g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
+  g_object_set (material, "env-map-rotation", &rotation, NULL);
+  g_autoptr(GthreeMaterial) clone = gthree_material_clone (GTHREE_MATERIAL (material));
+  g_assert_true (graphene_euler_equal (
+      gthree_mesh_material_get_env_map_rotation (GTHREE_MESH_MATERIAL (clone)), &rotation));
+  gthree_mesh_material_set_env_map_rotation_xyz (GTHREE_MESH_MATERIAL (material), 0, 0, 0);
+  g_assert_true (graphene_euler_equal (
+      gthree_mesh_material_get_env_map_rotation (GTHREE_MESH_MATERIAL (clone)), &rotation));
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/environment/rotation-properties", environment_rotations);
   g_test_add_func ("/color/conversions", color_conversions);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);

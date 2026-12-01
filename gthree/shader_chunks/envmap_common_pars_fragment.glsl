@@ -1,7 +1,6 @@
 #ifdef USE_ENVMAP
 
 	uniform float envMapIntensity;
-	uniform float flipEnvMap;
 	uniform mat3 envMapRotation;
 
 	#if defined( ENVMAP_TYPE_CUBE ) || defined( ENVMAP_TYPE_PMREM )

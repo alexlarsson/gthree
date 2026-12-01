@@ -3,7 +3,6 @@
 #include <graphene-gobject.h>
 
 #include "gthreemeshphongmaterial.h"
-#include "gthreecubetexture.h"
 #include "gthreetypebuiltins.h"
 #include "gthreeprivate.h"
 
@@ -179,10 +178,6 @@ gthree_mesh_phong_material_real_set_uniforms (GthreeMaterial *material,
       uni = gthree_uniforms_lookup_from_string (uniforms, "envMap");
       if (uni != NULL)
         gthree_uniform_set_texture (uni, priv->env_map);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "flipEnvMap");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, GTHREE_IS_CUBE_TEXTURE (priv->env_map) ? -1 : 1);
 
       uni = gthree_uniforms_lookup_from_string (uniforms, "reflectivity");
       if (uni != NULL)

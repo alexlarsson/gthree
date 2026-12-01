@@ -5,6 +5,18 @@
 #include "gthreecubetexture.h"
 #include "gthreepmremgeneratorprivate.h"
 
+void
+gthree_environment_rotation_matrix (const graphene_euler_t *rotation,
+                                    GthreeTexture *texture,
+                                    graphene_matrix_t *matrix)
+{
+  graphene_matrix_t forward;
+  graphene_euler_to_matrix (rotation, &forward);
+  graphene_matrix_transpose (&forward, matrix);
+  if (GTHREE_IS_CUBE_TEXTURE (texture))
+    graphene_matrix_scale (matrix, -1, 1, 1);
+}
+
 typedef struct {
   GthreeTexture *pmrem_texture; /* owned */
   guint64 source_image_version;

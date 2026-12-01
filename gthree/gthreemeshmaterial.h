@@ -49,6 +49,17 @@ gboolean gthree_mesh_material_get_morph_normals (GthreeMeshMaterial *material);
 GTHREE_API
 void gthree_mesh_material_set_morph_normals (GthreeMeshMaterial *material, gboolean value);
 
+GTHREE_API
+const graphene_euler_t *gthree_mesh_material_get_env_map_rotation (GthreeMeshMaterial *material);
+GTHREE_API
+void gthree_mesh_material_set_env_map_rotation (GthreeMeshMaterial *material,
+                                                const graphene_euler_t *rotation);
+GTHREE_API
+void gthree_mesh_material_set_env_map_rotation_xyz (GthreeMeshMaterial *material,
+                                                    float x,
+                                                    float y,
+                                                    float z);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MESHMATERIAL_H__ */

@@ -2,6 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreerenderer.h"
+#include "gthreeorthographiccamera.h"
 #include "gthreeglstateprivate.h"
 #include "gthreecapabilitiesprivate.h"
 #include "gthreebindingstatesprivate.h"
@@ -109,6 +110,7 @@ static GQuark q_modelMatrix;
 static GQuark q_modelViewMatrix;
 static GQuark q_normalMatrix;
 static GQuark q_projectionMatrix;
+static GQuark q_isOrthographic;
 static GQuark q_cameraPosition;
 static GQuark q_clippingPlanes;
 static GQuark q_toneMappingExposure;
@@ -405,6 +407,7 @@ gthree_renderer_class_init (GthreeRendererClass *klass)
   INIT_QUARK (modelViewMatrix);
   INIT_QUARK (normalMatrix);
   INIT_QUARK (projectionMatrix);
+  INIT_QUARK (isOrthographic);
   INIT_QUARK (cameraPosition);
   INIT_QUARK (clippingPlanes);
   INIT_QUARK (toneMappingExposure);
@@ -1762,6 +1765,10 @@ set_program (GthreeRenderer *renderer,
 
       graphene_matrix_to_float (projection_matrix, projection_matrixv);
       glUniformMatrix4fv (proction_matrix_location, 1, FALSE, projection_matrixv);
+      gint orthographic_location =
+          gthree_program_lookup_uniform_location (program, q_isOrthographic);
+      if (orthographic_location >= 0)
+        glUniform1i (orthographic_location, GTHREE_IS_ORTHOGRAPHIC_CAMERA (camera));
 
 #ifdef TODO
       if (_logarithmicDepthBuffer)
@@ -1810,7 +1817,7 @@ set_program (GthreeRenderer *renderer,
             glUniform1f (tone_mapping_exposure_location, priv->tone_mapping_exposure);
         }
 
-      if (gthree_material_needs_view_matrix (material))
+      if (gthree_material_needs_view_matrix (material) || material_properties->parameters.env_map)
         {
           gint view_matrix_location =
               gthree_program_lookup_uniform_location (program, q_viewMatrix);
@@ -1911,54 +1918,42 @@ set_program (GthreeRenderer *renderer,
 
       gthree_material_set_uniforms (material, m_uniforms, camera, renderer);
 
-      if ((GTHREE_IS_MESH_STANDARD_MATERIAL (material) ||
-           GTHREE_IS_MESH_LAMBERT_MATERIAL (material) || GTHREE_IS_MESH_PHONG_MATERIAL (material)))
+      if (GTHREE_IS_MESH_BASIC_MATERIAL (material) || GTHREE_IS_MESH_STANDARD_MATERIAL (material) ||
+          GTHREE_IS_MESH_LAMBERT_MATERIAL (material) || GTHREE_IS_MESH_PHONG_MATERIAL (material))
         {
-          GthreeTexture *mat_env = NULL;
+          g_autoptr(GthreeTexture) mat_env = NULL;
           g_object_get (material, "env-map", &mat_env, NULL);
-          if (mat_env == NULL && priv->render_state->scene_environment)
+          GthreeTexture *effective_env = mat_env;
+          const graphene_euler_t *rotation =
+              gthree_mesh_material_get_env_map_rotation (GTHREE_MESH_MATERIAL (material));
+          if (!mat_env && !GTHREE_IS_MESH_BASIC_MATERIAL (material))
             {
-              GthreeUniform *uni;
-
-              GthreeTexture *effective_env = priv->render_state->scene_environment;
-              GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
-              if (scene_env_pmrem)
-                effective_env = scene_env_pmrem;
-
-              uni = gthree_uniforms_lookup_from_string (m_uniforms, "envMap");
-              if (uni != NULL)
-                gthree_uniform_set_texture (uni, effective_env);
-
-              uni = gthree_uniforms_lookup_from_string (m_uniforms, "flipEnvMap");
-              if (uni != NULL)
-                gthree_uniform_set_float (uni, GTHREE_IS_CUBE_TEXTURE (effective_env) ? -1 : 1);
-
-              uni = gthree_uniforms_lookup_from_string (m_uniforms, "envMapIntensity");
-              if (uni != NULL)
-                gthree_uniform_set_float (uni, priv->render_state->scene_environment_intensity);
-
-              uni = gthree_uniforms_lookup_from_string (m_uniforms, "maxMipLevel");
-              if (uni != NULL)
-                gthree_uniform_set_int (uni, gthree_texture_get_max_mip_level (effective_env));
-            }
-          else if (mat_env)
-            {
-              if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
+              effective_env = priv->render_state->scene_environment;
+              rotation = &priv->render_state->scene_environment_rotation;
+              if (effective_env)
                 {
-                  GthreeTexture *pmrem =
-                      gthree_environment_get_pmrem (priv->environment, mat_env, NULL);
+                  GthreeTexture *pmrem = get_scene_environment_pmrem (renderer);
                   if (pmrem)
-                    {
-                      GthreeUniform *uni;
-                      uni = gthree_uniforms_lookup_from_string (m_uniforms, "envMap");
-                      if (uni != NULL)
-                        gthree_uniform_set_texture (uni, pmrem);
-                      uni = gthree_uniforms_lookup_from_string (m_uniforms, "flipEnvMap");
-                      if (uni != NULL)
-                        gthree_uniform_set_float (uni, 1);
-                    }
+                    effective_env = pmrem;
+                  gthree_uniforms_set_float (m_uniforms, "envMapIntensity",
+                                             priv->render_state->scene_environment_intensity);
                 }
-              g_object_unref (mat_env);
+            }
+          else if (mat_env && GTHREE_IS_MESH_STANDARD_MATERIAL (material))
+            {
+              GthreeTexture *pmrem =
+                  gthree_environment_get_pmrem (priv->environment, mat_env, NULL);
+              if (pmrem)
+                effective_env = pmrem;
+            }
+          if (effective_env)
+            {
+              graphene_matrix_t matrix;
+              gthree_environment_rotation_matrix (rotation, effective_env, &matrix);
+              gthree_uniforms_set_matrix3 (m_uniforms, "envMapRotation", &matrix);
+              gthree_uniforms_set_texture (m_uniforms, "envMap", effective_env);
+              gthree_uniforms_set_int (m_uniforms, "maxMipLevel",
+                                       gthree_texture_get_max_mip_level (effective_env));
             }
         }
 

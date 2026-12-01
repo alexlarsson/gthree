@@ -56,6 +56,18 @@ float gthree_scene_get_environment_intensity (GthreeScene *scene);
 GTHREE_API
 void gthree_scene_set_environment_intensity (GthreeScene *scene, float intensity);
 GTHREE_API
+const graphene_euler_t *gthree_scene_get_background_rotation (GthreeScene *scene);
+GTHREE_API
+void gthree_scene_set_background_rotation (GthreeScene *scene, const graphene_euler_t *rotation);
+GTHREE_API
+void gthree_scene_set_background_rotation_xyz (GthreeScene *scene, float x, float y, float z);
+GTHREE_API
+const graphene_euler_t *gthree_scene_get_environment_rotation (GthreeScene *scene);
+GTHREE_API
+void gthree_scene_set_environment_rotation (GthreeScene *scene, const graphene_euler_t *rotation);
+GTHREE_API
+void gthree_scene_set_environment_rotation_xyz (GthreeScene *scene, float x, float y, float z);
+GTHREE_API
 GthreeFog *gthree_scene_get_fog (GthreeScene *scene);
 GTHREE_API
 void gthree_scene_set_fog (GthreeScene *scene, GthreeFog *fog);

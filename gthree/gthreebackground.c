@@ -5,6 +5,7 @@
 #include "gthreescene.h"
 #include "gthreeshadermaterial.h"
 #include "gthreeprimitives.h"
+#include "gthreeenvironmentprivate.h"
 
 struct _GthreeBackground {
   GthreeRenderer *renderer;
@@ -115,6 +116,12 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           gthree_material_set_needs_update (material);
         }
 
+      GthreeMaterial *material = gthree_mesh_get_material (background->box, 0);
+      GthreeUniforms *uniforms = gthree_shader_get_uniforms (gthree_material_get_shader (material));
+      graphene_matrix_t rotation;
+      gthree_environment_rotation_matrix (gthree_scene_get_background_rotation (scene), bg_texture,
+                                          &rotation);
+      gthree_uniforms_set_matrix3 (uniforms, "backgroundRotation", &rotation);
       bg_mesh = background->box;
     }
   else if (bg_texture && GTHREE_IS_TEXTURE (bg_texture))

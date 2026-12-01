@@ -31,6 +31,7 @@ gthree_render_state_begin (GthreeRenderState *state, GthreeScene *scene)
   gthree_render_list_init (state->render_list);
   g_set_object (&state->scene_environment, gthree_scene_get_environment (scene));
   state->scene_environment_intensity = gthree_scene_get_environment_intensity (scene);
+  state->scene_environment_rotation = *gthree_scene_get_environment_rotation (scene);
   state->used_texture_units = 0;
 }
 

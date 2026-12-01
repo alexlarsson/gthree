@@ -42,6 +42,29 @@
     </para>
   </refsect1>
 
+  <refsect1 id="api-environment-rotation">
+    <title>Environment and background rotation</title>
+    <para>
+      gthree_scene_set_environment_rotation() rotates lighting from the scene's
+      environment. gthree_mesh_material_set_env_map_rotation() instead applies
+      to explicit envmaps on Basic, Lambert, Phong, Standard and Physical
+      materials. An explicit material envmap uses its material rotation rather
+      than combining it with the scene rotation. Background rotation is
+      independent: gthree_scene_set_background_rotation() rotates cubemap
+      backgrounds and leaves flat 2D backgrounds and solid colors unchanged.
+    </para>
+    <para>
+      Rotation values use Graphene Euler angles in degrees. The convenience
+      <literal>_xyz</literal> setters use intrinsic XYZ order, matching three.js's
+      default Euler order with degrees replacing radians. The Euler setters
+      preserve the supplied rotation order. Rotations default to zero and alter
+      texture lookup directions without changing the source or regenerating
+      its PMREM, so one environment can be shared with different rotations.
+    </para>
+    <programlisting>gthree_scene_set_environment_rotation_xyz (scene, 0, 90, 0);
+gthree_scene_set_background_rotation_xyz (scene, 0, 90, 0);</programlisting>
+  </refsect1>
+
   <refsect1 id="api-ownership">
     <title>Ownership and the public boundary</title>
     <para>

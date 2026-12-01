@@ -90,6 +90,10 @@ void gthree_uniforms_set_float3_array (GthreeUniforms *uniforms, const char *nam
 GTHREE_API
 void gthree_uniforms_set_matrix4_array (GthreeUniforms *uniforms, const char *name, GArray *array);
 GTHREE_API
+void gthree_uniforms_set_matrix3 (GthreeUniforms *uniforms,
+                                  const char *name,
+                                  const graphene_matrix_t *value);
+GTHREE_API
 void gthree_uniforms_set_matrix4 (GthreeUniforms *uniforms,
                                   const char *name,
                                   const graphene_matrix_t *value);
@@ -129,6 +133,8 @@ GTHREE_API
 void gthree_uniform_set_float4_array (GthreeUniform *uniform, GArray *array);
 GTHREE_API
 void gthree_uniform_set_matrix4_array (GthreeUniform *uniform, GArray *array);
+GTHREE_API
+void gthree_uniform_set_matrix3 (GthreeUniform *uniform, const graphene_matrix_t *value);
 GTHREE_API
 void gthree_uniform_set_matrix4 (GthreeUniform *uniform, const graphene_matrix_t *value);
 GTHREE_API

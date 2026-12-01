@@ -6,6 +6,10 @@
 
 typedef struct _GthreeEnvironment GthreeEnvironment;
 
+void gthree_environment_rotation_matrix (const graphene_euler_t *rotation,
+                                         GthreeTexture *texture,
+                                         graphene_matrix_t *matrix);
+
 GthreeEnvironment *gthree_environment_new (GthreeRenderer *renderer, GthreeGLState *state);
 void gthree_environment_free (GthreeEnvironment *environment);
 void gthree_environment_forget_texture (GthreeEnvironment *environment, GthreeTexture *texture);

@@ -19,6 +19,7 @@ typedef struct {
   GthreeTexture *scene_environment;
   GthreeTexture *scene_environment_pmrem;
   float scene_environment_intensity;
+  graphene_euler_t scene_environment_rotation;
   GthreeRenderTarget *transmission_render_target;
   GError *error;
   gboolean preparing;

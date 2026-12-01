@@ -1,10 +1,12 @@
 #include <math.h>
+#include <graphene-gobject.h>
 
 #include "gthreemeshmaterial.h"
 #include "gthreetypebuiltins.h"
 #include "gthreecubetexture.h"
 
 typedef struct {
+  graphene_euler_t env_map_rotation;
   gboolean wireframe;
   float wireframe_line_width;
 
@@ -22,6 +24,7 @@ enum {
   PROP_SKINNING,
   PROP_MORPH_TARGETS,
   PROP_MORPH_NORMALS,
+  PROP_ENV_MAP_ROTATION,
   N_PROPS
 };
 
@@ -47,6 +50,10 @@ gthree_mesh_material_set_property (GObject *obj,
 
   switch (prop_id)
     {
+    case PROP_ENV_MAP_ROTATION:
+      gthree_mesh_material_set_env_map_rotation (mesh, g_value_get_boxed (value));
+      break;
+
     case PROP_WIREFRAME:
       gthree_mesh_material_set_is_wireframe (mesh, g_value_get_boolean (value));
       break;
@@ -79,6 +86,10 @@ gthree_mesh_material_get_property (GObject *obj, guint prop_id, GValue *value, G
 
   switch (prop_id)
     {
+    case PROP_ENV_MAP_ROTATION:
+      g_value_set_boxed (value, gthree_mesh_material_get_env_map_rotation (mesh));
+      break;
+
     case PROP_WIREFRAME:
       g_value_set_boolean (value, gthree_mesh_material_get_is_wireframe (mesh));
       break;
@@ -145,6 +156,9 @@ gthree_mesh_material_class_init (GthreeMeshMaterialClass *klass)
       g_param_spec_boolean ("morph-normals", "Morph targets", "Morph targets", FALSE,
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
+  obj_props[PROP_ENV_MAP_ROTATION] = g_param_spec_boxed (
+      "env-map-rotation", "Environment map rotation", "Explicit material environment map rotation",
+      GRAPHENE_TYPE_EULER, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
@@ -153,6 +167,7 @@ gthree_mesh_material_init (GthreeMeshMaterial *mesh)
 {
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (mesh);
 
+  graphene_euler_init_with_order (&priv->env_map_rotation, 0, 0, 0, GRAPHENE_EULER_ORDER_RXYZ);
   priv->wireframe = FALSE;
   priv->wireframe_line_width = 1;
 
@@ -282,4 +297,59 @@ gthree_mesh_material_set_num_supported_morph_normals (GthreeMeshMaterial *materi
   GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
 
   priv->num_supported_morph_normals = num_supported;
+}
+
+/**
+ * gthree_mesh_material_get_env_map_rotation:
+ * @material: a mesh material
+ *
+ * Returns: (transfer none): the envmap rotation; do not modify it directly
+ */
+const graphene_euler_t *
+gthree_mesh_material_get_env_map_rotation (GthreeMeshMaterial *material)
+{
+  GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
+  return &priv->env_map_rotation;
+}
+
+/**
+ * gthree_mesh_material_set_env_map_rotation:
+ * @material: a mesh material
+ * @rotation: rotation with angles in degrees and the specified Euler order
+ *
+ * Applies to explicit envmaps on Basic, Lambert, Phong, Standard and Physical
+ * materials. Materials using the scene environment use the scene's rotation
+ * instead. The texture and its PMREM are shared without rebaking them.
+ */
+void
+gthree_mesh_material_set_env_map_rotation (GthreeMeshMaterial *material,
+                                           const graphene_euler_t *rotation)
+{
+  GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
+  g_return_if_fail (rotation != NULL);
+  if (graphene_euler_equal (&priv->env_map_rotation, rotation))
+    return;
+  priv->env_map_rotation = *rotation;
+  gthree_material_set_needs_update (GTHREE_MATERIAL (material));
+  g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_ENV_MAP_ROTATION]);
+}
+
+/**
+ * gthree_mesh_material_set_env_map_rotation_xyz:
+ * @material: a mesh material
+ * @x: X angle in degrees
+ * @y: Y angle in degrees
+ * @z: Z angle in degrees
+ *
+ * Uses intrinsic XYZ order, matching the default Euler order in three.js.
+ */
+void
+gthree_mesh_material_set_env_map_rotation_xyz (GthreeMeshMaterial *material,
+                                               float x,
+                                               float y,
+                                               float z)
+{
+  graphene_euler_t rotation;
+  graphene_euler_init_with_order (&rotation, x, y, z, GRAPHENE_EULER_ORDER_RXYZ);
+  gthree_mesh_material_set_env_map_rotation (material, &rotation);
 }

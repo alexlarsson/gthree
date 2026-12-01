@@ -537,7 +537,6 @@ static float f0 = 0.0;
 static float f1 = 1.0;
 static float f2 = 2.0;
 static float f30 = 30;
-static float fm1 = -1.0;
 static float f1000 = 1000;
 static float fp5 = 0.5;
 static float f1p3 = 1.3;
@@ -625,7 +624,7 @@ static GthreeUniformsDefinition background_uniforms[] = {
 static const char *cube_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition cube_uniforms[] = {
   { "tCube", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
-  { "tFlip", GTHREE_UNIFORM_TYPE_FLOAT, &fm1 },
+  { "backgroundRotation", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
   { "opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
 };
 

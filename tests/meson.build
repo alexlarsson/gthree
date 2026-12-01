@@ -45,6 +45,18 @@ foreach api : ['gl', 'gles']
   )
 endforeach
 
+environment_rotation_tests = executable('gthree-environment-rotation-tests',
+  'test-environment-rotation.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('environment-rotation-' + api, environment_rotation_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
 postprocessing_tests = executable('gthree-postprocessing-tests',
   'test-postprocessing.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],

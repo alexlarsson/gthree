@@ -1,4 +1,5 @@
 #include <math.h>
+#include <graphene-gobject.h>
 #include <epoxy/gl.h>
 
 #include "gthreescene.h"
@@ -13,9 +14,19 @@ typedef struct {
   GthreeTexture *bg_texture;
   GthreeTexture *environment;
   float environment_intensity;
+  graphene_euler_t background_rotation;
+  graphene_euler_t environment_rotation;
   GthreeMaterial *override_material;
   GthreeFog *fog;
 } GthreeScenePrivate;
+
+enum {
+  PROP_0,
+  PROP_BACKGROUND_ROTATION,
+  PROP_ENVIRONMENT_ROTATION,
+  N_PROPS
+};
+static GParamSpec *obj_props[N_PROPS];
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeScene, gthree_scene, GTHREE_TYPE_OBJECT);
 
@@ -36,6 +47,8 @@ gthree_scene_init (GthreeScene *scene)
 
   priv->bg_alpha = -1;
   priv->environment_intensity = 1.0f;
+  graphene_euler_init_with_order (&priv->background_rotation, 0, 0, 0, GRAPHENE_EULER_ORDER_RXYZ);
+  graphene_euler_init_with_order (&priv->environment_rotation, 0, 0, 0, GRAPHENE_EULER_ORDER_RXYZ);
   gthree_object_set_matrix_auto_update (GTHREE_OBJECT (scene), FALSE);
 }
 
@@ -200,7 +213,148 @@ gthree_scene_set_fog (GthreeScene *scene, GthreeFog *fog)
 }
 
 static void
+gthree_scene_set_property (GObject *object, guint prop_id, const GValue *value, GParamSpec *pspec)
+{
+  switch (prop_id)
+    {
+    case PROP_BACKGROUND_ROTATION:
+      gthree_scene_set_background_rotation (GTHREE_SCENE (object), g_value_get_boxed (value));
+      break;
+    case PROP_ENVIRONMENT_ROTATION:
+      gthree_scene_set_environment_rotation (GTHREE_SCENE (object), g_value_get_boxed (value));
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
+    }
+}
+
+static void
+gthree_scene_get_property (GObject *object, guint prop_id, GValue *value, GParamSpec *pspec)
+{
+  switch (prop_id)
+    {
+    case PROP_BACKGROUND_ROTATION:
+      g_value_set_boxed (value, gthree_scene_get_background_rotation (GTHREE_SCENE (object)));
+      break;
+    case PROP_ENVIRONMENT_ROTATION:
+      g_value_set_boxed (value, gthree_scene_get_environment_rotation (GTHREE_SCENE (object)));
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
+    }
+}
+
+static void
 gthree_scene_class_init (GthreeSceneClass *klass)
 {
-  G_OBJECT_CLASS (klass)->finalize = gthree_scene_finalize;
+  GObjectClass *object_class = G_OBJECT_CLASS (klass);
+  object_class->finalize = gthree_scene_finalize;
+  object_class->set_property = gthree_scene_set_property;
+  object_class->get_property = gthree_scene_get_property;
+  obj_props[PROP_BACKGROUND_ROTATION] = g_param_spec_boxed (
+      "background-rotation", "Background rotation", "Cubemap background rotation",
+      GRAPHENE_TYPE_EULER, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ENVIRONMENT_ROTATION] = g_param_spec_boxed (
+      "environment-rotation", "Environment rotation", "Scene environment rotation",
+      GRAPHENE_TYPE_EULER, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  g_object_class_install_properties (object_class, N_PROPS, obj_props);
+}
+
+/**
+ * gthree_scene_get_background_rotation:
+ * @scene: a scene
+ *
+ * Returns: (transfer none): the cubemap background rotation; do not modify it directly
+ */
+const graphene_euler_t *
+gthree_scene_get_background_rotation (GthreeScene *scene)
+{
+  GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
+  return &priv->background_rotation;
+}
+
+/**
+ * gthree_scene_set_background_rotation:
+ * @scene: a scene
+ * @rotation: rotation with angles in degrees and the specified Euler order
+ *
+ * Flat 2D backgrounds and background colors are unaffected.
+ * This changes sampling directions without regenerating the environment map.
+ */
+void
+gthree_scene_set_background_rotation (GthreeScene *scene, const graphene_euler_t *rotation)
+{
+  GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
+  g_return_if_fail (rotation != NULL);
+  if (graphene_euler_equal (&priv->background_rotation, rotation))
+    return;
+  priv->background_rotation = *rotation;
+  g_object_notify_by_pspec (G_OBJECT (scene), obj_props[PROP_BACKGROUND_ROTATION]);
+}
+
+/**
+ * gthree_scene_set_background_rotation_xyz:
+ * @scene: a scene
+ * @x: X angle in degrees
+ * @y: Y angle in degrees
+ * @z: Z angle in degrees
+ *
+ * Uses intrinsic XYZ order, matching the default Euler order in three.js.
+ */
+void
+gthree_scene_set_background_rotation_xyz (GthreeScene *scene, float x, float y, float z)
+{
+  graphene_euler_t rotation;
+  graphene_euler_init_with_order (&rotation, x, y, z, GRAPHENE_EULER_ORDER_RXYZ);
+  gthree_scene_set_background_rotation (scene, &rotation);
+}
+
+/**
+ * gthree_scene_get_environment_rotation:
+ * @scene: a scene
+ *
+ * Returns: (transfer none): the scene environment rotation; do not modify it directly
+ */
+const graphene_euler_t *
+gthree_scene_get_environment_rotation (GthreeScene *scene)
+{
+  GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
+  return &priv->environment_rotation;
+}
+
+/**
+ * gthree_scene_set_environment_rotation:
+ * @scene: a scene
+ * @rotation: rotation with angles in degrees and the specified Euler order
+ *
+ * Only materials using the scene environment inherit this rotation. Explicit
+ * material envmaps use their own rotation.
+ * This changes sampling directions without regenerating the environment map.
+ */
+void
+gthree_scene_set_environment_rotation (GthreeScene *scene, const graphene_euler_t *rotation)
+{
+  GthreeScenePrivate *priv = gthree_scene_get_instance_private (scene);
+  g_return_if_fail (rotation != NULL);
+  if (graphene_euler_equal (&priv->environment_rotation, rotation))
+    return;
+  priv->environment_rotation = *rotation;
+  g_object_notify_by_pspec (G_OBJECT (scene), obj_props[PROP_ENVIRONMENT_ROTATION]);
+}
+
+/**
+ * gthree_scene_set_environment_rotation_xyz:
+ * @scene: a scene
+ * @x: X angle in degrees
+ * @y: Y angle in degrees
+ * @z: Z angle in degrees
+ *
+ * Uses intrinsic XYZ order, matching the default Euler order in three.js.
+ */
+void
+gthree_scene_set_environment_rotation_xyz (GthreeScene *scene, float x, float y, float z)
+{
+  graphene_euler_t rotation;
+  graphene_euler_init_with_order (&rotation, x, y, z, GRAPHENE_EULER_ORDER_RXYZ);
+  gthree_scene_set_environment_rotation (scene, &rotation);
 }

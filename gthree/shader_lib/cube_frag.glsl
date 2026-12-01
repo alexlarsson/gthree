@@ -1,12 +1,12 @@
 uniform samplerCube tCube;
-uniform float tFlip;
 uniform float opacity;
+uniform mat3 backgroundRotation;
 
 varying vec3 vWorldDirection;
 
 void main() {
 
-	vec4 texColor = textureCube( tCube, vec3( tFlip * vWorldDirection.x, vWorldDirection.yz ) );
+	vec4 texColor = textureCube( tCube, backgroundRotation * vWorldDirection );
 
 	gl_FragColor = texColor;
 	gl_FragColor.a *= opacity;

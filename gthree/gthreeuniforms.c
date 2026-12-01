@@ -661,6 +661,41 @@ gthree_uniform_clone (GthreeUniform *uniform)
   return clone;
 }
 
+/**
+ * gthree_uniforms_set_matrix3:
+ * @uniforms: a uniform set
+ * @name: uniform name
+ * @value: matrix whose upper-left 3 by 3 portion is uploaded
+ */
+void
+gthree_uniforms_set_matrix3 (GthreeUniforms *uniforms,
+                             const char *name,
+                             const graphene_matrix_t *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup_from_string (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_matrix3 (uniform, value);
+}
+
+/**
+ * gthree_uniform_set_matrix3:
+ * @uniform: a matrix3 uniform
+ * @value: matrix whose upper-left 3 by 3 portion is uploaded
+ */
+void
+gthree_uniform_set_matrix3 (GthreeUniform *uniform, const graphene_matrix_t *value)
+{
+  g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_MATRIX3);
+  uniform->value_overridden = TRUE;
+  if (!uniform->value.more_floats)
+    uniform->value.more_floats = g_new (float, 9);
+  float elements[16];
+  graphene_matrix_to_float (value, elements);
+  for (int col = 0; col < 3; col++)
+    for (int row = 0; row < 3; row++)
+      uniform->value.more_floats[col * 3 + row] = elements[col * 4 + row];
+}
+
 void
 gthree_uniforms_set_matrix4 (GthreeUniforms *uniforms,
                              const char *name,
@@ -1047,7 +1082,6 @@ uniform_load_value (GthreeUniform *binding, GthreeUniform *uniform, GthreeRender
 static int i0 = 0;
 static float f0 = 0.0;
 static float f1 = 1.0;
-static float fm1 = -1.0;
 static float f2000 = 2000;
 static float fp98 = 0.98;
 static float f1p5 = 1.5;
@@ -1083,7 +1117,6 @@ static GthreeUniformsDefinition envmap_lib[] = {
   { "envMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
   { "envMapIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
   { "envMapRotation", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
-  { "flipEnvMap", GTHREE_UNIFORM_TYPE_FLOAT, &fm1 },
   { "reflectivity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
   { "ior", GTHREE_UNIFORM_TYPE_FLOAT, &f1p5 },
   { "refractionRatio", GTHREE_UNIFORM_TYPE_FLOAT, &fp98 },
