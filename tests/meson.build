@@ -45,6 +45,18 @@ foreach api : ['gl', 'gles']
   )
 endforeach
 
+postprocessing_tests = executable('gthree-postprocessing-tests',
+  'test-postprocessing.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('postprocessing-' + api, postprocessing_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
 render_regression_tests = executable('gthree-render-regression-tests',
   'test-render-regressions.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],

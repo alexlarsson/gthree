@@ -38,6 +38,11 @@ void gthree_effect_composer_reset (GthreeEffectComposer *composer,
                                    GthreeRenderTarget *render_target);
 GTHREE_API
 void gthree_effect_composer_set_size (GthreeEffectComposer *composer, int width, int height);
+GTHREE_API
+gboolean gthree_effect_composer_get_render_to_screen (GthreeEffectComposer *composer);
+GTHREE_API
+void gthree_effect_composer_set_render_to_screen (GthreeEffectComposer *composer,
+                                                  gboolean render_to_screen);
 
 G_END_DECLS
 

@@ -27,6 +27,8 @@ gthree_sources = [
     'gthreeeffectcomposer.c',
     'gthreefog.c',
     'gthreepass.c',
+    'gthreepostprocessing.c',
+    'gthreeoutputpass.c',
     'gthreemeshdepthmaterial.c',
     'gthreemeshdistancematerial.c',
     'gthreedirectionallight.c',
@@ -184,6 +186,7 @@ gthree_headers = [
 ]
 
 gthree_private_headers = [
+    'gthreepostprocessingprivate.h',
     'gthreeprogramprivate.h',
     'gthreeresourceprivate.h',
     'gthreepmremgeneratorprivate.h',

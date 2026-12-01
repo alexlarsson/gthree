@@ -193,6 +193,18 @@ GType gthree_bloom_pass_get_type (void) G_GNUC_CONST;
 GTHREE_API
 GthreePass *gthree_bloom_pass_new (float strength, float sigma, int resolution);
 
+typedef struct _GthreeOutputPass GthreeOutputPass;
+
+#define GTHREE_TYPE_OUTPUT_PASS (gthree_output_pass_get_type ())
+#define GTHREE_OUTPUT_PASS(inst)                                                                   \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_OUTPUT_PASS, GthreeOutputPass))
+#define GTHREE_IS_OUTPUT_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_OUTPUT_PASS))
+
+GTHREE_API
+GType gthree_output_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_output_pass_new (void);
+
 G_END_DECLS
 
 #endif /* __GTHREE_PASS_H__ */

@@ -424,6 +424,8 @@ gthree_effect_composer_new
 gthree_effect_composer_render
 gthree_effect_composer_reset
 gthree_effect_composer_set_size
+gthree_effect_composer_get_render_to_screen
+gthree_effect_composer_set_render_to_screen
 gthree_effect_composer_add_pass
 <SUBSECTION Standard>
 GTHREE_EFFECT_COMPOSER
@@ -1641,4 +1643,15 @@ GTHREE_RESOURCE_GROUP
 GTHREE_IS_RESOURCE_GROUP
 GTHREE_TYPE_RESOURCE_GROUP
 gthree_resource_group_get_type
+</SECTION>
+
+<SECTION>
+<FILE>gthreeoutputpass</FILE>
+GthreeOutputPass
+gthree_output_pass_new
+<SUBSECTION Standard>
+GTHREE_OUTPUT_PASS
+GTHREE_IS_OUTPUT_PASS
+GTHREE_TYPE_OUTPUT_PASS
+gthree_output_pass_get_type
 </SECTION>

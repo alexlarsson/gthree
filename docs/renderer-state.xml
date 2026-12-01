@@ -146,6 +146,18 @@
     </para>
   </refsect1>
 
+  <refsect1 id="renderer-state-postprocessing">
+    <title>Postprocessing</title>
+    <para>
+      #GthreeEffectComposer allocates half-float intermediate targets by default.
+      An enabled #GthreeOutputPass keeps earlier passes in linear HDR, then
+      applies the renderer's tone mapping, exposure and sRGB conversion once at
+      output. Add it after HDR effects. Existing chains without an output pass
+      retain their tone-mapping behavior. The composer preserves the caller's
+      target, cube face, mip level and tone-mapping setting.
+    </para>
+  </refsect1>
+
   <refsect1 id="renderer-state-materials">
     <title>Materials and uniform bindings</title>
     <para>

@@ -16,6 +16,7 @@ typedef struct {
   int width;
   int height;
   int pixel_ratio;
+  gboolean size_set;
 
   GthreePass *copy_pass;
 
@@ -30,8 +31,10 @@ gthree_effect_composer_init (GthreeEffectComposer *composer)
 
   priv->passes = g_ptr_array_new_with_free_func (g_object_unref);
   priv->render_to_screen = TRUE;
+  priv->pixel_ratio = 1;
 
-  priv->copy_pass = gthree_shader_pass_new (gthree_clone_shader_from_library ("copy"), NULL);
+  g_autoptr(GthreeShader) shader = gthree_clone_shader_from_library ("copy");
+  priv->copy_pass = gthree_shader_pass_new (shader, NULL);
 }
 
 static void
@@ -84,7 +87,7 @@ gthree_effect_composer_add_pass (GthreeEffectComposer *composer, GthreePass *pas
   g_ptr_array_add (priv->passes, g_object_ref (pass));
 
   if (priv->width != 0)
-    gthree_pass_resize (pass, priv->width, priv->height);
+    gthree_pass_resize (pass, priv->width * priv->pixel_ratio, priv->height * priv->pixel_ratio);
 }
 
 void
@@ -95,7 +98,7 @@ gthree_effect_composer_insert_pass (GthreeEffectComposer *composer, GthreePass *
   g_ptr_array_insert (priv->passes, index, g_object_ref (pass));
 
   if (priv->width != 0)
-    gthree_pass_resize (pass, priv->width, priv->height);
+    gthree_pass_resize (pass, priv->width * priv->pixel_ratio, priv->height * priv->pixel_ratio);
 }
 
 static gboolean
@@ -138,6 +141,16 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
   if (priv->render_target1 == NULL)
     gthree_effect_composer_reset (composer, renderer, NULL);
 
+  int saved_face = gthree_renderer_get_active_cube_face (renderer);
+  int saved_mip = gthree_renderer_get_active_mipmap_level (renderer);
+  GthreeToneMapping tone_mapping = gthree_renderer_get_tone_mapping (renderer);
+  gboolean has_output = FALSE;
+  for (guint j = 0; j < priv->passes->len; j++)
+    {
+      GthreePass *pass = g_ptr_array_index (priv->passes, j);
+      has_output |= pass->enabled && GTHREE_IS_OUTPUT_PASS (pass);
+    }
+
   current_render_target = gthree_renderer_get_render_target (renderer);
   if (current_render_target)
     g_object_ref (current_render_target);
@@ -149,6 +162,10 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
 
       if (!pass->enabled)
         continue;
+
+      if (has_output)
+        gthree_renderer_set_tone_mapping (
+            renderer, GTHREE_IS_OUTPUT_PASS (pass) ? tone_mapping : GTHREE_TONE_MAPPING_NONE);
 
       should_render_to_screen =
           priv->render_to_screen && should_render_pass_to_screen (composer, i);
@@ -200,7 +217,8 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
                           delta_time, TRUE, mask_active);
     }
 
-  gthree_renderer_set_render_target (renderer, current_render_target, 0, 0, NULL);
+  gthree_renderer_set_tone_mapping (renderer, tone_mapping);
+  gthree_renderer_set_render_target (renderer, current_render_target, saved_face, saved_mip, NULL);
 }
 
 void
@@ -209,10 +227,7 @@ gthree_effect_composer_reset (GthreeEffectComposer *composer,
                               GthreeRenderTarget *render_target)
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
-  int old_width, old_height, i;
-
-  old_width = priv->width;
-  old_height = priv->height;
+  int i;
 
   if (priv->render_target1)
     g_object_unref (priv->render_target1);
@@ -222,12 +237,17 @@ gthree_effect_composer_reset (GthreeEffectComposer *composer,
 
   if (render_target == NULL)
     {
-      priv->width = gthree_renderer_get_width (renderer);
-      priv->height = gthree_renderer_get_height (renderer);
+      if (!priv->size_set)
+        {
+          priv->width = gthree_renderer_get_width (renderer);
+          priv->height = gthree_renderer_get_height (renderer);
+        }
       priv->pixel_ratio = gthree_renderer_get_pixel_ratio (renderer);
 
       priv->render_target1 = gthree_render_target_new (priv->width * priv->pixel_ratio,
                                                        priv->height * priv->pixel_ratio);
+      gthree_render_target_set_texture_format (priv->render_target1,
+                                               GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
       gthree_render_target_set_stencil_buffer (priv->render_target1, FALSE);
     }
   else
@@ -243,14 +263,26 @@ gthree_effect_composer_reset (GthreeEffectComposer *composer,
   priv->write_buffer = priv->render_target1;
   priv->read_buffer = priv->render_target2;
 
-  if (priv->width != old_width || priv->height != old_height)
+  for (i = 0; i < priv->passes->len; i++)
     {
-      for (i = 0; i < priv->passes->len; i++)
-        {
-          GthreePass *pass = g_ptr_array_index (priv->passes, i);
-          gthree_pass_resize (pass, priv->width, priv->height);
-        }
+      GthreePass *pass = g_ptr_array_index (priv->passes, i);
+      gthree_pass_resize (pass, priv->width * priv->pixel_ratio, priv->height * priv->pixel_ratio);
     }
+}
+
+gboolean
+gthree_effect_composer_get_render_to_screen (GthreeEffectComposer *composer)
+{
+  GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
+  return priv->render_to_screen;
+}
+
+void
+gthree_effect_composer_set_render_to_screen (GthreeEffectComposer *composer,
+                                             gboolean render_to_screen)
+{
+  GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
+  priv->render_to_screen = !!render_to_screen;
 }
 
 void
@@ -261,6 +293,7 @@ gthree_effect_composer_set_size (GthreeEffectComposer *composer, int width, int 
 
   priv->width = width;
   priv->height = height;
+  priv->size_set = TRUE;
 
   effective_width = priv->width * priv->pixel_ratio;
   effective_height = priv->height * priv->pixel_ratio;
