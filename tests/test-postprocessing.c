@@ -292,6 +292,45 @@ gtao (Fixture *fixture, gconstpointer data)
 }
 
 static void
+gtao_morph_normals (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeAttribute) positions =
+                gthree_attribute_copy ("position", gthree_geometry_get_position (geometry));
+  g_autoptr(GthreeAttribute) normals =
+                gthree_attribute_copy ("normal", gthree_geometry_get_normal (geometry));
+  for (int i = 0; i < gthree_attribute_get_count (normals); i++)
+    gthree_attribute_set_xyz (normals, i, 0, 0.6, 0.8);
+  gthree_geometry_add_morph_attribute (geometry, "position", positions);
+  gthree_geometry_add_morph_attribute (geometry, "normal", normals);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreePass) effect = gthree_gtao_pass_new (scene, camera);
+  gthree_gtao_pass_set_output (GTHREE_GTAO_PASS (effect), GTHREE_GTAO_OUTPUT_NORMAL);
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (8, 8);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (dest, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  for (int weight = 0; weight <= 1; weight++)
+    {
+      g_array_index (gthree_mesh_get_morph_targets (mesh), float, 0) = weight;
+      gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+      float pixel[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+      g_assert_cmpfloat_with_epsilon (pixel[0], 0.5, 0.002);
+      g_assert_cmpfloat_with_epsilon (pixel[1], weight ? 0.8 : 0.5, 0.002);
+      g_assert_cmpfloat_with_epsilon (pixel[2], weight ? 0.9 : 1, 0.002);
+    }
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 outline (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -398,5 +437,7 @@ main (int argc, char **argv)
               outline, teardown);
   g_test_add ("/postprocessing/outline-orthographic", Fixture, GINT_TO_POINTER (FALSE), setup,
               outline, teardown);
+  g_test_add ("/postprocessing/gtao-morph-normals", Fixture, NULL, setup, gtao_morph_normals,
+              teardown);
   return g_test_run ();
 }

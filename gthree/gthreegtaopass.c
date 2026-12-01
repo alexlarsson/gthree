@@ -183,6 +183,7 @@ gthree_gtao_pass_init (GthreeGtaoPass *pass)
   gthree_material_set_blend_mode (GTHREE_MATERIAL (pass->normal), GTHREE_BLEND_NO, 0, 0, 0);
   gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (pass->normal), TRUE);
   gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (pass->normal), TRUE);
+  gthree_mesh_material_set_morph_normals (GTHREE_MESH_MATERIAL (pass->normal), TRUE);
   pass->gbuffer = gthree_postprocessing_scene_target (1, 1);
   pass->ao_target = gthree_postprocessing_target (1, 1);
   pass->denoise_target = gthree_postprocessing_target (1, 1);

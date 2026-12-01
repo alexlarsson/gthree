@@ -110,7 +110,7 @@ void denoiseSample(in vec3 center, in vec3 viewNormal, in vec3 viewPos, in vec2 
 
 void main() {
 	if (radius <= 0.0) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
-		float depth = getDepth(vUv.xy);
+	float depth = getDepth(vUv.xy);
 	vec3 viewNormal = getViewNormal(vUv);
 	if (depth == 1. || dot(viewNormal, viewNormal) == 0.) {
 		gl_FragColor = vec4(1.0);
@@ -123,8 +123,8 @@ void main() {
 	vec2 noiseResolution = vec2(textureSize(tNoise, 0));
 	vec2 noiseUv = vUv * resolution / noiseResolution;
 	vec4 noiseTexel = textureLod(tNoise, noiseUv, 0.0);
-		vec2 noiseVec = vec2(sin(noiseTexel[index % 4] * 2. * PI), cos(noiseTexel[index % 4] * 2. * PI));
-		mat2 rotationMatrix = mat2(noiseVec.x, -noiseVec.y, noiseVec.x, noiseVec.y);
+	vec2 noiseVec = vec2(sin(noiseTexel[index % 4] * 2. * PI), cos(noiseTexel[index % 4] * 2. * PI));
+	mat2 rotationMatrix = mat2(noiseVec.x, -noiseVec.y, noiseVec.x, noiseVec.y);
 
 	float totalWeight = 1.0;
 	vec3 denoised = texel.rgb;
