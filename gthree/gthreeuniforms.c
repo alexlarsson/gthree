@@ -662,6 +662,26 @@ gthree_uniform_clone (GthreeUniform *uniform)
 }
 
 void
+gthree_uniforms_set_matrix4 (GthreeUniforms *uniforms,
+                             const char *name,
+                             const graphene_matrix_t *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup_from_string (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_matrix4 (uniform, value);
+}
+
+void
+gthree_uniform_set_matrix4 (GthreeUniform *uniform, const graphene_matrix_t *value)
+{
+  g_return_if_fail (uniform->type == GTHREE_UNIFORM_TYPE_MATRIX4);
+  uniform->value_overridden = TRUE;
+  if (!uniform->value.more_floats)
+    uniform->value.more_floats = g_new (float, 16);
+  graphene_matrix_to_float (value, uniform->value.more_floats);
+}
+
+void
 gthree_uniform_set_float (GthreeUniform *uniform, double val)
 {
   uniform->value_overridden = TRUE;

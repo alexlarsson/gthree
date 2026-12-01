@@ -228,6 +228,36 @@ float gthree_unreal_bloom_pass_get_threshold (GthreeUnrealBloomPass *pass);
 GTHREE_API
 void gthree_unreal_bloom_pass_set_threshold (GthreeUnrealBloomPass *pass, float threshold);
 
+typedef struct _GthreeGtaoPass GthreeGtaoPass;
+#define GTHREE_TYPE_GTAO_PASS (gthree_gtao_pass_get_type ())
+#define GTHREE_GTAO_PASS(inst)                                                                     \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_GTAO_PASS, GthreeGtaoPass))
+#define GTHREE_IS_GTAO_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_GTAO_PASS))
+GTHREE_API
+GType gthree_gtao_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_gtao_pass_new (GthreeScene *scene, GthreeCamera *camera);
+GTHREE_API
+float gthree_gtao_pass_get_radius (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_radius (GthreeGtaoPass *pass, float radius);
+GTHREE_API
+float gthree_gtao_pass_get_blend_intensity (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_blend_intensity (GthreeGtaoPass *pass, float intensity);
+GTHREE_API
+float gthree_gtao_pass_get_thickness (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_thickness (GthreeGtaoPass *pass, float thickness);
+GTHREE_API
+float gthree_gtao_pass_get_denoise_radius (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_denoise_radius (GthreeGtaoPass *pass, float radius);
+GTHREE_API
+GthreeGtaoOutput gthree_gtao_pass_get_output (GthreeGtaoPass *pass);
+GTHREE_API
+void gthree_gtao_pass_set_output (GthreeGtaoPass *pass, GthreeGtaoOutput output);
+
 G_END_DECLS
 
 #endif /* __GTHREE_PASS_H__ */

@@ -469,7 +469,11 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
       glTexImage2D (GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, priv->width, priv->height, 0,
                     GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
 
-      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+      gthree_texture_set_dimensions (priv->depth_texture, priv->width, priv->height);
+      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE,
+                       gthree_texture_get_depth_compare (priv->depth_texture)
+                           ? GL_COMPARE_REF_TO_TEXTURE
+                           : GL_NONE);
       glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
 
       GthreeFilter min_filter = gthree_texture_get_min_filter (priv->depth_texture);

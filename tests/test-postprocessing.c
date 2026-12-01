@@ -198,6 +198,99 @@ unreal_bloom (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+gtao (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const int width = 64, height = 48;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+          GPOINTER_TO_INT (data)
+              ? GTHREE_CAMERA (gthree_perspective_camera_new (55, (float) width / height, 0.1, 20))
+              : GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 1.5, -1.5, 0.1, 20));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 2, 2, 4);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeGeometry) plane_geometry = gthree_geometry_new_plane (8, 8, 1, 1);
+  g_autoptr(GthreeGeometry) box_geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  g_autoptr(GthreeMesh) plane = gthree_mesh_new (plane_geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeMesh) box = gthree_mesh_new (box_geometry, GTHREE_MATERIAL (material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (box), 0, 0, 0.5);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (plane));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (box));
+  graphene_vec3_t background;
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&background, 0.2, 0.3, 0.4));
+  g_autoptr(GthreePointsMaterial) points_material = gthree_points_material_new ();
+  g_autoptr(GthreePoints) points =
+                gthree_points_new (box_geometry, GTHREE_MATERIAL (points_material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (points), 100, 100, 100);
+  gthree_object_enable_layer (GTHREE_OBJECT (points), 4);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (points));
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (width, height);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (width, height);
+  gthree_render_target_set_texture_format (source, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_texture_format (dest, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  g_autoptr(GthreePass) render = gthree_render_pass_new (scene, camera, NULL);
+  g_autoptr(GthreePass) effect = gthree_gtao_pass_new (scene, camera);
+  GthreeGtaoPass *pass = GTHREE_GTAO_PASS (effect);
+  gthree_gtao_pass_set_radius (pass, 1);
+  gthree_gtao_pass_set_thickness (pass, 2);
+  gthree_gtao_pass_set_denoise_radius (pass, 4);
+  gthree_pass_render (render, fixture->renderer, source, source, 0, FALSE, FALSE);
+  float original[width * height * 4], pixels[width * height * 4];
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_FLOAT, original);
+  gthree_scene_set_override_material (scene, GTHREE_MATERIAL (material));
+  gthree_renderer_set_tone_mapping (fixture->renderer, GTHREE_TONE_MAPPING_REINHARD);
+  gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
+  for (int output = GTHREE_GTAO_OUTPUT_AO; output <= GTHREE_GTAO_OUTPUT_DEPTH; output++)
+    {
+      gthree_gtao_pass_set_output (pass, output);
+      gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+      glReadPixels (0, 0, width, height, GL_RGBA, GL_FLOAT, pixels);
+      int dark = 0;
+      for (int p = 0; p < width * height; p++)
+        {
+          for (int c = 0; c < 4; c++)
+            {
+              g_assert_true (isfinite (pixels[4 * p + c]));
+              g_assert_cmpfloat (pixels[4 * p + c], >=, 0);
+              g_assert_cmpfloat (pixels[4 * p + c], <=, 1.001);
+            }
+          dark += pixels[4 * p] < 0.95;
+        }
+      if (output <= GTHREE_GTAO_OUTPUT_DENOISED)
+        {
+          g_test_message ("AO output %d: %d occluded pixels", output, dark);
+          g_assert_cmpint (dark, >, 10);
+        }
+      g_assert_true (gthree_scene_get_override_material (scene) == GTHREE_MATERIAL (material));
+      g_assert_true (graphene_vec3_equal (gthree_scene_get_background_color (scene), &background));
+      g_assert_cmpuint (gthree_object_get_layer_mask (GTHREE_OBJECT (points)), ==, 17);
+      g_assert_true (gthree_object_get_visible (GTHREE_OBJECT (points)));
+      g_assert_true (gthree_renderer_get_shadow_map_enabled (fixture->renderer));
+      g_assert_cmpint (gthree_renderer_get_tone_mapping (fixture->renderer), ==,
+                       GTHREE_TONE_MAPPING_REINHARD);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+  gthree_gtao_pass_set_output (pass, GTHREE_GTAO_OUTPUT_COMPOSITE);
+  gthree_gtao_pass_set_blend_intensity (pass, 0);
+  gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_FLOAT, pixels);
+  for (int i = 0; i < width * height * 4; i++)
+    g_assert_cmpfloat_with_epsilon (pixels[i], original[i], 0.001);
+  gthree_object_set_visible (GTHREE_OBJECT (box), FALSE);
+  gthree_object_set_visible (GTHREE_OBJECT (plane), FALSE);
+  gthree_gtao_pass_set_output (pass, GTHREE_GTAO_OUTPUT_DENOISED);
+  gthree_render_target_set_size (source, 32, 24);
+  gthree_render_target_set_size (dest, 32, 24);
+  gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (0, 0, 32, 24, GL_RGBA, GL_FLOAT, pixels);
+  for (int i = 0; i < 32 * 24 * 4; i++)
+    g_assert_cmpfloat_with_epsilon (pixels[i], 1, 0.001);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -205,5 +298,9 @@ main (int argc, char **argv)
   g_test_add ("/postprocessing/hdr-composer", Fixture, NULL, setup, hdr_composer, teardown);
   g_test_add ("/postprocessing/output-alpha", Fixture, NULL, setup, output_alpha, teardown);
   g_test_add ("/postprocessing/unreal-bloom", Fixture, NULL, setup, unreal_bloom, teardown);
+  g_test_add ("/postprocessing/gtao-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, gtao,
+              teardown);
+  g_test_add ("/postprocessing/gtao-orthographic", Fixture, GINT_TO_POINTER (FALSE), setup, gtao,
+              teardown);
   return g_test_run ();
 }

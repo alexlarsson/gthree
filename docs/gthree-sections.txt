@@ -1581,6 +1581,7 @@ gthree_uniform_set_float3_array
 gthree_uniform_set_float4_array
 gthree_uniform_set_float_array
 gthree_uniform_set_int
+gthree_uniform_set_matrix4
 gthree_uniform_set_needs_update
 gthree_uniform_set_texture
 gthree_uniform_set_uarray
@@ -1601,6 +1602,7 @@ gthree_uniforms_set_float
 gthree_uniforms_set_float3_array
 gthree_uniforms_set_float_array
 gthree_uniforms_set_int
+gthree_uniforms_set_matrix4
 gthree_uniforms_set_texture
 gthree_uniforms_set_uarray
 gthree_uniforms_set_vec2
@@ -1671,4 +1673,28 @@ GTHREE_UNREAL_BLOOM_PASS
 GTHREE_IS_UNREAL_BLOOM_PASS
 GTHREE_TYPE_UNREAL_BLOOM_PASS
 gthree_unreal_bloom_pass_get_type
+</SECTION>
+
+<SECTION>
+<FILE>gthreegtaopass</FILE>
+GthreeGtaoPass
+GthreeGtaoOutput
+gthree_gtao_pass_new
+gthree_gtao_pass_get_radius
+gthree_gtao_pass_set_radius
+gthree_gtao_pass_get_blend_intensity
+gthree_gtao_pass_set_blend_intensity
+gthree_gtao_pass_get_thickness
+gthree_gtao_pass_set_thickness
+gthree_gtao_pass_get_denoise_radius
+gthree_gtao_pass_set_denoise_radius
+gthree_gtao_pass_get_output
+gthree_gtao_pass_set_output
+<SUBSECTION Standard>
+GTHREE_GTAO_PASS
+GTHREE_IS_GTAO_PASS
+GTHREE_TYPE_GTAO_PASS
+GTHREE_TYPE_GTAO_OUTPUT
+gthree_gtao_pass_get_type
+gthree_gtao_output_get_type
 </SECTION>

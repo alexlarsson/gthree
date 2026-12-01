@@ -156,6 +156,14 @@
       retain their tone-mapping behavior. The composer preserves the caller's
       target, cube face, mip level and tone-mapping setting.
     </para>
+    <para>
+      #GthreeGtaoPass renders mesh normals and raw depth using its scene and
+      camera. Add it immediately after that scene's render pass. Its radius and
+      thickness use scene units; the denoise radius uses physical pixels.
+      Diagnostic output modes show raw AO, denoised AO, normals or depth.
+      #GthreeUnrealBloomPass extracts HDR highlights and blurs five resolutions
+      before compositing. Add bloom after AO and before the output pass.
+    </para>
   </refsect1>
 
   <refsect1 id="renderer-state-materials">
