@@ -299,6 +299,12 @@ void gthree_texture_set_parameters (guint texture_type, GthreeTexture *texture);
 
 guint gthree_render_target_get_gl_framebuffer (GthreeRenderTarget *target,
                                                GthreeRenderer *renderer);
+guint gthree_render_target_get_gl_draw_framebuffer (GthreeRenderTarget *target,
+                                                    GthreeRenderer *renderer);
+void gthree_render_target_mark_changed (GthreeRenderTarget *target, GthreeRenderer *renderer);
+gboolean gthree_render_target_resolve (GthreeRenderTarget *target,
+                                       GthreeRenderer *renderer,
+                                       GError **error);
 guint gthree_render_target_get_gl_framebuffer_for_face (GthreeRenderTarget *target,
                                                         GthreeRenderer *renderer,
                                                         int face);

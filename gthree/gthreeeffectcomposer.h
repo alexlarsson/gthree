@@ -25,6 +25,10 @@ GType gthree_effect_composer_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
 GthreeEffectComposer *gthree_effect_composer_new (void);
+GTHREE_API
+int gthree_effect_composer_get_samples (GthreeEffectComposer *composer);
+GTHREE_API
+void gthree_effect_composer_set_samples (GthreeEffectComposer *composer, int samples);
 
 GTHREE_API
 void gthree_effect_composer_add_pass (GthreeEffectComposer *composer, GthreePass *pass);

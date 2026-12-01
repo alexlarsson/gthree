@@ -4,6 +4,7 @@
 typedef struct {
   GthreePass parent;
   int width, height;
+  int samples;
   float pixel[4];
 } CapturePass;
 typedef struct {
@@ -32,6 +33,10 @@ capture_render (GthreePass *base,
   cairo_rectangle_int_t area = { pass->width / 2, pass->height / 2, 1, 1 };
   g_assert_cmpint (gthree_render_target_get_width (read), ==, pass->width);
   g_assert_cmpint (gthree_render_target_get_height (read), ==, pass->height);
+  g_assert_cmpint (gthree_render_target_get_samples (read), ==, pass->samples);
+  g_assert_cmpint (gthree_render_target_get_samples (write), ==, pass->samples);
+  if (pass->samples)
+    g_assert_cmpint (gthree_render_target_get_effective_samples (read, renderer), >, 1);
   g_assert_cmpint (gthree_texture_get_memory_format (gthree_render_target_get_texture (read)), ==,
                    GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
   g_assert_true (gthree_render_target_read_pixels (
@@ -81,6 +86,10 @@ hdr_composer (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreePass) before = g_object_new (capture_pass_get_type (), NULL);
   g_autoptr(GthreePass) output = gthree_output_pass_new ();
   g_autoptr(GthreePass) after = g_object_new (capture_pass_get_type (), NULL);
+  int samples = GPOINTER_TO_INT (data);
+  gthree_effect_composer_set_samples (composer, samples);
+  ((CapturePass *) before)->samples = samples;
+  ((CapturePass *) after)->samples = samples;
   gthree_renderer_set_pixel_ratio (fixture->renderer, 2);
   gthree_renderer_set_size (fixture->renderer, 16, 16);
   gthree_effect_composer_set_size (composer, 9, 7);
@@ -125,6 +134,7 @@ hdr_composer (Fixture *fixture, gconstpointer data)
   g_assert_cmpint (((CapturePass *) before)->width, ==, 9);
   g_assert_cmpint (((CapturePass *) before)->height, ==, 7);
   g_autoptr(GthreePass) late = g_object_new (capture_pass_get_type (), NULL);
+  ((CapturePass *) late)->samples = samples;
   gthree_effect_composer_add_pass (composer, late);
   g_assert_cmpint (((CapturePass *) late)->width, ==, 9);
   gthree_renderer_set_pixel_ratio (fixture->renderer, 2);
@@ -134,7 +144,9 @@ hdr_composer (Fixture *fixture, gconstpointer data)
   g_assert_cmpint (((CapturePass *) late)->width, ==, 18);
   g_autoptr(GthreeRenderTarget) custom = gthree_render_target_new (8, 6);
   gthree_render_target_set_texture_format (custom, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_samples (custom, samples);
   gthree_effect_composer_reset (composer, fixture->renderer, custom);
+  g_assert_cmpint (gthree_effect_composer_get_samples (composer), ==, samples);
   gthree_effect_composer_render (composer, fixture->renderer, 0);
   g_assert_cmpint (((CapturePass *) before)->width, ==, 8);
   gthree_renderer_set_pixel_ratio (fixture->renderer, 1);
@@ -145,6 +157,16 @@ hdr_composer (Fixture *fixture, gconstpointer data)
   gthree_effect_composer_render (composer, fixture->renderer, 0);
   for (int c = 0; c < 3; c++)
     g_assert_cmpfloat_with_epsilon (((CapturePass *) before)->pixel[c], input[c], 0.002);
+  for (int mode = 0; mode < 3; mode++)
+    {
+      int count = mode == 1 ? 4 : 0;
+      gthree_effect_composer_set_samples (composer, count);
+      ((CapturePass *) before)->samples = count;
+      ((CapturePass *) after)->samples = count;
+      ((CapturePass *) late)->samples = count;
+      gthree_effect_composer_render (composer, fixture->renderer, 0);
+      g_assert_cmpfloat_with_epsilon (((CapturePass *) before)->pixel[0], input[0], 0.002);
+    }
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
@@ -540,6 +562,8 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/postprocessing/hdr-composer", Fixture, NULL, setup, hdr_composer, teardown);
+  g_test_add ("/postprocessing/hdr-composer-msaa", Fixture, GINT_TO_POINTER (4), setup,
+              hdr_composer, teardown);
   g_test_add ("/postprocessing/output-alpha", Fixture, NULL, setup, output_alpha, teardown);
   g_test_add ("/postprocessing/unreal-bloom", Fixture, NULL, setup, unreal_bloom, teardown);
   g_test_add ("/postprocessing/gtao-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, gtao,

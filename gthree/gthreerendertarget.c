@@ -23,6 +23,9 @@ typedef struct {
   gboolean depth_buffer;
   gboolean stencil_buffer;
   gboolean is_cube;
+  int samples;
+  gboolean resolve_depth_buffer;
+  gboolean resolve_stencil_buffer;
 
   GthreeTexture *texture;
   GthreeTexture *depth_texture;
@@ -37,6 +40,11 @@ typedef struct {
   guint gl_framebuffer;
   guint gl_read_framebuffer;
   guint gl_depthbuffer;
+  guint gl_multisample_framebuffer;
+  guint gl_colorbuffer;
+  guint gl_multisample_depthbuffer;
+  int samples;
+  gboolean needs_resolve;
   guint gl_cube_framebuffers[6];
   guint gl_cube_depthbuffers[6];
   int attachment_levels[6];
@@ -93,6 +101,8 @@ gthree_render_target_init (GthreeRenderTarget *target)
 
   priv->depth_buffer = TRUE;
   priv->stencil_buffer = TRUE;
+  priv->resolve_depth_buffer = TRUE;
+  priv->resolve_stencil_buffer = TRUE;
 }
 
 static void
@@ -148,6 +158,20 @@ gthree_render_target_unrealize (GthreeResource *resource, GthreeRenderer *render
                                    data->gl_depthbuffer);
       data->gl_depthbuffer = 0;
     }
+
+  if (data->gl_multisample_framebuffer)
+    gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_FRAMEBUFFER,
+                                 data->gl_multisample_framebuffer);
+  if (data->gl_colorbuffer)
+    gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_RENDERBUFFER, data->gl_colorbuffer);
+  if (data->gl_multisample_depthbuffer)
+    gthree_renderer_lazy_delete (renderer, GTHREE_RESOURCE_KIND_RENDERBUFFER,
+                                 data->gl_multisample_depthbuffer);
+  data->gl_multisample_framebuffer = 0;
+  data->gl_colorbuffer = 0;
+  data->gl_multisample_depthbuffer = 0;
+  data->samples = 0;
+  data->needs_resolve = FALSE;
 
   for (i = 0; i < 6; i++)
     {
@@ -242,6 +266,9 @@ gthree_render_target_clone (GthreeRenderTarget *target)
   clone_priv->viewport = priv->viewport;
   clone_priv->depth_buffer = priv->depth_buffer;
   clone_priv->stencil_buffer = priv->stencil_buffer;
+  clone_priv->samples = priv->samples;
+  clone_priv->resolve_depth_buffer = priv->resolve_depth_buffer;
+  clone_priv->resolve_stencil_buffer = priv->resolve_stencil_buffer;
 
   if (priv->depth_texture)
     clone_priv->depth_texture = g_object_ref (priv->depth_texture);
@@ -384,66 +411,271 @@ gthree_render_target_set_depth_texture (GthreeRenderTarget *target, GthreeTextur
     priv->configuration_version++;
 }
 
-// Setup storage for internal depth/stencil buffers and bind to correct framebuffer
+/**
+ * gthree_render_target_get_samples:
+ * @target: a render target
+ *
+ * Returns: the requested sample count, or zero to disable MSAA
+ */
+int
+gthree_render_target_get_samples (GthreeRenderTarget *target)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  return priv->samples;
+}
+
+/**
+ * gthree_render_target_set_samples:
+ * @target: a render target
+ * @samples: requested sample count, or zero to disable MSAA
+ *
+ * MSAA supports 2D targets rendered at mip level zero. The driver selects a
+ * supported count for the color and depth formats, capped by its limits.
+ * Unsupported multisample formats fall back to single-sample rendering.
+ */
+void
+gthree_render_target_set_samples (GthreeRenderTarget *target, int samples)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  g_return_if_fail (samples >= 0);
+  if (priv->samples != samples)
+    {
+      priv->samples = samples;
+      priv->configuration_version++;
+    }
+}
+
+/**
+ * gthree_render_target_get_effective_samples:
+ * @target: a render target
+ * @renderer: the renderer owning the target storage
+ *
+ * Returns: the allocated sample count, or zero when single-sampled or not realized
+ */
+int
+gthree_render_target_get_effective_samples (GthreeRenderTarget *target, GthreeRenderer *renderer)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  if (!gthree_resource_is_realized_for (GTHREE_RESOURCE (target), renderer))
+    return 0;
+  GthreeRenderTargetRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
+  return data->configuration_version == priv->configuration_version ? data->samples : 0;
+}
+
+gboolean
+gthree_render_target_get_resolve_depth_buffer (GthreeRenderTarget *target)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  return priv->resolve_depth_buffer;
+}
+
+/**
+ * gthree_render_target_set_resolve_depth_buffer:
+ * @target: a render target
+ * @resolve: whether to resolve depth after rendering, initially true
+ *
+ * Disabling depth resolves also disables stencil resolves, matching three.js.
+ * Multisampled depth remains available for subsequent draws to this target.
+ */
+void
+gthree_render_target_set_resolve_depth_buffer (GthreeRenderTarget *target, gboolean resolve)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  priv->resolve_depth_buffer = !!resolve;
+}
+
+gboolean
+gthree_render_target_get_resolve_stencil_buffer (GthreeRenderTarget *target)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  return priv->resolve_stencil_buffer;
+}
+
+/**
+ * gthree_render_target_set_resolve_stencil_buffer:
+ * @target: a render target
+ * @resolve: whether to resolve stencil along with depth, initially true
+ */
+void
+gthree_render_target_set_resolve_stencil_buffer (GthreeRenderTarget *target, gboolean resolve)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  priv->resolve_stencil_buffer = !!resolve;
+}
+
+static GLenum
+depth_internal_format (GthreeRenderTargetPrivate *priv)
+{
+  return priv->stencil_buffer && !priv->depth_texture ? GL_DEPTH24_STENCIL8 : GL_DEPTH_COMPONENT24;
+}
+
 static void
 setup_renderbuffer_storage (GthreeRenderTarget *render_target,
                             guint gl_renderbuffer,
-                            gboolean is_multisample,
+                            int samples,
                             int level)
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (render_target);
-
+  GLenum format = depth_internal_format (priv);
   glBindRenderbuffer (GL_RENDERBUFFER, gl_renderbuffer);
-  if (priv->depth_buffer && !priv->stencil_buffer)
-    {
-      if (is_multisample)
-        {
-#ifdef TODO
-          var samples = getRenderTargetSamples (renderTarget);
-          _gl.renderbufferStorageMultisample (_gl.RENDERBUFFER, samples, _gl.DEPTH_COMPONENT16,
-                                              renderTarget.width, renderTarget.height);
-#endif
-        }
-      else
-        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, MAX (1, priv->width >> level),
-                               MAX (1, priv->height >> level));
-      glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
-                                 gl_renderbuffer);
-    }
-  else if (priv->depth_buffer && priv->stencil_buffer)
-    {
-      if (is_multisample)
-        {
-#ifdef TODO
-          var samples = getRenderTargetSamples (renderTarget);
-          _gl.renderbufferStorageMultisample (_gl.RENDERBUFFER, samples, _gl.DEPTH_STENCIL,
-                                              renderTarget.width, renderTarget.height);
-#endif
-        }
-      else
-        glRenderbufferStorage (GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, MAX (1, priv->width >> level),
-                               MAX (1, priv->height >> level));
-
-      glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
-                                 gl_renderbuffer);
-    }
+  if (samples > 0)
+    glRenderbufferStorageMultisample (GL_RENDERBUFFER, samples, format, priv->width, priv->height);
   else
-    {
-      GthreeGLFormatInfo gl_info;
-      gthree_memory_format_to_gl (gthree_texture_get_memory_format (priv->texture), &gl_info);
-      if (is_multisample)
-        {
-#ifdef TODO
-          var samples = getRenderTargetSamples (renderTarget);
-          _gl.renderbufferStorageMultisample (_gl.RENDERBUFFER, samples, glInternalFormat,
-                                              renderTarget.width, renderTarget.height);
-#endif
-        }
-      else
-        glRenderbufferStorage (GL_RENDERBUFFER, gl_info.gl_internal_format, priv->width,
-                               priv->height);
-    }
+    glRenderbufferStorage (GL_RENDERBUFFER, format, MAX (1, priv->width >> level),
+                           MAX (1, priv->height >> level));
+  glFramebufferRenderbuffer (GL_FRAMEBUFFER,
+                             format == GL_DEPTH24_STENCIL8 ? GL_DEPTH_STENCIL_ATTACHMENT
+                                                          : GL_DEPTH_ATTACHMENT,
+                             GL_RENDERBUFFER, gl_renderbuffer);
   glBindRenderbuffer (GL_RENDERBUFFER, 0);
+}
+
+static int
+select_samples (GthreeRenderTargetPrivate *priv, GLenum color_format)
+{
+  GLint maximum;
+  glGetIntegerv (GL_MAX_SAMPLES, &maximum);
+  int requested = MIN (priv->samples, maximum);
+  if (!requested || (epoxy_is_desktop_gl () && epoxy_gl_version () < 42 &&
+                     !epoxy_has_gl_extension ("GL_ARB_internalformat_query")))
+    return requested;
+
+  GLint color_count = 0, depth_count = 0;
+  glGetInternalformativ (GL_RENDERBUFFER, color_format, GL_NUM_SAMPLE_COUNTS, 1, &color_count);
+  g_autofree GLint *color_samples = g_new (GLint, color_count);
+  if (color_count)
+    glGetInternalformativ (GL_RENDERBUFFER, color_format, GL_SAMPLES, color_count, color_samples);
+  g_autofree GLint *depth_samples = NULL;
+  if (priv->depth_buffer)
+    {
+      glGetInternalformativ (GL_RENDERBUFFER, depth_internal_format (priv), GL_NUM_SAMPLE_COUNTS,
+                             1, &depth_count);
+      depth_samples = g_new (GLint, depth_count);
+      if (depth_count)
+        glGetInternalformativ (GL_RENDERBUFFER, depth_internal_format (priv), GL_SAMPLES,
+                               depth_count, depth_samples);
+    }
+  int best = 0, smallest = G_MAXINT;
+  for (int i = 0; i < color_count; i++)
+    {
+      gboolean compatible = !priv->depth_buffer;
+      for (int j = 0; j < depth_count; j++)
+        compatible |= color_samples[i] == depth_samples[j];
+      if (compatible && color_samples[i] > 0 && color_samples[i] <= maximum)
+        {
+          smallest = MIN (smallest, color_samples[i]);
+          if (color_samples[i] <= requested)
+            best = MAX (best, color_samples[i]);
+        }
+    }
+  return best ? best : (smallest == G_MAXINT ? 0 : smallest);
+}
+
+static gboolean
+setup_multisample (GthreeRenderTarget *target, GthreeRenderTargetRealizeData *data, GError **error)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  GthreeGLFormatInfo info;
+  gthree_memory_format_to_gl (gthree_texture_get_memory_format (priv->texture), &info);
+  int samples = select_samples (priv, info.gl_internal_format);
+  GLenum query_error = take_gl_error ();
+  if (query_error != GL_NO_ERROR)
+    {
+      g_set_error (error, GTHREE_RENDERER_ERROR,
+                   query_error == GL_OUT_OF_MEMORY ? GTHREE_RENDERER_ERROR_ALLOCATION
+                                                    : GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+                   "Unable to query multisample render target formats (GL error 0x%x)", query_error);
+      return FALSE;
+    }
+  while (samples > 0)
+    {
+      glGenFramebuffers (1, &data->gl_multisample_framebuffer);
+      glBindFramebuffer (GL_FRAMEBUFFER, data->gl_multisample_framebuffer);
+      glGenRenderbuffers (1, &data->gl_colorbuffer);
+      glBindRenderbuffer (GL_RENDERBUFFER, data->gl_colorbuffer);
+      glRenderbufferStorageMultisample (GL_RENDERBUFFER, samples, info.gl_internal_format,
+                                        priv->width, priv->height);
+      glGetRenderbufferParameteriv (GL_RENDERBUFFER, GL_RENDERBUFFER_SAMPLES, &data->samples);
+      glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                 data->gl_colorbuffer);
+      if (priv->depth_buffer)
+        {
+          glGenRenderbuffers (1, &data->gl_multisample_depthbuffer);
+          setup_renderbuffer_storage (target, data->gl_multisample_depthbuffer, samples, 0);
+        }
+      glBindRenderbuffer (GL_RENDERBUFFER, 0);
+      GLenum status = glCheckFramebufferStatus (GL_FRAMEBUFFER);
+      GLenum gl_error = take_gl_error ();
+      if (status == GL_FRAMEBUFFER_COMPLETE && gl_error == GL_NO_ERROR)
+        return TRUE;
+      glDeleteFramebuffers (1, &data->gl_multisample_framebuffer);
+      glDeleteRenderbuffers (1, &data->gl_colorbuffer);
+      glDeleteRenderbuffers (1, &data->gl_multisample_depthbuffer);
+      data->gl_multisample_framebuffer = 0;
+      data->gl_colorbuffer = 0;
+      data->gl_multisample_depthbuffer = 0;
+      data->samples = 0;
+      if (gl_error == GL_OUT_OF_MEMORY)
+        {
+          g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_ALLOCATION,
+                               "Unable to allocate multisample render target");
+          return FALSE;
+        }
+      samples--;
+    }
+  return TRUE;
+}
+
+void
+gthree_render_target_mark_changed (GthreeRenderTarget *target, GthreeRenderer *renderer)
+{
+  GthreeRenderTargetRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
+  data->needs_resolve = data->samples > 0;
+}
+
+gboolean
+gthree_render_target_resolve (GthreeRenderTarget *target, GthreeRenderer *renderer, GError **error)
+{
+  GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  GthreeRenderTargetRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
+  if (!data->needs_resolve || data->configuration_version != priv->configuration_version ||
+      data->color_allocation !=
+          gthree_resource_get_allocation_id (GTHREE_RESOURCE (priv->texture), renderer) ||
+      (priv->depth_texture &&
+       data->depth_allocation !=
+           gthree_resource_get_allocation_id (GTHREE_RESOURCE (priv->depth_texture), renderer)))
+    return TRUE;
+  GLint read_framebuffer, draw_framebuffer;
+  glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &read_framebuffer);
+  glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw_framebuffer);
+  gboolean scissor = glIsEnabled (GL_SCISSOR_TEST);
+  glDisable (GL_SCISSOR_TEST);
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, data->gl_multisample_framebuffer);
+  glBindFramebuffer (GL_DRAW_FRAMEBUFFER, data->gl_framebuffer);
+  GLbitfield mask = GL_COLOR_BUFFER_BIT;
+  if (priv->depth_buffer && priv->resolve_depth_buffer)
+    {
+      mask |= GL_DEPTH_BUFFER_BIT;
+      if (priv->stencil_buffer && !priv->depth_texture && priv->resolve_stencil_buffer)
+        mask |= GL_STENCIL_BUFFER_BIT;
+    }
+  glBlitFramebuffer (0, 0, priv->width, priv->height, 0, 0, priv->width, priv->height, mask, GL_NEAREST);
+  GLenum gl_error = take_gl_error ();
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, read_framebuffer);
+  glBindFramebuffer (GL_DRAW_FRAMEBUFFER, draw_framebuffer);
+  if (scissor)
+    glEnable (GL_SCISSOR_TEST);
+  if (gl_error != GL_NO_ERROR)
+    {
+      g_set_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
+                   "Unable to resolve multisample render target (GL error 0x%x)", gl_error);
+      return FALSE;
+    }
+  data->needs_resolve = FALSE;
+  return TRUE;
 }
 
 // Setup GL resources for a non-texture depth buffer
@@ -505,7 +737,7 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
                                label);
               }
 #endif
-              setup_renderbuffer_storage (render_target, data->gl_cube_depthbuffers[i], FALSE, 0);
+              setup_renderbuffer_storage (render_target, data->gl_cube_depthbuffers[i], 0, 0);
             }
         }
       else
@@ -519,7 +751,7 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
             glObjectLabel (GL_RENDERBUFFER, data->gl_depthbuffer, strlen (label), label);
           }
 #endif
-          setup_renderbuffer_storage (render_target, data->gl_depthbuffer, FALSE, 0);
+          setup_renderbuffer_storage (render_target, data->gl_depthbuffer, 0, 0);
         }
     }
 
@@ -532,6 +764,14 @@ gthree_render_target_get_gl_framebuffer (GthreeRenderTarget *target, GthreeRende
   GthreeRenderTargetRealizeData *data =
       gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
   return data->gl_framebuffer;
+}
+
+guint
+gthree_render_target_get_gl_draw_framebuffer (GthreeRenderTarget *target, GthreeRenderer *renderer)
+{
+  GthreeRenderTargetRealizeData *data =
+      gthree_resource_get_data_for (GTHREE_RESOURCE (target), renderer);
+  return data->gl_multisample_framebuffer ? data->gl_multisample_framebuffer : data->gl_framebuffer;
 }
 
 guint
@@ -647,6 +887,8 @@ gthree_render_target_update_mipmap (GthreeRenderTarget *target, GthreeRenderer *
   g_return_if_fail (gthree_renderer_is_active (renderer));
 
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
+  if (!gthree_render_target_resolve (target, renderer, NULL))
+    return;
   if (texture_needs_generate_mipmaps (priv->texture))
     {
       guint gl_target = priv->is_cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
@@ -679,11 +921,11 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
     return TRUE;
 
   if (priv->width <= 0 || priv->height <= 0 ||
-      (priv->is_cube && (priv->width != priv->height || priv->depth_texture)))
+      (priv->is_cube && (priv->width != priv->height || priv->depth_texture || priv->samples > 0)))
     {
       g_set_error_literal (
           error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
-          "Render target requires positive dimensions, square cube faces and no cube depth texture");
+          "Render target requires positive dimensions; cube targets must be square with no depth texture or MSAA");
       return FALSE;
     }
 
@@ -771,6 +1013,11 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
       return FALSE;
     }
 
+  if (priv->samples > 0 && !setup_multisample (target, data, error))
+    {
+      gthree_resource_unrealize (GTHREE_RESOURCE (target), renderer);
+      return FALSE;
+    }
   gthree_texture_mark_image_changed (texture, renderer);
   data->configuration_version = priv->configuration_version;
   data->color_allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (texture), renderer);
@@ -791,11 +1038,11 @@ gthree_render_target_prepare (GthreeRenderTarget *target,
 {
   GthreeRenderTargetPrivate *priv = gthree_render_target_get_instance_private (target);
   if (face < 0 || face >= (priv->is_cube ? 6 : 1) || level < 0 || level > 30 ||
-      (level > 0 && priv->depth_texture))
+      (level > 0 && (priv->depth_texture || priv->samples > 0)))
     {
       g_set_error_literal (
           error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
-          "Invalid render target face or mip level; depth textures require level zero");
+          "Invalid render target face or mip level; depth textures and MSAA require level zero");
       return FALSE;
     }
   if (!gthree_render_target_realize (target, renderer, error))
@@ -817,7 +1064,7 @@ gthree_render_target_prepare (GthreeRenderTarget *target,
                               gthree_texture_get_gl_texture (priv->texture, renderer), level);
       if (priv->depth_buffer)
         setup_renderbuffer_storage (
-            target, priv->is_cube ? data->gl_cube_depthbuffers[face] : data->gl_depthbuffer, FALSE,
+            target, priv->is_cube ? data->gl_cube_depthbuffers[face] : data->gl_depthbuffer, 0,
             level);
       GLenum status = glCheckFramebufferStatus (GL_FRAMEBUFFER);
       GLenum gl_error = take_gl_error ();
@@ -927,6 +1174,9 @@ gthree_render_target_read_pixels (GthreeRenderTarget *target,
                            "Render target storage is no longer current");
       return FALSE;
     }
+
+  if (!gthree_render_target_resolve (target, renderer, error))
+    return FALSE;
 
   GLint previous_read_framebuffer, pack_buffer, alignment, row_length, skip_pixels, skip_rows;
   glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &previous_read_framebuffer);

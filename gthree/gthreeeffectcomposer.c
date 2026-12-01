@@ -18,6 +18,7 @@ typedef struct {
   int pixel_ratio;
   gboolean size_set;
   gboolean follows_renderer;
+  int samples;
 
   GthreePass *copy_pass;
 
@@ -70,6 +71,33 @@ gthree_effect_composer_new (void)
   GthreeEffectComposer *composer = g_object_new (GTHREE_TYPE_EFFECT_COMPOSER, NULL);
 
   return composer;
+}
+
+int
+gthree_effect_composer_get_samples (GthreeEffectComposer *composer)
+{
+  GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
+  return priv->samples;
+}
+
+/**
+ * gthree_effect_composer_set_samples:
+ * @composer: an effect composer
+ * @samples: requested MSAA count, or zero to disable, initially zero
+ *
+ * Applies to both composer buffers. Internal buffers owned by individual
+ * effects retain their own sample settings.
+ */
+void
+gthree_effect_composer_set_samples (GthreeEffectComposer *composer, int samples)
+{
+  GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
+  g_return_if_fail (samples >= 0);
+  priv->samples = samples;
+  if (priv->render_target1)
+    gthree_render_target_set_samples (priv->render_target1, samples);
+  if (priv->render_target2)
+    gthree_render_target_set_samples (priv->render_target2, samples);
 }
 
 static void
@@ -167,7 +195,8 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
         continue;
 
       should_render_to_screen =
-          priv->render_to_screen && should_render_pass_to_screen (composer, i);
+          priv->render_to_screen && should_render_pass_to_screen (composer, i) &&
+          (priv->samples == 0 || pass->need_source_texture);
 
       rendered_to_screen = should_render_to_screen;
       // If we already drew to a buffer and the pass doesn't copy (e.g. a render pass)
@@ -249,6 +278,7 @@ gthree_effect_composer_reset (GthreeEffectComposer *composer,
       gthree_render_target_set_texture_format (priv->render_target1,
                                                GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
       gthree_render_target_set_stencil_buffer (priv->render_target1, FALSE);
+      gthree_render_target_set_samples (priv->render_target1, priv->samples);
     }
   else
     {
@@ -256,6 +286,7 @@ gthree_effect_composer_reset (GthreeEffectComposer *composer,
       priv->width = gthree_render_target_get_width (render_target);
       priv->height = gthree_render_target_get_height (render_target);
       priv->pixel_ratio = 1;
+      priv->samples = gthree_render_target_get_samples (render_target);
     }
 
   priv->render_target2 = gthree_render_target_clone (priv->render_target1);

@@ -1,0 +1,394 @@
+#include "resource-test-utils.h"
+#include <math.h>
+
+static GthreeCamera *
+new_camera (void)
+{
+  GthreeCamera *camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  return camera;
+}
+
+static GthreeMesh *
+add_plane (GthreeScene *scene, float size, float red, float green, float blue)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (size, size, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  graphene_vec3_t color;
+  gthree_mesh_basic_material_set_color (material, graphene_vec3_init (&color, red, green, blue));
+  GthreeMesh *mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  return mesh;
+}
+
+static void
+select_target (GthreeRenderer *renderer, GthreeRenderTarget *target)
+{
+  g_autoptr(GError) error = NULL;
+  g_assert_true (gthree_renderer_set_render_target (renderer, target, 0, 0, &error));
+  g_assert_no_error (error);
+}
+
+static void
+render (GthreeRenderer *renderer, GthreeScene *scene, GthreeCamera *camera)
+{
+  g_autoptr(GError) error = NULL;
+  g_assert_true (gthree_renderer_render (renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+read_pixel (GthreeRenderer *renderer, GthreeRenderTarget *target, int level, float *pixel)
+{
+  cairo_rectangle_int_t area = { 0, 0, 1, 1 };
+  g_autoptr(GError) error = NULL;
+  g_assert_true (gthree_render_target_read_pixels (
+      target, renderer, 0, level, &area, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT, (guint8 *) pixel,
+      sizeof (float) * 4, 0, FALSE, &error));
+  g_assert_no_error (error);
+}
+
+static void
+coverage (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  if (epoxy_is_desktop_gl ())
+    {
+      glDisable (GL_MULTISAMPLE);
+      gthree_renderer_reset_state (fixture->renderer);
+      g_assert_true (glIsEnabled (GL_MULTISAMPLE));
+    }
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 1.3, 1, 1, 1);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (plane), 0, 0, 23);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (64, 64);
+  gthree_render_target_set_depth_buffer (target, GPOINTER_TO_INT (data) != 0);
+  gthree_render_target_set_stencil_buffer (target, GPOINTER_TO_INT (data) == 2);
+  for (int samples = 0; samples <= 4; samples += 4)
+    {
+      gthree_render_target_set_samples (target, samples);
+      select_target (fixture->renderer, target);
+      GLint actual;
+      glGetIntegerv (GL_SAMPLES, &actual);
+      g_assert_cmpint (actual, ==,
+                       gthree_render_target_get_effective_samples (target, fixture->renderer));
+      if (samples)
+        g_assert_cmpint (actual, >, 1);
+      render (fixture->renderer, scene, camera);
+      guint8 pixels[64 * 64 * 4];
+      g_assert_true (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                       GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                       sizeof pixels, 0, FALSE, NULL));
+      int partial = 0;
+      for (int i = 0; i < 64 * 64; i++)
+        partial += pixels[i * 4] > 0 && pixels[i * 4] < 255;
+      if (samples)
+        g_assert_cmpint (partial, >, 40);
+      else
+        g_assert_cmpint (partial, ==, 0);
+    }
+}
+
+static void
+hdr_mipmaps (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 2, 4, 2, 1);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 32);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_stencil_buffer (target, FALSE);
+  gthree_render_target_set_samples (target, 4);
+  GthreeTexture *texture = gthree_render_target_get_texture (target);
+  gthree_texture_set_generate_mipmaps (texture, TRUE);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  select_target (fixture->renderer, target);
+  g_assert_cmpint (gthree_render_target_get_effective_samples (target, fixture->renderer), >, 1);
+  render (fixture->renderer, scene, camera);
+  float pixel[4];
+  read_pixel (fixture->renderer, target, 3, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 4, 0.001);
+  g_assert_cmpfloat_with_epsilon (pixel[1], 2, 0.001);
+  g_assert_cmpfloat_with_epsilon (pixel[2], 1, 0.001);
+  graphene_vec3_t color;
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 8, 4, 2));
+  gthree_renderer_clear_color (fixture->renderer);
+  gthree_render_target_update_mipmap (target, fixture->renderer);
+  read_pixel (fixture->renderer, target, 3, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 8, 0.001);
+  gthree_texture_set_mipmaps_auto_update (texture, FALSE);
+  render (fixture->renderer, scene, camera);
+  read_pixel (fixture->renderer, target, 0, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 4, 0.001);
+  read_pixel (fixture->renderer, target, 3, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 8, 0.001);
+  gthree_render_target_update_mipmap (target, fixture->renderer);
+  read_pixel (fixture->renderer, target, 3, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 4, 0.001);
+}
+
+static void
+clear_and_state (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  gthree_render_target_set_samples (target, 4);
+  select_target (fixture->renderer, target);
+  graphene_vec3_t color;
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+  GLint draw;
+  glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+  GLuint separate_read;
+  glGenFramebuffers (1, &separate_read);
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, separate_read);
+  gthree_renderer_set_scissor (fixture->renderer, 4, 4, 2, 2);
+  gthree_renderer_set_scissor_test (fixture->renderer, TRUE);
+  guint8 pixels[8 * 8 * 4];
+  g_assert_true (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                   GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                   sizeof pixels, 0, FALSE, NULL));
+  for (int i = 0; i < 8 * 8; i++)
+    g_assert_cmpint (pixels[4 * i], ==, 255);
+  GLint value;
+  glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &value);
+  g_assert_cmpint (value, ==, draw);
+  glGetIntegerv (GL_READ_FRAMEBUFFER_BINDING, &value);
+  g_assert_cmpuint (value, ==, separate_read);
+  g_assert_true (glIsEnabled (GL_SCISSOR_TEST));
+  glDeleteFramebuffers (1, &separate_read);
+  gthree_renderer_set_scissor_test (fixture->renderer, FALSE);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_init (&color, 0, 1, 0));
+  gthree_renderer_clear_color (fixture->renderer);
+  select_target (fixture->renderer, NULL);
+  g_assert_true (gthree_render_target_read_pixels (target, fixture->renderer, 0, 0, NULL,
+                                                   GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                   sizeof pixels, 0, FALSE, NULL));
+  g_assert_cmpint (pixels[0], ==, 0);
+  g_assert_cmpint (pixels[1], ==, 255);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+depth_resolve (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_autoptr(GthreeTexture) depth = gthree_texture_new_empty (0, 0, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_texture_set_depth_compare (depth, FALSE);
+  gthree_render_target_set_depth_texture (target, depth);
+  gthree_render_target_set_stencil_buffer (target, FALSE);
+  gthree_render_target_set_samples (target, 4);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 2, 1, 0, 0);
+  GthreeUniformsDefinition definition = { "source", GTHREE_UNIFORM_TYPE_TEXTURE, NULL };
+  g_autoptr(GthreeUniforms) uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  gthree_uniforms_set_texture (uniforms, "source", depth);
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, uniforms, NULL,
+      "uniform sampler2D source; void main() { gl_FragColor = vec4(vec3(texture2D(source, vec2(0.5)).r), 1.0); }");
+  g_autoptr(GthreePass) sample = gthree_shader_pass_new (shader, "unused");
+  g_autoptr(GthreeRenderTarget) output = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (output, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  for (int frame = 0; frame < 3; frame++)
+    {
+      gthree_render_target_set_resolve_depth_buffer (target, frame != 1);
+      gthree_object_set_position_xyz (GTHREE_OBJECT (plane), 0, 0, frame ? 1 : 0);
+      select_target (fixture->renderer, target);
+      render (fixture->renderer, scene, camera);
+      gthree_pass_render (sample, fixture->renderer, output, target, 0, FALSE, FALSE);
+      float pixel[4];
+      read_pixel (fixture->renderer, output, 0, pixel);
+      g_assert_cmpfloat_with_epsilon (pixel[0], ((frame == 2 ? 2 : 3) - 0.1) / 9.9, 0.001);
+    }
+}
+
+static void
+stencil_resolve (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  gthree_render_target_set_samples (target, 4);
+  select_target (fixture->renderer, target);
+  GLuint resolved = gthree_render_target_get_gl_framebuffer (target, fixture->renderer);
+  glBindFramebuffer (GL_FRAMEBUFFER, resolved);
+  glClearStencil (1);
+  glClear (GL_STENCIL_BUFFER_BIT);
+  gthree_renderer_reset_state (fixture->renderer);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 2, 1, 0, 0);
+  for (int frame = 0; frame < 3; frame++)
+    {
+      gthree_render_target_set_resolve_stencil_buffer (target, frame != 0);
+      gthree_render_target_set_resolve_depth_buffer (target, frame != 1);
+      glClearStencil (2);
+      gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+      g_assert_true (gthree_render_target_resolve (target, fixture->renderer, NULL));
+      select_target (fixture->renderer, NULL);
+      glBindFramebuffer (GL_FRAMEBUFFER, resolved);
+      glClearColor (0, 0, 0, 1);
+      glClear (GL_COLOR_BUFFER_BIT);
+      glEnable (GL_STENCIL_TEST);
+      glStencilFunc (GL_EQUAL, frame == 2 ? 2 : 1, 0xff);
+      glStencilOp (GL_KEEP, GL_KEEP, GL_KEEP);
+      /* Reuse the resolved stencil attachment on a single-sample draw target. */
+      g_autoptr(GthreeRenderTarget) output = gthree_render_target_new (8, 8);
+      select_target (fixture->renderer, output);
+      GLint stencil;
+      glBindFramebuffer (GL_READ_FRAMEBUFFER, resolved);
+      glGetFramebufferAttachmentParameteriv (GL_READ_FRAMEBUFFER, GL_STENCIL_ATTACHMENT,
+                                             GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &stencil);
+      glFramebufferRenderbuffer (GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                 stencil);
+      gthree_renderer_set_autoclear_stencil (fixture->renderer, FALSE);
+      render (fixture->renderer, scene, camera);
+      guint8 pixel[4];
+      glReadPixels (0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (pixel[0], ==, 255);
+      glDisable (GL_STENCIL_TEST);
+      select_target (fixture->renderer, target);
+    }
+  glClearStencil (0);
+}
+
+static void
+composer_coverage (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 1.3, 1, 1, 1);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (plane), 0, 0, 23);
+  g_autoptr(GthreeEffectComposer) composer = gthree_effect_composer_new ();
+  g_autoptr(GthreePass) pass = gthree_render_pass_new (scene, camera, NULL);
+  gthree_effect_composer_add_pass (composer, pass);
+  gthree_renderer_set_size (fixture->renderer, 64, 64);
+  for (int frame = 0; frame < 3; frame++)
+    {
+      gthree_effect_composer_set_samples (composer, frame == 1 ? 4 : 0);
+      gthree_effect_composer_render (composer, fixture->renderer, 0);
+      guint8 pixels[64 * 64 * 4];
+      glReadPixels (0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+      int partial = 0;
+      for (int i = 0; i < 64 * 64; i++)
+        partial += pixels[i * 4] > 0 && pixels[i * 4] < 255;
+      if (frame == 1)
+        g_assert_cmpint (partial, >, 40);
+      else
+        g_assert_cmpint (partial, ==, 0);
+    }
+}
+
+static void
+retained_depth (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 2, 1, 0, 0);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_samples (target, 4);
+  gthree_render_target_set_resolve_depth_buffer (target, FALSE);
+  select_target (fixture->renderer, target);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (plane), 0, 0, 1);
+  render (fixture->renderer, scene, camera);
+  gthree_renderer_set_autoclear (fixture->renderer, FALSE);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (plane), 0, 0, 0);
+  gthree_mesh_basic_material_set_color (
+      GTHREE_MESH_BASIC_MATERIAL (gthree_mesh_get_material (plane, 0)), graphene_vec3_y_axis ());
+  render (fixture->renderer, scene, camera);
+  float pixel[4];
+  read_pixel (fixture->renderer, target, 0, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 1, 0.001);
+  g_assert_cmpfloat_with_epsilon (pixel[1], 0, 0.001);
+  gthree_renderer_clear_depth (fixture->renderer);
+  render (fixture->renderer, scene, camera);
+  read_pixel (fixture->renderer, target, 0, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 0, 0.001);
+  g_assert_cmpfloat_with_epsilon (pixel[1], 1, 0.001);
+}
+
+static void
+configuration (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (16, 16);
+  g_assert_cmpint (gthree_render_target_get_samples (target), ==, 0);
+  g_assert_true (gthree_render_target_get_resolve_depth_buffer (target));
+  g_assert_true (gthree_render_target_get_resolve_stencil_buffer (target));
+  gthree_render_target_set_samples (target, G_MAXINT);
+  gthree_render_target_set_resolve_depth_buffer (target, FALSE);
+  gthree_render_target_set_resolve_stencil_buffer (target, FALSE);
+  g_autoptr(GthreeRenderTarget) clone = gthree_render_target_clone (target);
+  g_assert_cmpint (gthree_render_target_get_samples (clone), ==, G_MAXINT);
+  g_assert_false (gthree_render_target_get_resolve_depth_buffer (clone));
+  g_assert_false (gthree_render_target_get_resolve_stencil_buffer (clone));
+  select_target (fixture->renderer, target);
+  GLint maximum;
+  glGetIntegerv (GL_MAX_SAMPLES, &maximum);
+  g_assert_cmpint (gthree_render_target_get_effective_samples (target, fixture->renderer), <=,
+                   maximum);
+  GLint framebuffer, color, depth;
+  glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
+  glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                         GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &color);
+  glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                         GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &depth);
+  select_target (fixture->renderer, NULL);
+  gthree_renderer_push_current (fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (target), fixture->renderer);
+  gthree_renderer_pop_current (fixture->renderer);
+  g_assert_false (glIsFramebuffer (framebuffer));
+  g_assert_false (glIsRenderbuffer (color));
+  g_assert_false (glIsRenderbuffer (depth));
+  for (int frame = 0; frame < 4; frame++)
+    {
+      gthree_render_target_set_size (target, 8 + frame, 8 + frame);
+      gthree_render_target_set_samples (target, frame & 1 ? 0 : 4);
+      select_target (fixture->renderer, target);
+      g_assert_cmpint (gthree_render_target_get_effective_samples (target, fixture->renderer) > 0,
+                       ==, !(frame & 1));
+    }
+  g_autoptr(GError) error = NULL;
+  gthree_render_target_set_samples (target, 4);
+  g_assert_false (gthree_renderer_set_render_target (fixture->renderer, target, 0, 1, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER);
+  g_clear_error (&error);
+  g_autoptr(GthreeRenderTarget) cube = gthree_render_target_new_cube (8);
+  gthree_render_target_set_samples (cube, 4);
+  g_assert_false (gthree_renderer_set_render_target (fixture->renderer, cube, 0, 0, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+int
+main (int argc, char **argv)
+{
+  g_test_init (&argc, &argv, NULL);
+  g_test_add ("/msaa/coverage/color", Fixture, GINT_TO_POINTER (0), setup, coverage, teardown);
+  g_test_add ("/msaa/coverage/depth", Fixture, GINT_TO_POINTER (1), setup, coverage, teardown);
+  g_test_add ("/msaa/coverage/stencil", Fixture, GINT_TO_POINTER (2), setup, coverage, teardown);
+  g_test_add ("/msaa/hdr-mipmaps", Fixture, NULL, setup, hdr_mipmaps, teardown);
+  g_test_add ("/msaa/clear-state", Fixture, NULL, setup, clear_and_state, teardown);
+  g_test_add ("/msaa/depth", Fixture, NULL, setup, depth_resolve, teardown);
+  g_test_add ("/msaa/stencil", Fixture, NULL, setup, stencil_resolve, teardown);
+  g_test_add ("/msaa/composer-coverage", Fixture, NULL, setup, composer_coverage, teardown);
+  g_test_add ("/msaa/retained-depth", Fixture, NULL, setup, retained_depth, teardown);
+  g_test_add ("/msaa/configuration", Fixture, NULL, setup, configuration, teardown);
+  return g_test_run ();
+}

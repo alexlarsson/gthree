@@ -57,6 +57,18 @@ foreach api : ['gl', 'gles']
   )
 endforeach
 
+msaa_tests = executable('gthree-msaa-tests',
+  'test-msaa.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('msaa-' + api, msaa_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach
+
 postprocessing_tests = executable('gthree-postprocessing-tests',
   'test-postprocessing.c',
   dependencies: [libgthree_dep, epoxy_dep, libm],

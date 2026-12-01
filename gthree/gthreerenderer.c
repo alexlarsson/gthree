@@ -1117,12 +1117,6 @@ gthree_renderer_get_output_color_space (GthreeRenderer *renderer)
   return GTHREE_COLOR_SPACE_SRGB;
 }
 
-static void
-update_multisample_render_target (GthreeRenderer *renderer, GthreeRenderTarget *render_target)
-{
-  // TODO
-}
-
 /**
  * gthree_renderer_set_render_target:
  * @renderer: an active renderer with its context current
@@ -1132,7 +1126,7 @@ update_multisample_render_target (GthreeRenderer *renderer, GthreeRenderTarget *
  * @error: return location for a framebuffer failure
  *
  * Retains the selected target. Mip levels above zero require allocated mipmaps
- * and cannot use a depth texture. Viewport and scissor remain caller controlled.
+ * and cannot use a depth texture or MSAA. Viewport and scissor remain caller controlled.
  * On failure restores the preceding target, or the window if that target is no
  * longer usable. Failures during rendering also fail the enclosing render call.
  *
@@ -1160,10 +1154,20 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
 
   gthree_renderer_push_current (renderer);
 
+  g_autoptr(GError) target_error = NULL;
+  if (priv->current_render_target && priv->current_render_target != render_target &&
+      !gthree_render_target_resolve (priv->current_render_target, renderer, &target_error))
+    {
+      if (priv->render_nesting_depth > 0 && priv->render_state->error == NULL)
+        priv->render_state->error = g_error_copy (target_error);
+      g_propagate_error (error, g_steal_pointer (&target_error));
+      gthree_renderer_pop_current (renderer);
+      return FALSE;
+    }
+
   if (render_target)
     g_object_ref (render_target);
 
-  g_autoptr(GError) target_error = NULL;
   if ((render_target && !gthree_render_target_prepare (render_target, renderer, active_cube_target,
                                                        active_mipmap_level, &target_error)) ||
       (!render_target && (active_cube_target != 0 || active_mipmap_level != 0)))
@@ -1205,7 +1209,7 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
         }
       else
         {
-          framebuffer = gthree_render_target_get_gl_framebuffer (render_target, renderer);
+          framebuffer = gthree_render_target_get_gl_draw_framebuffer (render_target, renderer);
         }
 
       graphene_rect_init_from_rect (&viewport, gthree_render_target_get_viewport (render_target));
@@ -1251,6 +1255,8 @@ mark_render_target_changed (GthreeRenderer *renderer, gboolean color, gboolean d
 
   if (target == NULL)
     return;
+  if (color || depth)
+    gthree_render_target_mark_changed (target, renderer);
   if (color)
     gthree_texture_mark_image_changed (gthree_render_target_get_texture (target), renderer);
   if (depth && gthree_render_target_get_depth_buffer (target))
@@ -2648,12 +2654,15 @@ render_scene (GthreeRenderer *renderer,
   if (!preparing && priv->current_render_target != NULL)
     {
       mark_render_target_changed (renderer, TRUE, TRUE);
+      if (priv->render_state->error)
+        goto out;
+      if (!gthree_render_target_resolve (priv->current_render_target, renderer,
+                                         &priv->render_state->error))
+        goto out;
       if (priv->current_active_mipmap_level == 0 &&
           gthree_texture_get_mipmaps_auto_update (
               gthree_render_target_get_texture (priv->current_render_target)))
         gthree_render_target_update_mipmap (priv->current_render_target, renderer);
-      // resolve multisample renderbuffers to a single-sample texture if necessary
-      update_multisample_render_target (renderer, priv->current_render_target);
     }
 
 out:

@@ -56,6 +56,7 @@ gthree_gl_state_init (GthreeGLState *state, int texture_units)
 
   if (epoxy_is_desktop_gl ())
     {
+      glEnable (GL_MULTISAMPLE);
       glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
       glPixelStorei (GL_PACK_SWAP_BYTES, GL_FALSE);
       glPixelStorei (GL_UNPACK_SWAP_BYTES, GL_FALSE);

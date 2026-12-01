@@ -87,6 +87,20 @@ gboolean gthree_render_target_get_stencil_buffer (GthreeRenderTarget *target);
 GTHREE_API
 void gthree_render_target_set_stencil_buffer (GthreeRenderTarget *target, gboolean stencil_buffer);
 GTHREE_API
+int gthree_render_target_get_samples (GthreeRenderTarget *target);
+GTHREE_API
+void gthree_render_target_set_samples (GthreeRenderTarget *target, int samples);
+GTHREE_API
+int gthree_render_target_get_effective_samples (GthreeRenderTarget *target, GthreeRenderer *renderer);
+GTHREE_API
+gboolean gthree_render_target_get_resolve_depth_buffer (GthreeRenderTarget *target);
+GTHREE_API
+void gthree_render_target_set_resolve_depth_buffer (GthreeRenderTarget *target, gboolean resolve);
+GTHREE_API
+gboolean gthree_render_target_get_resolve_stencil_buffer (GthreeRenderTarget *target);
+GTHREE_API
+void gthree_render_target_set_resolve_stencil_buffer (GthreeRenderTarget *target, gboolean resolve);
+GTHREE_API
 GthreeTexture *gthree_render_target_get_depth_texture (GthreeRenderTarget *target);
 GTHREE_API
 void gthree_render_target_set_depth_texture (GthreeRenderTarget *target, GthreeTexture *texture);
