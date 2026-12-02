@@ -36,6 +36,7 @@ gthree_ray_intersection_new (GthreeObject *object)
 
   intersection->face_index = -1;
   intersection->material_index = -1;
+  intersection->instance_id = -1;
   if (object)
     intersection->object = g_object_ref (object);
 

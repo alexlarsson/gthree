@@ -166,6 +166,71 @@ environment_rotations (void)
       gthree_mesh_material_get_env_map_rotation (GTHREE_MESH_MATERIAL (clone)), &rotation));
 }
 
+static void
+instance_picking (void)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeInstancedMesh) mesh =
+                gthree_instanced_mesh_new (geometry, GTHREE_MATERIAL (material), 2);
+  g_autoptr(GthreeObject) parent = gthree_object_new ();
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  graphene_matrix_t matrix;
+  graphene_point3d_t translation, origin;
+  graphene_vec3_t direction;
+  graphene_ray_t ray;
+
+  gthree_object_set_position_xyz (parent, 3, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 2, 0, 0);
+  gthree_object_add_child (parent, GTHREE_OBJECT (mesh));
+  for (int i = 0; i < 2; i++)
+    {
+      graphene_matrix_init_scale (&matrix, 2, 0.5, 1);
+      graphene_matrix_rotate_z (&matrix, 90);
+      graphene_matrix_translate (&matrix, graphene_point3d_init (&translation, 10, 0, -2 * i));
+      gthree_instanced_mesh_set_matrix_at (mesh, i, &matrix);
+    }
+  gthree_object_update_matrix_world (parent, TRUE);
+  graphene_matrix_t original = *gthree_object_get_world_matrix (GTHREE_OBJECT (mesh));
+  graphene_vec3_init (&direction, 0, 0, -1);
+  graphene_ray_init (&ray, graphene_point3d_init (&origin, 15, 1, 3), &direction);
+  gthree_raycaster_set_ray (raycaster, &ray);
+  g_autoptr(GPtrArray) hits =
+                gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, NULL);
+  g_assert_cmpuint (hits->len, ==, 2);
+  for (guint i = 0; i < hits->len; i++)
+    {
+      GthreeRayIntersection *hit = g_ptr_array_index (hits, i);
+      g_assert_true (hit->object == GTHREE_OBJECT (mesh));
+      g_assert_cmpint (hit->instance_id, ==, i);
+      g_assert_cmpfloat_with_epsilon (hit->distance, 3 + 2 * i, 0.00001);
+      g_assert_cmpfloat_with_epsilon (hit->point.x, 15, 0.00001);
+      g_assert_cmpfloat_with_epsilon (hit->point.y, 1, 0.00001);
+      GthreeRayIntersection *copy = gthree_ray_intersection_copy (hit);
+      g_assert_cmpint (copy->instance_id, ==, hit->instance_id);
+      gthree_ray_intersection_free (copy);
+    }
+  g_assert_true (
+      graphene_matrix_equal (&original, gthree_object_get_world_matrix (GTHREE_OBJECT (mesh))));
+  gthree_raycaster_set_near (raycaster, 4);
+  g_ptr_array_set_size (hits, 0);
+  g_ptr_array_unref (
+      gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, hits));
+  g_assert_cmpuint (hits->len, ==, 1);
+  g_assert_cmpint (((GthreeRayIntersection *) g_ptr_array_index (hits, 0))->instance_id, ==, 1);
+  gthree_instanced_mesh_set_count (mesh, 1);
+  g_ptr_array_set_size (hits, 0);
+  g_ptr_array_unref (
+      gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, hits));
+  g_assert_cmpuint (hits->len, ==, 0);
+  gthree_raycaster_set_near (raycaster, 0);
+  graphene_ray_init (&ray, graphene_point3d_init (&origin, 5, 0, 3), &direction);
+  gthree_raycaster_set_ray (raycaster, &ray);
+  g_ptr_array_unref (
+      gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, hits));
+  g_assert_cmpuint (hits->len, ==, 0);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -177,5 +242,6 @@ main (int argc, char **argv)
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   g_test_add_func ("/mesh/instance-colors", instance_colors);
+  g_test_add_func ("/mesh/instance-picking", instance_picking);
   return g_test_run ();
 }

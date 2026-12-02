@@ -5,6 +5,7 @@
 #include "gthreeprivate.h"
 #include "gthreeattribute.h"
 #include "gthreerawtexture.h"
+#include "gthreeraycaster.h"
 
 typedef struct {
   int count;
@@ -86,6 +87,47 @@ gthree_instanced_mesh_update (GthreeObject *object, GthreeRenderer *renderer)
 }
 
 static void
+gthree_instanced_mesh_raycast (GthreeObject *object,
+                               GthreeRaycaster *raycaster,
+                               GPtrArray *intersections)
+{
+  GthreeInstancedMesh *mesh = GTHREE_INSTANCED_MESH (object);
+  GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
+  g_autoptr(GthreeMesh) proxy =
+                gthree_mesh_new (gthree_mesh_get_geometry (GTHREE_MESH (mesh)), NULL);
+
+  for (int i = 0; i < gthree_mesh_get_n_materials (GTHREE_MESH (mesh)); i++)
+    gthree_mesh_set_material (proxy, i, gthree_mesh_get_material (GTHREE_MESH (mesh), i));
+  gthree_mesh_set_morph_targets (proxy, gthree_mesh_get_morph_targets (GTHREE_MESH (mesh)));
+
+  for (int i = 0; i < priv->count; i++)
+    {
+      graphene_matrix_t matrix;
+      gthree_instanced_mesh_get_matrix_at (mesh, i, &matrix);
+      graphene_matrix_multiply (&matrix, gthree_object_get_world_matrix (object), &matrix);
+      gthree_object_set_world_matrix (GTHREE_OBJECT (proxy), &matrix);
+
+      GArray *influences = gthree_mesh_get_morph_targets (proxy);
+      if (influences && priv->morph_texture_data)
+        for (guint j = 0; j < influences->len; j++)
+          g_array_index (influences, float, j) =
+              j + 1 < priv->morph_texture_width
+                  ? priv->morph_texture_data[i * priv->morph_texture_width + 1 + j]
+                  : 0;
+
+      guint start = intersections->len;
+      GTHREE_OBJECT_CLASS (gthree_instanced_mesh_parent_class)
+          ->raycast (GTHREE_OBJECT (proxy), raycaster, intersections);
+      for (guint j = start; j < intersections->len; j++)
+        {
+          GthreeRayIntersection *hit = g_ptr_array_index (intersections, j);
+          g_set_object (&hit->object, object);
+          hit->instance_id = i;
+        }
+    }
+}
+
+static void
 gthree_instanced_mesh_class_init (GthreeInstancedMeshClass *klass)
 {
   GObjectClass *gobject_class = G_OBJECT_CLASS (klass);
@@ -93,6 +135,7 @@ gthree_instanced_mesh_class_init (GthreeInstancedMeshClass *klass)
 
   gobject_class->finalize = gthree_instanced_mesh_finalize;
   object_class->update = gthree_instanced_mesh_update;
+  object_class->raycast = gthree_instanced_mesh_raycast;
 }
 
 int
