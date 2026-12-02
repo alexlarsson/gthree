@@ -3,7 +3,7 @@
 Build with `meson compile -C build`, then run an example from the repository
 root, such as `./build/examples/materials-gtk4`. Each C example has `-gtk3`
 and `-gtk4` executables when those libraries are enabled. These are useful
-starting points after the application guide in `docs/`:
+starting points after the [application guide](https://alexlarsson.github.io/gthree/):
 
 | Task | Source |
 | --- | --- |
@@ -22,15 +22,17 @@ starting points after the application guide in `docs/`:
 | Custom GLSL and uniforms | [shader.c](shader.c) |
 
 The C examples share window setup, asset loading and camera controls from
-`utils.c` and `orbitcontrols.c`. Those helpers belong to the examples, rather
-than the installed library. To inspect your own model, pass an absolute path:
+[utils.c](utils.c) and [orbitcontrols.c](orbitcontrols.c). Those helpers belong
+to the examples, rather than the installed library. To inspect your own model,
+pass an absolute path:
 `./build/examples/model-gtk4 /home/me/models/model.glb`.
 
 ## Python / GTK 4
 
-`example.py` uses PyGObject to render an animated scene with a vertex-colored
-cube, a torus knot, and a sphere. Drag to orbit the camera, scroll to zoom, and
-use the GTK controls to pause, toggle wireframe rendering, or change roughness.
+[example.py](example.py) uses PyGObject to render an animated scene with a
+vertex-colored cube, a torus knot, and a sphere. Drag to orbit the camera,
+scroll to zoom, and use the GTK controls to pause, toggle wireframe rendering,
+or change roughness.
 All geometry is generated at runtime; no external assets are needed.
 
 You need Python 3 with PyGObject (`import gi`), the GTK 4 and Graphene typelibs,
