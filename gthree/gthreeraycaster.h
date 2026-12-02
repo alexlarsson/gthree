@@ -84,6 +84,9 @@ GPtrArray *gthree_raycaster_intersect_objects (GthreeRaycaster *raycaster,
                                                gboolean recurse,
                                                GPtrArray *optional_target);
 
+GTHREE_API
+GthreeCamera *gthree_raycaster_get_camera (GthreeRaycaster *raycaster);
+
 G_END_DECLS
 
 #endif /* __GTHREE_RAYCASTER_H__ */

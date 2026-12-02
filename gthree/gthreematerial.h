@@ -151,6 +151,11 @@ gboolean gthree_material_get_alpha_hash (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_alpha_hash (GthreeMaterial *material, gboolean alpha_hash);
 
+GTHREE_API
+gboolean gthree_material_get_alpha_to_coverage (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_alpha_to_coverage (GthreeMaterial *material, gboolean enabled);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */

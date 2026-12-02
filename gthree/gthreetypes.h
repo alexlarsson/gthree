@@ -51,6 +51,12 @@ typedef struct _GthreePMREMGenerator GthreePMREMGenerator;
 typedef struct _GthreeFog GthreeFog;
 typedef int GthreeAttributeName;
 
+typedef struct _GthreeLineSegmentsGeometry GthreeLineSegmentsGeometry;
+typedef struct _GthreeLineGeometry GthreeLineGeometry;
+typedef struct _GthreeLineMaterial GthreeLineMaterial;
+typedef struct _GthreeLineSegments2 GthreeLineSegments2;
+typedef struct _GthreeLine2 GthreeLine2;
+
 #if defined(_MSC_VER) && defined(GTHREE_COMPILATION)
 #define GTHREE_API __declspec (dllexport)
 #else

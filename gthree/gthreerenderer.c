@@ -3,6 +3,7 @@
 
 #include "gthreerenderer.h"
 #include "gthreeorthographiccamera.h"
+#include "gthreelinematerial.h"
 #include "gthreeglstateprivate.h"
 #include "gthreecapabilitiesprivate.h"
 #include "gthreebindingstatesprivate.h"
@@ -643,6 +644,13 @@ gthree_renderer_get_viewport (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   return &priv->viewport;
+}
+
+const graphene_rect_t *
+gthree_renderer_get_current_viewport (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return &priv->gl_state.viewport;
 }
 
 /**
@@ -1901,6 +1909,9 @@ set_program (GthreeRenderer *renderer,
         }
     }
 
+  if (GTHREE_IS_LINE_MATERIAL (material))
+    refreshMaterial = TRUE;
+
   if (refreshMaterial)
     {
       refreshLights = TRUE;
@@ -2185,6 +2196,10 @@ render_item (GthreeRenderer *renderer,
     }
   else
     gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
+  if (gthree_material_get_alpha_to_coverage (material))
+    glEnable (GL_SAMPLE_ALPHA_TO_COVERAGE);
+  else
+    glDisable (GL_SAMPLE_ALPHA_TO_COVERAGE);
   gthree_gl_state_set_depth_test (&priv->gl_state, gthree_material_get_depth_test (material));
   gthree_gl_state_set_depth_write (&priv->gl_state, gthree_material_get_depth_write (material));
   {

@@ -4,6 +4,7 @@
 
 typedef struct {
   graphene_ray_t ray;
+  GthreeCamera *camera;
   float near;
   float far;
 } GthreeRaycasterPrivate;
@@ -72,6 +73,8 @@ gthree_raycaster_init (GthreeRaycaster *raycaster)
 static void
 gthree_raycaster_finalize (GObject *obj)
 {
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (GTHREE_RAYCASTER (obj));
+  g_clear_object (&priv->camera);
   G_OBJECT_CLASS (gthree_raycaster_parent_class)->finalize (obj);
 }
 
@@ -103,6 +106,7 @@ gthree_raycaster_set_from_camera (GthreeRaycaster *raycaster,
 {
   GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
   graphene_vec3_t origin, direction;
+  g_set_object (&priv->camera, camera);
 
   if (GTHREE_IS_PERSPECTIVE_CAMERA (camera))
     {
@@ -197,7 +201,11 @@ intersect_object (GthreeRaycaster *raycaster,
 
 /**
  * gthree_raycaster_intersect_objects:
- * @optional_target: (element-type GthreeRayIntersection):
+ * @raycaster: a raycaster
+ * @objects: (array length=n_objects): objects to intersect
+ * @n_objects: number of objects
+ * @recurse: whether to intersect descendants
+ * @optional_target: (nullable) (element-type GthreeRayIntersection): destination, or %NULL
  *
  * Returns: (transfer container) (element-type GthreeRayIntersection):
  */
@@ -226,7 +234,10 @@ gthree_raycaster_intersect_objects (GthreeRaycaster *raycaster,
 
 /**
  * gthree_raycaster_intersect_object:
- * @optional_target: (element-type GthreeRayIntersection):
+ * @raycaster: a raycaster
+ * @object: object to intersect
+ * @recurse: whether to intersect descendants
+ * @optional_target: (nullable) (element-type GthreeRayIntersection): destination, or %NULL
  *
  * Returns: (transfer container) (element-type GthreeRayIntersection):
  */
@@ -237,4 +248,17 @@ gthree_raycaster_intersect_object (GthreeRaycaster *raycaster,
                                    GPtrArray *optional_target)
 {
   return gthree_raycaster_intersect_objects (raycaster, &object, 1, recurse, optional_target);
+}
+
+/**
+ * gthree_raycaster_get_camera:
+ * @raycaster: a raycaster
+ *
+ * Returns: (nullable) (transfer none): camera last supplied to gthree_raycaster_set_from_camera()
+ */
+GthreeCamera *
+gthree_raycaster_get_camera (GthreeRaycaster *raycaster)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  return priv->camera;
 }

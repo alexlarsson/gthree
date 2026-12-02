@@ -233,3 +233,15 @@ endif
 run_target('check-installed-api',
   command: [find_program('python3'), files('check-installed-api.py'), meson.project_build_root()],
 )
+
+wide_line_tests = executable('gthree-wide-line-tests',
+  'test-wide-lines.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: ['-DGTHREE_COMPILATION'],
+  install: false,
+)
+foreach api : ['gl', 'gles']
+  test('wide-lines-' + api, wide_line_tests, protocol: 'tap',
+    env: ['GTHREE_TEST_GL_API=' + api],
+  )
+endforeach

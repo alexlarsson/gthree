@@ -26,6 +26,7 @@ typedef struct {
   gboolean fog;
   gboolean tone_mapped;
   gboolean alpha_hash;
+  gboolean alpha_to_coverage;
 
   GthreeShader *shader;
   guint64 version;
@@ -48,6 +49,7 @@ enum {
   PROP_CLIP_INTERSECTION,
   PROP_FOG,
   PROP_ALPHA_HASH,
+  PROP_ALPHA_TO_COVERAGE,
   PROP_TONE_MAPPED,
 
   N_PROPS
@@ -169,6 +171,10 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
       gthree_material_set_clip_intersection (material, g_value_get_boolean (value));
       break;
 
+    case PROP_ALPHA_TO_COVERAGE:
+      gthree_material_set_alpha_to_coverage (material, g_value_get_boolean (value));
+      break;
+
     case PROP_ALPHA_HASH:
       gthree_material_set_alpha_hash (material, g_value_get_boolean (value));
       break;
@@ -218,6 +224,10 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
       g_value_set_boolean (value, priv->clip_intersection);
       break;
 
+    case PROP_ALPHA_TO_COVERAGE:
+      g_value_set_boolean (value, priv->alpha_to_coverage);
+      break;
+
     case PROP_ALPHA_HASH:
       g_value_set_boolean (value, priv->alpha_hash);
       break;
@@ -244,6 +254,7 @@ gthree_material_real_set_params (GthreeMaterial *material, GthreeProgramParamete
   params->flip_sided = priv->side == GTHREE_SIDE_BACK;
   params->alpha_test = MIN (MAX (0, roundf (priv->alpha_test * 255.0)), 255);
   params->alpha_hash = priv->alpha_hash;
+  params->alpha_to_coverage = priv->alpha_to_coverage;
   params->vertex_colors = priv->vertex_colors;
 }
 
@@ -347,6 +358,9 @@ gthree_material_class_init (GthreeMaterialClass *klass)
       "tone-mapped", "Tone Mapped", "Apply renderer tone mapping when rendering to the screen",
       TRUE, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
+  obj_props[PROP_ALPHA_TO_COVERAGE] = g_param_spec_boolean (
+      "alpha-to-coverage", "Alpha to coverage", "Smooth edges using MSAA coverage", FALSE,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
@@ -769,4 +783,23 @@ gthree_material_set_tone_mapped (GthreeMaterial *material, gboolean tone_mapped)
   priv->tone_mapped = tone_mapped;
   gthree_material_set_needs_update (material);
   g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_TONE_MAPPED]);
+}
+
+gboolean
+gthree_material_get_alpha_to_coverage (GthreeMaterial *material)
+{
+  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  return priv->alpha_to_coverage;
+}
+
+void
+gthree_material_set_alpha_to_coverage (GthreeMaterial *material, gboolean enabled)
+{
+  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  enabled = !!enabled;
+  if (priv->alpha_to_coverage == enabled)
+    return;
+  priv->alpha_to_coverage = enabled;
+  gthree_material_set_needs_update (material);
+  g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_ALPHA_TO_COVERAGE]);
 }

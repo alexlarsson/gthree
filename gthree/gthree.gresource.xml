@@ -6,6 +6,8 @@
     <file>shader_lib/outline_blur_frag.glsl</file>
     <file>shader_lib/outline_composite_frag.glsl</file>
     <file>shader_lib/output_frag.glsl</file>
+    <file>shader_lib/wideline_vert.glsl</file>
+    <file>shader_lib/wideline_frag.glsl</file>
     <file>shader_lib/unreal_bloom_high_frag.glsl</file>
     <file>shader_lib/unreal_bloom_blur_frag.glsl</file>
     <file>shader_lib/unreal_bloom_composite_frag.glsl</file>

@@ -703,6 +703,17 @@ static GthreeUniformsDefinition physical_uniforms[] = {
 };
 static const char *physical_defines[] = { "PHYSICAL", "", NULL };
 
+static const char *wideline_uniform_libs[] = { "common", "fog", NULL };
+static float line_resolution[2] = { 1, 1 };
+static GthreeUniformsDefinition wideline_uniforms[] = {
+  { "linewidth", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "resolution", GTHREE_UNIFORM_TYPE_VECTOR2, &line_resolution },
+  { "dashOffset", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "dashScale", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "dashSize", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+  { "gapSize", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
+};
+
 static const char *copy_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition copy_uniforms[] = {
   { "tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
@@ -743,6 +754,7 @@ static GthreeUniformsDefinition sky_uniforms[] = {
 
 static GthreeShader *basic, *lambert, *phong, *toon, *standard, *matcap, *points, *dashed, *depth,
     *normal, *sprite, *background;
+static GthreeShader *wideline;
 static GthreeShader *cube, *equirect, *distance, *shadow, *physical, *copy, *convolution, *sky;
 
 static void
@@ -756,6 +768,11 @@ gthree_shader_init_libs (void)
   initialized = TRUE;
 
   gthree_register_resource ();
+
+  wideline = gthree_shader_new_from_definitions (wideline_uniform_libs, wideline_uniforms,
+                                                 G_N_ELEMENTS (wideline_uniforms), NULL,
+                                                 "wideline_vert", "wideline_frag");
+  gthree_shader_set_name (wideline, "wideline");
 
   basic = gthree_shader_new_from_definitions (basic_uniform_libs, NULL, 0, NULL, "meshbasic_vert",
                                               "meshbasic_frag");
@@ -881,6 +898,8 @@ gthree_get_shader_from_library (const char *name)
   if (strcmp (name, "matcap") == 0)
     return matcap;
 
+  if (strcmp (name, "wideline") == 0)
+    return wideline;
   if (strcmp (name, "points") == 0)
     return points;
 

@@ -15,6 +15,11 @@
 #include <gthree/gthreeperspectivecamera.h>
 #include <gthree/gthreeorthographiccamera.h>
 #include <gthree/gthreegeometry.h>
+#include <gthree/gthreelinesegmentsgeometry.h>
+#include <gthree/gthreelinegeometry.h>
+#include <gthree/gthreelinematerial.h>
+#include <gthree/gthreelinesegments2.h>
+#include <gthree/gthreeline2.h>
 #include <gthree/gthreelinebasicmaterial.h>
 #include <gthree/gthreelinesegments.h>
 #include <gthree/gthreematerial.h>

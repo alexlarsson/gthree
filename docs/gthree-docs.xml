@@ -38,6 +38,7 @@
     <chapter>
       <title>Objects</title>
       <xi:include href="xml/gthreeobject.xml" />
+      <xi:include href="xml/gthreeraycaster.xml" />
       <xi:include href="xml/gthreecamera.xml" />
       <xi:include href="xml/gthreelight.xml" />
       <xi:include href="xml/gthreeresource.xml" />
@@ -52,6 +53,8 @@
       <xi:include href="xml/gthreescene.xml" />
       <xi:include href="xml/gthreegroup.xml" />
       <xi:include href="xml/gthreelinesegments.xml" />
+      <xi:include href="xml/gthreelinesegments2.xml" />
+      <xi:include href="xml/gthreeline2.xml" />
       <xi:include href="xml/gthreesprite.xml" />
       <xi:include href="xml/gthreepoints.xml" />
     </chapter>
@@ -63,6 +66,7 @@
       <xi:include href="xml/gthreeshadermaterial.xml" />
       <xi:include href="xml/gthreespritematerial.xml" />
       <xi:include href="xml/gthreemeshmaterial.xml" />
+      <xi:include href="xml/gthreelinematerial.xml" />
     </chapter>
 
     <chapter>
@@ -95,6 +99,8 @@
       <title>Resources</title>
       <xi:include href="xml/gthreetexture.xml" />
       <xi:include href="xml/gthreecubetexture.xml" />
+      <xi:include href="xml/gthreelinesegmentsgeometry.xml" />
+      <xi:include href="xml/gthreelinegeometry.xml" />
       <xi:include href="xml/gthreerendertarget.xml" />
       <xi:include href="xml/gthreeattribute.xml" />
       <xi:include href="xml/gthreeloader.xml" />

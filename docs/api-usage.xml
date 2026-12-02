@@ -65,6 +65,60 @@
 gthree_scene_set_background_rotation_xyz (scene, 0, 90, 0);</programlisting>
   </refsect1>
 
+  <refsect1 id="api-wide-lines">
+    <title>Wide lines</title>
+    <para>
+      #GthreeLine2 and #GthreeLineSegments2 port three.js's WebGL wide-line addons.
+      They draw instanced triangles with round solid-line caps and joins, avoiding
+      platform limits on GL line width. #GthreeLineGeometry accepts XYZ polyline
+      vertices; #GthreeLineSegmentsGeometry accepts XYZ start/end pairs. Position
+      setters copy their input, update bounds and compute cumulative dash distances.
+      Empty arrays draw no segments. The objects inherit mesh geometry and material
+      accessors. Frustum culling defaults off so thick lines with centerlines outside
+      the viewport remain visible; callers can enable centerline-based culling.
+    </para>
+    <programlisting>const float points[] = { -1, 0, 0, 0, 1, 0, 1, 0, 0 };
+GthreeLineGeometry *geometry = gthree_line_geometry_new ();
+gthree_line_geometry_set_positions (geometry, points, G_N_ELEMENTS (points));
+GthreeLineMaterial *material = gthree_line_material_new ();
+gthree_line_material_set_line_width (material, 8);
+GthreeLine2 *line = gthree_line2_new (geometry, material);
+gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (line));
+g_object_unref (line);
+g_object_unref (material);
+g_object_unref (geometry);</programlisting>
+    <para>
+      #GthreeLineMaterial uses a one-pixel white line by default. Width is measured
+      in logical pixels for the window and target pixels for offscreen rendering.
+      The viewport resolution updates automatically, including subviewports and
+      resized render targets. Enable <literal>world-units</literal> for width in
+      world units instead. Endpoint colors are linear RGB; set them on the geometry
+      and enable the inherited <literal>vertex-colors</literal> material property.
+      Use the color conversion helpers for sRGB input. Normal material opacity,
+      transparency, fog, clipping and output tone mapping apply.
+    </para>
+    <para>
+      Enable <literal>dashed</literal> and set <literal>dash-size</literal>,
+      <literal>gap-size</literal>, <literal>dash-scale</literal> and
+      <literal>dash-offset</literal> to control dashes. Distances follow input
+      geometry lengths in both width modes. Dashes have flat caps, as in three.js.
+      Alpha-to-coverage is an inherited material property; enable it with MSAA
+      to smooth edges without sorting translucent geometry. Wide-line raycasting
+      accounts for line width and object transforms. Screen-space picking needs
+      gthree_raycaster_set_from_camera() and a prior render to establish resolution;
+      picking treats dashed lines as continuous, matching three.js.
+    </para>
+    <para>
+      Geometry instancing is also available independently: set a nonnegative
+      instance count with gthree_geometry_set_instance_count() and assign attribute
+      divisors with gthree_attribute_set_divisor(). Divisor zero selects per-vertex
+      data; a positive divisor repeats each item for that many instances. Scalar,
+      vector, 3 by 3 matrix and 4 by 4 matrix attributes are supported. Draw counts
+      are capped by the available per-instance data. The default instance count of
+      minus one preserves ordinary geometry rendering.
+    </para>
+  </refsect1>
+
   <refsect1 id="api-ownership">
     <title>Ownership and the public boundary</title>
     <para>
