@@ -1,4 +1,5 @@
 #include <gthree/gthree.h>
+#include <math.h>
 
 static void
 resized_normals (void)
@@ -274,6 +275,77 @@ parented_look_at (gconstpointer data)
 }
 
 static void
+look_at_with_helpers (void)
+{
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeObject) camera = GTHREE_OBJECT (gthree_perspective_camera_new (60, 1, 0.1, 100));
+  graphene_plane_t plane;
+  graphene_vec3_t white, direction;
+  graphene_plane_init (&plane, graphene_vec3_x_axis (), 0.25);
+  g_autoptr(GthreePlaneHelper) helper =
+                gthree_plane_helper_new (&plane, 2, graphene_vec3_init (&white, 1, 1, 1));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (helper));
+  gthree_object_add_child (GTHREE_OBJECT (scene), camera);
+  gthree_object_set_position_xyz (camera, 3, 2, 5);
+  gthree_object_look_at_xyz (camera, 0, 0, 0);
+  gthree_object_update_matrix_world (GTHREE_OBJECT (scene), FALSE);
+  graphene_matrix_transform_vec3 (gthree_object_get_world_matrix (GTHREE_OBJECT (helper)),
+                                  graphene_vec3_z_axis (), &direction);
+  graphene_vec3_normalize (&direction, &direction);
+  g_assert_true (graphene_vec3_near (&direction, graphene_vec3_x_axis (), 0.00001));
+}
+
+static void
+look_at_preserves_pending_updates (void)
+{
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeObject) parent = gthree_object_new ();
+  g_autoptr(GthreeObject) object = gthree_object_new ();
+  g_autoptr(GthreeObject) sibling = gthree_object_new ();
+  graphene_vec4_t position;
+  gthree_object_add_child (root, parent);
+  gthree_object_add_child (parent, object);
+  gthree_object_add_child (parent, sibling);
+  gthree_object_set_position_xyz (root, 1, 0, 0);
+  gthree_object_set_position_xyz (parent, 2, 0, 0);
+  gthree_object_set_position_xyz (sibling, 3, 0, 0);
+  gthree_object_update_matrix_world (root, FALSE);
+  gthree_object_set_position_xyz (root, 10, 0, 0);
+  gthree_object_look_at_xyz (object, 0, 0, 0);
+  graphene_matrix_get_row (gthree_object_get_world_matrix (sibling), 3, &position);
+  g_assert_cmpfloat (graphene_vec4_get_x (&position), ==, 6);
+  gthree_object_update_matrix_world (root, FALSE);
+  graphene_matrix_get_row (gthree_object_get_world_matrix (sibling), 3, &position);
+  g_assert_cmpfloat (graphene_vec4_get_x (&position), ==, 15);
+}
+
+static void
+look_at_recovers_invalid_rotation (void)
+{
+  g_autoptr(GthreeObject) scene = gthree_object_new ();
+  g_autoptr(GthreeObject) camera = GTHREE_OBJECT (gthree_perspective_camera_new (60, 1, 0.1, 100));
+  graphene_vec3_t forward, expected;
+  gthree_object_add_child (scene, camera);
+  gthree_object_set_position_xyz (camera, NAN, NAN, NAN);
+  gthree_object_look_at_xyz (camera, 0, 0, 0);
+  gthree_object_update_matrix_world (scene, FALSE);
+  gthree_object_set_position_xyz (camera, 3, 2, 5);
+  gthree_object_look_at_xyz (camera, 0, 0, 0);
+  gthree_object_update_matrix_world (scene, FALSE);
+  graphene_matrix_transform_vec3 (gthree_object_get_world_matrix (camera), graphene_vec3_z_axis (),
+                                  &forward);
+  graphene_vec3_normalize (&forward, &forward);
+  graphene_vec3_init (&expected, 3, 2, 5);
+  graphene_vec3_normalize (&expected, &expected);
+  g_assert_true (graphene_vec3_near (&forward, &expected, 0.00001));
+  graphene_vec4_t position;
+  graphene_matrix_get_row (gthree_object_get_world_matrix (camera), 3, &position);
+  g_assert_cmpfloat (graphene_vec4_get_x (&position), ==, 3);
+  g_assert_cmpfloat (graphene_vec4_get_y (&position), ==, 2);
+  g_assert_cmpfloat (graphene_vec4_get_z (&position), ==, 5);
+}
+
+static void
 material_cloning (void)
 {
   g_autoptr(GthreeMeshBasicMaterial) basic = gthree_mesh_basic_material_new ();
@@ -367,6 +439,9 @@ main (int argc, char **argv)
   g_test_add_func ("/mesh/instance-picking", instance_picking);
   g_test_add_data_func ("/object/parented-look-at", GINT_TO_POINTER (FALSE), parented_look_at);
   g_test_add_data_func ("/camera/parented-look-at", GINT_TO_POINTER (TRUE), parented_look_at);
+  g_test_add_func ("/object/look-at-with-helpers", look_at_with_helpers);
+  g_test_add_func ("/object/look-at-preserves-pending-updates", look_at_preserves_pending_updates);
+  g_test_add_func ("/camera/look-at-recovers-invalid-rotation", look_at_recovers_invalid_rotation);
   g_test_add_func ("/material/cloning", material_cloning);
   return g_test_run ();
 }
