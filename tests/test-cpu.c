@@ -231,6 +231,48 @@ instance_picking (void)
   g_assert_cmpuint (hits->len, ==, 0);
 }
 
+static void
+parented_look_at (gconstpointer data)
+{
+  gboolean camera = GPOINTER_TO_INT (data);
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeObject) parent = gthree_object_new ();
+  g_autoptr(GthreeObject) object =
+                camera ? GTHREE_OBJECT (gthree_perspective_camera_new (60, 1, 0.1, 100))
+                       : gthree_object_new ();
+  graphene_euler_t rotation;
+  graphene_vec3_t target, forward, expected, position;
+  graphene_vec4_t position4;
+
+  gthree_object_add_child (root, parent);
+  gthree_object_add_child (parent, object);
+  gthree_object_set_position_xyz (root, 4, -2, 1);
+  gthree_object_set_rotation (root, graphene_euler_init (&rotation, 15, 25, -10));
+  gthree_object_set_position_xyz (parent, 3, 5, -2);
+  gthree_object_set_rotation (parent, graphene_euler_init (&rotation, -20, 45, 30));
+  gthree_object_set_scale_xyz (parent, 2, 2, 2);
+  gthree_object_set_position_xyz (object, 1, 2, 3);
+
+  const float targets[][3] = { { -4, 3, 10 }, { 12, -6, -8 }, { 1, 20, -3 } };
+  for (guint i = 0; i < G_N_ELEMENTS (targets); i++)
+    {
+      graphene_vec3_init_from_float (&target, targets[i]);
+      gthree_object_look_at (object, &target);
+      gthree_object_update_matrix_world (root, FALSE);
+      const graphene_matrix_t *world = gthree_object_get_world_matrix (object);
+      graphene_matrix_get_row (world, 3, &position4);
+      graphene_vec4_get_xyz (&position4, &position);
+      graphene_vec3_subtract (&target, &position, &expected);
+      graphene_vec3_normalize (&expected, &expected);
+      graphene_matrix_transform_vec3 (world, graphene_vec3_z_axis (), &forward);
+      graphene_vec3_normalize (&forward, &forward);
+      if (camera)
+        graphene_vec3_negate (&forward, &forward);
+      g_assert_true (graphene_vec3_near (&forward, &expected, 0.00001));
+      gthree_object_set_rotation (parent, graphene_euler_init (&rotation, 30 * i, 70, -15));
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -243,5 +285,7 @@ main (int argc, char **argv)
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   g_test_add_func ("/mesh/instance-colors", instance_colors);
   g_test_add_func ("/mesh/instance-picking", instance_picking);
+  g_test_add_data_func ("/object/parented-look-at", GINT_TO_POINTER (FALSE), parented_look_at);
+  g_test_add_data_func ("/camera/parented-look-at", GINT_TO_POINTER (TRUE), parented_look_at);
   return g_test_run ();
 }
