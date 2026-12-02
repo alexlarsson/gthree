@@ -135,9 +135,21 @@ gthree_mesh_distance_material_set_far_distance (GthreeMeshDistanceMaterial *dist
 }
 
 static void
+gthree_mesh_distance_material_copy (GthreeMaterial *material, GthreeMaterial *source)
+{
+  GthreeMeshDistanceMaterialPrivate *priv =
+      gthree_mesh_distance_material_get_instance_private (GTHREE_MESH_DISTANCE_MATERIAL (material));
+  GthreeMeshDistanceMaterialPrivate *source_priv =
+      gthree_mesh_distance_material_get_instance_private (GTHREE_MESH_DISTANCE_MATERIAL (source));
+  GTHREE_MATERIAL_CLASS (gthree_mesh_distance_material_parent_class)->copy (material, source);
+  *priv = *source_priv;
+}
+
+static void
 gthree_mesh_distance_material_class_init (GthreeMeshDistanceMaterialClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_mesh_distance_material_finalize;
+  GTHREE_MATERIAL_CLASS (klass)->copy = gthree_mesh_distance_material_copy;
   GTHREE_MATERIAL_CLASS (klass)->get_shader = gthree_mesh_distance_material_real_get_shader;
   GTHREE_MATERIAL_CLASS (klass)->set_params = gthree_mesh_distance_material_real_set_params;
   GTHREE_MATERIAL_CLASS (klass)->set_uniforms = gthree_mesh_distance_material_real_set_uniforms;

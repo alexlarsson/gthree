@@ -24,6 +24,7 @@ void gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
 GthreeShader *gthree_get_shader_from_library (const char *name);
 void gthree_uniforms_add (GthreeUniforms *uniforms, GthreeUniform *uniform);
 void gthree_uniforms_load (GthreeUniforms *uniforms, GthreeRenderer *renderer);
+void gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms);
 void gthree_uniform_set_location (GthreeUniform *uniform, int location);
 void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
 GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
@@ -304,9 +305,8 @@ guint gthree_render_target_get_gl_framebuffer (GthreeRenderTarget *target,
 guint gthree_render_target_get_gl_draw_framebuffer (GthreeRenderTarget *target,
                                                     GthreeRenderer *renderer);
 void gthree_render_target_mark_changed (GthreeRenderTarget *target, GthreeRenderer *renderer);
-gboolean gthree_render_target_resolve (GthreeRenderTarget *target,
-                                       GthreeRenderer *renderer,
-                                       GError **error);
+gboolean
+gthree_render_target_resolve (GthreeRenderTarget *target, GthreeRenderer *renderer, GError **error);
 guint gthree_render_target_get_gl_framebuffer_for_face (GthreeRenderTarget *target,
                                                         GthreeRenderer *renderer,
                                                         int face);

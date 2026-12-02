@@ -190,7 +190,7 @@ gthree_mesh_lambert_material_set_property (GObject *obj,
       break;
 
     case PROP_REFLECTIVITY:
-      gthree_mesh_lambert_material_set_refraction_ratio (lambert, g_value_get_float (value));
+      gthree_mesh_lambert_material_set_reflectivity (lambert, g_value_get_float (value));
       break;
 
     case PROP_MAP:

@@ -18,6 +18,7 @@ typedef struct {
   GthreeBindingStates *bindings;
   GthreeShadowDrawFunc draw_item;
   int max_texture_size;
+  int max_cube_map_size;
   gboolean enabled;
   gboolean auto_update;
   gboolean needs_update;

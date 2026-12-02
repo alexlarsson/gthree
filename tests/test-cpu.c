@@ -1,4 +1,5 @@
 #include <gthree/gthree.h>
+#include <math.h>
 
 static void
 resized_normals (void)
@@ -166,6 +167,264 @@ environment_rotations (void)
       gthree_mesh_material_get_env_map_rotation (GTHREE_MESH_MATERIAL (clone)), &rotation));
 }
 
+static void
+instance_picking (void)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeInstancedMesh) mesh =
+                gthree_instanced_mesh_new (geometry, GTHREE_MATERIAL (material), 2);
+  g_autoptr(GthreeObject) parent = gthree_object_new ();
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  graphene_matrix_t matrix;
+  graphene_point3d_t translation, origin;
+  graphene_vec3_t direction;
+  graphene_ray_t ray;
+
+  gthree_object_set_position_xyz (parent, 3, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 2, 0, 0);
+  gthree_object_add_child (parent, GTHREE_OBJECT (mesh));
+  for (int i = 0; i < 2; i++)
+    {
+      graphene_matrix_init_scale (&matrix, 2, 0.5, 1);
+      graphene_matrix_rotate_z (&matrix, 90);
+      graphene_matrix_translate (&matrix, graphene_point3d_init (&translation, 10, 0, -2 * i));
+      gthree_instanced_mesh_set_matrix_at (mesh, i, &matrix);
+    }
+  gthree_object_update_matrix_world (parent, TRUE);
+  graphene_matrix_t original = *gthree_object_get_world_matrix (GTHREE_OBJECT (mesh));
+  graphene_vec3_init (&direction, 0, 0, -1);
+  graphene_ray_init (&ray, graphene_point3d_init (&origin, 15, 1, 3), &direction);
+  gthree_raycaster_set_ray (raycaster, &ray);
+  g_autoptr(GPtrArray) hits =
+                gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, NULL);
+  g_assert_cmpuint (hits->len, ==, 2);
+  for (guint i = 0; i < hits->len; i++)
+    {
+      GthreeRayIntersection *hit = g_ptr_array_index (hits, i);
+      g_assert_true (hit->object == GTHREE_OBJECT (mesh));
+      g_assert_cmpint (hit->instance_id, ==, i);
+      g_assert_cmpfloat_with_epsilon (hit->distance, 3 + 2 * i, 0.00001);
+      g_assert_cmpfloat_with_epsilon (hit->point.x, 15, 0.00001);
+      g_assert_cmpfloat_with_epsilon (hit->point.y, 1, 0.00001);
+      GthreeRayIntersection *copy = gthree_ray_intersection_copy (hit);
+      g_assert_cmpint (copy->instance_id, ==, hit->instance_id);
+      gthree_ray_intersection_free (copy);
+    }
+  g_assert_true (
+      graphene_matrix_equal (&original, gthree_object_get_world_matrix (GTHREE_OBJECT (mesh))));
+  gthree_raycaster_set_near (raycaster, 4);
+  g_ptr_array_set_size (hits, 0);
+  g_ptr_array_unref (
+      gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, hits));
+  g_assert_cmpuint (hits->len, ==, 1);
+  g_assert_cmpint (((GthreeRayIntersection *) g_ptr_array_index (hits, 0))->instance_id, ==, 1);
+  gthree_instanced_mesh_set_count (mesh, 1);
+  g_ptr_array_set_size (hits, 0);
+  g_ptr_array_unref (
+      gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, hits));
+  g_assert_cmpuint (hits->len, ==, 0);
+  gthree_raycaster_set_near (raycaster, 0);
+  graphene_ray_init (&ray, graphene_point3d_init (&origin, 5, 0, 3), &direction);
+  gthree_raycaster_set_ray (raycaster, &ray);
+  g_ptr_array_unref (
+      gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (mesh), FALSE, hits));
+  g_assert_cmpuint (hits->len, ==, 0);
+}
+
+static void
+parented_look_at (gconstpointer data)
+{
+  gboolean camera = GPOINTER_TO_INT (data);
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeObject) parent = gthree_object_new ();
+  g_autoptr(GthreeObject) object =
+                camera ? GTHREE_OBJECT (gthree_perspective_camera_new (60, 1, 0.1, 100))
+                       : gthree_object_new ();
+  graphene_euler_t rotation;
+  graphene_vec3_t target, forward, expected, position;
+  graphene_vec4_t position4;
+
+  gthree_object_add_child (root, parent);
+  gthree_object_add_child (parent, object);
+  gthree_object_set_position_xyz (root, 4, -2, 1);
+  gthree_object_set_rotation (root, graphene_euler_init (&rotation, 15, 25, -10));
+  gthree_object_set_position_xyz (parent, 3, 5, -2);
+  gthree_object_set_rotation (parent, graphene_euler_init (&rotation, -20, 45, 30));
+  gthree_object_set_scale_xyz (parent, 2, 2, 2);
+  gthree_object_set_position_xyz (object, 1, 2, 3);
+
+  const float targets[][3] = { { -4, 3, 10 }, { 12, -6, -8 }, { 1, 20, -3 } };
+  for (guint i = 0; i < G_N_ELEMENTS (targets); i++)
+    {
+      graphene_vec3_init_from_float (&target, targets[i]);
+      gthree_object_look_at (object, &target);
+      gthree_object_update_matrix_world (root, FALSE);
+      const graphene_matrix_t *world = gthree_object_get_world_matrix (object);
+      graphene_matrix_get_row (world, 3, &position4);
+      graphene_vec4_get_xyz (&position4, &position);
+      graphene_vec3_subtract (&target, &position, &expected);
+      graphene_vec3_normalize (&expected, &expected);
+      graphene_matrix_transform_vec3 (world, graphene_vec3_z_axis (), &forward);
+      graphene_vec3_normalize (&forward, &forward);
+      if (camera)
+        graphene_vec3_negate (&forward, &forward);
+      g_assert_true (graphene_vec3_near (&forward, &expected, 0.00001));
+      gthree_object_set_rotation (parent, graphene_euler_init (&rotation, 30 * i, 70, -15));
+    }
+}
+
+static void
+look_at_with_helpers (void)
+{
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeObject) camera = GTHREE_OBJECT (gthree_perspective_camera_new (60, 1, 0.1, 100));
+  graphene_plane_t plane;
+  graphene_vec3_t white, direction;
+  graphene_plane_init (&plane, graphene_vec3_x_axis (), 0.25);
+  g_autoptr(GthreePlaneHelper) helper =
+                gthree_plane_helper_new (&plane, 2, graphene_vec3_init (&white, 1, 1, 1));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (helper));
+  gthree_object_add_child (GTHREE_OBJECT (scene), camera);
+  gthree_object_set_position_xyz (camera, 3, 2, 5);
+  gthree_object_look_at_xyz (camera, 0, 0, 0);
+  gthree_object_update_matrix_world (GTHREE_OBJECT (scene), FALSE);
+  graphene_matrix_transform_vec3 (gthree_object_get_world_matrix (GTHREE_OBJECT (helper)),
+                                  graphene_vec3_z_axis (), &direction);
+  graphene_vec3_normalize (&direction, &direction);
+  g_assert_true (graphene_vec3_near (&direction, graphene_vec3_x_axis (), 0.00001));
+}
+
+static void
+look_at_preserves_pending_updates (void)
+{
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeObject) parent = gthree_object_new ();
+  g_autoptr(GthreeObject) object = gthree_object_new ();
+  g_autoptr(GthreeObject) sibling = gthree_object_new ();
+  graphene_vec4_t position;
+  gthree_object_add_child (root, parent);
+  gthree_object_add_child (parent, object);
+  gthree_object_add_child (parent, sibling);
+  gthree_object_set_position_xyz (root, 1, 0, 0);
+  gthree_object_set_position_xyz (parent, 2, 0, 0);
+  gthree_object_set_position_xyz (sibling, 3, 0, 0);
+  gthree_object_update_matrix_world (root, FALSE);
+  gthree_object_set_position_xyz (root, 10, 0, 0);
+  gthree_object_look_at_xyz (object, 0, 0, 0);
+  graphene_matrix_get_row (gthree_object_get_world_matrix (sibling), 3, &position);
+  g_assert_cmpfloat (graphene_vec4_get_x (&position), ==, 6);
+  gthree_object_update_matrix_world (root, FALSE);
+  graphene_matrix_get_row (gthree_object_get_world_matrix (sibling), 3, &position);
+  g_assert_cmpfloat (graphene_vec4_get_x (&position), ==, 15);
+}
+
+static void
+look_at_recovers_invalid_rotation (void)
+{
+  g_autoptr(GthreeObject) scene = gthree_object_new ();
+  g_autoptr(GthreeObject) camera = GTHREE_OBJECT (gthree_perspective_camera_new (60, 1, 0.1, 100));
+  graphene_vec3_t forward, expected;
+  gthree_object_add_child (scene, camera);
+  gthree_object_set_position_xyz (camera, NAN, NAN, NAN);
+  gthree_object_look_at_xyz (camera, 0, 0, 0);
+  gthree_object_update_matrix_world (scene, FALSE);
+  gthree_object_set_position_xyz (camera, 3, 2, 5);
+  gthree_object_look_at_xyz (camera, 0, 0, 0);
+  gthree_object_update_matrix_world (scene, FALSE);
+  graphene_matrix_transform_vec3 (gthree_object_get_world_matrix (camera), graphene_vec3_z_axis (),
+                                  &forward);
+  graphene_vec3_normalize (&forward, &forward);
+  graphene_vec3_init (&expected, 3, 2, 5);
+  graphene_vec3_normalize (&expected, &expected);
+  g_assert_true (graphene_vec3_near (&forward, &expected, 0.00001));
+  graphene_vec4_t position;
+  graphene_matrix_get_row (gthree_object_get_world_matrix (camera), 3, &position);
+  g_assert_cmpfloat (graphene_vec4_get_x (&position), ==, 3);
+  g_assert_cmpfloat (graphene_vec4_get_y (&position), ==, 2);
+  g_assert_cmpfloat (graphene_vec4_get_z (&position), ==, 5);
+}
+
+static void
+material_cloning (void)
+{
+  g_autoptr(GthreeMeshBasicMaterial) basic = gthree_mesh_basic_material_new ();
+  GthreeMaterial *material = GTHREE_MATERIAL (basic);
+  graphene_plane_t plane;
+  graphene_plane_init (&plane, graphene_vec3_y_axis (), -2);
+  gthree_material_set_name (material, "original");
+  gthree_material_set_is_visible (material, FALSE);
+  gthree_material_set_depth_write (material, FALSE);
+  gthree_material_set_depth_test (material, FALSE);
+  gthree_material_set_blend_mode (material, GTHREE_BLEND_CUSTOM, 0x8006, 1, 0);
+  gthree_material_set_polygon_offset (material, TRUE, 2, 3);
+  gthree_material_set_clipping_plane (material, -1, &plane);
+  gthree_material_set_clip_intersection (material, TRUE);
+  gthree_material_set_opacity (material, 0.25);
+  g_object_set (basic, "reflectivity", 0.5f, "refraction-ratio", 0.75f, NULL);
+  g_autoptr(GthreeMaterial) clone = gthree_material_clone (material);
+  g_assert_true (GTHREE_IS_MESH_BASIC_MATERIAL (clone));
+  g_assert_cmpstr (gthree_material_get_name (clone), ==, "original");
+  g_assert_false (gthree_material_get_is_visible (clone));
+  g_assert_false (gthree_material_get_depth_write (clone));
+  g_assert_false (gthree_material_get_depth_test (clone));
+  g_assert_cmpfloat (gthree_material_get_opacity (clone), ==, 0.25);
+  g_assert_true (gthree_material_get_clip_intersection (clone));
+  g_assert_cmpfloat (
+      gthree_mesh_basic_material_get_reflectivity (GTHREE_MESH_BASIC_MATERIAL (clone)), ==, 0.5);
+  g_assert_cmpfloat (
+      gthree_mesh_basic_material_get_refraction_ratio (GTHREE_MESH_BASIC_MATERIAL (clone)), ==,
+      0.75);
+  guint equation, src, dst;
+  g_assert_cmpint (gthree_material_get_blend_mode (clone, &equation, &src, &dst), ==,
+                   GTHREE_BLEND_CUSTOM);
+  g_assert_cmpuint (equation, ==, 0x8006);
+  g_assert_cmpuint (src, ==, 1);
+  g_assert_cmpuint (dst, ==, 0);
+  float factor, units;
+  g_assert_true (gthree_material_get_polygon_offset (clone, &factor, &units));
+  g_assert_cmpfloat (factor, ==, 2);
+  g_assert_cmpfloat (units, ==, 3);
+  g_assert_true (graphene_plane_equal (gthree_material_get_clipping_plane (clone, 0), &plane));
+  graphene_plane_init (&plane, graphene_vec3_x_axis (), 4);
+  gthree_material_set_clipping_plane (material, 0, &plane);
+  gthree_material_set_name (material, "changed");
+  g_assert_false (graphene_plane_equal (gthree_material_get_clipping_plane (clone, 0), &plane));
+  g_assert_cmpstr (gthree_material_get_name (clone), ==, "original");
+
+  g_autoptr(GthreeMeshDepthMaterial) depth = gthree_mesh_depth_material_new ();
+  gthree_mesh_depth_material_set_depth_packing_format (depth, GTHREE_DEPTH_PACKING_FORMAT_RGBA);
+  g_autoptr(GthreeMaterial) depth_copy = gthree_material_clone (GTHREE_MATERIAL (depth));
+  g_assert_cmpint (
+      gthree_mesh_depth_material_get_depth_packing_format (GTHREE_MESH_DEPTH_MATERIAL (depth_copy)),
+      ==, GTHREE_DEPTH_PACKING_FORMAT_RGBA);
+  g_autoptr(GthreeMeshDistanceMaterial) distance = gthree_mesh_distance_material_new ();
+  gthree_mesh_distance_material_set_reference_point (distance, graphene_vec3_x_axis ());
+  gthree_mesh_distance_material_set_near_distance (distance, 3);
+  gthree_mesh_distance_material_set_far_distance (distance, 50);
+  g_autoptr(GthreeMaterial) distance_copy = gthree_material_clone (GTHREE_MATERIAL (distance));
+  g_assert_true (graphene_vec3_equal (gthree_mesh_distance_material_get_reference_point (
+                                          GTHREE_MESH_DISTANCE_MATERIAL (distance_copy)),
+                                      graphene_vec3_x_axis ()));
+  g_assert_cmpfloat (gthree_mesh_distance_material_get_near_distance (
+                         GTHREE_MESH_DISTANCE_MATERIAL (distance_copy)),
+                     ==, 3);
+  g_assert_cmpfloat (gthree_mesh_distance_material_get_far_distance (
+                         GTHREE_MESH_DISTANCE_MATERIAL (distance_copy)),
+                     ==, 50);
+
+  g_autoptr(GthreeShader) shader = gthree_clone_shader_from_library ("basic");
+  gthree_shader_set_define (shader, "TEST", "1");
+  g_autoptr(GthreeShaderMaterial) custom = gthree_shader_material_new (shader);
+  g_autoptr(GthreeMaterial) custom_copy = gthree_material_clone (GTHREE_MATERIAL (custom));
+  GthreeShader *copied_shader =
+      gthree_shader_material_get_shader (GTHREE_SHADER_MATERIAL (custom_copy));
+  g_assert_true (copied_shader != shader);
+  g_assert_true (gthree_shader_get_uniforms (copied_shader) != gthree_shader_get_uniforms (shader));
+  gthree_shader_set_define (copied_shader, "TEST", "2");
+  g_assert_cmpstr (gthree_shader_get_define (shader, "TEST"), ==, "1");
+}
+
 int
 main (int argc, char **argv)
 {
@@ -177,5 +436,12 @@ main (int argc, char **argv)
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   g_test_add_func ("/mesh/instance-colors", instance_colors);
+  g_test_add_func ("/mesh/instance-picking", instance_picking);
+  g_test_add_data_func ("/object/parented-look-at", GINT_TO_POINTER (FALSE), parented_look_at);
+  g_test_add_data_func ("/camera/parented-look-at", GINT_TO_POINTER (TRUE), parented_look_at);
+  g_test_add_func ("/object/look-at-with-helpers", look_at_with_helpers);
+  g_test_add_func ("/object/look-at-preserves-pending-updates", look_at_preserves_pending_updates);
+  g_test_add_func ("/camera/look-at-recovers-invalid-rotation", look_at_recovers_invalid_rotation);
+  g_test_add_func ("/material/cloning", material_cloning);
   return g_test_run ();
 }

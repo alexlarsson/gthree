@@ -67,28 +67,49 @@ static GParamSpec *obj_props[N_PROPS] = {
 GthreeMaterial *
 gthree_material_clone (GthreeMaterial *material)
 {
-  guint i, num_properties;
-  GParamSpec **props;
-  GthreeMaterial *clone = g_object_new (G_OBJECT_TYPE (material), NULL);
+  guint num_properties, n_values = 0;
+  g_autofree GParamSpec **props =
+      g_object_class_list_properties (G_OBJECT_GET_CLASS (material), &num_properties);
+  g_autofree const char **names = g_new (const char *, num_properties);
+  g_autofree GValue *values = g_new0 (GValue, num_properties);
 
-  props = g_object_class_list_properties (G_OBJECT_GET_CLASS (material), &num_properties);
-
-  for (i = 0; i < num_properties; i++)
+  for (guint i = 0; i < num_properties; i++)
     {
       GParamSpec *prop = props[i];
-      GValue value = G_VALUE_INIT;
-
       if ((prop->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE)
         continue;
 
-      g_value_init (&value, G_PARAM_SPEC_VALUE_TYPE (prop));
-      g_object_get_property (G_OBJECT (material), g_param_spec_get_name (prop), &value);
-      g_object_set_property (G_OBJECT (clone), g_param_spec_get_name (prop), &value);
-
-      g_value_unset (&value);
+      GValue *value = &values[n_values];
+      names[n_values++] = g_param_spec_get_name (prop);
+      g_value_init (value, G_PARAM_SPEC_VALUE_TYPE (prop));
+      g_object_get_property (G_OBJECT (material), g_param_spec_get_name (prop), value);
+      if (G_VALUE_HOLDS (value, GTHREE_TYPE_SHADER) && g_value_get_object (value))
+        g_value_take_object (value, gthree_shader_clone (g_value_get_object (value)));
     }
 
+  GthreeMaterial *clone = GTHREE_MATERIAL (
+      g_object_new_with_properties (G_OBJECT_TYPE (material), n_values, names, values));
+  for (guint i = 0; i < n_values; i++)
+    g_value_unset (&values[i]);
+  GTHREE_MATERIAL_GET_CLASS (material)->copy (clone, material);
   return clone;
+}
+
+static void
+gthree_material_real_copy (GthreeMaterial *clone, GthreeMaterial *material)
+{
+  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  gthree_material_set_name (clone, priv->name);
+  gthree_material_set_is_visible (clone, priv->visible);
+  gthree_material_set_depth_test (clone, priv->depth_test);
+  gthree_material_set_depth_write (clone, priv->depth_write);
+  gthree_material_set_blend_mode (clone, priv->blend_mode, priv->blend_equation,
+                                  priv->blend_src_factor, priv->blend_dst_factor);
+  gthree_material_set_polygon_offset (clone, priv->polygon_offset, priv->polygon_offset_factor,
+                                      priv->polygon_offset_units);
+  for (guint i = 0; i < priv->clipping_planes->len; i++)
+    gthree_material_set_clipping_plane (
+        clone, -1, &g_array_index (priv->clipping_planes, graphene_plane_t, i));
 }
 
 static void
@@ -328,6 +349,7 @@ gthree_material_class_init (GthreeMaterialClass *klass)
   gobject_class->get_property = gthree_material_get_property;
   gobject_class->finalize = gthree_material_finalize;
 
+  klass->copy = gthree_material_real_copy;
   klass->apply_common_uniforms = TRUE;
   klass->set_params = gthree_material_real_set_params;
   klass->set_uniforms = gthree_material_real_set_uniforms;

@@ -4,6 +4,8 @@
 #include "gthreeobjectprivate.h"
 #include "gthreemesh.h"
 #include "gthreeskinnedmesh.h"
+#include "gthreecamera.h"
+#include "gthreelight.h"
 #include "gthreeprivate.h"
 
 #include <graphene.h>
@@ -582,14 +584,88 @@ quaternion_init_from_rotation_matrix (graphene_quaternion_t *q, const graphene_m
     }
 }
 
+static gboolean
+get_updated_world_matrix (GthreeObject *object, graphene_matrix_t *matrix)
+{
+  GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
+  graphene_matrix_t parent_matrix;
+  gboolean parent_changed = FALSE;
+
+  if (priv->matrix_auto_update)
+    gthree_object_update_matrix (object);
+  if (priv->parent)
+    parent_changed = get_updated_world_matrix (priv->parent, &parent_matrix);
+
+  if (!priv->world_matrix_need_update && !parent_changed)
+    {
+      *matrix = priv->world_matrix;
+      return FALSE;
+    }
+
+  if (priv->parent)
+    graphene_matrix_multiply (&priv->matrix, &parent_matrix, matrix);
+  else
+    *matrix = priv->matrix;
+  return TRUE;
+}
+
+/**
+ * gthree_object_look_at:
+ * @object: an object
+ * @pos: target in world coordinates
+ *
+ * Points cameras and lights along their negative Z axis, and other objects
+ * along their positive Z axis. Non-uniformly scaled ancestors are not supported.
+ */
 void
 gthree_object_look_at (GthreeObject *object, const graphene_vec3_t *pos)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
-  graphene_matrix_t m;
+  graphene_matrix_t m, parent_matrix;
+  graphene_vec3_t position = priv->position;
 
-  graphene_matrix_init_look_at (&m, &priv->position, pos, &priv->up);
+  if (!priv->matrix_auto_update)
+    {
+      graphene_vec4_t position4;
+      graphene_matrix_get_row (&priv->matrix, 3, &position4);
+      graphene_vec4_get_xyz (&position4, &position);
+    }
+  if (priv->parent)
+    {
+      graphene_point3d_t point;
+      /* look_at() can run inside update_matrix_world overrides. */
+      get_updated_world_matrix (priv->parent, &parent_matrix);
+      graphene_point3d_init_from_vec3 (&point, &position);
+      graphene_matrix_transform_point3d (&parent_matrix, &point, &point);
+      graphene_point3d_to_vec3 (&point, &position);
+    }
+
+  if (GTHREE_IS_CAMERA (object) || GTHREE_IS_LIGHT (object))
+    graphene_matrix_init_look_at (&m, &position, pos, &priv->up);
+  else
+    graphene_matrix_init_look_at (&m, pos, &position, &priv->up);
   quaternion_init_from_rotation_matrix (&priv->quaternion, &m);
+
+  if (priv->parent)
+    {
+      graphene_vec4_t axes[3];
+      graphene_vec4_t origin;
+      graphene_quaternion_t parent_rotation;
+
+      for (int i = 0; i < 3; i++)
+        {
+          graphene_vec3_t axis;
+          graphene_matrix_get_row (&parent_matrix, i, &axes[i]);
+          graphene_vec4_get_xyz (&axes[i], &axis);
+          graphene_vec3_normalize (&axis, &axis);
+          graphene_vec4_init_from_vec3 (&axes[i], &axis, 0);
+        }
+      graphene_vec4_init (&origin, 0, 0, 0, 1);
+      graphene_matrix_init_from_vec4 (&m, &axes[0], &axes[1], &axes[2], &origin);
+      quaternion_init_from_rotation_matrix (&parent_rotation, &m);
+      graphene_quaternion_invert (&parent_rotation, &parent_rotation);
+      graphene_quaternion_multiply (&parent_rotation, &priv->quaternion, &priv->quaternion);
+    }
   priv->matrix_need_update = TRUE;
   priv->euler_valid = FALSE;
 }

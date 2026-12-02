@@ -84,11 +84,143 @@ zero_ior (void)
                      ==, 1000);
 }
 
+static JsonParser *
+texture_fixture (const char *materials_json)
+{
+  JsonParser *parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  g_autoptr(GdkPixbuf) image = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, 2, 2);
+  g_autofree char *png = NULL;
+  gsize size;
+  g_autoptr(GError) error = NULL;
+  gdk_pixbuf_fill (image, 0x808080ff);
+  g_assert_true (gdk_pixbuf_save_to_buffer (image, &png, &size, "png", &error, NULL));
+  g_assert_no_error (error);
+  g_autofree char *encoded = g_base64_encode ((guchar *) png, size);
+  g_autofree char *uri = g_strconcat ("data:image/png;base64,", encoded, NULL);
+  JsonArray *images = json_array_new ();
+  JsonObject *image_json = json_object_new ();
+  json_object_set_string_member (image_json, "uri", uri);
+  json_array_add_object_element (images, image_json);
+  json_object_set_array_member (root, "images", images);
+  JsonArray *textures = json_array_new ();
+  JsonObject *texture = json_object_new ();
+  json_object_set_int_member (texture, "source", 0);
+  json_array_add_object_element (textures, texture);
+  json_object_set_array_member (root, "textures", textures);
+  g_autoptr(JsonParser) materials_parser = json_parser_new ();
+  g_assert_true (json_parser_load_from_data (materials_parser, materials_json, -1, &error));
+  g_assert_no_error (error);
+  JsonArray *materials = json_node_dup_array (json_parser_get_root (materials_parser));
+  json_object_set_array_member (root, "materials", materials);
+  JsonObject *mesh =
+      json_array_get_object_element (json_object_get_array_member (root, "meshes"), 0);
+  JsonArray *primitives = json_object_get_array_member (mesh, "primitives");
+  g_autofree char *primitive = json_to_string (json_array_get_element (primitives, 0), FALSE);
+  for (guint i = 0; i < json_array_get_length (materials); i++)
+    {
+      JsonNode *copy = json_from_string (primitive, &error);
+      g_assert_no_error (error);
+      json_object_set_int_member (json_node_get_object (copy), "material", i);
+      if (i == 0)
+        json_array_remove_element (primitives, 0);
+      json_array_add_element (primitives, copy);
+    }
+  return parser;
+}
+
+static GthreeMeshStandardMaterial *
+named_material (GthreeLoader *loader, const char *name)
+{
+  for (int i = 0; i < gthree_loader_get_n_materials (loader); i++)
+    {
+      GthreeMaterial *material = gthree_loader_get_material (loader, i);
+      if (g_strcmp0 (gthree_material_get_name (material), name) == 0)
+        return GTHREE_MESH_STANDARD_MATERIAL (material);
+    }
+  g_assert_not_reached ();
+}
+
+static void
+texture_variants (void)
+{
+  const char *materials =
+      "[{\"name\":\"first\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},"
+      "\"metallicRoughnessTexture\":{\"index\":0}},\"normalTexture\":{\"index\":0,\"texCoord\":1},"
+      "\"occlusionTexture\":{\"index\":0},\"emissiveTexture\":{\"index\":0}},"
+      "{\"name\":\"second\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.25,0.5],\"scale\":[2,3]}}}}},"
+      "{\"name\":\"third\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]";
+  g_autoptr(JsonParser) parser = texture_fixture (materials);
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeMeshStandardMaterial *first = named_material (loader, "first");
+  GthreeTexture *color = gthree_mesh_standard_material_get_map (first);
+  GthreeTexture *data = gthree_mesh_standard_material_get_roughness_map (first);
+  GthreeTexture *normal = gthree_mesh_standard_material_get_normal_map (first);
+  GthreeTexture *transformed =
+      gthree_mesh_standard_material_get_map (named_material (loader, "second"));
+  g_assert_true (color != data && data != normal && color != transformed);
+  g_assert_true (color == gthree_mesh_standard_material_get_emissive_map (first));
+  g_assert_true (data == gthree_mesh_standard_material_get_metalness_map (first));
+  g_assert_true (data == gthree_mesh_standard_material_get_ao_map (first));
+  g_assert_true (color == gthree_mesh_standard_material_get_map (named_material (loader, "third")));
+  g_assert_cmpint (gthree_texture_get_encoding (color), ==, GTHREE_ENCODING_FORMAT_SRGB);
+  g_assert_cmpint (gthree_texture_get_encoding (data), ==, GTHREE_ENCODING_FORMAT_LINEAR);
+  g_assert_cmpint (gthree_texture_get_channel (normal), ==, 1);
+  g_assert_cmpint (gthree_texture_get_channel (data), ==, 0);
+  g_assert_cmpfloat (graphene_vec2_get_x (gthree_texture_get_offset (color)), ==, 0);
+  g_assert_cmpfloat (graphene_vec2_get_x (gthree_texture_get_repeat (color)), ==, 1);
+  g_assert_cmpfloat (graphene_vec2_get_x (gthree_texture_get_offset (transformed)), ==, 0.25);
+  g_assert_cmpfloat (graphene_vec2_get_y (gthree_texture_get_repeat (transformed)), ==, 3);
+  g_assert_cmpint (gthree_texture_get_wrap_s (transformed), ==, GTHREE_WRAPPING_REPEAT);
+  g_assert_cmpint (gthree_texture_get_width (transformed), ==, 2);
+}
+
+static void
+texture_transform (void)
+{
+  const char *materials =
+      "[{\"name\":\"rotated\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":2,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.5,0.8],\"scale\":[2,3],\"rotation\":1.5707963267948966,\"texCoord\":1}}}}},"
+      "{\"name\":\"scaled\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.5,0.8],\"scale\":[2,3]}}}}},"
+      "{\"name\":\"override\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"texCoord\":0}}}}},"
+      "{\"name\":\"default\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]";
+  g_autoptr(JsonParser) parser = texture_fixture (materials);
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeTexture *rotated =
+      gthree_mesh_standard_material_get_map (named_material (loader, "rotated"));
+  GthreeTexture *scaled = gthree_mesh_standard_material_get_map (named_material (loader, "scaled"));
+  GthreeTexture *override =
+      gthree_mesh_standard_material_get_map (named_material (loader, "override"));
+  GthreeTexture *plain = gthree_mesh_standard_material_get_map (named_material (loader, "default"));
+  g_assert_true (rotated != scaled);
+  g_assert_true (override == plain);
+  g_assert_cmpint (gthree_texture_get_channel (rotated), ==, 1);
+  g_assert_cmpfloat_with_epsilon (gthree_texture_get_rotation (rotated), G_PI_2, 0.000001);
+  graphene_matrix_t matrix;
+  graphene_vec3_t uv, transformed;
+  graphene_vec3_init (&uv, 0.2, 0.1, 1);
+  gthree_texture_get_uv_transform (rotated, &matrix);
+  graphene_matrix_transform_vec3 (&matrix, &uv, &transformed);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&transformed), 0.8, 0.000001);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_y (&transformed), 0.4, 0.000001);
+  gthree_texture_get_uv_transform (plain, &matrix);
+  graphene_matrix_transform_vec3 (&matrix, &uv, &transformed);
+  g_assert_true (graphene_vec3_near (&uv, &transformed, 0.000001));
+  g_autoptr(GthreeTexture) copy = gthree_texture_new_empty (2, 2, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_texture_copy_settings (copy, rotated);
+  g_assert_cmpfloat (gthree_texture_get_rotation (copy), ==, gthree_texture_get_rotation (rotated));
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/zero-ior", zero_ior);
+  g_test_add_func ("/loader/texture-variants", texture_variants);
+  g_test_add_func ("/loader/texture-transform", texture_transform);
   g_test_add_data_func ("/loader/morph-hierarchy", GINT_TO_POINTER (FALSE), morph_hierarchy);
   g_test_add_data_func ("/loader/morph-hierarchy-multiple-primitives", GINT_TO_POINTER (TRUE),
                         morph_hierarchy);

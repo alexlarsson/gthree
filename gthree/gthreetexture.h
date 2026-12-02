@@ -105,6 +105,12 @@ void gthree_texture_set_repeat (GthreeTexture *texture, const graphene_vec2_t *r
 GTHREE_API
 const graphene_vec2_t *gthree_texture_get_offset (GthreeTexture *texture);
 GTHREE_API
+void gthree_texture_set_rotation (GthreeTexture *texture, float rotation);
+GTHREE_API
+float gthree_texture_get_rotation (GthreeTexture *texture);
+GTHREE_API
+void gthree_texture_get_uv_transform (GthreeTexture *texture, graphene_matrix_t *matrix);
+GTHREE_API
 void gthree_texture_set_offset (GthreeTexture *texture, const graphene_vec2_t *offset);
 GTHREE_API
 gboolean gthree_texture_get_generate_mipmaps (GthreeTexture *texture);

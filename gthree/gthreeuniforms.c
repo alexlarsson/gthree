@@ -255,6 +255,40 @@ gthree_uniforms_load (GthreeUniforms *uniforms, GthreeRenderer *renderer)
 }
 
 void
+gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms)
+{
+  GthreeUniformsPrivate *priv = gthree_uniforms_get_instance_private (uniforms);
+  GHashTableIter iter;
+  GthreeUniform *uniform;
+
+  g_hash_table_iter_init (&iter, priv->hash);
+  while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &uniform))
+    if (uniform->type == GTHREE_UNIFORM_TYPE_TEXTURE && uniform->value.texture)
+      {
+        char name[96];
+        graphene_matrix_t matrix;
+        g_snprintf (name, sizeof name, "%sTransform", g_quark_to_string (uniform->name));
+        GthreeUniform *transform = gthree_uniforms_lookup_from_string (uniforms, name);
+        if (transform)
+          {
+            gthree_texture_get_uv_transform (uniform->value.texture, &matrix);
+            gthree_uniform_set_matrix3 (transform, &matrix);
+          }
+      }
+
+  GthreeUniform *points_transform = gthree_uniforms_lookup_from_string (uniforms, "uvTransform");
+  GthreeUniform *map = gthree_uniforms_lookup_from_string (uniforms, "map");
+  if (!map || !map->value.texture)
+    map = gthree_uniforms_lookup_from_string (uniforms, "alphaMap");
+  if (points_transform && map && map->type == GTHREE_UNIFORM_TYPE_TEXTURE && map->value.texture)
+    {
+      graphene_matrix_t matrix;
+      gthree_texture_get_uv_transform (map->value.texture, &matrix);
+      gthree_uniform_set_matrix3 (points_transform, &matrix);
+    }
+}
+
+void
 gthree_uniforms_set_float (GthreeUniforms *uniforms, const char *name, double value)
 {
   GthreeUniform *uni;

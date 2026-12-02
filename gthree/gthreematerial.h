@@ -55,7 +55,9 @@ typedef struct {
 
   gboolean apply_common_uniforms;
 
-  gpointer padding[8];
+  void (*copy) (GthreeMaterial *material, GthreeMaterial *source);
+
+  gpointer padding[7];
 #endif
 } GthreeMaterialClass;
 

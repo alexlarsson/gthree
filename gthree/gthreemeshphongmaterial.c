@@ -258,7 +258,7 @@ gthree_mesh_phong_material_set_property (GObject *obj,
       break;
 
     case PROP_REFLECTIVITY:
-      gthree_mesh_phong_material_set_refraction_ratio (phong, g_value_get_float (value));
+      gthree_mesh_phong_material_set_reflectivity (phong, g_value_get_float (value));
       break;
 
     case PROP_SHININESS:

@@ -27,6 +27,7 @@ typedef struct {
   graphene_triangle_t face; // In object coords, only if face_index set
   graphene_vec2_t uv;
   graphene_vec2_t uv2;
+  int instance_id; // -1 means unset
 } GthreeRayIntersection;
 
 GTHREE_API

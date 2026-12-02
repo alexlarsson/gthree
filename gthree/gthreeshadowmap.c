@@ -25,6 +25,7 @@ gthree_shadow_map_init (GthreeShadowMap *shadows,
   shadows->state = state;
   shadows->bindings = bindings;
   shadows->max_texture_size = max_texture_size;
+  glGetIntegerv (GL_MAX_CUBE_MAP_TEXTURE_SIZE, &shadows->max_cube_map_size);
   shadows->draw_item = draw_item;
   shadows->type = GTHREE_SHADOW_MAP_TYPE_PCF;
   shadows->enabled = FALSE;
@@ -33,17 +34,15 @@ gthree_shadow_map_init (GthreeShadowMap *shadows,
 
   graphene_vec3_init (&shadows->cube_directions[0], 1, 0, 0);
   graphene_vec3_init (&shadows->cube_directions[1], -1, 0, 0);
-  graphene_vec3_init (&shadows->cube_directions[2], 0, 0, 1);
-  graphene_vec3_init (&shadows->cube_directions[3], 0, 0, -1);
-  graphene_vec3_init (&shadows->cube_directions[4], 0, 1, 0);
-  graphene_vec3_init (&shadows->cube_directions[5], 0, -1, 0);
+  graphene_vec3_init (&shadows->cube_directions[2], 0, 1, 0);
+  graphene_vec3_init (&shadows->cube_directions[3], 0, -1, 0);
+  graphene_vec3_init (&shadows->cube_directions[4], 0, 0, 1);
+  graphene_vec3_init (&shadows->cube_directions[5], 0, 0, -1);
 
-  graphene_vec3_init (&shadows->cube_ups[0], 0, 1, 0);
-  graphene_vec3_init (&shadows->cube_ups[1], 0, 1, 0);
-  graphene_vec3_init (&shadows->cube_ups[2], 0, 1, 0);
-  graphene_vec3_init (&shadows->cube_ups[3], 0, 1, 0);
-  graphene_vec3_init (&shadows->cube_ups[4], 0, 0, 1);
-  graphene_vec3_init (&shadows->cube_ups[5], 0, 0, -1);
+  for (int i = 0; i < 6; i++)
+    graphene_vec3_init (&shadows->cube_ups[i], 0, -1, 0);
+  graphene_vec3_init (&shadows->cube_ups[2], 0, 0, 1);
+  graphene_vec3_init (&shadows->cube_ups[3], 0, 0, -1);
 }
 
 void
@@ -328,7 +327,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
     {
       GthreeLight *light = l->data;
       GthreeLightShadow *shadow = gthree_light_get_shadow (light);
-      graphene_vec4_t cube2DViewPorts[6];
+      gboolean is_point_light = GTHREE_IS_POINT_LIGHT (light);
 
       if (shadow == NULL)
         {
@@ -345,46 +344,16 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
 
       gthree_debug_push ("shadow maps light %p", light);
 
-      if (GTHREE_IS_POINT_LIGHT (light))
-        {
-          int vpWidth = shadow_map_width;
-          int vpHeight = shadow_map_height;
-
-          // These viewports map a cube-map onto a 2D texture with the
-          // following orientation:
-          //
-          //  xzXZ
-          //   y Y
-          //
-          // X - Positive x direction
-          // x - Negative x direction
-          // Y - Positive y direction
-          // y - Negative y direction
-          // Z - Positive z direction
-          // z - Negative z direction
-
-          // positive X
-          graphene_vec4_init (&cube2DViewPorts[0], vpWidth * 2, vpHeight, vpWidth, vpHeight);
-          // negative X
-          graphene_vec4_init (&cube2DViewPorts[1], 0, vpHeight, vpWidth, vpHeight);
-          // positive Z
-          graphene_vec4_init (&cube2DViewPorts[2], vpWidth * 3, vpHeight, vpWidth, vpHeight);
-          // negative Z
-          graphene_vec4_init (&cube2DViewPorts[3], vpWidth, vpHeight, vpWidth, vpHeight);
-          // positive Y
-          graphene_vec4_init (&cube2DViewPorts[4], vpWidth * 3, 0, vpWidth, vpHeight);
-          // negative Y
-          graphene_vec4_init (&cube2DViewPorts[5], vpWidth, 0, vpWidth, vpHeight);
-
-          shadow_map_width *= 4;
-          shadow_map_height *= 2;
-        }
+      if (is_point_light)
+        shadow_map_height = shadow_map_width = MIN (shadow_map_width, shadows->max_cube_map_size);
 
       GthreeRenderTarget *shadow_map = gthree_light_shadow_get_map (shadow);
 
       if (shadow_map == NULL)
         {
-          shadow_map = gthree_render_target_new (shadow_map_width, shadow_map_height);
+          shadow_map = is_point_light
+                           ? gthree_render_target_new_cube (shadow_map_width)
+                           : gthree_render_target_new (shadow_map_width, shadow_map_height);
 
           GthreeTexture *texture = gthree_render_target_get_texture (shadow_map);
           gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
@@ -402,6 +371,15 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
 
           gthree_camera_update (shadow_camera);
         }
+
+      if (gthree_render_target_get_width (shadow_map) != shadow_map_width ||
+          gthree_render_target_get_height (shadow_map) != shadow_map_height)
+        gthree_render_target_set_size (shadow_map, shadow_map_width, shadow_map_height);
+
+      if (is_point_light && gthree_point_light_get_distance (GTHREE_POINT_LIGHT (light)) > 0)
+        gthree_camera_set_far (shadow_camera,
+                               gthree_point_light_get_distance (GTHREE_POINT_LIGHT (light)));
+      gthree_camera_update (shadow_camera);
 
       if (GTHREE_IS_SPOT_LIGHT_SHADOW (shadow))
         gthree_spot_light_shadow_update (GTHREE_SPOT_LIGHT_SHADOW (shadow),
@@ -456,13 +434,6 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
                                     shadowMatrix, shadowMatrix);
         }
 
-      if (!gthree_renderer_set_render_target (renderer, shadow_map, 0, 0, NULL))
-        {
-          gthree_debug_pop ();
-          continue;
-        }
-      gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
-
       // render shadow map for each cube face (if omni-directional) or
       // run a single pass if not
       for (int face = 0; face < faceCount; face++)
@@ -478,15 +449,13 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
 
               gthree_object_update_matrix_world (GTHREE_OBJECT (shadow_camera), FALSE);
               gthree_camera_update_matrix (shadow_camera);
-
-              graphene_vec4_t *vpDimensions = &cube2DViewPorts[face];
-
-              graphene_rect_t viewport;
-              graphene_rect_init (
-                  &viewport, graphene_vec4_get_x (vpDimensions), graphene_vec4_get_y (vpDimensions),
-                  graphene_vec4_get_z (vpDimensions), graphene_vec4_get_w (vpDimensions));
-              gthree_gl_state_set_viewport (shadows->state, &viewport, 1);
             }
+
+          if (!gthree_renderer_set_render_target (renderer, shadow_map, is_point_light ? face : 0,
+                                                  0, NULL))
+            break;
+          gthree_gl_state_set_depth_write (shadows->state, TRUE);
+          gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
 
           // update camera matrices and frustum
           graphene_matrix_t _projScreenMatrix;

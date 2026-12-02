@@ -58,6 +58,7 @@ typedef struct {
 
   graphene_vec2_t offset;
   graphene_vec2_t repeat;
+  float rotation;
 
   gboolean generate_mipmaps;
   gboolean mipmaps_auto_update;
@@ -492,6 +493,7 @@ gthree_texture_copy_settings (GthreeTexture *texture, GthreeTexture *source)
   priv->anisotropy = source_priv->anisotropy;
   priv->offset = source_priv->offset;
   priv->repeat = source_priv->repeat;
+  priv->rotation = source_priv->rotation;
   priv->generate_mipmaps = source_priv->generate_mipmaps;
   priv->mipmaps_auto_update = source_priv->mipmaps_auto_update;
   priv->mip_levels = source_priv->mip_levels;
@@ -908,6 +910,54 @@ gthree_texture_get_offset (GthreeTexture *texture)
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
   return &priv->offset;
+}
+
+void
+gthree_texture_set_rotation (GthreeTexture *texture, float rotation)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  priv->rotation = rotation;
+}
+
+float
+gthree_texture_get_rotation (GthreeTexture *texture)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  return priv->rotation;
+}
+
+/**
+ * gthree_texture_get_uv_transform:
+ * @texture: a texture
+ * @matrix: (out caller-allocates): UV transform in the upper-left 3 by 3 portion
+ *
+ * Scales, rotates, then translates UV coordinates, following KHR_texture_transform.
+ * Rotation is in radians, with the same UV orientation as glTF and three.js.
+ */
+void
+gthree_texture_get_uv_transform (GthreeTexture *texture, graphene_matrix_t *matrix)
+{
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+  float sx = graphene_vec2_get_x (&priv->repeat);
+  float sy = graphene_vec2_get_y (&priv->repeat);
+  float c = cosf (priv->rotation), s = sinf (priv->rotation);
+  float values[16] = { sx * c,
+                       -sx * s,
+                       0,
+                       0,
+                       sy * s,
+                       sy * c,
+                       0,
+                       0,
+                       graphene_vec2_get_x (&priv->offset),
+                       graphene_vec2_get_y (&priv->offset),
+                       1,
+                       0,
+                       0,
+                       0,
+                       0,
+                       1 };
+  graphene_matrix_init_from_float (matrix, values);
 }
 
 static guint

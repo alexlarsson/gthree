@@ -85,9 +85,19 @@ gthree_mesh_depth_material_set_depth_packing_format (GthreeMeshDepthMaterial *de
 }
 
 static void
+gthree_mesh_depth_material_copy (GthreeMaterial *material, GthreeMaterial *source)
+{
+  GTHREE_MATERIAL_CLASS (gthree_mesh_depth_material_parent_class)->copy (material, source);
+  gthree_mesh_depth_material_set_depth_packing_format (
+      GTHREE_MESH_DEPTH_MATERIAL (material),
+      gthree_mesh_depth_material_get_depth_packing_format (GTHREE_MESH_DEPTH_MATERIAL (source)));
+}
+
+static void
 gthree_mesh_depth_material_class_init (GthreeMeshDepthMaterialClass *klass)
 {
   G_OBJECT_CLASS (klass)->finalize = gthree_mesh_depth_material_finalize;
+  GTHREE_MATERIAL_CLASS (klass)->copy = gthree_mesh_depth_material_copy;
   GTHREE_MATERIAL_CLASS (klass)->get_shader = gthree_mesh_depth_material_real_get_shader;
   GTHREE_MATERIAL_CLASS (klass)->set_params = gthree_mesh_depth_material_real_set_params;
   GTHREE_MATERIAL_CLASS (klass)->set_uniforms = gthree_mesh_depth_material_real_set_uniforms;
