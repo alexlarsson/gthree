@@ -3,6 +3,7 @@ examples = [
   'cubes',
   'dynamic-cubemap',
   'effects',
+  'wide-lines',
   'envmap',
   'gtklogo',
   'interactive',
