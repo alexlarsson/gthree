@@ -1287,7 +1287,9 @@ gthree_renderer_get_output_color_space (GthreeRenderer *renderer)
  * @error: return location for a framebuffer failure
  *
  * Retains the selected target. Mip levels above zero require allocated mipmaps
- * and cannot use a depth texture. Viewport and scissor remain caller controlled.
+ * and cannot use a depth texture. Applies the target's viewport and scissor in
+ * physical pixels. Selecting %NULL restores the window viewport and scissor,
+ * scaled by the renderer's pixel ratio.
  * On failure restores the preceding target, or the window if that target is no
  * longer usable. Failures during rendering also fail the enclosing render call.
  *
@@ -1387,8 +1389,7 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
     {
       const graphene_rect_t *scissor = gthree_render_target_get_scissor (render_target);
       gboolean scissor_test = gthree_render_target_get_scissor_test (render_target);
-      if (scissor_test)
-        gthree_gl_state_set_scissor_rect (&priv->gl_state, scissor);
+      gthree_gl_state_set_scissor_rect (&priv->gl_state, scissor);
       gthree_gl_state_set_scissor_test (&priv->gl_state, scissor_test);
     }
   else

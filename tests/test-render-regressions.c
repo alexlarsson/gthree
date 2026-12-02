@@ -481,6 +481,60 @@ point_shadows (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+target_regions (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  GthreeRenderer *renderer = fixture->renderer;
+  gthree_renderer_set_pixel_ratio (renderer, 2);
+  gthree_renderer_set_viewport (renderer, 1, 2, 20, 16);
+  gthree_renderer_set_scissor (renderer, 3, 4, 8, 7);
+  gthree_renderer_set_scissor_test (renderer, TRUE);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 24);
+  g_autoptr(GthreeRenderTarget) cube = gthree_render_target_new_cube (16);
+  g_autoptr(GthreeRenderTarget) bad = gthree_render_target_new (0, 8);
+  gthree_render_target_set_samples (target, 4);
+  gthree_render_target_set_viewport (target, 2, 3, 12, 10);
+  gthree_render_target_set_scissor (target, 4, 5, 6, 7);
+  gthree_render_target_set_viewport (cube, 1, 2, 8, 9);
+  gthree_render_target_set_scissor (cube, 2, 3, 5, 6);
+  gthree_render_target_set_scissor_test (cube, TRUE);
+  GthreeRenderTarget *targets[] = { target, cube, target, NULL };
+  const GLint viewports[][4] = {
+    { 2, 3, 12, 10 }, { 1, 2, 8, 9 }, { 2, 3, 12, 10 }, { 2, 4, 40, 32 }
+  };
+  const GLint scissors[][4] = { { 4, 5, 6, 7 }, { 2, 3, 5, 6 }, { 4, 5, 6, 7 }, { 6, 8, 16, 14 } };
+  for (int pass = 0; pass < 2; pass++)
+    for (guint i = 0; i < G_N_ELEMENTS (targets); i++)
+      {
+        g_assert_true (gthree_renderer_set_render_target (renderer, targets[i],
+                                                          targets[i] == cube ? 4 : 0, 0, NULL));
+        for (int failure = 0; failure < 2; failure++)
+          {
+            if (failure)
+              {
+                g_autoptr(GError) error = NULL;
+                g_assert_false (gthree_renderer_set_render_target (renderer, bad, 0, 0, &error));
+                g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER);
+              }
+            GLint actual[4];
+            glGetIntegerv (GL_VIEWPORT, actual);
+            g_assert_cmpmem (actual, sizeof actual, viewports[i], sizeof actual);
+            glGetIntegerv (GL_SCISSOR_BOX, actual);
+            g_assert_cmpmem (actual, sizeof actual, scissors[i], sizeof actual);
+            g_assert_cmpint (glIsEnabled (GL_SCISSOR_TEST), ==, targets[i] != target);
+            g_assert_true (gthree_renderer_get_render_target (renderer) == targets[i]);
+            g_assert_cmpfloat (graphene_rect_get_x (gthree_renderer_get_viewport (renderer)), ==,
+                               1);
+            g_assert_cmpfloat (graphene_rect_get_width (gthree_renderer_get_viewport (renderer)),
+                               ==, 20);
+            g_assert_cmpfloat (graphene_rect_get_x (gthree_renderer_get_scissor (renderer)), ==, 3);
+            g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+          }
+      }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -508,5 +562,6 @@ main (int argc, char **argv)
   g_test_add ("/render-regressions/texture-transform", Fixture, NULL, setup, texture_transform,
               teardown);
   g_test_add ("/render-regressions/point-shadows", Fixture, NULL, setup, point_shadows, teardown);
+  g_test_add ("/render-regressions/target-regions", Fixture, NULL, setup, target_regions, teardown);
   return g_test_run ();
 }
