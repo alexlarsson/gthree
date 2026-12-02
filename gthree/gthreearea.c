@@ -237,6 +237,13 @@ gthree_area_realize (GtkWidget *widget)
   GthreeArea *area = GTHREE_AREA (widget);
   GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
 
+#if !GTK_CHECK_VERSION(4, 0, 0)
+  int major, minor;
+  gtk_gl_area_get_required_version (glarea, &major, &minor);
+  if (major == 0 && minor == 0)
+    gtk_gl_area_set_required_version (glarea, 3, gtk_gl_area_get_use_es (glarea) ? 0 : 3);
+#endif
+
   GTK_WIDGET_CLASS (gthree_area_parent_class)->realize (widget);
 
   if (gtk_gl_area_get_error (glarea) != NULL)

@@ -92,7 +92,7 @@ renderer_notified (GObject *object, GParamSpec *pspec, gpointer data)
 }
 
 static void
-area_realization_cycles (void)
+area_realization_cycles (gconstpointer data)
 {
   g_autoptr(GthreeScene) scene = gthree_scene_new ();
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
@@ -106,6 +106,12 @@ area_realization_cycles (void)
   GParamSpec *renderer_pspec = g_object_class_find_property (G_OBJECT_GET_CLASS (area), "renderer");
   g_assert_true ((renderer_pspec->flags & G_PARAM_READABLE) != 0);
   g_assert_false ((renderer_pspec->flags & G_PARAM_WRITABLE) != 0);
+  if (GPOINTER_TO_INT (data))
+#if GTK_CHECK_VERSION(4, 12, 0)
+    gtk_gl_area_set_allowed_apis (GTK_GL_AREA (area), GDK_GL_API_GLES);
+#else
+    gtk_gl_area_set_use_es (GTK_GL_AREA (area), TRUE);
+#endif
 
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
@@ -130,11 +136,23 @@ area_realization_cycles (void)
 
       if (gtk_gl_area_get_error (GTK_GL_AREA (area)) != NULL)
         {
+          if (g_getenv ("GTHREE_TEST_REQUIRE_GL"))
+            g_error ("GL is required: %s", gtk_gl_area_get_error (GTK_GL_AREA (area))->message);
           g_test_skip (gtk_gl_area_get_error (GTK_GL_AREA (area))->message);
           break;
         }
 
       g_assert_nonnull (renderer);
+#ifdef USE_GTK4
+      gtk_gl_area_make_current (GTK_GL_AREA (area));
+      if (GPOINTER_TO_INT (data))
+        g_assert_false (epoxy_is_desktop_gl ());
+#else
+      int major, minor;
+      gtk_gl_area_get_required_version (GTK_GL_AREA (area), &major, &minor);
+      g_assert_cmpint (major, ==, 3);
+      g_assert_cmpint (minor, ==, GPOINTER_TO_INT (data) ? 0 : 3);
+#endif
       g_assert_cmpuint (renderer_notifications, ==, 2 * cycle + 1);
       g_assert_true (gthree_renderer_is_active (renderer));
       set_child (window, NULL);
@@ -438,6 +456,7 @@ area_context_failure (void)
   GtkWidget *area = gthree_area_new (NULL, NULL);
   gint64 deadline = g_get_monotonic_time () + 10 * G_TIME_SPAN_SECOND;
 
+  gtk_gl_area_set_required_version (GTK_GL_AREA (area), 4, 1);
   g_signal_connect (area, "create-context", G_CALLBACK (fail_context), NULL);
   set_child (window, area);
   present_window (window);
@@ -450,6 +469,10 @@ area_context_failure (void)
   g_assert_true (gtk_widget_get_realized (area));
   g_assert_nonnull (gtk_gl_area_get_error (GTK_GL_AREA (area)));
   g_assert_null (gthree_area_get_renderer (GTHREE_AREA (area)));
+  int major, minor;
+  gtk_gl_area_get_required_version (GTK_GL_AREA (area), &major, &minor);
+  g_assert_cmpint (major, ==, 4);
+  g_assert_cmpint (minor, ==, 1);
   destroy_window (window);
 }
 
@@ -542,7 +565,10 @@ main (int argc, char **argv)
     return 77;
 
   g_test_add_func ("/color/gdk-rgba", color_conversion);
-  g_test_add_func ("/area/realization-cycles", area_realization_cycles);
+  g_test_add_data_func ("/area/realization-cycles", GINT_TO_POINTER (FALSE),
+                        area_realization_cycles);
+  g_test_add_data_func ("/area/realization-cycles-gles", GINT_TO_POINTER (TRUE),
+                        area_realization_cycles);
   g_test_add_func ("/area/shader-recovery", area_shader_recovery);
   g_test_add_func ("/area/context-failure", area_context_failure);
   g_test_add_func ("/area/resource-group-sharing", area_resource_group_sharing);
