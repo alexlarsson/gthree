@@ -6,7 +6,8 @@
 #include <gthree/gthree.h>
 #include "utils.h"
 
-GthreeEffectComposer *composer;
+GPtrArray *effects;
+int output_samples;
 GthreeScene *scene;
 GthreeMesh *mesh;
 GthreePerspectiveCamera *camera;
@@ -23,18 +24,14 @@ static const struct {
   const char *name;
   GthreeToneMapping mapping;
 } tone_mappings[] = {
-  { "No tone mapping", GTHREE_TONE_MAPPING_NONE },
-  { "Linear", GTHREE_TONE_MAPPING_LINEAR },
-  { "Reinhard", GTHREE_TONE_MAPPING_REINHARD },
-  { "Cineon", GTHREE_TONE_MAPPING_CINEON },
-  { "ACES Filmic", GTHREE_TONE_MAPPING_ACES_FILMIC },
-  { "AgX", GTHREE_TONE_MAPPING_AGX },
+  { "No tone mapping", GTHREE_TONE_MAPPING_NONE },    { "Linear", GTHREE_TONE_MAPPING_LINEAR },
+  { "Reinhard", GTHREE_TONE_MAPPING_REINHARD },       { "Cineon", GTHREE_TONE_MAPPING_CINEON },
+  { "ACES Filmic", GTHREE_TONE_MAPPING_ACES_FILMIC }, { "AgX", GTHREE_TONE_MAPPING_AGX },
   { "Neutral", GTHREE_TONE_MAPPING_NEUTRAL },
 };
-float frame_delta;
-GthreePass *unreal_bloom_pass, *gtao_pass, *outline_pass, *output_pass;
+GthreePass *unreal_bloom_pass, *gtao_pass, *outline_pass;
 
-GthreePass *clear_pass;
+GthreePass *background_pass;
 GthreePass *psycho_pass;
 GthreePass *clear_depth_pass;
 GthreePass *render_pass;
@@ -204,7 +201,7 @@ static GthreeUniformsDefinition greyscale_shader_uniforms_defs[] = {
 static GthreeUniforms *greyscale_shader_uniforms;
 
 void
-init_composer (void)
+init_effects (void)
 {
   GthreeShader *psycho_shader, *shader2;
 
@@ -217,7 +214,9 @@ init_composer (void)
   shader2 =
       gthree_shader_new (NULL, greyscale_shader_uniforms, vertex_shader, fragment_greyscale_shader);
 
-  clear_pass = gthree_clear_pass_new (black ());
+  g_autoptr(GthreeScene) background = gthree_scene_new ();
+  gthree_scene_set_background_color (background, black ());
+  background_pass = gthree_render_pass_new (background, GTHREE_CAMERA (camera), NULL);
   psycho_pass = gthree_shader_pass_new (psycho_shader, NULL);
   gthree_pass_set_clear (psycho_pass, FALSE);
   gthree_pass_set_enabled (psycho_pass, FALSE);
@@ -245,20 +244,18 @@ init_composer (void)
                                            GTHREE_OBJECT (mesh));
   gthree_outline_pass_set_visible_edge_color (GTHREE_OUTLINE_PASS (outline_pass), cyan ());
   gthree_outline_pass_set_hidden_edge_color (GTHREE_OUTLINE_PASS (outline_pass), orange ());
-  output_pass = gthree_output_pass_new ();
-  composer = gthree_effect_composer_new ();
+  effects = g_ptr_array_new_with_free_func (g_object_unref);
 
-  gthree_effect_composer_add_pass (composer, clear_pass);
-  gthree_effect_composer_add_pass (composer, psycho_pass);
-  gthree_effect_composer_add_pass (composer, clear_depth_pass);
-  gthree_effect_composer_add_pass (composer, render_pass);
-  gthree_effect_composer_add_pass (composer, gtao_pass);
-  gthree_effect_composer_add_pass (composer, outline_pass);
-  gthree_effect_composer_add_pass (composer, bloom_pass);
-  gthree_effect_composer_add_pass (composer, render2_pass);
-  gthree_effect_composer_add_pass (composer, unreal_bloom_pass);
-  gthree_effect_composer_add_pass (composer, greyscale_pass);
-  gthree_effect_composer_add_pass (composer, output_pass);
+  g_ptr_array_add (effects, background_pass);
+  g_ptr_array_add (effects, psycho_pass);
+  g_ptr_array_add (effects, clear_depth_pass);
+  g_ptr_array_add (effects, render_pass);
+  g_ptr_array_add (effects, gtao_pass);
+  g_ptr_array_add (effects, outline_pass);
+  g_ptr_array_add (effects, bloom_pass);
+  g_ptr_array_add (effects, render2_pass);
+  g_ptr_array_add (effects, unreal_bloom_pass);
+  g_ptr_array_add (effects, greyscale_pass);
   g_object_unref (psycho_shader);
   g_object_unref (shader2);
 }
@@ -269,7 +266,7 @@ tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
   static gint64 previous_time;
   static float animation_time;
   gint64 frame_time = gdk_frame_clock_get_frame_time (frame_clock);
-  frame_delta =
+  float frame_delta =
       previous_time ? MIN (0.1, (frame_time - previous_time) / (double) G_USEC_PER_SEC) : 0;
   previous_time = frame_time;
   if (animate)
@@ -280,6 +277,12 @@ tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
                                   0);
   gthree_uniforms_set_float (psycho_shader_uniforms, "time", animation_time);
 
+  GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (widget));
+  if (renderer)
+    {
+      gthree_renderer_set_tone_mapping (renderer, tone_mapping);
+      gthree_renderer_set_tone_mapping_exposure (renderer, exposure);
+    }
   gtk_widget_queue_draw (widget);
 
   return G_SOURCE_CONTINUE;
@@ -291,18 +294,19 @@ resize_area (GthreeArea *area, gint width, gint height, gpointer data)
   float aspect = (float) MAX (1, width) / MAX (1, height);
   gthree_perspective_camera_set_aspect (camera, aspect);
   gthree_perspective_camera_set_aspect (camera2, aspect);
-  int scale = gtk_widget_get_scale_factor (GTK_WIDGET (area));
-  gthree_effect_composer_set_size (composer, MAX (1, width / scale), MAX (1, height / scale));
 }
 
-static gboolean
-render_area (GtkGLArea *gl_area, GdkGLContext *context)
+static void
+renderer_changed (GthreeArea *area, GParamSpec *pspec, gpointer data)
 {
-  GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (gl_area));
+  GthreeRenderer *renderer = gthree_area_get_renderer (area);
+  if (renderer == NULL)
+    return;
+  gthree_renderer_set_output_buffer_type (renderer, GTHREE_OUTPUT_BUFFER_TYPE_HALF_FLOAT);
+  gthree_renderer_set_output_buffer_samples (renderer, output_samples);
+  gthree_renderer_set_effects (renderer, effects);
   gthree_renderer_set_tone_mapping (renderer, tone_mapping);
   gthree_renderer_set_tone_mapping_exposure (renderer, exposure);
-  gthree_effect_composer_render (composer, renderer, frame_delta);
-  return TRUE;
 }
 
 static gboolean
@@ -341,7 +345,12 @@ samples_changed (GtkComboBox *combo, gpointer data)
   const int samples[] = { 0, 2, 4, 8 };
   int selected = gtk_combo_box_get_active (combo);
   if (selected >= 0)
-    gthree_effect_composer_set_samples (composer, samples[selected]);
+    {
+      output_samples = samples[selected];
+      GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (data));
+      if (renderer)
+        gthree_renderer_set_output_buffer_samples (renderer, output_samples);
+    }
 }
 
 static void
@@ -512,13 +521,13 @@ main (int argc, char *argv[])
   gtk_window_set_default_size (GTK_WINDOW (window), 1120, 780);
   init_scene ();
   init_scene2 ();
-  init_composer ();
+  init_effects ();
   GtkWidget *content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
   gtk_widget_set_vexpand (content, TRUE);
   gtk_box_append (GTK_BOX (box), content);
   area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
-  g_signal_connect (area, "render", G_CALLBACK (render_area), NULL);
+  g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_changed), NULL);
   gtk_widget_set_hexpand (area, TRUE);
   gtk_widget_set_vexpand (area, TRUE);
   gtk_widget_set_size_request (area, 400, 300);
@@ -548,10 +557,9 @@ main (int argc, char *argv[])
   for (int i = 0; i < G_N_ELEMENTS (samples); i++)
     gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), samples[i]);
   gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
-  g_signal_connect (combo, "changed", G_CALLBACK (samples_changed), NULL);
+  g_signal_connect (combo, "changed", G_CALLBACK (samples_changed), area);
   gtk_box_append (GTK_BOX (settings), combo);
   settings = add_section (sidebar, "HDR output");
-  add_check (settings, "Output pass", TRUE, G_CALLBACK (pass_toggled), output_pass);
   combo = gtk_combo_box_text_new ();
   for (int i = 0; i < G_N_ELEMENTS (tone_mappings); i++)
     {
@@ -611,5 +619,6 @@ main (int argc, char *argv[])
   gtk_window_present (GTK_WINDOW (window));
   while (!done)
     g_main_context_iteration (NULL, TRUE);
+  g_ptr_array_unref (effects);
   return EXIT_SUCCESS;
 }
