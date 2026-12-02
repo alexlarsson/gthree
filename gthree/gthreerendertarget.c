@@ -405,6 +405,14 @@ gthree_render_target_get_depth_texture (GthreeRenderTarget *target)
   return priv->depth_texture;
 }
 
+/**
+ * gthree_render_target_set_depth_texture:
+ * @target: a render target
+ * @texture: (nullable): texture to receive the depth buffer
+ *
+ * Allocates 2D or cube depth storage matching the target. Depth textures use
+ * level zero and do not generate mipmaps.
+ */
 void
 gthree_render_target_set_depth_texture (GthreeRenderTarget *target, GthreeTexture *texture)
 {
@@ -420,6 +428,8 @@ gthree_render_target_set_depth_texture (GthreeRenderTarget *target, GthreeTextur
                filter == GTHREE_FILTER_LINEAR_MIPMAP_LINEAR)
         gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR);
       gthree_texture_set_generate_mipmaps (texture, FALSE);
+      gthree_texture_set_mapping (texture, priv->is_cube ? GTHREE_MAPPING_CUBE_REFLECTION
+                                                         : GTHREE_MAPPING_UV);
     }
   if (g_set_object (&priv->depth_texture, texture))
     priv->configuration_version++;
@@ -733,37 +743,30 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
 
   if (priv->depth_texture)
     {
-      if (priv->is_cube)
-        {
-          g_error ("target.depthTexture not supported in Cube render targets");
-        }
-
-      glBindFramebuffer (GL_FRAMEBUFFER, data->gl_framebuffer);
-
+      GLenum target = priv->is_cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
       gthree_texture_realize (priv->depth_texture, renderer);
-      gthree_texture_bind (priv->depth_texture, renderer, -1, GL_TEXTURE_2D);
-
-      glTexImage2D (GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, priv->width, priv->height, 0,
-                    GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
-
+      gthree_texture_bind (priv->depth_texture, renderer, -1, target);
       gthree_texture_set_dimensions (priv->depth_texture, priv->width, priv->height);
-      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE,
+
+      glTexParameteri (target, GL_TEXTURE_COMPARE_MODE,
                        gthree_texture_get_depth_compare (priv->depth_texture)
                            ? GL_COMPARE_REF_TO_TEXTURE
                            : GL_NONE);
-      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+      glTexParameteri (target, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+      gthree_texture_set_parameters (target, priv->depth_texture);
+      if (priv->is_cube)
+        glTexParameteri (target, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
-      GthreeFilter min_filter = gthree_texture_get_min_filter (priv->depth_texture);
-      GthreeFilter mag_filter = gthree_texture_get_mag_filter (priv->depth_texture);
-      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                       min_filter == GTHREE_FILTER_LINEAR ? GL_LINEAR : GL_NEAREST);
-      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
-                       mag_filter == GTHREE_FILTER_LINEAR ? GL_LINEAR : GL_NEAREST);
-      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-      glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-      glFramebufferTexture2D (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
-                              gthree_texture_get_gl_texture (priv->depth_texture, renderer), 0);
+      for (int face = 0; face < (priv->is_cube ? 6 : 1); face++)
+        {
+          GLenum face_target = priv->is_cube ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : target;
+          glTexImage2D (face_target, 0, GL_DEPTH_COMPONENT24, priv->width, priv->height, 0,
+                        GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+          glBindFramebuffer (GL_FRAMEBUFFER, priv->is_cube ? data->gl_cube_framebuffers[face]
+                                                           : data->gl_framebuffer);
+          glFramebufferTexture2D (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, face_target,
+                                  gthree_texture_get_gl_texture (priv->depth_texture, renderer), 0);
+        }
     }
   else
     {
@@ -969,12 +972,11 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
       data->color_allocation == color_allocation && data->depth_allocation == depth_allocation)
     return TRUE;
 
-  if (priv->width <= 0 || priv->height <= 0 ||
-      (priv->is_cube && (priv->width != priv->height || priv->depth_texture)))
+  if (priv->width <= 0 || priv->height <= 0 || (priv->is_cube && priv->width != priv->height))
     {
       g_set_error_literal (
           error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER,
-          "Render target requires positive dimensions; cube targets must be square with no depth texture");
+          "Render target requires positive dimensions; cube targets must be square");
       return FALSE;
     }
 

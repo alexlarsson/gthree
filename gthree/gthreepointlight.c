@@ -129,8 +129,12 @@ gthree_point_light_real_setup (GthreeLight *light, GthreeCamera *camera, GthreeL
       gthree_uniforms_set_float (priv->uniforms, "shadowRadius",
                                  gthree_light_shadow_get_radius (shadow));
 
-      graphene_vec2_init (&size, gthree_light_shadow_get_map_width (shadow),
-                          gthree_light_shadow_get_map_height (shadow));
+      GthreeRenderTarget *shadow_map = gthree_light_shadow_get_map (shadow);
+      graphene_vec2_init (&size,
+                          shadow_map ? gthree_render_target_get_width (shadow_map)
+                                     : gthree_light_shadow_get_map_width (shadow),
+                          shadow_map ? gthree_render_target_get_height (shadow_map)
+                                     : gthree_light_shadow_get_map_width (shadow));
       gthree_uniforms_set_vec2 (priv->uniforms, "shadowMapSize", &size);
 
       gthree_uniforms_set_float (priv->uniforms, "shadowCameraNear",
@@ -138,7 +142,6 @@ gthree_point_light_real_setup (GthreeLight *light, GthreeCamera *camera, GthreeL
       gthree_uniforms_set_float (priv->uniforms, "shadowCameraFar",
                                  gthree_camera_get_far (shadow_camera));
 
-      GthreeRenderTarget *shadow_map = gthree_light_shadow_get_map (shadow);
       if (shadow_map)
         {
           GthreeTexture *depth_tex = gthree_render_target_get_depth_texture (shadow_map);

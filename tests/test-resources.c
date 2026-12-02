@@ -1445,9 +1445,12 @@ shadow_target_ownership (Fixture *fixture, gconstpointer data)
 
   map = gthree_light_shadow_get_map (shadow);
   g_assert_nonnull (map);
-  g_assert_cmpint (gthree_render_target_get_width (map), ==, point ? 64 : 16);
-  g_assert_cmpint (gthree_render_target_get_height (map), ==, point ? 32 : 16);
-  shadow_framebuffer = gthree_render_target_get_gl_framebuffer (map, fixture->renderer);
+  g_assert_cmpint (gthree_render_target_get_width (map), ==, 16);
+  g_assert_cmpint (gthree_render_target_get_height (map), ==, 16);
+  g_assert_cmpint (gthree_render_target_get_is_cube (map), ==, point);
+  shadow_framebuffer = point
+      ? gthree_render_target_get_gl_framebuffer_for_face (map, fixture->renderer, 0)
+      : gthree_render_target_get_gl_framebuffer (map, fixture->renderer);
   g_assert_true (glIsFramebuffer (shadow_framebuffer));
   g_object_weak_ref (G_OBJECT (map), object_finalized, &finalized);
   gthree_renderer_push_current (fixture->renderer);

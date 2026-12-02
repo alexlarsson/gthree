@@ -387,6 +387,100 @@ texture_transform (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+point_shadows (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const float directions[][3] = { { 1, 0.15, -0.2 },  { -1, -0.2, 0.15 }, { 0.15, 1, -0.2 },
+                                  { -0.2, -1, 0.15 }, { -0.2, 0.15, 1 },  { 0.15, -0.2, -1 } };
+  const float light_position[] = { 1, 2, -1 };
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  graphene_vec3_t white;
+  g_autoptr(GthreePointLight) light =
+                gthree_point_light_new (graphene_vec3_init (&white, 1, 1, 1), 1, 10);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 1, 2, -1);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (light), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  GthreeLightShadow *shadow = gthree_light_get_shadow (GTHREE_LIGHT (light));
+  gthree_light_shadow_set_map_size (shadow, 64, 32);
+  gthree_light_shadow_set_radius (shadow, 0);
+  g_autoptr(GthreeGeometry) box = gthree_geometry_new_box (0.5, 0.5, 0.5, 1, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) caster_material = gthree_mesh_basic_material_new ();
+  g_autoptr(GPtrArray) casters = g_ptr_array_new_with_free_func (g_object_unref);
+  for (int i = 0; i < 6; i++)
+    {
+      GthreeMesh *caster = gthree_mesh_new (box, GTHREE_MATERIAL (caster_material));
+      gthree_object_set_position_xyz (
+          GTHREE_OBJECT (caster), light_position[0] + directions[i][0] * 2,
+          light_position[1] + directions[i][1] * 2, light_position[2] + directions[i][2] * 2);
+      gthree_object_set_cast_shadow (GTHREE_OBJECT (caster), TRUE);
+      gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (caster));
+      g_ptr_array_add (casters, caster);
+    }
+
+  const char *vertex = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  const char *chunks[] = { "common", "shadowmap_pars_fragment", NULL };
+  const char *body =
+      "uniform vec3 probeCoord; void main() { PointLightShadow s = pointLightShadows[0];"
+      "float v = getPointShadow(pointShadowMap[0], s.shadowMapSize, s.shadowIntensity,"
+      "s.shadowBias, s.shadowRadius, vec4(probeCoord, 1.0), s.shadowCameraNear, s.shadowCameraFar);"
+      "gl_FragColor = vec4(vec3(v), 1.0); }";
+  g_autofree char *fragment = shader_chunks (chunks, body);
+  g_autoptr(GthreeShader) standard = gthree_clone_shader_from_library ("standard");
+  GthreeUniforms *uniforms = gthree_shader_get_uniforms (standard);
+  gthree_uniforms_add (uniforms, gthree_uniform_newq (g_quark_from_static_string ("probeCoord"),
+                                                      GTHREE_UNIFORM_TYPE_VECTOR3));
+  g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, uniforms, vertex, fragment);
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  gthree_shader_material_set_use_lights (material, TRUE);
+  gthree_material_set_depth_test (GTHREE_MATERIAL (material), FALSE);
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMesh) probe = gthree_mesh_new (plane, GTHREE_MATERIAL (material));
+  gthree_object_set_receive_shadow (GTHREE_OBJECT (probe), TRUE);
+  gthree_object_set_is_frustum_culled (GTHREE_OBJECT (probe), FALSE);
+  gthree_object_set_render_order (GTHREE_OBJECT (probe), 100);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (probe));
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 100));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 10);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
+  for (int iteration = 0; iteration < 3; iteration++)
+    {
+      if (iteration == 1)
+        gthree_light_shadow_set_map_size (shadow, 32, 16);
+      if (iteration == 2)
+        for (guint i = 0; i < casters->len; i++)
+          gthree_object_set_cast_shadow (g_ptr_array_index (casters, i), FALSE);
+      for (int face = 0; face < 6; face++)
+        for (int behind = 0; behind < 2; behind++)
+          {
+            graphene_vec3_t coordinate;
+            graphene_vec3_init_from_float (&coordinate, directions[face]);
+            graphene_vec3_scale (&coordinate, behind ? 3 : 1, &coordinate);
+            gthree_uniforms_set_vec3 (uniforms, "probeCoord", &coordinate);
+            g_autoptr(GError) error = NULL;
+            gboolean rendered = gthree_renderer_render (fixture->renderer, scene, camera, &error);
+            if (error)
+              g_test_message ("%s", error->message);
+            g_assert_true (rendered);
+            guint8 pixel[4];
+            glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+            g_test_message ("iteration %d face %d behind %d: %u", iteration, face, behind,
+                            pixel[0]);
+            g_assert_cmpint (pixel[0], ==, behind && iteration != 2 ? 0 : 255);
+            g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+          }
+      GthreeRenderTarget *map = gthree_light_shadow_get_map (shadow);
+      g_assert_true (gthree_render_target_get_is_cube (map));
+      g_assert_cmpint (gthree_render_target_get_width (map), ==, iteration == 0 ? 64 : 32);
+      g_assert_cmpint (gthree_render_target_get_height (map), ==,
+                       gthree_render_target_get_width (map));
+      g_assert_cmpfloat (gthree_camera_get_far (gthree_light_shadow_get_camera (shadow)), ==, 10);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -413,5 +507,6 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/render-regressions/texture-transform", Fixture, NULL, setup, texture_transform,
               teardown);
+  g_test_add ("/render-regressions/point-shadows", Fixture, NULL, setup, point_shadows, teardown);
   return g_test_run ();
 }
