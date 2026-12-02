@@ -1,0 +1,204 @@
+<?xml version="1.0"?>
+<!DOCTYPE chapter PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                         "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+<chapter id="guide-scenes">
+  <?dbhtml stop-chunking?>
+  <title>Building a scene</title>
+  <para>
+    A #GthreeScene is the root of a hierarchy of #GthreeObject instances.
+    Meshes, cameras, lights and groups all participate in this hierarchy.
+    An object's transform places it relative to its parent, so moving a group
+    moves everything inside it.
+  </para>
+
+  <sect1 id="guide-transforms">
+    <title>Objects, transforms and cameras</title>
+    <para>
+      Add objects with gthree_object_add_child() and remove them with
+      gthree_object_remove_child(). A child has one parent, which holds a
+      reference to it. Keep your own reference if it must survive removal.
+      #GthreeGroup is useful for organizing an imported model, a moving assembly
+      or any collection that should have a common transform.
+    </para>
+    <para>
+      Use position, rotation and scale setters to place objects. Gthree uses
+      Graphene vectors, matrices, quaternions and Euler angles. Object Euler
+      rotations and perspective field of view are in degrees. Primitive geometry
+      arc parameters and spot-light cone angles use radians. The usual scene
+      convention is Y up, with an unrotated camera looking down negative Z.
+      Choose a consistent unit scale for geometry, camera distances and lights.
+    </para>
+    <programlisting language="C">gthree_object_set_position_xyz (object, 2, 0, -3);
+gthree_object_set_rotation_xyz (object, 0, 45, 0);
+gthree_object_set_scale_uniform (object, 0.5);</programlisting>
+    <para>
+      Rendering normally updates local and world matrices for you. When using
+      an explicit matrix instead of position/rotation/scale, disable automatic
+      matrix updates with gthree_object_set_matrix_auto_update(). For queries
+      before a render, such as picking after a transform edit, update world
+      matrices explicitly.
+    </para>
+    <para>
+      A #GthreePerspectiveCamera makes distant objects smaller. Give it a
+      vertical field of view, aspect ratio and near/far clipping distances.
+      Keep the near distance positive, and avoid an unnecessarily large gap
+      between near and far: depth precision affects overlapping surfaces and
+      shadows. A #GthreeOrthographicCamera preserves apparent size with distance,
+      which is useful for diagrams and technical views. Resize its left, right,
+      top and bottom extents to match the desired view.
+    </para>
+    <para>
+      Objects can be hidden with gthree_object_set_visible(). Camera and object
+      layer masks select different sets of objects for different views. Frustum
+      culling skips objects outside the camera, using geometry bounds. If an
+      object disappears unexpectedly, check visibility, layers, camera clipping
+      and bounds before disabling culling.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-geometry">
+    <title>Geometry and vertex data</title>
+    <para>
+      A #GthreeMesh combines a #GthreeGeometry with a #GthreeMaterial. Start with
+      primitive constructors such as gthree_geometry_new_box(),
+      gthree_geometry_new_sphere() and gthree_geometry_new_plane(). Their segment
+      counts control tessellation. Reuse geometry between meshes when the shape
+      is the same; each mesh still has its own transform.
+    </para>
+    <para>
+      Custom geometry is a set of named attributes. <literal>position</literal>
+      supplies XYZ coordinates, <literal>normal</literal> supplies surface
+      normals for lighting, <literal>uv</literal> supplies texture coordinates,
+      and <literal>color</literal> supplies optional vertex colors. Each attribute
+      describes the number of items and components per item. This creates a
+      single triangle with three XYZ positions:
+    </para>
+    <programlisting language="C"><![CDATA[const float vertices[] = { -1, -1, 0, 1, -1, 0, 0, 1, 0 };
+g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+g_autoptr(GthreeAttribute) position =
+    gthree_attribute_new_from_float ("position", vertices, 3, 3);
+gthree_geometry_add_attribute (geometry, "position", position);
+gthree_geometry_compute_vertex_normals (geometry);]]></programlisting>
+    <para>
+      The array constructor copies the values and the geometry retains the
+      attribute. Without an index, consecutive triples of vertices form triangles.
+      Use gthree_geometry_set_index() to share vertices between triangles.
+      Normals can be provided directly or computed from the triangles; sharing
+      vertices also shares their normals, while hard edges need separate vertices.
+      Geometry groups select material slots on a mesh with multiple materials.
+    </para>
+    <para>
+      Enable gthree_material_set_vertex_colors() to use a color attribute.
+      Vertex colors multiply the material's color, so a white material preserves
+      them. RGB vertex values follow the same
+      <link linkend="guide-colors">linear color convention</link> as other colors.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-geometry-updates">
+    <title>Changing geometry</title>
+    <para>
+      Batch edits to attribute data, then mark the attribute for upload.
+      Setters and writable peek pointers do not publish ordinary attribute
+      edits automatically. If positions change the shape's extent, also
+      invalidate its bounds:
+    </para>
+    <programlisting language="C"><![CDATA[float *xyz = gthree_attribute_peek_float_at (position, 0);
+xyz[0] += 0.1f;
+gthree_attribute_set_needs_update (position);
+gthree_geometry_invalidate_bounds (geometry);]]></programlisting>
+    <para>
+      Use gthree_attribute_set_dynamic() for frequently edited data. For small
+      edits to a large dynamic array, gthree_attribute_array_set_needs_update_range()
+      can limit the upload. Its offset and count are scalar components, so one
+      XYZ vertex occupies three elements. Several attributes may view one
+      interleaved #GthreeAttributeArray; publish changes on that shared array
+      or through any view. Each renderer receives updates independently.
+    </para>
+    <para>
+      Bounds serve culling and raycasting, and are separate from GPU uploads.
+      Use gthree_geometry_invalidate_bounds() after position or morph edits, or
+      supply conservative bounds yourself. Changing normals or colors alone
+      does not need new bounds.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-instancing">
+    <title>Repeated objects</title>
+    <para>
+      #GthreeInstancedMesh draws many copies of one geometry and material with
+      fewer draw calls. Allocate the maximum instance count at construction,
+      fill transforms with gthree_instanced_mesh_set_matrix_at(), and optionally
+      set linear RGB colors with gthree_instanced_mesh_set_color_at(). These
+      convenience setters publish their changes automatically. The active
+      count can be reduced and restored within the original capacity.
+      Instance transforms are local to the instanced mesh's own transform.
+    </para>
+    <para>
+      Custom shaders can use lower-level geometry instancing: set an instance
+      count with gthree_geometry_set_instance_count() and assign attribute
+      divisors with gthree_attribute_set_divisor(). Divisor zero means per-vertex
+      data; a positive divisor advances the attribute once per that many
+      instances. See <filename>examples/instancing.c</filename> and
+      <filename>examples/instancing-morph.c</filename> for complete uses.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-lines">
+    <title>Lines, points and sprites</title>
+    <para>
+      #GthreeLineSegments with #GthreeLineBasicMaterial draws independent thin
+      segments. Native GL line widths vary by platform; for reliably thick
+      lines, use #GthreeLine2 for a polyline or #GthreeLineSegments2 for separate
+      segments. Both use #GthreeLineMaterial and geometry containing XYZ points.
+    </para>
+    <programlisting language="C"><![CDATA[const float points[] = { -1, 0, 0, 0, 1, 0, 1, 0, 0 };
+g_autoptr(GthreeLineGeometry) geometry = gthree_line_geometry_new ();
+gthree_line_geometry_set_positions (geometry, points, G_N_ELEMENTS (points));
+g_autoptr(GthreeLineMaterial) material = gthree_line_material_new ();
+gthree_line_material_set_line_width (material, 8);
+g_autoptr(GthreeLine2) line = gthree_line2_new (geometry, material);
+gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (line));]]></programlisting>
+    <para>
+      Here the position count is the number of floats. Width uses logical
+      pixels in a window and image pixels in a render target; resolution follows
+      the viewport automatically. Enable <literal>world-units</literal> for a
+      width that scales with perspective. Dashed lines have dash/gap sizes,
+      scale and offset; distances follow the input geometry. Position setters
+      copy values and update bounds and dash distances. The
+      <filename>examples/wide-lines.c</filename> demo shows colors, dashes and
+      width modes together.
+    </para>
+    <para>
+      #GthreePoints with #GthreePointsMaterial renders particle-like vertices.
+      #GthreeSprite with #GthreeSpriteMaterial supplies camera-facing textured
+      quads, useful for markers and labels. These use the same scene transforms,
+      color conventions and transparency controls as meshes.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-picking">
+    <title>Picking objects</title>
+    <para>
+      #GthreeRaycaster turns a pointer position into a ray through a camera.
+      Convert widget coordinates into normalized coordinates: X runs from -1
+      on the left to +1 on the right, and Y from +1 at the top to -1 at the
+      bottom. Use the same viewport and camera as the view being picked.
+    </para>
+    <programlisting language="C"><![CDATA[gthree_object_update_matrix_world (GTHREE_OBJECT (scene), TRUE);
+gthree_object_update_matrix_world (GTHREE_OBJECT (camera), TRUE);
+gthree_raycaster_set_from_camera (raycaster, camera,
+                                 2.0f * pointer_x / width - 1.0f,
+                                 1.0f - 2.0f * pointer_y / height);
+g_autoptr(GPtrArray) hits =
+    gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (scene), TRUE, NULL);]]></programlisting>
+    <para>
+      Intersections are sorted nearest first and contain the hit object,
+      world-space point, distance and available face/UV data. The returned array
+      owns its intersections. Wide-line picking accounts for line width; pixel
+      widths need a prior render to establish resolution. Dashes are picked as
+      continuous lines. See <filename>examples/interactive.c</filename> for
+      pointer handling and selection.
+    </para>
+  </sect1>
+</chapter>

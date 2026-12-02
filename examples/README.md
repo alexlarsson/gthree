@@ -1,4 +1,32 @@
-# Python / GTK 4 example
+# Examples
+
+Build with `meson compile -C build`, then run an example from the repository
+root, such as `./build/examples/materials-gtk4`. Each C example has `-gtk3`
+and `-gtk4` executables when those libraries are enabled. These are useful
+starting points after the application guide in `docs/`:
+
+| Task | Source |
+| --- | --- |
+| Scene hierarchy, shared geometry and materials | [cubes.c](cubes.c) |
+| Lit materials and surface properties | [materials.c](materials.c), [physical.c](physical.c) |
+| Textures and environment lighting | [envmap.c](envmap.c), [cairo.c](cairo.c) |
+| Loading a glTF/GLB file and playing its clips | [model.c](model.c) |
+| Procedural tracks, skinning and morph targets | [testanimation.c](testanimation.c), [skinning.c](skinning.c), [morphtargets.c](morphtargets.c) |
+| Pointer picking | [interactive.c](interactive.c) |
+| Many copies of a mesh | [instancing.c](instancing.c), [instancing-morph.c](instancing-morph.c) |
+| Thick lines, points and sprites | [wide-lines.c](wide-lines.c), [points.c](points.c), [sprites.c](sprites.c) |
+| Shadows and clipping | [shadow.c](shadow.c), [clipping.c](clipping.c) |
+| Several views or a rendered texture | [multi.c](multi.c), [rendertarget.c](rendertarget.c) |
+| Dynamic reflections | [dynamic-cubemap.c](dynamic-cubemap.c) |
+| Bloom, ambient occlusion, outlines and tone mapping | [effects.c](effects.c) |
+| Custom GLSL and uniforms | [shader.c](shader.c) |
+
+The C examples share window setup, asset loading and camera controls from
+`utils.c` and `orbitcontrols.c`. Those helpers belong to the examples, rather
+than the installed library. To inspect your own model, pass an absolute path:
+`./build/examples/model-gtk4 /home/me/models/model.glb`.
+
+## Python / GTK 4
 
 `example.py` uses PyGObject to render an animated scene with a vertex-colored
 cube, a torus knot, and a sphere. Drag to orbit the camera, scroll to zoom, and

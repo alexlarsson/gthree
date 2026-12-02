@@ -1,0 +1,280 @@
+<?xml version="1.0"?>
+<!DOCTYPE chapter PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                         "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+<chapter id="guide-appearance">
+  <?dbhtml stop-chunking?>
+  <title>Materials, textures and lighting</title>
+  <para>
+    Geometry defines a surface's shape. Its material determines how that surface
+    responds to color, textures, lights and the surrounding environment. A useful
+    starting point is a Standard material, a directional light and an environment
+    texture; add more specialized material features as the scene needs them.
+  </para>
+
+  <sect1 id="guide-materials">
+    <title>Choosing a material</title>
+    <informaltable>
+      <tgroup cols="2">
+        <thead><row><entry>Material</entry><entry>Use</entry></row></thead>
+        <tbody>
+          <row><entry>#GthreeMeshBasicMaterial</entry>
+            <entry>Unlit colors and textures, markers and simple previews.</entry></row>
+          <row><entry>#GthreeMeshLambertMaterial</entry>
+            <entry>Diffuse lighting without specular highlights.</entry></row>
+          <row><entry>#GthreeMeshPhongMaterial</entry>
+            <entry>Traditional lighting with a shininess-controlled highlight.</entry></row>
+          <row><entry>#GthreeMeshToonMaterial</entry>
+            <entry>Stylized, banded lighting.</entry></row>
+          <row><entry>#GthreeMeshStandardMaterial</entry>
+            <entry>Physically based surfaces controlled by roughness and metalness.</entry></row>
+          <row><entry>#GthreeMeshPhysicalMaterial</entry>
+            <entry>Standard shading plus clearcoat, transmission, sheen,
+              iridescence and other specialized surface effects.</entry></row>
+          <row><entry>#GthreeMeshNormalMaterial and #GthreeMeshDepthMaterial</entry>
+            <entry>Surface-normal and depth views for inspection or effects.</entry></row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>
+      Standard roughness ranges from zero for a smooth surface to one for a
+      rough surface. Metalness is usually zero for a nonmetal and one for a
+      metal. Metals depend strongly on reflected light, so give them an
+      environment to reflect. Physical inherits Standard's settings; use the
+      Standard API for its base color, roughness, metalness and maps.
+      The <filename>examples/materials.c</filename> and
+      <filename>examples/physical.c</filename> demos let you compare these choices.
+    </para>
+    <para>
+      To light a mesh, replace its Basic material with a Standard material and
+      add a light. Here <parameter>mesh</parameter> is already part of
+      <parameter>scene</parameter>:
+    </para>
+    <programlisting language="C"><![CDATA[g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
+gthree_mesh_standard_material_set_roughness (material, 0.6);
+gthree_mesh_set_material (mesh, 0, GTHREE_MATERIAL (material));
+
+graphene_vec3_t white;
+graphene_vec3_init (&white, 1, 1, 1);
+g_autoptr(GthreeDirectionalLight) light = gthree_directional_light_new (&white, 3);
+gthree_object_set_position_xyz (GTHREE_OBJECT (light), 3, 5, 4);
+gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));]]></programlisting>
+    <para>
+      Materials can be shared. Editing one changes all meshes that use it;
+      create separate materials for independently editable appearances.
+      Built-in property setters take care of rendering updates. Queue a widget
+      redraw after changing a property.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-colors">
+    <title>Working with color</title>
+    <para>
+      Gthree computes lighting in linear-sRGB. RGB vectors passed to material,
+      light, fog, background, clear-color and vertex-color APIs must already be
+      linear. Convert colors from image editors, CSS-style hex values or color
+      pickers before setting them:
+    </para>
+    <programlisting language="C"><![CDATA[graphene_vec3_t color;
+gthree_color_from_srgb_hex (0x4c9aff, &color);
+gthree_mesh_standard_material_set_color (material, &color);]]></programlisting>
+    <para>
+      gthree_color_from_srgb() converts individual sRGB components and
+      gthree_color_linear_to_srgb() converts back for display in a UI.
+      The GTK libraries supply <function>gthree_color_from_gdk_rgba()</function>
+      and <function>gthree_color_to_gdk_rgba()</function> for color pickers.
+      Alpha is separate from RGB conversion. Values produced by lighting and
+      emissive materials can exceed one; keep them linear until final output.
+    </para>
+    <para>
+      Texture encoding describes the stored pixels. Mark ordinary base-color
+      and emissive image textures as <literal>GTHREE_ENCODING_FORMAT_SRGB</literal>.
+      Keep normal, roughness, metalness, occlusion and other data maps at the
+      default <literal>GTHREE_ENCODING_FORMAT_LINEAR</literal>. Linear HDR images
+      and render-target intermediates also stay linear. A wrong encoding often
+      explains a scene that looks washed out or too dark.
+    </para>
+    <para>
+      Direct rendering to the window converts to sRGB for display. Tone mapping
+      compresses HDR values into a displayable range; choose it with
+      gthree_renderer_set_tone_mapping() and adjust brightness with
+      gthree_renderer_set_tone_mapping_exposure(). The default is no tone mapping.
+      Rendering a scene into a texture preserves linear values and skips tone
+      mapping. A postprocessing chain uses a final #GthreeOutputPass for this
+      conversion, as described in <link linkend="guide-postprocessing">postprocessing</link>.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-textures">
+    <title>Adding textures</title>
+    <para>
+      Load an ordinary image with GdkPixbuf, create a #GthreeTexture and assign
+      it to a material's map. For a Standard material, this helper applies a
+      base-color image and reports loading errors to its caller:
+    </para>
+    <programlisting language="C"><![CDATA[static gboolean
+set_color_map (GthreeMeshStandardMaterial *material,
+               const char *filename, GError **error)
+{
+  g_autoptr(GdkPixbuf) pixels = gdk_pixbuf_new_from_file (filename, error);
+  if (pixels == NULL)
+    return FALSE;
+
+  g_autoptr(GthreeTexture) texture = gthree_texture_new_from_pixbuf (pixels);
+  gthree_texture_set_encoding (texture, GTHREE_ENCODING_FORMAT_SRGB);
+  gthree_mesh_standard_material_set_map (material, texture);
+  return TRUE;
+}]]></programlisting>
+    <para>
+      The material retains the texture. A color map multiplies the material's
+      base color; use white when you want the image's colors unchanged.
+      The geometry needs UV coordinates. Texture offset and repeat control
+      placement; set repeat wrapping when coordinates should tile beyond the
+      image. gthree_texture_set_channel() selects the UV set used by a map.
+    </para>
+    <para>
+      Normal and bump maps add surface detail without adding silhouette geometry.
+      Displacement moves vertices and therefore needs enough tessellation.
+      Roughness and metalness maps vary those properties across a surface;
+      Standard uses the green channel for roughness and blue for metalness,
+      allowing a packed glTF-style image. Ambient occlusion uses red.
+    </para>
+    <para>
+      Textures can also come from a Cairo image surface, GBytes or application
+      memory. Constructors differ in whether they retain or preprocess the
+      source; provide memory ownership and flags as specified by their APIs.
+      For live data, use <literal>GTHREE_TEXTURE_DATA_KEEP_LIVE</literal>, keep the
+      source valid and call gthree_texture_set_needs_update() after edits.
+      For a pixbuf-backed image, replace the source with
+      gthree_texture_set_from_pixbuf() after editing; construction can make a
+      flipped copy. The Cairo path retains live surface pixels: flush Cairo
+      drawing before notifying Gthree. Source replacement setters request their
+      own uploads. Wrap, filter and encoding setters also take effect without
+      an extra update call.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-lighting">
+    <title>Lighting and shadows</title>
+    <para>
+      Add lights as children of the scene. Ambient and hemisphere lights provide
+      broad fill; directional lights provide distant, parallel illumination;
+      point and spot lights illuminate from a position. Directional and spot
+      lights aim at their target object. If a target is moved, add it to the
+      scene so its world transform updates with the scene.
+    </para>
+    <para>
+      #GthreeRectAreaLight represents a luminous rectangle and works with
+      Standard and Physical materials. Other lit mesh materials support the
+      usual ambient, hemisphere, directional, point and spot lights. Emissive
+      material color makes a surface bright but does not illuminate neighboring
+      objects; use lights for that. Bloom can add a glow around bright surfaces.
+    </para>
+    <para>
+      Shadows need three opt-ins: enable shadow maps on the renderer, enable
+      casting on a directional, spot or point light, and choose which objects
+      cast and receive shadows:
+    </para>
+    <programlisting language="C">gthree_renderer_set_shadow_map_enabled (renderer, TRUE);
+gthree_object_set_cast_shadow (GTHREE_OBJECT (light), TRUE);
+gthree_object_set_cast_shadow (GTHREE_OBJECT (mesh), TRUE);
+gthree_object_set_receive_shadow (GTHREE_OBJECT (floor), TRUE);</programlisting>
+    <para>
+      Use gthree_light_get_shadow() to configure map size, bias and the shadow
+      camera. Fit that camera closely around the shadowed area: increasing map
+      resolution cannot compensate for a view covering too much empty space.
+      Adjust bias to reduce self-shadowing artifacts without detaching shadows
+      visibly from objects. See <filename>examples/shadow.c</filename> for the
+      light-specific setup.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-environment">
+    <title>Environment and background</title>
+    <para>
+      A scene environment lights and reflects in Standard and Physical
+      materials. A background supplies the visible backdrop. Set them separately
+      with gthree_scene_set_environment() and
+      gthree_scene_set_background_texture(), even when they use the same image.
+      A background by itself does not provide environment lighting. Solid
+      background colors use gthree_scene_set_background_color().
+    </para>
+    <para>
+      Use a #GthreeCubeTexture or a cube render-target texture for environment
+      lighting. Gthree automatically prefilters cubemaps for rough reflections.
+      You do not need to generate or manage this prefiltered image.
+      Scene environment intensity controls lighting strength;
+      a material's explicit environment map overrides the scene's choice for
+      that material.
+    </para>
+    <para>
+      Rotate lighting and backdrop independently with
+      gthree_scene_set_environment_rotation_xyz() and
+      gthree_scene_set_background_rotation_xyz(), using degrees. Set both to
+      the same rotation when reflections should align with the backdrop.
+      An explicit material map instead uses
+      gthree_mesh_material_set_env_map_rotation_xyz(). Background rotation
+      affects cubemaps, leaving flat 2D backgrounds unchanged. Rotations do not
+      modify the shared source image.
+    </para>
+    <para>
+      #GthreeSky provides a procedural sky with sun and atmospheric controls.
+      To use a rendered scene or sky for reflections, capture it with a cube
+      camera; see <link linkend="guide-cube-capture">dynamic reflections</link>.
+      Fog can be added with gthree_scene_set_fog() for distance-based fading.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-transparency">
+    <title>Transparency and surface visibility</title>
+    <para>
+      For blended transparency, enable gthree_material_set_is_transparent()
+      and set opacity. Transparent objects are sorted, but intersecting
+      transparent surfaces can still produce ordering artifacts. Depth writes
+      may also need disabling for overlays or particles. Use alpha testing for
+      cutout surfaces such as leaves, where pixels should be fully present or
+      absent. Alpha hashing offers a dithered alternative to blended transparency.
+    </para>
+    <para>
+      Alpha-to-coverage can smooth cutouts and wide-line edges when rendering
+      with MSAA. Physical transmission models light passing through a surface
+      and is useful for glass; keep opacity at one when transmission alone
+      should control the effect. Surface rendering normally culls back faces;
+      use the material's side setting when both sides should be visible.
+    </para>
+    <para>
+      Clipping planes can cut away part of a scene. Renderer planes apply
+      globally; material planes require
+      gthree_renderer_set_local_clipping_enabled(). Plane definitions are in
+      world space. <filename>examples/clipping.c</filename> demonstrates both
+      global and local clipping.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-shaders">
+    <title>Custom shading</title>
+    <para>
+      Use #GthreeShaderMaterial with #GthreeShader and #GthreeUniforms when
+      built-in materials cannot express the effect. Provide vertex and fragment
+      source plus definitions for application uniforms, then update those values
+      with the uniform setters. The material retains the shader, and its shader
+      getter returns the same source object. Ordinary uniform value changes are
+      visible on the next draw without recompiling the shader.
+    </para>
+    <para>
+      Gthree supplies the GLSL version and standard attribute/matrix declarations.
+      It also supplies compatibility names such as <literal>varying</literal>,
+      <literal>texture2D</literal> and <literal>gl_FragColor</literal> for both
+      desktop GL and GLES. Use Gthree shader chunks for features such as fog,
+      tone mapping and output encoding; custom fragment shaders must include
+      the output operations they need. The
+      <filename>examples/shader.c</filename> demo shows source and uniform setup.
+    </para>
+    <para>
+      Change named compile-time options with gthree_shader_set_define() and
+      gthree_shader_remove_define(). These setters copy their strings and select
+      the appropriate program automatically. Use uniforms for frequently changing
+      values, reserving defines for structural differences. Program objects,
+      uniform locations and upload machinery are private renderer details.
+    </para>
+  </sect1>
+</chapter>

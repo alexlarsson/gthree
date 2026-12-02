@@ -1,11 +1,28 @@
-Gthree is a port of three.js to GObject and GTK 3 and 4.
-The code is a partial copy of three.js, and the API
-is very similar, although it only supports OpenGL.
+Gthree is a C library for 3D scenes in GTK 3 and GTK 4 applications. It brings
+three.js-style geometry, materials, lighting and animation to GObject, with
+an OpenGL renderer and a GTK widget. The core library also works without GTK
+when the application provides its own GL context.
 
-Rendering requires OpenGL 3.3 (GLSL 3.30) or OpenGL ES 3.0
-(GLSL ES 3.00), or newer. These are runtime context requirements;
-the core library does not create or make a GL context current.
+Build and try an example:
 
-For information about three.js, see: http://threejs.org
+  meson setup build
+  meson compile -C build
+  ./build/examples/cubes-gtk4
 
-For a Python example using PyGObject and GTK 4, see examples/README.md.
+The build requires GLib/GObject, Graphene, GdkPixbuf, Cairo, json-glib,
+libepoxy and the selected GTK libraries. Both GTK versions are enabled by
+default; use -Dgtk3=false or -Dgtk4=false to disable one. Rendering requires
+OpenGL 3.3 or OpenGL ES 3.0 or newer.
+
+Link GTK applications with gthree-gtk3-1.0 or gthree-gtk4-1.0 via pkg-config
+and include <gthree/gthreearea.h>. The core module is gthree-1.0, with
+<gthree/gthree.h> as its public header.
+
+The manual starts with a complete GTK application, then covers scenes,
+materials and color, model loading and animation, rendering effects and
+GL integration. Its source is in docs/, starting at getting-started.xml.
+Build the HTML manual with -Dgtk_doc=true; open docs/html/index.html in
+the build directory. Function and type references follow the guide.
+
+See examples/README.md for an example index and a Python/PyGObject example.
+Gthree follows a subset of three.js; use this manual for the supported C API.

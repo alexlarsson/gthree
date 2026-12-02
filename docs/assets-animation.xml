@@ -1,0 +1,136 @@
+<?xml version="1.0"?>
+<!DOCTYPE chapter PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                         "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+<chapter id="guide-animation">
+  <?dbhtml stop-chunking?>
+  <title>Loading models and animation</title>
+  <para>
+    Models loaded from files use the same scene objects, materials and animation
+    APIs as objects created by hand. Keep the model's hierarchy intact when
+    animating it: tracks refer to particular nodes and their properties.
+  </para>
+
+  <sect1 id="guide-loading">
+    <title>Loading a glTF model</title>
+    <para>
+      gthree_loader_parse_gltf() accepts glTF 2.0 JSON or binary GLB data in a
+      GBytes. Supply the containing directory as a GFile so relative image and
+      buffer references can be resolved. Parsing is synchronous and may read
+      these files. The loader exposes the resulting scenes, materials and
+      animation clips.
+    </para>
+    <programlisting language="C"><![CDATA[static GthreeLoader *
+load_model (GFile *file, GError **error)
+{
+  g_autoptr(GBytes) bytes = g_file_load_bytes (file, NULL, NULL, error);
+  if (bytes == NULL)
+    return NULL;
+
+  g_autoptr(GFile) directory = g_file_get_parent (file);
+  return gthree_loader_parse_gltf (bytes, directory, error);
+}]]></programlisting>
+    <para>
+      Check the returned loader and gthree_loader_get_n_scenes() before selecting
+      a scene. Getter results are borrowed from the loader. Retain the scene
+      if it needs to outlive the loader, or pass it to an area which retains
+      it. To place the loaded hierarchy inside a larger scene, add it as a
+      child and use a surrounding group for model-wide placement and scaling.
+      Its scene-level environment and background should be configured on the
+      scene actually passed to the renderer.
+    </para>
+    <para>
+      The loader supports mesh geometry, materials, cameras, skins and animation,
+      with several physical-material extensions. Draco-compressed meshes require
+      a build with Draco support. Unsupported required extensions fail loading;
+      support is a subset of glTF and three.js. In particular, glTF cubic-spline
+      animation interpolation and texture-transform rotation are not fully
+      supported. Test exported assets in Gthree early. The
+      <filename>examples/model.c</filename> viewer accepts an absolute file path
+      on its command line and offers material and animation controls.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-animation-playback">
+    <title>Playing animation</title>
+    <para>
+      A #GthreeAnimationClip contains tracks and timing. A
+      #GthreeAnimationMixer applies clips to a root object's hierarchy, and a
+      #GthreeAnimationAction controls an individual clip's playback, weight and
+      looping. Create a mixer for the loaded scene, choose one of the loader's
+      clips and start an action:
+    </para>
+    <programlisting language="C"><![CDATA[GthreeAnimationMixer *mixer = gthree_animation_mixer_new (GTHREE_OBJECT (scene));
+GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+gthree_animation_action_set_loop_mode (action, GTHREE_LOOP_MODE_REPEAT, -1);
+gthree_animation_action_play (action);]]></programlisting>
+    <para>
+      Check that a clip exists first. The mixer owns the returned action, so
+      no unref is needed for that borrowed pointer. Keep the mixer alive during
+      playback, and release it when the view no longer needs it. Playing an
+      action schedules it; the application must advance the mixer each frame.
+      Pass elapsed time in seconds, then queue a redraw. One way to connect this
+      to GTK's frame clock is:
+    </para>
+    <programlisting language="C"><![CDATA[typedef struct {
+  GthreeAnimationMixer *mixer;
+  gint64 previous_time;
+} Playback;
+
+static gboolean
+animate_view (GtkWidget *widget, GdkFrameClock *clock, gpointer user_data)
+{
+  Playback *playback = user_data;
+  gint64 now = gdk_frame_clock_get_frame_time (clock);
+  if (playback->previous_time != 0)
+    gthree_animation_mixer_update (playback->mixer,
+                                  (now - playback->previous_time) / 1000000.0f);
+  playback->previous_time = now;
+  gtk_widget_queue_draw (widget);
+  return G_SOURCE_CONTINUE;
+}
+
+static void
+free_playback (gpointer data)
+{
+  Playback *playback = data;
+  g_object_unref (playback->mixer);
+  g_free (playback);
+}
+
+static void
+start_playback (GtkWidget *area, GthreeAnimationMixer *mixer)
+{
+  Playback *playback = g_new0 (Playback, 1);
+  playback->mixer = g_object_ref (mixer);
+  gtk_widget_add_tick_callback (area, animate_view, playback, free_playback);
+}]]></programlisting>
+    <para>
+      Pause an action, adjust its effective time scale, or change its weight
+      to blend it with other actions. Fade and cross-fade methods make transitions
+      gradual. Separate mixers are useful for independently controlled model
+      hierarchies. For procedural animation, directly update object transforms
+      from a tick callback instead of creating tracks.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-deformation">
+    <title>Skinning and morph targets</title>
+    <para>
+      A #GthreeSkinnedMesh deforms geometry using a skeleton of bones; morph
+      targets blend alternative vertex shapes. The glTF loader sets these up
+      for imported models. For manually created geometry, enable the corresponding
+      skinning or morph options on the mesh material and provide compatible
+      attributes. <filename>examples/skinning.c</filename> and
+      <filename>examples/morphtargets.c</filename> show each approach.
+    </para>
+    <para>
+      After changing geometry's morph-target lists, call
+      gthree_mesh_update_morph_targets() for each affected mesh. Targets need
+      consistent vertex and target counts. Keep bounds large enough for the
+      deformation; upload notifications do not update bounds automatically.
+      Instanced meshes can copy per-instance influences from a source mesh with
+      gthree_instanced_mesh_set_morph_at().
+    </para>
+  </sect1>
+</chapter>

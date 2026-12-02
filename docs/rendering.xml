@@ -1,0 +1,223 @@
+<?xml version="1.0"?>
+<!DOCTYPE chapter PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                         "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+<chapter id="guide-rendering">
+  <?dbhtml stop-chunking?>
+  <title>Rendering techniques</title>
+  <para>
+    The area's default rendering draws its scene through its camera. Take
+    control of rendering when you need several views, a texture containing a
+    rendered scene, dynamic reflections or image effects. Keep scene setup and
+    animation separate from the render callback, where the GL context is current.
+  </para>
+
+  <sect1 id="guide-render-callback">
+    <title>Controlling a frame</title>
+    <para>
+      Connect to the inherited <literal>render</literal> signal on
+      <type>GthreeArea</type>. In the callback, obtain its renderer and perform
+      your drawing. Return TRUE to mark the signal handled and replace the
+      area's default render. Returning FALSE allows the default handler to draw
+      the area's scene afterward. GTK makes the context current for this callback.
+    </para>
+    <para>
+      Use gthree_renderer_render() for each view. Automatic clearing is enabled
+      by default; disable it with gthree_renderer_set_autoclear() when layering
+      several draws, and explicitly clear color or depth as needed. A viewport
+      places a view within the framebuffer; a scissor rectangle also limits
+      clearing and drawing to that region. Renderer viewport and scissor setters
+      use logical window coordinates, scaled by the renderer's pixel ratio.
+      See <filename>examples/multi.c</filename> for multiple views.
+    </para>
+    <para>
+      Rendering operations can fail. Check the boolean results of rendering
+      and target selection before continuing dependent work. Custom render
+      handlers report their own errors; the area's <literal>render-error</literal>
+      signal covers its default rendering. See
+      <link linkend="guide-errors">error handling</link> for details.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-targets">
+    <title>Rendering into a texture</title>
+    <para>
+      A #GthreeRenderTarget stores a rendered image for later use as a texture.
+      Create it with an image size, select it on the renderer, draw the scene,
+      then restore the preceding target. A NULL target means the window.
+      Reuse the target between frames and pass its borrowed texture to a material
+      or effect with gthree_render_target_get_texture(). Do not sample that
+      texture while drawing into it.
+    </para>
+    <para>
+      The following helper renders to level zero of a 2D target and restores
+      the caller's target, including a possible cube face or mip level. It assumes
+      the renderer's context is already current:
+    </para>
+    <programlisting language="C"><![CDATA[static gboolean
+render_texture (GthreeRenderer *renderer, GthreeRenderTarget *target,
+                GthreeScene *scene, GthreeCamera *camera, GError **error)
+{
+  GthreeRenderTarget *previous = gthree_renderer_get_render_target (renderer);
+  g_autoptr(GthreeRenderTarget) saved = previous ? g_object_ref (previous) : NULL;
+  int face = gthree_renderer_get_active_cube_face (renderer);
+  int level = gthree_renderer_get_active_mipmap_level (renderer);
+
+  if (!gthree_renderer_set_render_target (renderer, target, 0, 0, error))
+    return FALSE;
+  gboolean ok = gthree_renderer_render (renderer, scene, camera, error);
+
+  g_autoptr(GError) restore_error = NULL;
+  if (!gthree_renderer_set_render_target (renderer, saved, face, level, &restore_error))
+    {
+      if (ok)
+        g_propagate_error (error, g_steal_pointer (&restore_error));
+      return FALSE;
+    }
+  return ok;
+}]]></programlisting>
+    <para>
+      Target viewport and scissor settings use image pixels and apply when the
+      target is selected. If using a custom subviewport, restore the renderer's
+      viewport and scissor as well. Choose the offscreen camera's aspect ratio
+      for the target dimensions. Resizing or changing attachment formats discards
+      the old contents; render again before sampling or reading them.
+    </para>
+    <para>
+      Scene rendering to a target retains linear values without tone mapping.
+      Use a half-float format for HDR data that should survive later lighting or
+      bloom. Enable a depth texture when an effect needs to sample depth; depth
+      textures require a 2D target at mip level zero. Available floating-point
+      rendering and filtering depend on the context, and target selection checks
+      framebuffer completeness.
+    </para>
+    <para>
+      Ordinary textures generate mipmaps when configured to do so. To render
+      individual levels without regenerating the others, pause automatic updates
+      with gthree_texture_set_mipmaps_auto_update(). Select an allocated mip and
+      set the target viewport to that level's dimensions. Nonzero-level rendering
+      never automatically regenerates the chain. Call
+      gthree_render_target_update_mipmap() for an explicit regeneration when ready.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-cube-capture">
+    <title>Dynamic reflections</title>
+    <para>
+      Use gthree_render_target_new_cube() and a #GthreeCubeCamera to capture all
+      six directions from a point in the scene. Place the cube camera at the
+      reflective object's position, call gthree_cube_camera_update(), and use
+      the target texture as an environment map. Hide the reflective object
+      during capture to avoid sampling the image it is producing, then restore
+      its visibility before the main view is drawn.
+    </para>
+    <para>
+      Cube-camera updates restore the preceding target, face and mip. They
+      generate mipmaps after the final face when enabled; environment
+      prefiltering follows completed captures automatically. Capture only when
+      the reflected surroundings change, or use a lower resolution than the
+      main view, since a capture renders the scene six times.
+      <filename>examples/dynamic-cubemap.c</filename> shows the complete frame.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-postprocessing">
+    <title>Postprocessing</title>
+    <para>
+      #GthreeEffectComposer runs passes in order, managing intermediate textures
+      for you. Start with a render pass for the scene, add image effects, and
+      finish with an output pass. This helper builds a scene with bloom:
+    </para>
+    <programlisting language="C"><![CDATA[static GthreeEffectComposer *
+create_effects (GthreeScene *scene, GthreeCamera *camera)
+{
+  GthreeEffectComposer *composer = gthree_effect_composer_new ();
+  g_autoptr(GthreePass) render = gthree_render_pass_new (scene, camera, NULL);
+  g_autoptr(GthreePass) bloom = gthree_unreal_bloom_pass_new (0.8, 0.4, 1.0);
+  g_autoptr(GthreePass) output = gthree_output_pass_new ();
+  gthree_effect_composer_add_pass (composer, render);
+  gthree_effect_composer_add_pass (composer, bloom);
+  gthree_effect_composer_add_pass (composer, output);
+  return composer;
+}]]></programlisting>
+    <para>
+      Keep the composer alive for the view. In your render handler, call
+      gthree_effect_composer_render() with the renderer and frame delta in seconds,
+      then return TRUE. Resize the composer with logical dimensions; divide the
+      area's resize-signal dimensions by its scale factor. The default buffers
+      follow the renderer's pixel ratio and use half-float color for HDR effects.
+      Explicit custom targets use image dimensions at a pixel ratio of one.
+    </para>
+    <para>
+      The output pass applies renderer tone mapping, exposure and sRGB conversion
+      to the composed image. Keep it after HDR effects such as bloom. A chain
+      without output conversion retains linear values. The output pass also
+      converts when writing another texture, so omit it when producing a linear
+      intermediate for further processing. Material <literal>tone-mapped</literal>
+      controls direct scene rendering to the window; a final output pass acts
+      on the entire composed image.
+    </para>
+    <para>
+      #GthreeGtaoPass adds screen-space ambient occlusion. Place it immediately
+      after the render pass for the same scene and camera. Tune radius and
+      thickness in scene units; its denoise radius uses physical pixels.
+      Diagnostic modes help inspect depth, normals and occlusion.
+      #GthreeOutlinePass highlights selected meshes or descendants of selected
+      groups, including hidden edges. Its selection retains the selected roots;
+      clear it when they should no longer be selected.
+    </para>
+    <para>
+      A typical order is scene, ambient occlusion, outlines, bloom, output.
+      #GthreeShaderPass adds a custom fullscreen effect using a source texture
+      uniform. Passes can be enabled or disabled without rebuilding the chain.
+      <filename>examples/effects.c</filename> demonstrates resizing, pass controls,
+      selection and tone mapping.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-antialiasing">
+    <title>Antialiasing</title>
+    <para>
+      Enable multisample antialiasing with gthree_render_target_set_samples(),
+      or gthree_effect_composer_set_samples() for both composer buffers. Four
+      samples is a useful starting request. The actual count depends on the
+      context and formats; gthree_render_target_get_effective_samples() reports
+      the result after allocation. Unsupported formats fall back to a single
+      sample. Zero disables MSAA and is the default.
+    </para>
+    <para>
+      Gthree resolves multisample images before sampling, readback or mipmap
+      generation. Both 2D and cube targets support MSAA. Composer MSAA smooths
+      scene geometry but does not automatically smooth edges created by effects
+      such as outlines. These settings affect offscreen buffers; they do not
+      change GTK's window framebuffer. A final output pass is still needed for
+      postprocessing with MSAA.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-readback">
+    <title>Reading pixels</title>
+    <para>
+      gthree_render_target_read_pixels() copies a rendered target image into a
+      caller-owned buffer. Specify the cube face and mip level, an optional
+      region, output format, buffer capacity and row stride. A NULL region reads
+      the full mip; zero stride means tightly packed rows. Coordinates start
+      at the lower left. Set <parameter>flip_y</parameter> to TRUE for the top
+      row first, as commonly expected by image-file APIs.
+    </para>
+    <para>
+      Readback supports RGBA8 and native RGBA32 floating-point output where the
+      driver supports that source/read-format combination. It performs no
+      color-space conversion or premultiplication: linear target values remain
+      linear. Render output conversion into a separate target first if you need
+      display-ready pixels. The target must already have current storage and
+      image contents; readback does not render or allocate missing images.
+    </para>
+    <para>
+      Supply enough capacity for all rows, including padding between them.
+      Readback checks region, stride and capacity and returns a boolean with
+      an optional GError. It preserves the selected draw target, so the image
+      being read need not be the current one. A GPU error can leave partial
+      output; use the result only after success.
+    </para>
+  </sect1>
+</chapter>
