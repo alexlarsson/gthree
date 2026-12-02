@@ -43,6 +43,7 @@ gthree_render_state_free (GthreeRenderState *state)
 
   gthree_lights_clear (&state->lighting);
   g_clear_object (&state->transmission_render_target);
+  g_clear_pointer (&state->output, gthree_output_free);
   gthree_render_list_free (state->render_list);
   gthree_background_free (state->background);
   g_free (state);

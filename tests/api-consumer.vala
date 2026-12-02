@@ -14,6 +14,12 @@ void sample () throws GLib.Error {
     var camera = new Gthree.PerspectiveCamera (60, 1, 0.1f, 10);
     var target = new Gthree.RenderTarget (4, 4);
     uint8[] pixels = new uint8[64];
+    renderer.set_output_buffer_type (Gthree.OutputBufferType.HALF_FLOAT);
+    renderer.set_output_buffer_samples (4);
+    var effects = new GLib.GenericArray<Gthree.Pass> ();
+    effects.add (new Gthree.UnrealBloomPass (0.8f, 0.4f, 1.0f));
+    renderer.set_effects (effects);
+    assert (renderer.get_effects ().length == 1);
     renderer.set_render_target (target, 0, 0);
     renderer.compile (scene, camera);
     renderer.render (scene, camera);

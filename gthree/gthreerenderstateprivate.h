@@ -5,6 +5,7 @@
 #include "gthreeclippingprivate.h"
 #include "gthreelightsprivate.h"
 #include "gthreebackgroundprivate.h"
+#include "gthreeoutputprivate.h"
 
 typedef struct {
   graphene_frustum_t frustum;
@@ -21,6 +22,7 @@ typedef struct {
   float scene_environment_intensity;
   graphene_euler_t scene_environment_rotation;
   GthreeRenderTarget *transmission_render_target;
+  GthreeOutput *output;
   GError *error;
   gboolean preparing;
 } GthreeRenderState;

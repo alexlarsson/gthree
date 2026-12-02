@@ -9,6 +9,7 @@
 #include <gthree/gthreecamera.h>
 #include <gthree/gthreematerial.h>
 #include <gthree/gthreerendertarget.h>
+#include <gthree/gthreepass.h>
 
 G_BEGIN_DECLS
 
@@ -130,6 +131,18 @@ GTHREE_API
 void gthree_renderer_set_tone_mapping_exposure (GthreeRenderer *renderer, float exposure);
 GTHREE_API
 float gthree_renderer_get_tone_mapping_exposure (GthreeRenderer *renderer);
+GTHREE_API
+GthreeOutputBufferType gthree_renderer_get_output_buffer_type (GthreeRenderer *renderer);
+GTHREE_API
+void gthree_renderer_set_output_buffer_type (GthreeRenderer *renderer, GthreeOutputBufferType type);
+GTHREE_API
+int gthree_renderer_get_output_buffer_samples (GthreeRenderer *renderer);
+GTHREE_API
+void gthree_renderer_set_output_buffer_samples (GthreeRenderer *renderer, int samples);
+GTHREE_API
+GPtrArray *gthree_renderer_get_effects (GthreeRenderer *renderer);
+GTHREE_API
+void gthree_renderer_set_effects (GthreeRenderer *renderer, GPtrArray *effects);
 GTHREE_API
 gboolean gthree_renderer_get_shadow_map_enabled (GthreeRenderer *renderer);
 GTHREE_API

@@ -30,6 +30,7 @@ gthree_sources = [
     'gthreepass.c',
     'gthreepostprocessing.c',
     'gthreeoutputpass.c',
+    'gthreeoutput.c',
     'gthreeunrealbloompass.c',
     'gthreegtaopass.c',
     'gthreeoutlinepass.c',
@@ -202,6 +203,7 @@ gthree_headers = [
 
 gthree_private_headers = [
     'gthreepostprocessingprivate.h',
+    'gthreeoutputprivate.h',
     'gthreeprogramprivate.h',
     'gthreeresourceprivate.h',
     'gthreepmremgeneratorprivate.h',

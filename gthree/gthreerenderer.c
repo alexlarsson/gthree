@@ -38,6 +38,7 @@
 #include "gthreedebugprivate.h"
 #include "gthreerendertarget.h"
 #include "gthreeresourcegroup.h"
+#include "gthreetypebuiltins.h"
 
 /* We keep track of the current renderer, as a proxy for the per-renderer gl context being active */
 static GPrivate thread_current_renderer = G_PRIVATE_INIT (NULL);
@@ -68,6 +69,10 @@ typedef struct {
   gboolean sort_objects;
   GthreeToneMapping tone_mapping;
   float tone_mapping_exposure;
+  GthreeOutputBufferType output_buffer_type;
+  int output_buffer_samples;
+  GPtrArray *effects;
+  int output_compositing;
   GthreeShadowMap shadow_map;
 
   gboolean local_clipping_enabled;
@@ -124,6 +129,8 @@ static guint32 next_unused_resource_id = 0;
 enum {
   PROP_0,
   PROP_RESOURCE_GROUP,
+  PROP_OUTPUT_BUFFER_TYPE,
+  PROP_OUTPUT_BUFFER_SAMPLES,
   N_PROPS
 };
 
@@ -247,6 +254,12 @@ gthree_renderer_set_property (GObject *object,
     case PROP_RESOURCE_GROUP:
       g_set_object (&priv->resource_group, g_value_get_object (value));
       break;
+    case PROP_OUTPUT_BUFFER_TYPE:
+      gthree_renderer_set_output_buffer_type (GTHREE_RENDERER (object), g_value_get_enum (value));
+      break;
+    case PROP_OUTPUT_BUFFER_SAMPLES:
+      gthree_renderer_set_output_buffer_samples (GTHREE_RENDERER (object), g_value_get_int (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
     }
@@ -260,6 +273,12 @@ gthree_renderer_get_property (GObject *object, guint prop_id, GValue *value, GPa
     {
     case PROP_RESOURCE_GROUP:
       g_value_set_object (value, priv->resource_group);
+      break;
+    case PROP_OUTPUT_BUFFER_TYPE:
+      g_value_set_enum (value, priv->output_buffer_type);
+      break;
+    case PROP_OUTPUT_BUFFER_SAMPLES:
+      g_value_set_int (value, priv->output_buffer_samples);
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -321,6 +340,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
   priv->pixel_ratio = 1;
   priv->tone_mapping = GTHREE_TONE_MAPPING_NONE;
   priv->tone_mapping_exposure = 1.0;
+  priv->effects = g_ptr_array_new_with_free_func (g_object_unref);
 
   priv->clipping_planes = g_array_new (FALSE, FALSE, sizeof (graphene_plane_t));
 
@@ -373,6 +393,7 @@ gthree_renderer_finalize (GObject *obj)
   g_assert (priv->environment == NULL);
 
   g_array_free (priv->clipping_planes, TRUE);
+  g_ptr_array_unref (priv->effects);
   if (priv->lazy_deletes)
     g_array_unref (priv->lazy_deletes);
 
@@ -395,6 +416,13 @@ gthree_renderer_class_init (GthreeRendererClass *klass)
       "resource-group", "Resource group", "Shared resources for compatible GL contexts",
       GTHREE_TYPE_RESOURCE_GROUP,
       G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_OUTPUT_BUFFER_TYPE] = g_param_spec_enum (
+      "output-buffer-type", "Output buffer type", "Storage for renderer-managed HDR output",
+      GTHREE_TYPE_OUTPUT_BUFFER_TYPE, GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_OUTPUT_BUFFER_SAMPLES] = g_param_spec_int (
+      "output-buffer-samples", "Output buffer samples", "MSAA samples for the HDR scene buffer", 0,
+      G_MAXINT, 0, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   g_object_class_install_properties (G_OBJECT_CLASS (klass), N_PROPS, obj_props);
 
 #define INIT_QUARK(name) q_##name = g_quark_from_static_string (#name)
@@ -930,6 +958,131 @@ gthree_renderer_get_tone_mapping_exposure (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   return priv->tone_mapping_exposure;
+}
+
+/**
+ * gthree_renderer_get_output_buffer_type:
+ * @renderer: a renderer
+ *
+ * Returns: the output buffer type, initially %GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE
+ */
+GthreeOutputBufferType
+gthree_renderer_get_output_buffer_type (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->output_buffer_type;
+}
+
+/**
+ * gthree_renderer_set_output_buffer_type:
+ * @renderer: a renderer
+ * @type: output storage type
+ *
+ * Half-float or float output renders the scene and effects in linear HDR, then
+ * applies tone mapping and sRGB conversion once when drawing to the window.
+ * Buffers resize automatically. With no tone mapping, effects, or output samples,
+ * rendering goes directly to the window. Explicit render targets are unaffected.
+ * Unsigned-byte output keeps direct rendering and requires an empty effects list.
+ * This setting can be changed without a current GL context.
+ */
+void
+gthree_renderer_set_output_buffer_type (GthreeRenderer *renderer, GthreeOutputBufferType type)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  g_return_if_fail (type >= GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE &&
+                    type <= GTHREE_OUTPUT_BUFFER_TYPE_FLOAT);
+  g_return_if_fail (type != GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE || priv->effects->len == 0);
+  if (priv->output_buffer_type == type)
+    return;
+  priv->output_buffer_type = type;
+  g_object_notify_by_pspec (G_OBJECT (renderer), obj_props[PROP_OUTPUT_BUFFER_TYPE]);
+}
+
+/**
+ * gthree_renderer_get_output_buffer_samples:
+ * @renderer: a renderer
+ *
+ * Returns: the requested HDR scene-buffer sample count, initially zero
+ */
+int
+gthree_renderer_get_output_buffer_samples (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->output_buffer_samples;
+}
+
+/**
+ * gthree_renderer_set_output_buffer_samples:
+ * @renderer: a renderer
+ * @samples: requested MSAA samples; zero or one disables MSAA
+ *
+ * Applies to the scene buffer when using half-float or float output. Effect
+ * scratch buffers remain single-sampled. Unsupported counts are reduced as for
+ * gthree_render_target_set_samples(). This does not change window antialiasing.
+ */
+void
+gthree_renderer_set_output_buffer_samples (GthreeRenderer *renderer, int samples)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  g_return_if_fail (samples >= 0);
+  if (priv->output_buffer_samples == samples)
+    return;
+  priv->output_buffer_samples = samples;
+  g_object_notify_by_pspec (G_OBJECT (renderer), obj_props[PROP_OUTPUT_BUFFER_SAMPLES]);
+}
+
+/**
+ * gthree_renderer_get_effects:
+ * @renderer: a renderer
+ *
+ * Returns: (transfer none) (element-type GthreePass): the effects in execution
+ *   order. Do not modify the array; use gthree_renderer_set_effects() to replace it.
+ */
+GPtrArray *
+gthree_renderer_get_effects (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->effects;
+}
+
+/**
+ * gthree_renderer_set_effects:
+ * @renderer: a renderer using half-float or float output
+ * @effects: (nullable) (element-type GthreePass): effects in execution order
+ *
+ * Copies the array and retains each pass. Passes are sized automatically in
+ * physical pixels and receive elapsed time in seconds. Disabled passes are
+ * skipped. An enabled render pass at the start replaces the initial scene draw,
+ * allowing multiple scenes to be composed. Output passes must not be included:
+ * the renderer applies the output transform after all effects.
+ *
+ * An empty or %NULL array removes all effects. Changes to the list during a
+ * render take effect on the next render. Explicit render targets do not run it.
+ */
+void
+gthree_renderer_set_effects (GthreeRenderer *renderer, GPtrArray *effects)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  g_return_if_fail (effects == NULL || effects->len == 0 ||
+                    priv->output_buffer_type != GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE);
+  for (int i = 0; effects && i < effects->len; i++)
+    {
+      GthreePass *pass = g_ptr_array_index (effects, i);
+      g_return_if_fail (GTHREE_IS_PASS (pass));
+      g_return_if_fail (!GTHREE_IS_OUTPUT_PASS (pass));
+    }
+  GPtrArray *copy = g_ptr_array_new_with_free_func (g_object_unref);
+  for (int i = 0; effects && i < effects->len; i++)
+    g_ptr_array_add (copy, g_object_ref (g_ptr_array_index (effects, i)));
+  g_ptr_array_unref (priv->effects);
+  priv->effects = copy;
+}
+
+gboolean
+gthree_renderer_has_render_error (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->render_state->error != NULL;
 }
 
 gboolean
@@ -2536,6 +2689,11 @@ render_scene (GthreeRenderer *renderer,
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeMaterial *override_material;
   GthreeFog *fog;
+  gboolean managed_output = FALSE;
+  g_autoptr(GPtrArray) effects = NULL;
+  graphene_rect_t viewport = priv->viewport;
+  graphene_rect_t scissor = priv->scissor;
+  gboolean scissor_test = priv->scissor_test;
 
   g_return_val_if_fail (error == NULL || *error == NULL, FALSE);
   if (!gthree_renderer_is_active (renderer))
@@ -2565,6 +2723,29 @@ render_scene (GthreeRenderer *renderer,
 
   gthree_renderer_push_current (renderer);
   gthree_debug_push ("gthree render to %p", priv->current_render_target);
+
+  if (priv->current_render_target == NULL && priv->output_compositing == 0 &&
+      priv->output_buffer_type != GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE &&
+      (priv->tone_mapping != GTHREE_TONE_MAPPING_NONE || priv->effects->len > 0 ||
+       priv->output_buffer_samples > 1) &&
+      viewport.size.width > 0 && viewport.size.height > 0)
+    {
+      managed_output = TRUE;
+      effects = g_ptr_array_ref (priv->effects);
+      if (priv->render_state->output == NULL)
+        priv->render_state->output = gthree_output_new ();
+      if (!gthree_output_begin (priv->render_state->output, renderer, priv->output_buffer_type,
+                                priv->output_buffer_samples,
+                                MAX (1, (int) (viewport.size.width * priv->pixel_ratio)),
+                                MAX (1, (int) (viewport.size.height * priv->pixel_ratio))))
+        goto out;
+      if (!preparing && effects->len > 0)
+        {
+          GthreePass *first = g_ptr_array_index (effects, 0);
+          if (first->enabled && GTHREE_IS_RENDER_PASS (first))
+            goto effects;
+        }
+    }
 
   /* update scene graph */
 
@@ -2678,7 +2859,22 @@ render_scene (GthreeRenderer *renderer,
         gthree_render_target_update_mipmap (priv->current_render_target, renderer);
     }
 
+effects:
+  if (managed_output && !preparing && !priv->render_state->error)
+    {
+      priv->output_compositing++;
+      gthree_output_render (priv->render_state->output, renderer, effects);
+      priv->output_compositing--;
+    }
+
 out:
+  if (managed_output)
+    {
+      priv->viewport = viewport;
+      priv->scissor = scissor;
+      priv->scissor_test = scissor_test;
+      gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
+    }
   gthree_debug_pop ();
 
   GError *render_error = g_steal_pointer (&priv->render_state->error);

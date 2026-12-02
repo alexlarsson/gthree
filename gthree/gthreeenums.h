@@ -180,6 +180,20 @@ typedef enum {
   GTHREE_TONE_MAPPING_NEUTRAL,
 } GthreeToneMapping;
 
+/**
+ * GthreeOutputBufferType:
+ * @GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE: render directly to the window
+ * @GTHREE_OUTPUT_BUFFER_TYPE_HALF_FLOAT: use a linear half-float scene buffer
+ * @GTHREE_OUTPUT_BUFFER_TYPE_FLOAT: use a linear float scene buffer
+ *
+ * Storage used by the renderer's automatic HDR output pipeline.
+ */
+typedef enum {
+  GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE,
+  GTHREE_OUTPUT_BUFFER_TYPE_HALF_FLOAT,
+  GTHREE_OUTPUT_BUFFER_TYPE_FLOAT,
+} GthreeOutputBufferType;
+
 typedef enum {
   GTHREE_GTAO_OUTPUT_COMPOSITE,
   GTHREE_GTAO_OUTPUT_AO,

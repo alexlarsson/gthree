@@ -485,4 +485,6 @@ void gthree_texture_update_parameters (GthreeTexture *texture,
                                        guint target,
                                        gboolean uploaded);
 
+gboolean gthree_renderer_has_render_error (GthreeRenderer *renderer);
+
 #endif /* __GTHREE_PRIVATE_H__ */
