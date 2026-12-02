@@ -8,7 +8,7 @@
   <bookinfo>
     <title>Gthree Reference Manual</title>
     <releaseinfo>
-      <para>This document is the API reference for Gthree.</para>
+      <para>An application guide and API reference for Gthree.</para>
       <para>
         If you find any issues in the API reference, please report it using
         <ulink type="http" url="https://github.com/alexlarsson/gthree/issues">the
@@ -18,13 +18,15 @@
   </bookinfo>
 
   <part id="overview">
-    <title>Overview</title>
+    <title>Using Gthree</title>
 
-    <xi:include href="overview.xml" />
-    <xi:include href="resources.xml" />
-    <xi:include href="api-usage.xml" />
-    <xi:include href="versioning.xml" />
-    <xi:include href="renderer-state.xml" />
+    <xi:include href="xml/overview.xml" />
+    <xi:include href="xml/getting-started.xml" />
+    <xi:include href="xml/scenes.xml" />
+    <xi:include href="xml/appearance.xml" />
+    <xi:include href="xml/assets-animation.xml" />
+    <xi:include href="xml/rendering.xml" />
+    <xi:include href="xml/integration.xml" />
 
     <chapter>
       <title>Object hierarchy</title>
@@ -45,7 +47,10 @@
       <xi:include href="xml/gthreeresourcegroup.xml" />
       <xi:include href="xml/gthreematerial.xml" />
       <xi:include href="xml/gthreemesh.xml" />
+      <xi:include href="xml/gthreeinstancedmesh.xml" />
       <xi:include href="xml/gthreegeometry.xml" />
+      <xi:include href="xml/gthreeprimitives.xml" />
+      <xi:include href="xml/gthreehelpers.xml" />
     </chapter>
 
     <chapter>
@@ -57,6 +62,8 @@
       <xi:include href="xml/gthreeline2.xml" />
       <xi:include href="xml/gthreesprite.xml" />
       <xi:include href="xml/gthreepoints.xml" />
+      <xi:include href="xml/gthreefog.xml" />
+      <xi:include href="xml/gthreesky.xml" />
     </chapter>
 
     <chapter>
@@ -76,8 +83,10 @@
       <xi:include href="xml/gthreemeshlambertmaterial.xml" />
       <xi:include href="xml/gthreemeshnormalmaterial.xml" />
       <xi:include href="xml/gthreemeshphongmaterial.xml" />
+      <xi:include href="xml/gthreemeshtoonmaterial.xml" />
       <xi:include href="xml/gthreemeshstandardmaterial.xml" />
-      <xi:include href="xml/gthreeskinnedmesh.xml" />
+      <xi:include href="xml/gthreemeshphysicalmaterial.xml" />
+      <xi:include href="xml/gthreemeshdistancematerial.xml" />
     </chapter>
 
     <chapter>
@@ -90,9 +99,12 @@
     <chapter>
       <title>Lights</title>
       <xi:include href="xml/gthreeambientlight.xml" />
+      <xi:include href="xml/gthreehemispherelight.xml" />
       <xi:include href="xml/gthreedirectionallight.xml" />
       <xi:include href="xml/gthreepointlight.xml" />
+      <xi:include href="xml/gthreespotlight.xml" />
       <xi:include href="xml/gthreerectarealight.xml" />
+      <xi:include href="xml/gthreelightshadow.xml" />
     </chapter>
 
     <chapter>
@@ -101,7 +113,6 @@
       <xi:include href="xml/gthreecubetexture.xml" />
       <xi:include href="xml/gthreelinesegmentsgeometry.xml" />
       <xi:include href="xml/gthreelinegeometry.xml" />
-      <xi:include href="xml/gthreerendertarget.xml" />
       <xi:include href="xml/gthreeattribute.xml" />
       <xi:include href="xml/gthreeloader.xml" />
     </chapter>
@@ -111,6 +122,19 @@
       <xi:include href="xml/gthreeshader.xml" />
       <xi:include href="xml/gthreeuniforms.xml" />
       <xi:include href="xml/gthreecolor.xml" />
+    </chapter>
+
+    <chapter id="gtk-integration">
+      <title>GTK integration</title>
+      <para>
+        The GTK 3 and GTK 4 libraries provide the same Gthree widget and color
+        conversion APIs. Include <filename>gthree/gthreearea.h</filename> and
+        link against the module for your GTK version.
+      </para>
+      <xi:include href="gtk3/xml/gthreearea.xml">
+        <xi:fallback><para>Build with GTK 3 enabled to include the widget reference.</para></xi:fallback>
+      </xi:include>
+      <xi:include href="gtk3/xml/gthreegtkcolor.xml"><xi:fallback /></xi:include>
     </chapter>
 
   </part>
@@ -146,6 +170,7 @@
     <chapter>
       <title>Types</title>
       <xi:include href="xml/gthreeskeleton.xml" />
+      <xi:include href="xml/gthreeskinnedmesh.xml" />
       <xi:include href="xml/gthreebone.xml" />
     </chapter>
   </part>

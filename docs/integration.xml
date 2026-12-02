@@ -1,0 +1,175 @@
+<?xml version="1.0"?>
+<!DOCTYPE chapter PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                         "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+<chapter id="guide-integration">
+  <?dbhtml stop-chunking?>
+  <title>Renderer integration and lifetime</title>
+  <para>
+    Most GTK applications can leave context management to
+    <type>GthreeArea</type>. Applications embedding Gthree in another rendering
+    system need to manage the context explicitly. The same ownership and update
+    rules apply in either case.
+  </para>
+
+  <sect1 id="guide-ownership">
+    <title>Object data and GPU resources</title>
+    <para>
+      Constructors normally return owned references. Scene parents, meshes,
+      materials and the area retain objects passed to them; getters normally
+      return borrowed references. Check the individual API's transfer annotation
+      for exceptions, especially returned containers. Use g_object_ref() when a
+      borrowed object must outlive its owner and g_object_unref() to release an
+      owned reference. #GthreeAttributeArray is a reference-counted boxed type,
+      with its own ref/unref functions; a boxed copy shares the same array.
+    </para>
+    <para>
+      Scenes, materials, geometry and CPU-backed textures can outlive a renderer
+      and be used by several renderers. Each renderer uploads and manages its
+      own GPU resources. Sharing a scene does not share rendered texture contents
+      between views: a render target or imported image must be produced for each
+      renderer that uses it. Mutations of shared CPU data reach each renderer on
+      its next use after the appropriate update notification.
+    </para>
+    <para>
+      Ordinary data creation and editing do not require a GL context. Serialize
+      mutation and destruction with rendering; Gthree objects and resource
+      bookkeeping do not provide concurrent rendering synchronization. Once a
+      renderer has been shut down correctly, remaining application objects can
+      be released without a current context.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-context">
+    <title>Supplying a context</title>
+    <para>
+      A #GthreeRenderer never creates or makes a context current. Create it
+      with gthree_renderer_new() while your OpenGL 3.3 or OpenGL ES 3.0 context
+      is current and its default framebuffer is bound. Check for NULL and a
+      GError. Use that same context for the renderer's entire active lifetime,
+      even if other contexts share GL objects with it.
+    </para>
+    <para>
+      Set the renderer's logical size and pixel ratio. Perform rendering,
+      clearing, target selection, uploads, imports, readback and resource
+      shutdown on the rendering thread with its context current. Before
+      destroying or abandoning the context, call gthree_renderer_unrealize()
+      outside any active render or resource operation. This permanently ends
+      that renderer's GL lifetime. A new context or later rendering session
+      needs a new renderer. Retaining a renderer reference does not keep its
+      context alive.
+    </para>
+    <para>
+      An area performs this shutdown itself when unrealized. Do not shut down
+      its renderer manually. The renderer getter is borrowed and can be NULL
+      before realization and after unrealization; the read-only
+      <literal>renderer</literal> property notifies both transitions. A retained
+      old renderer becomes inactive when the widget is unrealized. When doing
+      GL work outside its render callback, explicitly make the area's context
+      current, check for context errors and attach its buffers as needed.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-errors">
+    <title>Handling rendering errors</title>
+    <para>
+      gthree_renderer_render(), gthree_renderer_compile(),
+      gthree_renderer_set_render_target() and gthree_render_target_read_pixels()
+      return a boolean and accept an optional GError destination. Errors
+      distinguish context, shader compilation, program linking, framebuffer,
+      readback, inactive-renderer and allocation failures. Passing NULL discards
+      the diagnostic but still returns failure.
+    </para>
+    <programlisting language="C"><![CDATA[g_autoptr(GError) error = NULL;
+if (!gthree_renderer_render (renderer, scene, camera, &error))
+  g_warning ("Unable to render view: %s", error->message);]]></programlisting>
+    <para>
+      A failed call may already have drawn part of the frame. Failed target
+      selection restores the preceding usable target, or the window; check
+      success before clearing or drawing. Shader compilation failures persist
+      for the same source variant, so fix the source or defines before retrying.
+      Allocation failures can be retried.
+    </para>
+    <para>
+      gthree_renderer_compile() prepares visible scene shader variants without
+      drawing or clearing the selected framebuffer. It can reduce first-frame
+      compilation work, but changes to lights, geometry, material features or
+      callbacks may introduce more variants later. Derived environment textures
+      can be generated during preparation, so it still needs a current context.
+    </para>
+    <para>
+      With default area rendering, connect to <literal>render-error</literal>
+      to present a runtime diagnostic and return TRUE to handle it; otherwise
+      the default handler logs a warning. The signal is emitted when the
+      diagnostic changes. gthree_area_get_render_error() borrows the most recent
+      diagnostic until a successful render or unrealization clears it. Context
+      creation failures are separate and use gtk_gl_area_get_error().
+    </para>
+  </sect1>
+
+  <sect1 id="guide-external-gl">
+    <title>Mixing Gthree with other GL code</title>
+    <para>
+      External code may use the context between Gthree operations. Finish scoped
+      operations such as transform feedback and call gthree_renderer_reset_state()
+      before resuming Gthree. This establishes known rendering defaults and
+      rebinds the selected target, viewport and scissor. It does not save and
+      restore arbitrary external GL state. External code that runs after
+      Gthree should set the state it needs as well.
+    </para>
+    <para>
+      To hand an existing GL texture to Gthree, create a matching description
+      with gthree_texture_new_empty() and call gthree_texture_take_gl_texture().
+      This transfers deletion responsibility for that GL name to the renderer's
+      texture realization. Supply a complete image matching the description's
+      target, dimensions and format. The producer must stop deleting or adopting
+      the same name elsewhere. In contrast, gthree_texture_get_gl_texture()
+      returns a borrowed name; do not delete it or keep it past its realization's
+      lifetime. GTK's window framebuffer is also borrowed.
+    </para>
+    <para>
+      After external GPU writes to a realized texture, finish all required
+      faces and mips, then call gthree_texture_notify_gl_changed() with the
+      owning renderer's context current. This makes dependent images such as
+      environment prefiltering update without uploading old CPU pixels. Use
+      gthree_texture_set_needs_update() for CPU source edits instead. Image
+      notification, GL-state reset and GL-name ownership are separate obligations.
+    </para>
+    <para>
+      gthree_object_set_before_render_callback() can adjust draw-time values or
+      render another view. It receives the actual renderer, scene, camera and
+      application data, and accepts a destroy notification for that data.
+      Nested rendering must preserve context currentness and restore any
+      application-visible target, face/mip or renderer settings it changes.
+      Do not remove active render-list objects or shut down the renderer from
+      a callback. Shared scene objects are still mutable application data;
+      nested rendering does not copy them.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-sharing">
+    <title>Several views and shared contexts</title>
+    <para>
+      Several areas can use the same scene and materials with different cameras.
+      They retain independent renderers and GPU images. Areas automatically
+      reuse compiled shader stages where GTK's contexts are compatible; linked
+      programs and uniform values remain independent. Normally no application
+      setup is needed.
+    </para>
+    <para>
+      For explicitly shared native contexts, pass a #GthreeResourceGroup to
+      gthree_renderer_new_with_resource_group(). Creating a group does not
+      arrange native context sharing. All active users of a group must have
+      compatible contexts and serialized access. An area can override its
+      automatic group with gthree_area_set_resource_group() while unrealized.
+    </para>
+    <para>
+      Ordinary references keep the group object alive. Compiled shaders remain
+      cached while a renderer holds the group realized. To preserve them across
+      replacement of all renderers, retain the group and add a balanced
+      gthree_resource_group_ref_realized()/gthree_resource_group_unref_realized()
+      hold. Both operations require a compatible context current; keep such a
+      context alive independently and release the hold before losing it.
+      Most applications should use automatic area management instead.
+    </para>
+  </sect1>
+</chapter>

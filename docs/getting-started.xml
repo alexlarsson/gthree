@@ -1,0 +1,153 @@
+<?xml version="1.0"?>
+<!DOCTYPE chapter PUBLIC "-//OASIS//DTD DocBook XML V4.3//EN"
+                         "http://www.oasis-open.org/docbook/xml/4.3/docbookx.dtd">
+<chapter id="guide-start">
+  <?dbhtml stop-chunking?>
+  <title>Getting started</title>
+  <para>
+    A Gthree view needs three things: a scene containing the objects to draw,
+    a camera defining the view, and a renderer. In a GTK application,
+    <type>GthreeArea</type> supplies the renderer and displays its output. You
+    build the scene with ordinary GObjects and ask the widget to redraw when
+    something changes.
+  </para>
+
+  <sect1 id="guide-building">
+    <title>Building and linking</title>
+    <para>
+      Build Gthree with Meson and Ninja. The core dependencies are GLib/GObject,
+      Graphene, GdkPixbuf, Cairo, json-glib and libepoxy. The GTK widget libraries
+      require GTK 3.22 or GTK 4.4 or newer. Rendering requires desktop OpenGL 3.3
+      or OpenGL ES 3.0 or newer; GTK normally chooses the context for you.
+    </para>
+    <programlisting language="sh">meson setup build
+meson compile -C build
+meson install -C build</programlisting>
+    <para>
+      Both GTK libraries and the examples are enabled by default. Disable an
+      unused GTK version with <option>-Dgtk3=false</option> or
+      <option>-Dgtk4=false</option>. Introspection and Vala bindings are controlled
+      by <option>-Dintrospection</option> and <option>-Dvapi</option>.
+      <option>-Dgtk_doc=true</option> builds this manual. Draco decompression for
+      glTF models is enabled when the optional dependency is available; use
+      <option>-Ddraco=enabled</option> to require it. Change options in an existing
+      build with <command>meson configure build</command>.
+    </para>
+    <para>
+      Link applications using the pkg-config module for the chosen widget:
+      <literal>gthree-gtk4-1.0</literal> or <literal>gthree-gtk3-1.0</literal>.
+      Each includes the core dependency. Applications without GTK use
+      <literal>gthree-1.0</literal> and provide their own GL context. Include
+      <filename>gthree/gthree.h</filename> for the engine and
+      <filename>gthree/gthreearea.h</filename> for the widget. For example, in
+      an application's Meson build:
+    </para>
+    <programlisting language="meson">gthree_dep = dependency('gthree-gtk4-1.0')
+executable('viewer', 'viewer.c', dependencies: gthree_dep)</programlisting>
+  </sect1>
+
+  <sect1 id="guide-first-view">
+    <title>A first view</title>
+    <para>
+      Save this GTK 4 application as <filename>viewer.c</filename>. It creates a
+      colored cube, places a perspective camera in front of it and puts the view
+      in a window. A Basic material displays its color without requiring lights.
+    </para>
+    <programlisting language="C"><![CDATA[#include <gthree/gthreearea.h>
+
+static void
+resize_view (GtkGLArea *area, int width, int height,
+             GthreePerspectiveCamera *camera)
+{
+  if (height > 0)
+    gthree_perspective_camera_set_aspect (camera, (float) width / height);
+}
+
+static void
+activate (GtkApplication *app, gpointer user_data)
+{
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  graphene_vec3_t color;
+  gthree_color_from_srgb_hex (0x4c9aff, &color);
+  gthree_mesh_basic_material_set_color (material, &color);
+
+  g_autoptr(GthreeMesh) cube = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (cube), 20, 30, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (cube));
+
+  g_autoptr(GthreePerspectiveCamera) camera =
+      gthree_perspective_camera_new (45, 1, 0.1, 100);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 4);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
+
+  GtkWidget *area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  g_signal_connect_object (area, "resize", G_CALLBACK (resize_view), camera, 0);
+
+  GtkWidget *window = gtk_application_window_new (app);
+  gtk_window_set_title (GTK_WINDOW (window), "Gthree viewer");
+  gtk_window_set_default_size (GTK_WINDOW (window), 640, 480);
+  gtk_window_set_child (GTK_WINDOW (window), area);
+  gtk_window_present (GTK_WINDOW (window));
+}
+
+int
+main (int argc, char **argv)
+{
+  g_autoptr(GtkApplication) app =
+      gtk_application_new ("org.example.GthreeViewer", G_APPLICATION_DEFAULT_FLAGS);
+  g_signal_connect (app, "activate", G_CALLBACK (activate), NULL);
+  return g_application_run (G_APPLICATION (app), argc, argv);
+}]]></programlisting>
+    <para>With Gthree installed, compile and run it using:</para>
+    <programlisting language="sh">cc viewer.c -o viewer $(pkg-config --cflags --libs gthree-gtk4-1.0)
+./viewer</programlisting>
+    <para>
+      The area retains the scene and camera; the scene retains its children;
+      each mesh retains its geometry and material. The local references can
+      therefore be released when <function>activate()</function> returns.
+      This ownership pattern lets many meshes share one geometry or material.
+    </para>
+    <para>
+      The scene API is the same for GTK 3. Link against the GTK 3 module and use
+      GTK 3's window and container APIs. The source-tree examples build as pairs
+      such as <filename>build/examples/cubes-gtk3</filename> and
+      <filename>build/examples/cubes-gtk4</filename>.
+    </para>
+  </sect1>
+
+  <sect1 id="guide-widget">
+    <title>Updating the view</title>
+    <para>
+      Changing a scene object does not schedule a GTK redraw. Call
+      <function>gtk_gl_area_queue_render()</function> after an edit, or
+      <function>gtk_widget_queue_draw()</function> from a frame-clock tick when
+      animating. Use elapsed time to advance animation so its speed does not
+      depend on the display's refresh rate. A static view needs no animation
+      timer.
+    </para>
+    <para>
+      The area resizes the renderer and handles the display scale factor.
+      Update the camera's aspect ratio in the inherited
+      <literal>resize</literal> signal, as above. Its width and height are
+      framebuffer dimensions; their ratio also works on scaled displays.
+      Camera setters update the projection automatically.
+    </para>
+    <para>
+      The renderer exists only while the widget is successfully realized.
+      Use <function>gthree_area_get_renderer()</function> in a render callback,
+      or observe <literal>notify::renderer</literal> when configuring it.
+      GTK owns context creation and shutdown; the application must let the area
+      manage its renderer. Scene and camera objects can survive the widget
+      being unrealized and realized again.
+    </para>
+    <para>
+      If the view cannot create a GL context, inspect
+      <function>gtk_gl_area_get_error()</function>. Runtime rendering failures
+      are reported separately through <literal>render-error</literal> and
+      <function>gthree_area_get_render_error()</function>. See
+      <link linkend="guide-errors">handling rendering errors</link>.
+    </para>
+  </sect1>
+</chapter>

@@ -1,0 +1,69 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential meson ninja-build pkg-config gtk-doc-tools \
+            libglib2.0-dev libgraphene-1.0-dev libgdk-pixbuf-2.0-dev \
+            libcairo2-dev libjson-glib-dev libepoxy-dev libgtk-3-dev
+
+      - name: Configure
+        run: >-
+          meson setup build --wrap-mode=nofallback
+          -Dgtk_doc=true -Dgtk3=true -Dgtk4=false -Dexamples=false
+          -Dintrospection=false -Dvapi=false -Ddraco=disabled
+
+      - name: Build documentation
+        run: |
+          meson compile -C build docs/gthree-doc:alias
+          test -s build/docs/html/index.html
+          test -s build/docs/html/guide-start.html
+          test -s build/docs/html/gthree-gtk3-gthreearea.html
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/docs/html
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
