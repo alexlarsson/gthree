@@ -19,6 +19,18 @@ GtkWidget *ao_check, *outline_check;
 gboolean animate = TRUE;
 float exposure = 1;
 GthreeToneMapping tone_mapping = GTHREE_TONE_MAPPING_AGX;
+static const struct {
+  const char *name;
+  GthreeToneMapping mapping;
+} tone_mappings[] = {
+  { "No tone mapping", GTHREE_TONE_MAPPING_NONE },
+  { "Linear", GTHREE_TONE_MAPPING_LINEAR },
+  { "Reinhard", GTHREE_TONE_MAPPING_REINHARD },
+  { "Cineon", GTHREE_TONE_MAPPING_CINEON },
+  { "ACES Filmic", GTHREE_TONE_MAPPING_ACES_FILMIC },
+  { "AgX", GTHREE_TONE_MAPPING_AGX },
+  { "Neutral", GTHREE_TONE_MAPPING_NEUTRAL },
+};
 float frame_delta;
 GthreePass *unreal_bloom_pass, *gtao_pass, *outline_pass, *output_pass;
 
@@ -474,11 +486,9 @@ ao_output_changed (GtkComboBox *combo, gpointer data)
 static void
 tone_changed (GtkComboBox *combo, gpointer data)
 {
-  const GthreeToneMapping modes[] = { GTHREE_TONE_MAPPING_NONE, GTHREE_TONE_MAPPING_REINHARD,
-                                      GTHREE_TONE_MAPPING_ACES_FILMIC, GTHREE_TONE_MAPPING_AGX };
   int selected = gtk_combo_box_get_active (combo);
-  if (selected >= 0)
-    tone_mapping = modes[selected];
+  if (selected >= 0 && selected < G_N_ELEMENTS (tone_mappings))
+    tone_mapping = tone_mappings[selected].mapping;
 }
 
 static GtkWidget *
@@ -543,10 +553,12 @@ main (int argc, char *argv[])
   settings = add_section (sidebar, "HDR output");
   add_check (settings, "Output pass", TRUE, G_CALLBACK (pass_toggled), output_pass);
   combo = gtk_combo_box_text_new ();
-  const char *tones[] = { "No tone mapping", "Reinhard", "ACES Filmic", "AgX" };
-  for (int i = 0; i < G_N_ELEMENTS (tones); i++)
-    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), tones[i]);
-  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 3);
+  for (int i = 0; i < G_N_ELEMENTS (tone_mappings); i++)
+    {
+      gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), tone_mappings[i].name);
+      if (tone_mappings[i].mapping == tone_mapping)
+        gtk_combo_box_set_active (GTK_COMBO_BOX (combo), i);
+    }
   g_signal_connect (combo, "changed", G_CALLBACK (tone_changed), NULL);
   gtk_box_append (GTK_BOX (settings), combo);
   add_slider (settings, "Exposure", EXPOSURE, 0.1, 3, 0.05, 1);
