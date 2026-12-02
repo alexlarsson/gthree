@@ -189,15 +189,18 @@
     <refsect2 id="resources-msaa">
       <title>Multisample antialiasing</title>
       <para>
-        gthree_render_target_set_samples() enables MSAA on a 2D render target;
+        gthree_render_target_set_samples() enables MSAA on a 2D or cube render target;
         zero disables it and is the default. Rendering uses multisampled color
         and depth/stencil renderbuffers, which resolve into the target's ordinary
         textures. Scene rendering resolves before automatic mipmap generation.
         Switching targets, checked readback, and explicit mipmap updates also
         resolve pending writes. Resolving preserves read/draw framebuffer bindings
-        and scissor state. Rendering into cubemaps or nonzero mip levels with
-        MSAA requested fails with a framebuffer error; generated mipmaps remain
-        available for sampling and readback.
+        and scissor state. Cubemap faces and allocated mip levels each retain
+        their own multisample color and depth/stencil storage, allocated on first
+        use. Switching faces or levels resolves pending writes before changing
+        attachments. Set the target viewport to the selected mip size. Rendering
+        to a nonzero level does not regenerate the mip chain. Depth textures
+        continue to require a 2D target at level zero.
       </para>
       <para>
         The requested count is limited by the context and attachment formats.

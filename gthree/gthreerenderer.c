@@ -1126,7 +1126,7 @@ gthree_renderer_get_output_color_space (GthreeRenderer *renderer)
  * @error: return location for a framebuffer failure
  *
  * Retains the selected target. Mip levels above zero require allocated mipmaps
- * and cannot use a depth texture or MSAA. Viewport and scissor remain caller controlled.
+ * and cannot use a depth texture. Viewport and scissor remain caller controlled.
  * On failure restores the preceding target, or the window if that target is no
  * longer usable. Failures during rendering also fail the enclosing render call.
  *
@@ -1155,7 +1155,10 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
   gthree_renderer_push_current (renderer);
 
   g_autoptr(GError) target_error = NULL;
-  if (priv->current_render_target && priv->current_render_target != render_target &&
+  if (priv->current_render_target &&
+      (priv->current_render_target != render_target ||
+       priv->current_active_cube_face != active_cube_target ||
+       priv->current_active_mipmap_level != active_mipmap_level) &&
       !gthree_render_target_resolve (priv->current_render_target, renderer, &target_error))
     {
       if (priv->render_nesting_depth > 0 && priv->render_state->error == NULL)
@@ -1202,15 +1205,7 @@ gthree_renderer_set_render_target (GthreeRenderer *renderer,
 
   if (render_target)
     {
-      if (gthree_render_target_get_is_cube (render_target))
-        {
-          framebuffer = gthree_render_target_get_gl_framebuffer_for_face (render_target, renderer,
-                                                                          active_cube_target);
-        }
-      else
-        {
-          framebuffer = gthree_render_target_get_gl_draw_framebuffer (render_target, renderer);
-        }
+      framebuffer = gthree_render_target_get_gl_draw_framebuffer (render_target, renderer);
 
       graphene_rect_init_from_rect (&viewport, gthree_render_target_get_viewport (render_target));
 

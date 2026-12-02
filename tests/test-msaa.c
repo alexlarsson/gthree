@@ -371,9 +371,188 @@ configuration (Fixture *fixture, gconstpointer data)
   g_clear_error (&error);
   g_autoptr(GthreeRenderTarget) cube = gthree_render_target_new_cube (8);
   gthree_render_target_set_samples (cube, 4);
-  g_assert_false (gthree_renderer_set_render_target (fixture->renderer, cube, 0, 0, &error));
-  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, cube, 0, 0, &error));
+  g_assert_no_error (error);
+  g_assert_cmpint (gthree_render_target_get_effective_samples (cube, fixture->renderer), >, 1);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static GthreeRenderTarget *
+new_mip_target (gboolean cube, int width, int height, int levels)
+{
+  GthreeRenderTarget *target =
+      cube ? gthree_render_target_new_cube (width) : gthree_render_target_new (width, height);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_samples (target, 4);
+  GthreeTexture *texture = gthree_render_target_get_texture (target);
+  gthree_texture_set_mip_levels (texture, levels);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  gthree_texture_set_mipmaps_auto_update (texture, FALSE);
+  return target;
+}
+
+static void
+select_image (GthreeRenderer *renderer, GthreeRenderTarget *target, int face, int level)
+{
+  gthree_render_target_set_viewport (target, 0, 0,
+                                     MAX (1, gthree_render_target_get_width (target) >> level),
+                                     MAX (1, gthree_render_target_get_height (target) >> level));
+  g_autoptr(GError) error = NULL;
+  g_assert_true (gthree_renderer_set_render_target (renderer, target, face, level, &error));
+  g_assert_no_error (error);
+}
+
+static void
+read_image_pixel (GthreeRenderer *renderer,
+                  GthreeRenderTarget *target,
+                  int face,
+                  int level,
+                  float *pixel)
+{
+  cairo_rectangle_int_t area = { 0, 0, 1, 1 };
+  g_autoptr(GError) error = NULL;
+  g_assert_true (gthree_render_target_read_pixels (
+      target, renderer, face, level, &area, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
+      (guint8 *) pixel, 4 * sizeof (float), 0, FALSE, &error));
+  g_assert_no_error (error);
+}
+
+static void
+image_isolation (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  gboolean cube = GPOINTER_TO_INT (data);
+  int faces = cube ? 6 : 1;
+  const int width = 32, height = cube ? 32 : 19, levels = 6;
+  g_autoptr(GthreeRenderTarget) target = new_mip_target (cube, width, height, levels);
+  GLint framebuffers[6][6], colors[6][6], depths[6][6];
+  for (int face = 0; face < faces; face++)
+    for (int level = 0; level < levels; level++)
+      {
+        select_image (fixture->renderer, target, face, level);
+        g_assert_cmpint (gthree_render_target_get_effective_samples (target, fixture->renderer), >,
+                         1);
+        glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &framebuffers[face][level]);
+        glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                               GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME,
+                                               &colors[face][level]);
+        glGetFramebufferAttachmentParameteriv (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                               GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME,
+                                               &depths[face][level]);
+        glBindRenderbuffer (GL_RENDERBUFFER, colors[face][level]);
+        GLint actual_width, actual_height;
+        glGetRenderbufferParameteriv (GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &actual_width);
+        glGetRenderbufferParameteriv (GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &actual_height);
+        g_assert_cmpint (actual_width, ==, MAX (1, width >> level));
+        g_assert_cmpint (actual_height, ==, MAX (1, height >> level));
+        glBindRenderbuffer (GL_RENDERBUFFER, 0);
+        graphene_vec3_t color;
+        gthree_renderer_set_clear_color (
+            fixture->renderer,
+            graphene_vec3_init (&color, face + 1, level + 1, face + level + 0.25));
+        gthree_renderer_set_clear_alpha (fixture->renderer, 0.5);
+        gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+      }
+  /* Readback of another image must first resolve the pending last image. */
+  for (int face = 0; face < faces; face++)
+    for (int level = 0; level < levels; level++)
+      {
+        float pixel[4];
+        read_image_pixel (fixture->renderer, target, face, level, pixel);
+        g_assert_cmpfloat_with_epsilon (pixel[0], face + 1, 0.001);
+        g_assert_cmpfloat_with_epsilon (pixel[1], level + 1, 0.001);
+        g_assert_cmpfloat_with_epsilon (pixel[2], face + level + 0.25, 0.001);
+        g_assert_cmpfloat_with_epsilon (pixel[3], 0.5, 0.001);
+      }
+  for (int face = faces - 1; face >= 0; face--)
+    for (int level = levels - 1; level >= 0; level--)
+      {
+        select_image (fixture->renderer, target, face, level);
+        GLint framebuffer;
+        glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
+        g_assert_cmpint (framebuffer, ==, framebuffers[face][level]);
+      }
+  select_target (fixture->renderer, NULL);
+  gthree_renderer_push_current (fixture->renderer);
+  gthree_resource_unrealize (GTHREE_RESOURCE (target), fixture->renderer);
+  gthree_renderer_pop_current (fixture->renderer);
+  for (int face = 0; face < faces; face++)
+    for (int level = 0; level < levels; level++)
+      {
+        g_assert_false (glIsFramebuffer (framebuffers[face][level]));
+        g_assert_false (glIsRenderbuffer (colors[face][level]));
+        g_assert_false (glIsRenderbuffer (depths[face][level]));
+      }
+  gthree_render_target_set_size (target, 8, 8);
+  select_image (fixture->renderer, target, faces - 1, 1);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+image_retained_depth (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  gboolean cube = GPOINTER_TO_INT (data);
+  int faces = cube ? 6 : 1;
+  g_autoptr(GthreeRenderTarget) target = new_mip_target (cube, 16, 16, 3);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 2, 1, 0, 0);
+  gthree_render_target_set_resolve_depth_buffer (target, FALSE);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (plane), 0, 0, 1);
+  for (int face = 0; face < faces; face++)
+    for (int level = 0; level < 3; level++)
+      {
+        select_image (fixture->renderer, target, face, level);
+        render (fixture->renderer, scene, camera);
+      }
+  gthree_renderer_set_autoclear (fixture->renderer, FALSE);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (plane), 0, 0, 0);
+  gthree_mesh_basic_material_set_color (
+      GTHREE_MESH_BASIC_MATERIAL (gthree_mesh_get_material (plane, 0)), graphene_vec3_y_axis ());
+  for (int face = faces - 1; face >= 0; face--)
+    for (int level = 2; level >= 0; level--)
+      {
+        select_image (fixture->renderer, target, face, level);
+        render (fixture->renderer, scene, camera);
+        float pixel[4];
+        read_image_pixel (fixture->renderer, target, face, level, pixel);
+        g_assert_cmpfloat_with_epsilon (pixel[0], 1, 0.001);
+        g_assert_cmpfloat_with_epsilon (pixel[1], 0, 0.001);
+      }
+}
+
+static void
+mip_coverage (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  gboolean cube = GPOINTER_TO_INT (data);
+  int faces = cube ? 6 : 1;
+  g_autoptr(GthreeRenderTarget) target = new_mip_target (cube, 256, 256, 3);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_texture_set_mip_levels (gthree_render_target_get_texture (target), 3);
+  gthree_texture_set_min_filter (gthree_render_target_get_texture (target),
+                                 GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  g_autoptr(GthreeMesh) plane = add_plane (scene, 1.3, 1, 1, 1);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (plane), 0, 0, 23);
+  for (int face = 0; face < faces; face++)
+    {
+      select_image (fixture->renderer, target, face, 2);
+      render (fixture->renderer, scene, camera);
+      guint8 pixels[64 * 64 * 4];
+      g_assert_true (gthree_render_target_read_pixels (target, fixture->renderer, face, 2, NULL,
+                                                       GTHREE_MEMORY_FORMAT_R8G8B8A8, pixels,
+                                                       sizeof pixels, 0, FALSE, NULL));
+      int partial = 0;
+      for (int i = 0; i < 64 * 64; i++)
+        partial += pixels[i * 4] > 0 && pixels[i * 4] < 255;
+      g_assert_cmpint (partial, >, 40);
+    }
 }
 
 int
@@ -389,6 +568,18 @@ main (int argc, char **argv)
   g_test_add ("/msaa/stencil", Fixture, NULL, setup, stencil_resolve, teardown);
   g_test_add ("/msaa/composer-coverage", Fixture, NULL, setup, composer_coverage, teardown);
   g_test_add ("/msaa/retained-depth", Fixture, NULL, setup, retained_depth, teardown);
+  g_test_add ("/msaa/mips/2d-isolation", Fixture, GINT_TO_POINTER (FALSE), setup, image_isolation,
+              teardown);
+  g_test_add ("/msaa/mips/cube-isolation", Fixture, GINT_TO_POINTER (TRUE), setup, image_isolation,
+              teardown);
+  g_test_add ("/msaa/mips/2d-depth", Fixture, GINT_TO_POINTER (FALSE), setup, image_retained_depth,
+              teardown);
+  g_test_add ("/msaa/mips/cube-depth", Fixture, GINT_TO_POINTER (TRUE), setup, image_retained_depth,
+              teardown);
+  g_test_add ("/msaa/mips/2d-coverage", Fixture, GINT_TO_POINTER (FALSE), setup, mip_coverage,
+              teardown);
+  g_test_add ("/msaa/mips/cube-coverage", Fixture, GINT_TO_POINTER (TRUE), setup, mip_coverage,
+              teardown);
   g_test_add ("/msaa/configuration", Fixture, NULL, setup, configuration, teardown);
   return g_test_run ();
 }
