@@ -40,6 +40,10 @@ void gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
 
 GTHREE_API
 GthreeRenderTarget *gthree_cube_camera_get_render_target (GthreeCubeCamera *cube_camera);
+GTHREE_API
+int gthree_cube_camera_get_active_mipmap_level (GthreeCubeCamera *cube_camera);
+GTHREE_API
+void gthree_cube_camera_set_active_mipmap_level (GthreeCubeCamera *cube_camera, int level);
 
 G_END_DECLS
 

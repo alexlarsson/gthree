@@ -5,6 +5,7 @@
 typedef struct {
   GthreePerspectiveCamera *cameras[6];
   GthreeRenderTarget *render_target;
+  int active_mipmap_level;
 } GthreeCubeCameraPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeCubeCamera, gthree_cube_camera, GTHREE_TYPE_OBJECT)
@@ -92,6 +93,35 @@ gthree_cube_camera_new (float near, float far, GthreeRenderTarget *render_target
   return cube_camera;
 }
 
+/**
+ * gthree_cube_camera_get_active_mipmap_level:
+ * @cube_camera: a cube camera
+ *
+ * Returns: the mip level selected for capture
+ */
+int
+gthree_cube_camera_get_active_mipmap_level (GthreeCubeCamera *cube_camera)
+{
+  GthreeCubeCameraPrivate *priv = gthree_cube_camera_get_instance_private (cube_camera);
+  return priv->active_mipmap_level;
+}
+
+/**
+ * gthree_cube_camera_set_active_mipmap_level:
+ * @cube_camera: a cube camera
+ * @level: allocated mip level to capture, initially zero
+ *
+ * Captures all six faces at this level. Nonzero levels do not trigger automatic
+ * mipmap generation. The target's viewport must match the selected mip size.
+ */
+void
+gthree_cube_camera_set_active_mipmap_level (GthreeCubeCamera *cube_camera, int level)
+{
+  GthreeCubeCameraPrivate *priv = gthree_cube_camera_get_instance_private (cube_camera);
+  g_return_if_fail (level >= 0 && level <= 30);
+  priv->active_mipmap_level = level;
+}
+
 void
 gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
                            GthreeRenderer *renderer,
@@ -99,8 +129,15 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
 {
   GthreeCubeCameraPrivate *priv = gthree_cube_camera_get_instance_private (cube_camera);
   GthreeTexture *texture = gthree_render_target_get_texture (priv->render_target);
+  g_autoptr(GthreeRenderTarget) saved_target = NULL;
+  int saved_face = gthree_renderer_get_active_cube_face (renderer);
+  int saved_level = gthree_renderer_get_active_mipmap_level (renderer);
+  int level = priv->active_mipmap_level;
   gboolean mipmaps_auto_update;
   int i;
+
+  if (gthree_renderer_get_render_target (renderer))
+    saved_target = g_object_ref (gthree_renderer_get_render_target (renderer));
 
   gthree_object_update_matrix_world (GTHREE_OBJECT (cube_camera), FALSE);
 
@@ -116,19 +153,21 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
       if (i == 5)
         gthree_texture_set_mipmaps_auto_update (texture, mipmaps_auto_update);
 
-      if (!gthree_renderer_set_render_target (renderer, priv->render_target, i, 0, NULL) ||
+      if (!gthree_renderer_set_render_target (renderer, priv->render_target, i, level, NULL) ||
           !gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]), NULL))
         break;
     }
 
-  gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
+  gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_level, NULL);
   gthree_texture_set_mipmaps_auto_update (texture, mipmaps_auto_update);
 
-  gthree_texture_set_needs_pmrem_update (texture, renderer);
+  if (i == 6)
+    gthree_texture_set_needs_pmrem_update (texture, renderer);
 }
 
 /**
  * gthree_cube_camera_get_render_target:
+ * @cube_camera: a cube camera
  *
  * Returns: (transfer none): The cube render target
  */

@@ -211,6 +211,13 @@
         Resizing or changing the requested count recreates storage on its next use.
       </para>
       <para>
+        Cube cameras support MSAA captures and generate mipmaps after resolving
+        the final face. gthree_cube_camera_set_active_mipmap_level() selects the
+        capture level, initially zero. Capturing a nonzero level requires an
+        allocated mip chain and a matching target viewport. Capture restores
+        the caller's render target, cube face and mip level.
+      </para>
+      <para>
         Depth and stencil resolve by default. Use
         gthree_render_target_set_resolve_depth_buffer() and
         gthree_render_target_set_resolve_stencil_buffer() to avoid these copies

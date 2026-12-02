@@ -1,4 +1,5 @@
 #include "resource-test-utils.h"
+#include "gthree/gthreepmremgeneratorprivate.h"
 #include <math.h>
 
 static GthreeCamera *
@@ -555,6 +556,101 @@ mip_coverage (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+cube_capture (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeRenderTarget) target = new_mip_target (TRUE, 32, 32, 6);
+  GthreeTexture *texture = gthree_render_target_get_texture (target);
+  gthree_texture_set_generate_mipmaps (texture, TRUE);
+  gthree_texture_set_mipmaps_auto_update (texture, TRUE);
+  g_autoptr(GthreeCubeCamera) camera = gthree_cube_camera_new (0.1, 100, target);
+  g_assert_cmpint (gthree_cube_camera_get_active_mipmap_level (camera), ==, 0);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  graphene_vec3_t color;
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 4, 2, 1));
+  g_autoptr(GthreeRenderTarget) saved = new_mip_target (TRUE, 32, 32, 3);
+  select_image (fixture->renderer, saved, 4, 2);
+  gthree_renderer_set_clear_color (fixture->renderer, graphene_vec3_z_axis ());
+  gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+  GLint framebuffer;
+  glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == saved);
+  g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
+  g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, 2);
+  GLint current;
+  glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &current);
+  g_assert_cmpint (current, ==, framebuffer);
+  float pixel[4];
+  read_image_pixel (fixture->renderer, saved, 4, 2, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[2], 1, 0.001);
+  for (int face = 0; face < 6; face++)
+    for (int level = 0; level < 6; level++)
+      {
+        read_image_pixel (fixture->renderer, target, face, level, pixel);
+        g_assert_cmpfloat_with_epsilon (pixel[0], 4, 0.001);
+        g_assert_cmpfloat_with_epsilon (pixel[1], 2, 0.001);
+        g_assert_cmpfloat_with_epsilon (pixel[2], 1, 0.001);
+      }
+  gthree_cube_camera_set_active_mipmap_level (camera, 1);
+  g_assert_cmpint (gthree_cube_camera_get_active_mipmap_level (camera), ==, 1);
+  gthree_render_target_set_viewport (target, 0, 0, 16, 16);
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 8, 4, 2));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  for (int face = 0; face < 6; face++)
+    for (int level = 0; level < 6; level++)
+      {
+        read_image_pixel (fixture->renderer, target, face, level, pixel);
+        g_assert_cmpfloat_with_epsilon (pixel[0], level == 1 ? 8 : 4, 0.001);
+      }
+  g_assert_true (gthree_texture_get_mipmaps_auto_update (texture));
+  gthree_cube_camera_set_active_mipmap_level (camera, 0);
+  gthree_render_target_set_viewport (target, 0, 0, 32, 32);
+  gthree_texture_set_mipmaps_auto_update (texture, FALSE);
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 1, 3, 5));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  for (int face = 0; face < 6; face++)
+    {
+      read_image_pixel (fixture->renderer, target, face, 0, pixel);
+      g_assert_cmpfloat_with_epsilon (pixel[0], 1, 0.001);
+      read_image_pixel (fixture->renderer, target, face, 1, pixel);
+      g_assert_cmpfloat_with_epsilon (pixel[0], 8, 0.001);
+    }
+  g_assert_false (gthree_texture_get_mipmaps_auto_update (texture));
+  gthree_render_target_update_mipmap (target, fixture->renderer);
+  for (int face = 0; face < 6; face++)
+    {
+      read_image_pixel (fixture->renderer, target, face, 5, pixel);
+      g_assert_cmpfloat_with_epsilon (pixel[0], 1, 0.001);
+      g_assert_cmpfloat_with_epsilon (pixel[1], 3, 0.001);
+      g_assert_cmpfloat_with_epsilon (pixel[2], 5, 0.001);
+    }
+  g_autoptr(GthreePMREMGenerator) generator = gthree_pmrem_generator_new (fixture->renderer);
+  g_autoptr(GthreeTexture) filtered = gthree_pmrem_generator_from_cubemap (generator, texture, 32);
+  g_assert_nonnull (filtered);
+  g_assert_true (gthree_texture_get_is_pmrem (filtered));
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == saved);
+  g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 4);
+  g_assert_cmpint (gthree_renderer_get_active_mipmap_level (fixture->renderer), ==, 2);
+  GthreeUniformsDefinition definition = { "source", GTHREE_UNIFORM_TYPE_TEXTURE, NULL };
+  g_autoptr(GthreeUniforms) uniforms = gthree_uniforms_new_from_definitions (&definition, 1);
+  gthree_uniforms_set_texture (uniforms, "source", filtered);
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, uniforms, NULL,
+      "uniform samplerCube source; void main() { gl_FragColor = textureLod(source, vec3(1.0, 0.0, 0.0), 2.0); }");
+  g_autoptr(GthreePass) sample = gthree_shader_pass_new (shader, "unused");
+  g_autoptr(GthreeRenderTarget) output = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (output, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_pass_render (sample, fixture->renderer, output, target, 0, FALSE, FALSE);
+  read_pixel (fixture->renderer, output, 0, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 1, 0.02);
+  g_assert_cmpfloat_with_epsilon (pixel[1], 3, 0.02);
+  g_assert_cmpfloat_with_epsilon (pixel[2], 5, 0.02);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -580,6 +676,7 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/msaa/mips/cube-coverage", Fixture, GINT_TO_POINTER (TRUE), setup, mip_coverage,
               teardown);
+  g_test_add ("/msaa/cube-capture", Fixture, NULL, setup, cube_capture, teardown);
   g_test_add ("/msaa/configuration", Fixture, NULL, setup, configuration, teardown);
   return g_test_run ();
 }

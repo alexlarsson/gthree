@@ -80,6 +80,7 @@
       <title>Cameras</title>
       <xi:include href="xml/gthreeorthographiccamera.xml" />
       <xi:include href="xml/gthreeperspectivecamera.xml" />
+      <xi:include href="xml/gthreecubecamera.xml" />
     </chapter>
 
     <chapter>

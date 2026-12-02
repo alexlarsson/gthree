@@ -1754,3 +1754,20 @@ gthree_color_from_srgb_hex
 gthree_color_srgb_to_linear
 gthree_color_linear_to_srgb
 </SECTION>
+
+<SECTION>
+<FILE>gthreecubecamera</FILE>
+GthreeCubeCamera
+GthreeCubeCameraClass
+<SUBSECTION>
+gthree_cube_camera_new
+gthree_cube_camera_update
+gthree_cube_camera_get_render_target
+gthree_cube_camera_get_active_mipmap_level
+gthree_cube_camera_set_active_mipmap_level
+<SUBSECTION Standard>
+GTHREE_CUBE_CAMERA
+GTHREE_IS_CUBE_CAMERA
+GTHREE_TYPE_CUBE_CAMERA
+gthree_cube_camera_get_type
+</SECTION>
