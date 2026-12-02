@@ -230,18 +230,28 @@ main (int argc, char **argv)
   gthree_effect_composer_add_pass (composer, orthographic_pass);
   g_autoptr(GthreePass) output = gthree_output_pass_new ();
   gthree_effect_composer_add_pass (composer, output);
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+  GtkWidget *row = gtk_paned_new (GTK_ORIENTATION_HORIZONTAL);
+  gtk_paned_set_position (GTK_PANED (row), 750);
   gtk_widget_set_vexpand (row, TRUE);
   gtk_box_append (GTK_BOX (box), row);
   area = gthree_area_new (scene, camera);
   gtk_widget_set_hexpand (area, TRUE);
   gtk_widget_set_vexpand (area, TRUE);
-  gtk_box_append (GTK_BOX (row), area);
+#ifdef USE_GTK4
+  gtk_paned_set_start_child (GTK_PANED (row), area);
+#else
+  gtk_paned_pack1 (GTK_PANED (row), area, TRUE, TRUE);
+#endif
   g_signal_connect (area, "render", G_CALLBACK (render_area), NULL);
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
   GtkWidget *controls = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
   gtk_widget_set_size_request (controls, 250, -1);
-  gtk_box_append (GTK_BOX (row), controls);
+#ifdef USE_GTK4
+  gtk_paned_set_end_child (GTK_PANED (row), controls);
+  gtk_paned_set_resize_end_child (GTK_PANED (row), FALSE);
+#else
+  gtk_paned_pack2 (GTK_PANED (row), controls, FALSE, TRUE);
+#endif
   width_scale = add_slider (controls, "Width", 1, 40, 1, 8, G_CALLBACK (width_changed), 0);
   add_check (controls, "World units", FALSE, G_CALLBACK (world_toggled));
   add_check (controls, "Dashed", FALSE, G_CALLBACK (dashed_toggled));
