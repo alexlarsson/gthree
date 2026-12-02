@@ -2171,16 +2171,11 @@ set_program (GthreeRenderer *renderer,
           refreshUniformsShadow (m_uniforms, lights);
         }
 #endif
+    }
 
-      // load common uniforms
-      gthree_uniforms_load (m_uniforms, renderer);
-    }
-  else
-    {
-      // Always reload uniforms (including textures) to keep texture unit
-      // bindings consistent, matching three.js behavior
-      gthree_uniforms_load (m_uniforms, renderer);
-    }
+  if (!GTHREE_IS_SHADER_MATERIAL (material))
+    gthree_uniforms_update_texture_transforms (m_uniforms);
+  gthree_uniforms_load (m_uniforms, renderer);
 
   {
     gint loc = gthree_program_lookup_uniform_location (
@@ -2463,8 +2458,8 @@ render_item (GthreeRenderer *renderer,
   if (GTHREE_IS_INSTANCED_MESH (object) || gthree_geometry_get_instance_count (geometry) >= 0)
     {
       int instance_count = GTHREE_IS_INSTANCED_MESH (object)
-          ? gthree_instanced_mesh_get_count (GTHREE_INSTANCED_MESH (object))
-          : gthree_geometry_get_instance_count (geometry);
+                               ? gthree_instanced_mesh_get_count (GTHREE_INSTANCED_MESH (object))
+                               : gthree_geometry_get_instance_count (geometry);
       instance_count = MIN (instance_count, gthree_geometry_get_max_instance_count (geometry));
 
       if (index)

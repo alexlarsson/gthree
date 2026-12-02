@@ -176,12 +176,51 @@ texture_variants (void)
   g_assert_cmpint (gthree_texture_get_width (transformed), ==, 2);
 }
 
+static void
+texture_transform (void)
+{
+  const char *materials =
+      "[{\"name\":\"rotated\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":2,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.5,0.8],\"scale\":[2,3],\"rotation\":1.5707963267948966,\"texCoord\":1}}}}},"
+      "{\"name\":\"scaled\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.5,0.8],\"scale\":[2,3]}}}}},"
+      "{\"name\":\"override\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"texCoord\":0}}}}},"
+      "{\"name\":\"default\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]";
+  g_autoptr(JsonParser) parser = texture_fixture (materials);
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeTexture *rotated =
+      gthree_mesh_standard_material_get_map (named_material (loader, "rotated"));
+  GthreeTexture *scaled = gthree_mesh_standard_material_get_map (named_material (loader, "scaled"));
+  GthreeTexture *override =
+      gthree_mesh_standard_material_get_map (named_material (loader, "override"));
+  GthreeTexture *plain = gthree_mesh_standard_material_get_map (named_material (loader, "default"));
+  g_assert_true (rotated != scaled);
+  g_assert_true (override == plain);
+  g_assert_cmpint (gthree_texture_get_channel (rotated), ==, 1);
+  g_assert_cmpfloat_with_epsilon (gthree_texture_get_rotation (rotated), G_PI_2, 0.000001);
+  graphene_matrix_t matrix;
+  graphene_vec3_t uv, transformed;
+  graphene_vec3_init (&uv, 0.2, 0.1, 1);
+  gthree_texture_get_uv_transform (rotated, &matrix);
+  graphene_matrix_transform_vec3 (&matrix, &uv, &transformed);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&transformed), 0.8, 0.000001);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_y (&transformed), 0.4, 0.000001);
+  gthree_texture_get_uv_transform (plain, &matrix);
+  graphene_matrix_transform_vec3 (&matrix, &uv, &transformed);
+  g_assert_true (graphene_vec3_near (&uv, &transformed, 0.000001));
+  g_autoptr(GthreeTexture) copy = gthree_texture_new_empty (2, 2, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+  gthree_texture_copy_settings (copy, rotated);
+  g_assert_cmpfloat (gthree_texture_get_rotation (copy), ==, gthree_texture_get_rotation (rotated));
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/texture-variants", texture_variants);
+  g_test_add_func ("/loader/texture-transform", texture_transform);
   g_test_add_data_func ("/loader/morph-hierarchy", GINT_TO_POINTER (FALSE), morph_hierarchy);
   g_test_add_data_func ("/loader/morph-hierarchy-multiple-primitives", GINT_TO_POINTER (TRUE),
                         morph_hierarchy);

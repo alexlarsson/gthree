@@ -1217,7 +1217,11 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
               gthree_texture_set_repeat (texture, &repeat);
             }
           if (json_object_has_member (transform, "rotation"))
-            g_warning ("KHR_texture_transform: rotation is not supported");
+            gthree_texture_set_rotation (texture,
+                                         json_object_get_double_member (transform, "rotation"));
+          if (json_object_has_member (transform, "texCoord"))
+            gthree_texture_set_channel (texture,
+                                        json_object_get_int_member (transform, "texCoord"));
         }
     }
 
@@ -1226,6 +1230,7 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
       GthreeTexture *variant = g_ptr_array_index (source->variants, i);
       if (gthree_texture_get_channel (variant) == gthree_texture_get_channel (texture) &&
           gthree_texture_get_encoding (variant) == encoding &&
+          gthree_texture_get_rotation (variant) == gthree_texture_get_rotation (texture) &&
           graphene_vec2_equal (gthree_texture_get_offset (variant),
                                gthree_texture_get_offset (texture)) &&
           graphene_vec2_equal (gthree_texture_get_repeat (variant),
