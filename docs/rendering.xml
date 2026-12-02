@@ -7,7 +7,7 @@
   <para>
     The area's default rendering draws its scene through its camera. Take
     control of rendering when you need several views, a texture containing a
-    rendered scene, dynamic reflections or image effects. Keep scene setup and
+    rendered scene or dynamic reflections. Keep scene setup and
     animation separate from the render callback, where the GL context is current.
   </para>
 
@@ -123,42 +123,53 @@ render_texture (GthreeRenderer *renderer, GthreeRenderTarget *target,
   <sect1 id="guide-postprocessing">
     <title>Postprocessing</title>
     <para>
-      #GthreeEffectComposer runs passes in order, managing intermediate textures
-      for you. Start with a render pass for the scene, add image effects, and
-      finish with an output pass. This helper builds a scene with bloom:
+      For HDR rendering and image effects, select half-float output on the
+      renderer and give it an ordered list of passes. The area can keep its
+      default render handler: the renderer draws the scene, runs the effects,
+      and applies tone mapping, exposure and sRGB conversion to the final image.
+      No composer or explicit output pass is needed.
     </para>
-    <programlisting language="C"><![CDATA[static GthreeEffectComposer *
-create_effects (GthreeScene *scene, GthreeCamera *camera)
+    <programlisting language="C"><![CDATA[static void
+configure_output (GthreeRenderer *renderer)
 {
-  GthreeEffectComposer *composer = gthree_effect_composer_new ();
-  g_autoptr(GthreePass) render = gthree_render_pass_new (scene, camera, NULL);
+  gthree_renderer_set_output_buffer_type (renderer,
+                                          GTHREE_OUTPUT_BUFFER_TYPE_HALF_FLOAT);
+  gthree_renderer_set_tone_mapping (renderer, GTHREE_TONE_MAPPING_AGX);
+  gthree_renderer_set_tone_mapping_exposure (renderer, 1.0);
+
   g_autoptr(GthreePass) bloom = gthree_unreal_bloom_pass_new (0.8, 0.4, 1.0);
-  g_autoptr(GthreePass) output = gthree_output_pass_new ();
-  gthree_effect_composer_add_pass (composer, render);
-  gthree_effect_composer_add_pass (composer, bloom);
-  gthree_effect_composer_add_pass (composer, output);
-  return composer;
+  g_autoptr(GPtrArray) effects = g_ptr_array_new ();
+  g_ptr_array_add (effects, bloom);
+  gthree_renderer_set_effects (renderer, effects);
 }]]></programlisting>
     <para>
-      Keep the composer alive for the view. In your render handler, call
-      gthree_effect_composer_render() with the renderer and frame delta in seconds,
-      then return TRUE. Resize the composer with logical dimensions; divide the
-      area's resize-signal dimensions by its scale factor. The default buffers
-      follow the renderer's pixel ratio and use half-float color for HDR effects.
-      Explicit custom targets use image dimensions at a pixel ratio of one.
+      Configure an area's renderer when <literal>notify::renderer</literal>
+      reports a non-NULL renderer, including after re-realization. The renderer
+      copies the list and retains the passes. It sizes their buffers to the
+      window viewport in physical pixels and supplies elapsed time in seconds.
+      Enable or disable individual passes with gthree_pass_set_enabled();
+      replace or remove the list with gthree_renderer_set_effects().
     </para>
     <para>
-      The output pass applies renderer tone mapping, exposure and sRGB conversion
-      to the composed image. Keep it after HDR effects such as bloom. A chain
-      without output conversion retains linear values. The output pass also
-      converts when writing another texture, so omit it when producing a linear
-      intermediate for further processing. Material <literal>tone-mapped</literal>
-      controls direct scene rendering to the window; a final output pass acts
-      on the entire composed image.
+      Half-float output preserves bright values for effects such as bloom and
+      is a useful default for HDR. Float output offers more precision at a
+      higher memory cost; the effects' own buffers may still use half-float.
+      With no tone mapping, effects or output MSAA, rendering goes directly
+      to the window. The default unsigned-byte output always uses direct
+      rendering and requires an empty effects list. Select a floating-point
+      output type before installing effects.
     </para>
     <para>
-      #GthreeGtaoPass adds screen-space ambient occlusion. Place it immediately
-      after the render pass for the same scene and camera. Tune radius and
+      Scene and effect buffers contain linear colors; output conversion happens
+      once after the complete chain, even when tone mapping is disabled.
+      Material <literal>tone-mapped</literal> controls direct scene rendering;
+      the final transform in HDR mode acts on the entire composed image.
+      Explicit render targets bypass renderer-managed output and effects, so
+      captures and intermediate textures retain linear values.
+    </para>
+    <para>
+      #GthreeGtaoPass adds screen-space ambient occlusion. Place it first among
+      image effects for the same scene and camera. Tune radius and
       thickness in scene units; its denoise radius uses physical pixels.
       Diagnostic modes help inspect depth, normals and occlusion.
       #GthreeOutlinePass highlights selected meshes or descendants of selected
@@ -166,20 +177,33 @@ create_effects (GthreeScene *scene, GthreeCamera *camera)
       clear it when they should no longer be selected.
     </para>
     <para>
-      A typical order is scene, ambient occlusion, outlines, bloom, output.
+      A typical effect order is ambient occlusion, outlines, then bloom.
       #GthreeShaderPass adds a custom fullscreen effect using a source texture
       uniform. Passes can be enabled or disabled without rebuilding the chain.
       <filename>examples/effects.c</filename> demonstrates resizing, pass controls,
-      selection and tone mapping.
+      selection and tone mapping. To replace the initial scene draw, start the
+      effect list with an enabled #GthreeRenderPass; additional render passes
+      can overlay other scenes.
+    </para>
+    <para>
+      Use #GthreeEffectComposer when you need explicit control over a separate
+      pipeline, its targets or its output texture. Add a scene render pass,
+      effects, and an output pass for display. Call
+      gthree_effect_composer_render() from a custom render handler with the
+      frame delta in seconds. Resize it with logical dimensions; divide the
+      area's resize-signal dimensions by its scale factor. Omit the output
+      pass when producing a linear intermediate texture. Use unsigned-byte
+      renderer output for a pipeline that already manages its own output.
     </para>
   </sect1>
 
   <sect1 id="guide-antialiasing">
     <title>Antialiasing</title>
     <para>
-      Enable multisample antialiasing with gthree_render_target_set_samples(),
-      or gthree_effect_composer_set_samples() for both composer buffers. Four
-      samples is a useful starting request. The actual count depends on the
+      Enable multisample antialiasing for HDR rendering with
+      gthree_renderer_set_output_buffer_samples(). For explicit targets use
+      gthree_render_target_set_samples(), or gthree_effect_composer_set_samples()
+      for both composer buffers. Four samples is a useful starting request. The actual count depends on the
       context and formats; gthree_render_target_get_effective_samples() reports
       the result after allocation. Unsupported formats fall back to a single
       sample. Zero disables MSAA and is the default.
@@ -189,8 +213,8 @@ create_effects (GthreeScene *scene, GthreeCamera *camera)
       generation. Both 2D and cube targets support MSAA. Composer MSAA smooths
       scene geometry but does not automatically smooth edges created by effects
       such as outlines. These settings affect offscreen buffers; they do not
-      change GTK's window framebuffer. A final output pass is still needed for
-      postprocessing with MSAA.
+      change GTK's window framebuffer. Renderer-managed HDR output includes
+      the final conversion; an explicit composer still needs its output pass.
     </para>
   </sect1>
 

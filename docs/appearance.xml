@@ -99,8 +99,9 @@ gthree_mesh_standard_material_set_color (material, &color);]]></programlisting>
       gthree_renderer_set_tone_mapping() and adjust brightness with
       gthree_renderer_set_tone_mapping_exposure(). The default is no tone mapping.
       Rendering a scene into a texture preserves linear values and skips tone
-      mapping. A postprocessing chain uses a final #GthreeOutputPass for this
-      conversion, as described in <link linkend="guide-postprocessing">postprocessing</link>.
+      mapping. Renderer-managed HDR output applies the conversion after all
+      effects; an explicit composer uses a final #GthreeOutputPass. See
+      <link linkend="guide-postprocessing">postprocessing</link>.
     </para>
   </sect1>
 
