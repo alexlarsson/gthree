@@ -62,6 +62,7 @@ typedef struct {
 
   gint draw_range_start;
   gint draw_range_count;
+  int instance_count;
 
   GthreeRawTexture *morph_texture;
   GArray *morph_dependencies;
@@ -94,6 +95,7 @@ gthree_geometry_init (GthreeGeometry *geometry)
 
   priv->draw_range_start = 0;
   priv->draw_range_count = -1;
+  priv->instance_count = -1;
 }
 
 static void
@@ -1105,4 +1107,42 @@ gthree_geometry_parse_json (JsonObject *root)
   // TODO parse root.name
 
   return g_steal_pointer (&geometry);
+}
+
+/**
+ * gthree_geometry_set_instance_count:
+ * @geometry: a geometry
+ * @count: number of instances, or -1 for ordinary rendering
+ */
+void
+gthree_geometry_set_instance_count (GthreeGeometry *geometry, int count)
+{
+  g_return_if_fail (count >= -1);
+  GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
+  priv->instance_count = count;
+}
+
+int
+gthree_geometry_get_instance_count (GthreeGeometry *geometry)
+{
+  GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
+  return priv->instance_count;
+}
+
+int
+gthree_geometry_get_max_instance_count (GthreeGeometry *geometry)
+{
+  GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
+  GHashTableIter iter;
+  gpointer value;
+  int count = G_MAXINT;
+  g_hash_table_iter_init (&iter, priv->attributes);
+  while (g_hash_table_iter_next (&iter, NULL, &value))
+    {
+      GthreeAttribute *attribute = value;
+      guint divisor = gthree_attribute_get_divisor (attribute);
+      if (divisor)
+        count = MIN (count, MIN ((guint64) gthree_attribute_get_count (attribute) * divisor, G_MAXINT));
+    }
+  return count;
 }

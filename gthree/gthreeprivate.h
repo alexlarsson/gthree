@@ -316,6 +316,8 @@ gboolean gthree_render_target_prepare (GthreeRenderTarget *target,
                                        int level,
                                        GError **error);
 
+int gthree_geometry_get_max_instance_count (GthreeGeometry *geometry);
+
 void gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry);
 GthreeRawTexture *gthree_geometry_get_morph_texture (GthreeGeometry *geometry);
 int gthree_geometry_get_morph_texture_width (GthreeGeometry *geometry);

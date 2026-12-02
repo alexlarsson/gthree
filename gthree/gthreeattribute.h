@@ -447,6 +447,11 @@ GTHREE_API
 void
 gthree_attribute_get_point3d (GthreeAttribute *attribute, guint index, graphene_point3d_t *point);
 
+GTHREE_API
+guint gthree_attribute_get_divisor (GthreeAttribute *attribute);
+GTHREE_API
+void gthree_attribute_set_divisor (GthreeAttribute *attribute, guint divisor);
+
 G_END_DECLS
 
 #endif /* __GTHREE_ATTRIBUTE_H__ */

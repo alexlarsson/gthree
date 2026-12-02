@@ -164,11 +164,58 @@ instanced_bindings (Fixture *fixture, gconstpointer data)
     }
 }
 
+static void
+instanced_geometry (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 100));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 5);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (0.25, 0.25, 1, 1);
+  float matrices[32];
+  for (int i = 0; i < 2; i++)
+    {
+      graphene_matrix_t matrix;
+      graphene_point3d_t offset = { i ? 0.5 : -0.5, 0, 0 };
+      graphene_matrix_init_translate (&matrix, &offset);
+      graphene_matrix_to_float (&matrix, matrices + i * 16);
+    }
+  g_autoptr(GthreeAttribute) offsets = gthree_attribute_new_from_float ("offset", matrices, 2, 16);
+  gthree_attribute_set_divisor (offsets, 2);
+  gthree_geometry_add_attribute (geometry, "offset", offsets);
+  gthree_geometry_set_instance_count (geometry, 4);
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, NULL,
+      "attribute mat4 offset; void main() { gl_Position = projectionMatrix * modelViewMatrix * offset * vec4(position, 1.0); }",
+      "void main() { gl_FragColor = vec4(1.0); }");
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (256, 128);
+  guint8 pixels[256 * 128 * 4];
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (0, 0, 256, 128, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_assert_cmpint (pixels[(64 * 256 + 64) * 4], ==, 255);
+  g_assert_cmpint (pixels[(64 * 256 + 192) * 4], ==, 255);
+  gthree_attribute_set_divisor (offsets, 1);
+  gthree_geometry_set_instance_count (geometry, 1);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (0, 0, 256, 128, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  g_assert_cmpint (pixels[(64 * 256 + 64) * 4], ==, 255);
+  g_assert_cmpint (pixels[(64 * 256 + 192) * 4], ==, 0);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/bindings/layout-and-index", Fixture, NULL, setup, vertex_layouts, teardown);
+  g_test_add ("/bindings/instanced-geometry", Fixture, NULL, setup, instanced_geometry, teardown);
   g_test_add ("/bindings/instanced-objects", Fixture, NULL, setup, instanced_bindings, teardown);
   return g_test_run ();
 }

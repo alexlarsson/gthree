@@ -111,6 +111,11 @@ void gthree_geometry_compute_vertex_normals (GthreeGeometry *geometry);
 GTHREE_API
 void gthree_geometry_normalize_normals (GthreeGeometry *geometry);
 
+GTHREE_API
+int gthree_geometry_get_instance_count (GthreeGeometry *geometry);
+GTHREE_API
+void gthree_geometry_set_instance_count (GthreeGeometry *geometry, int count);
+
 G_END_DECLS
 
 #endif /* __GTHREE_GEOMETRY_H__ */

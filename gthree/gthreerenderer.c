@@ -2292,9 +2292,12 @@ render_item (GthreeRenderer *renderer,
       draw_mode = GL_POINTS;
     }
 
-  if (GTHREE_IS_INSTANCED_MESH (object))
+  if (GTHREE_IS_INSTANCED_MESH (object) || gthree_geometry_get_instance_count (geometry) >= 0)
     {
-      int instance_count = gthree_instanced_mesh_get_count (GTHREE_INSTANCED_MESH (object));
+      int instance_count = GTHREE_IS_INSTANCED_MESH (object)
+          ? gthree_instanced_mesh_get_count (GTHREE_INSTANCED_MESH (object))
+          : gthree_geometry_get_instance_count (geometry);
+      instance_count = MIN (instance_count, gthree_geometry_get_max_instance_count (geometry));
 
       if (index)
         {

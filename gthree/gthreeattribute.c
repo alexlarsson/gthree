@@ -874,6 +874,7 @@ struct _GthreeAttribute {
   int count;       /* May be smaller than the entire array if stacking */
   gboolean follows_array_count;
   gboolean normalized;
+  guint divisor;
 };
 
 typedef struct {
@@ -1787,4 +1788,21 @@ gthree_attribute_parse_json (JsonObject *attr, const char *name)
       }
     }
   return g_steal_pointer (&attribute);
+}
+
+/**
+ * gthree_attribute_set_divisor:
+ * @attribute: a vertex attribute
+ * @divisor: zero for per-vertex data, or the number of instances per item
+ */
+void
+gthree_attribute_set_divisor (GthreeAttribute *attribute, guint divisor)
+{
+  attribute->divisor = divisor;
+}
+
+guint
+gthree_attribute_get_divisor (GthreeAttribute *attribute)
+{
+  return attribute->divisor;
 }

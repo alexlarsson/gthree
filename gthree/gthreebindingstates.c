@@ -141,7 +141,8 @@ append_vertex_bindings (GArray *bindings,
 {
   int size = gthree_attribute_get_item_size (attribute);
   int bytes = gthree_attribute_get_gl_bytes_per_element (attribute);
-  int columns = instanced ? (size + 3) / 4 : 1;
+  int columns = size == 16 ? 4 : size == 9 ? 3 : 1;
+  int column_size = size / columns;
 
   for (int i = 0; i < columns; i++)
     {
@@ -149,12 +150,12 @@ append_vertex_bindings (GArray *bindings,
       binding.location = location + i;
       binding.buffer = gthree_attribute_get_gl_buffer (attribute, renderer);
       binding.allocation_id = gthree_attribute_get_buffer_allocation (attribute, renderer);
-      binding.size = instanced ? MIN (4, size - i * 4) : size;
+      binding.size = column_size;
       binding.stride = gthree_attribute_get_stride (attribute) * bytes;
-      binding.offset = (gthree_attribute_get_item_offset (attribute) + i * 4) * bytes;
+      binding.offset = (gthree_attribute_get_item_offset (attribute) + i * column_size) * bytes;
       binding.type = gthree_attribute_get_gl_type (attribute);
       binding.normalized = gthree_attribute_get_normalized (attribute);
-      binding.divisor = instanced ? 1 : 0;
+      binding.divisor = instanced ? 1 : gthree_attribute_get_divisor (attribute);
       g_array_append_val (bindings, binding);
     }
 }
