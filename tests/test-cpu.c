@@ -273,6 +273,86 @@ parented_look_at (gconstpointer data)
     }
 }
 
+static void
+material_cloning (void)
+{
+  g_autoptr(GthreeMeshBasicMaterial) basic = gthree_mesh_basic_material_new ();
+  GthreeMaterial *material = GTHREE_MATERIAL (basic);
+  graphene_plane_t plane;
+  graphene_plane_init (&plane, graphene_vec3_y_axis (), -2);
+  gthree_material_set_name (material, "original");
+  gthree_material_set_is_visible (material, FALSE);
+  gthree_material_set_depth_write (material, FALSE);
+  gthree_material_set_depth_test (material, FALSE);
+  gthree_material_set_blend_mode (material, GTHREE_BLEND_CUSTOM, 0x8006, 1, 0);
+  gthree_material_set_polygon_offset (material, TRUE, 2, 3);
+  gthree_material_set_clipping_plane (material, -1, &plane);
+  gthree_material_set_clip_intersection (material, TRUE);
+  gthree_material_set_opacity (material, 0.25);
+  g_object_set (basic, "reflectivity", 0.5f, "refraction-ratio", 0.75f, NULL);
+  g_autoptr(GthreeMaterial) clone = gthree_material_clone (material);
+  g_assert_true (GTHREE_IS_MESH_BASIC_MATERIAL (clone));
+  g_assert_cmpstr (gthree_material_get_name (clone), ==, "original");
+  g_assert_false (gthree_material_get_is_visible (clone));
+  g_assert_false (gthree_material_get_depth_write (clone));
+  g_assert_false (gthree_material_get_depth_test (clone));
+  g_assert_cmpfloat (gthree_material_get_opacity (clone), ==, 0.25);
+  g_assert_true (gthree_material_get_clip_intersection (clone));
+  g_assert_cmpfloat (
+      gthree_mesh_basic_material_get_reflectivity (GTHREE_MESH_BASIC_MATERIAL (clone)), ==, 0.5);
+  g_assert_cmpfloat (
+      gthree_mesh_basic_material_get_refraction_ratio (GTHREE_MESH_BASIC_MATERIAL (clone)), ==,
+      0.75);
+  guint equation, src, dst;
+  g_assert_cmpint (gthree_material_get_blend_mode (clone, &equation, &src, &dst), ==,
+                   GTHREE_BLEND_CUSTOM);
+  g_assert_cmpuint (equation, ==, 0x8006);
+  g_assert_cmpuint (src, ==, 1);
+  g_assert_cmpuint (dst, ==, 0);
+  float factor, units;
+  g_assert_true (gthree_material_get_polygon_offset (clone, &factor, &units));
+  g_assert_cmpfloat (factor, ==, 2);
+  g_assert_cmpfloat (units, ==, 3);
+  g_assert_true (graphene_plane_equal (gthree_material_get_clipping_plane (clone, 0), &plane));
+  graphene_plane_init (&plane, graphene_vec3_x_axis (), 4);
+  gthree_material_set_clipping_plane (material, 0, &plane);
+  gthree_material_set_name (material, "changed");
+  g_assert_false (graphene_plane_equal (gthree_material_get_clipping_plane (clone, 0), &plane));
+  g_assert_cmpstr (gthree_material_get_name (clone), ==, "original");
+
+  g_autoptr(GthreeMeshDepthMaterial) depth = gthree_mesh_depth_material_new ();
+  gthree_mesh_depth_material_set_depth_packing_format (depth, GTHREE_DEPTH_PACKING_FORMAT_RGBA);
+  g_autoptr(GthreeMaterial) depth_copy = gthree_material_clone (GTHREE_MATERIAL (depth));
+  g_assert_cmpint (
+      gthree_mesh_depth_material_get_depth_packing_format (GTHREE_MESH_DEPTH_MATERIAL (depth_copy)),
+      ==, GTHREE_DEPTH_PACKING_FORMAT_RGBA);
+  g_autoptr(GthreeMeshDistanceMaterial) distance = gthree_mesh_distance_material_new ();
+  gthree_mesh_distance_material_set_reference_point (distance, graphene_vec3_x_axis ());
+  gthree_mesh_distance_material_set_near_distance (distance, 3);
+  gthree_mesh_distance_material_set_far_distance (distance, 50);
+  g_autoptr(GthreeMaterial) distance_copy = gthree_material_clone (GTHREE_MATERIAL (distance));
+  g_assert_true (graphene_vec3_equal (gthree_mesh_distance_material_get_reference_point (
+                                          GTHREE_MESH_DISTANCE_MATERIAL (distance_copy)),
+                                      graphene_vec3_x_axis ()));
+  g_assert_cmpfloat (gthree_mesh_distance_material_get_near_distance (
+                         GTHREE_MESH_DISTANCE_MATERIAL (distance_copy)),
+                     ==, 3);
+  g_assert_cmpfloat (gthree_mesh_distance_material_get_far_distance (
+                         GTHREE_MESH_DISTANCE_MATERIAL (distance_copy)),
+                     ==, 50);
+
+  g_autoptr(GthreeShader) shader = gthree_clone_shader_from_library ("basic");
+  gthree_shader_set_define (shader, "TEST", "1");
+  g_autoptr(GthreeShaderMaterial) custom = gthree_shader_material_new (shader);
+  g_autoptr(GthreeMaterial) custom_copy = gthree_material_clone (GTHREE_MATERIAL (custom));
+  GthreeShader *copied_shader =
+      gthree_shader_material_get_shader (GTHREE_SHADER_MATERIAL (custom_copy));
+  g_assert_true (copied_shader != shader);
+  g_assert_true (gthree_shader_get_uniforms (copied_shader) != gthree_shader_get_uniforms (shader));
+  gthree_shader_set_define (copied_shader, "TEST", "2");
+  g_assert_cmpstr (gthree_shader_get_define (shader, "TEST"), ==, "1");
+}
+
 int
 main (int argc, char **argv)
 {
@@ -287,5 +367,6 @@ main (int argc, char **argv)
   g_test_add_func ("/mesh/instance-picking", instance_picking);
   g_test_add_data_func ("/object/parented-look-at", GINT_TO_POINTER (FALSE), parented_look_at);
   g_test_add_data_func ("/camera/parented-look-at", GINT_TO_POINTER (TRUE), parented_look_at);
+  g_test_add_func ("/material/cloning", material_cloning);
   return g_test_run ();
 }

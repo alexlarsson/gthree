@@ -178,7 +178,7 @@ gthree_mesh_basic_material_set_property (GObject *obj,
       break;
 
     case PROP_REFLECTIVITY:
-      gthree_mesh_basic_material_set_refraction_ratio (basic, g_value_get_float (value));
+      gthree_mesh_basic_material_set_reflectivity (basic, g_value_get_float (value));
       break;
 
     case PROP_MAP:
