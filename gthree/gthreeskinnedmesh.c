@@ -202,6 +202,48 @@ skin_weight_scale (GthreeAttribute *attribute)
 }
 
 void
+gthree_skinned_mesh_transform_vertex (GthreeSkinnedMesh *mesh, int index, graphene_vec3_t *vertex)
+{
+  GthreeSkinnedMeshPrivate *priv = gthree_skinned_mesh_get_instance_private (mesh);
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (GTHREE_MESH (mesh));
+  GthreeAttribute *joints = gthree_geometry_get_attribute (geometry, "skinIndex");
+  GthreeAttribute *weights = gthree_geometry_get_attribute (geometry, "skinWeight");
+  if (!priv->skeleton || !joints || !weights)
+    return;
+
+  float joint[4], weight[4];
+  gthree_attribute_array_get_elements_as_float (gthree_attribute_get_array (joints), index,
+                                                gthree_attribute_get_item_offset (joints), joint,
+                                                4);
+  gthree_attribute_array_get_elements_as_float (gthree_attribute_get_array (weights), index,
+                                                gthree_attribute_get_item_offset (weights), weight,
+                                                4);
+  float scale = skin_weight_scale (weights);
+  graphene_vec4_t base, result;
+  graphene_vec4_init_from_vec3 (&base, vertex, 1);
+  graphene_matrix_transform_vec4 (&priv->bind_matrix, &base, &base);
+  graphene_vec4_init (&result, 0, 0, 0, 0);
+  for (int i = 0; i < 4; i++)
+    {
+      if (weight[i] == 0 || joint[i] < 0 ||
+          joint[i] >= gthree_skeleton_get_n_bones (priv->skeleton))
+        continue;
+
+      int j = joint[i];
+      GthreeBone *bone = gthree_skeleton_get_bone (priv->skeleton, j);
+      graphene_vec4_t point;
+      graphene_matrix_transform_vec4 (gthree_skeleton_get_bone_inverse (priv->skeleton, j), &base,
+                                      &point);
+      graphene_matrix_transform_vec4 (gthree_object_get_world_matrix (GTHREE_OBJECT (bone)), &point,
+                                      &point);
+      graphene_vec4_scale (&point, weight[i] / scale, &point);
+      graphene_vec4_add (&result, &point, &result);
+    }
+  graphene_matrix_transform_vec4 (&priv->bind_matrix_inverse, &result, &result);
+  graphene_vec4_get_xyz (&result, vertex);
+}
+
+void
 gthree_skinned_mesh_normalize_skin_weights (GthreeSkinnedMesh *mesh)
 {
   GthreeAttribute *skin_weight;

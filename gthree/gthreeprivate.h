@@ -13,6 +13,7 @@
 #include <gthree/gthreerendertarget.h>
 #include <gthree/gthreemesh.h>
 #include <gthree/gthreeinstancedmesh.h>
+#include <gthree/gthreeskinnedmesh.h>
 #include <gthree/gthreesprite.h>
 #include <gthree/gthreelightshadow.h>
 #include <gthree/gthreedirectionallightshadow.h>
@@ -343,6 +344,8 @@ void gthree_geometry_fill_render_list (GthreeGeometry *geometry,
 gboolean gthree_light_setup_hash_equal (GthreeLightSetupHash *a, GthreeLightSetupHash *b);
 void gthree_light_set_shadow (GthreeLight *light, GthreeLightShadow *shadow);
 
+void
+gthree_skinned_mesh_transform_vertex (GthreeSkinnedMesh *mesh, int index, graphene_vec3_t *vertex);
 void gthree_skeleton_update (GthreeSkeleton *skeleton);
 float *gthree_skeleton_get_bone_matrices (GthreeSkeleton *skeleton);
 const graphene_matrix_t *gthree_skeleton_get_bone_inverse (GthreeSkeleton *skeleton, int index);
