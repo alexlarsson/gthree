@@ -17,6 +17,7 @@ enum {
   LAST_SIGNAL
 };
 
+static gint next_object_id;
 static GQuark q_modelMatrix;
 static GQuark q_modelViewMatrix;
 static GQuark q_normalMatrix;
@@ -45,6 +46,7 @@ before_render_callback_unref (BeforeRenderCallback *callback)
 typedef struct {
   char *name;
   char *uuid;
+  guint id;
 
   graphene_vec3_t position;
   graphene_quaternion_t quaternion;
@@ -147,6 +149,7 @@ gthree_object_init (GthreeObject *object)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
+  priv->id = g_atomic_int_add (&next_object_id, 1);
   priv->uuid = g_uuid_string_random ();
 
   priv->matrix_auto_update = TRUE;
@@ -332,6 +335,12 @@ gthree_object_set_name (GthreeObject *object, const char *name)
 
   g_free (priv->name);
   priv->name = g_strdup (name);
+}
+
+guint
+gthree_object_get_id (GthreeObject *object)
+{
+  return PRIV (object)->id;
 }
 
 const char *
