@@ -193,9 +193,8 @@ _gthree_animation_mixer_remove_inactive_binding (GthreeAnimationMixer *mixer,
   cache_index = binding->cache_index;
 
   last_inactive_binding->cache_index = cache_index;
-  g_ptr_array_index (priv->bindings, cache_index) = last_inactive_binding;
-
-  g_ptr_array_set_size (priv->bindings, priv->bindings->len - 1); // pop
+  binding->cache_index = -1;
+  g_ptr_array_remove_index_fast (priv->bindings, cache_index);
 
   g_hash_table_remove (bindings_by_name, track_name);
 
@@ -273,8 +272,7 @@ _gthree_animation_mixer_remove_inactive_action (GthreeAnimationMixer *mixer,
 
   last_inactive_action_data->cache_index = cache_index;
 
-  g_ptr_array_index (priv->actions, cache_index) = last_inactive_action;
-  g_ptr_array_set_size (priv->actions, priv->actions->len - 1); // pop
+  g_ptr_array_remove_index_fast (priv->actions, cache_index);
 
   action_data->cache_index = -1;
 
@@ -288,18 +286,15 @@ _gthree_animation_mixer_remove_inactive_action (GthreeAnimationMixer *mixer,
   by_clip_cache_index = action_data->by_clip_cache_index;
 
   last_known_action_data->by_clip_cache_index = by_clip_cache_index;
-  g_ptr_array_index (known_actions_for_clip, by_clip_cache_index) = last_known_action;
-
-  g_ptr_array_set_size (known_actions_for_clip, known_actions_for_clip->len - 1); // pop
+  g_ptr_array_remove_index_fast (known_actions_for_clip, by_clip_cache_index);
   action_data->by_clip_cache_index = -1;
 
   root = gthree_animation_action_get_root (action);
+  _gthree_animation_mixer_remove_inactive_bindings_for_action (mixer, action);
   g_hash_table_remove (actions_for_clip->action_by_root, root);
 
   if (known_actions_for_clip->len == 0)
     g_hash_table_remove (priv->actions_by_clip, clip);
-
-  _gthree_animation_mixer_remove_inactive_bindings_for_action (mixer, action);
 }
 
 static void
