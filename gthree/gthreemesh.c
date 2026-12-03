@@ -419,7 +419,8 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
                   int c = gthree_attribute_get_uint (index, j + 2);
 
                   do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                            morph_position, uv, intersections, a, b, c, j / 3, i);
+                                            morph_position, uv, intersections, a, b, c, j / 3,
+                                            group->material_index);
                 }
             }
         }
@@ -460,7 +461,8 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
                   int c = j + 2;
 
                   do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                            morph_position, uv, intersections, a, b, c, j / 3, i);
+                                            morph_position, uv, intersections, a, b, c, j / 3,
+                                            group->material_index);
                 }
             }
         }
