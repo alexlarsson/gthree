@@ -177,6 +177,30 @@ gthree_skinned_mesh_set_bind_mode (GthreeSkinnedMesh *mesh, GthreeBindMode bind_
   priv->bind_mode = bind_mode;
 }
 
+static float
+skin_weight_scale (GthreeAttribute *attribute)
+{
+  if (gthree_attribute_get_normalized (attribute))
+    switch (gthree_attribute_get_attribute_type (attribute))
+      {
+      case GTHREE_ATTRIBUTE_TYPE_UINT8:
+        return G_MAXUINT8;
+      case GTHREE_ATTRIBUTE_TYPE_UINT16:
+        return G_MAXUINT16;
+      case GTHREE_ATTRIBUTE_TYPE_UINT32:
+        return G_MAXUINT32;
+      case GTHREE_ATTRIBUTE_TYPE_INT8:
+        return G_MAXINT8;
+      case GTHREE_ATTRIBUTE_TYPE_INT16:
+        return G_MAXINT16;
+      case GTHREE_ATTRIBUTE_TYPE_INT32:
+        return G_MAXINT32;
+      default:
+        break;
+      }
+  return 1;
+}
+
 void
 gthree_skinned_mesh_normalize_skin_weights (GthreeSkinnedMesh *mesh)
 {
@@ -188,19 +212,23 @@ gthree_skinned_mesh_normalize_skin_weights (GthreeSkinnedMesh *mesh)
   if (skin_weight == NULL)
     return;
 
+  GthreeAttributeArray *array = gthree_attribute_get_array (skin_weight);
+  int offset = gthree_attribute_get_item_offset (skin_weight);
+  float scale = skin_weight_scale (skin_weight);
   count = gthree_attribute_get_count (skin_weight);
   for (i = 0; i < count; i++)
     {
-      graphene_vec4_t v;
-      gthree_attribute_get_vec4 (skin_weight, i, &v);
-
-      float sum = graphene_vec4_get_x (&v) + graphene_vec4_get_y (&v) + graphene_vec4_get_z (&v) +
-                  graphene_vec4_get_w (&v);
-
-      graphene_vec4_scale (&v, 1.0 / sum, &v);
-
-      gthree_attribute_set_vec4 (skin_weight, i, &v);
+      float w[4];
+      gthree_attribute_array_get_elements_as_float (array, i, offset, w, 4);
+      float sum = fabsf (w[0]) + fabsf (w[1]) + fabsf (w[2]) + fabsf (w[3]);
+      if (sum == 0)
+        w[0] = scale;
+      else
+        for (int j = 0; j < 4; j++)
+          w[j] = w[j] / sum * scale;
+      gthree_attribute_array_set_elements_from_float (array, i, offset, w, 4);
     }
+  gthree_attribute_set_needs_update (skin_weight);
 }
 
 static gboolean
