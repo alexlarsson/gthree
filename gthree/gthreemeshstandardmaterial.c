@@ -148,6 +148,12 @@ gthree_mesh_standard_material_real_get_shader (GthreeMaterial *material)
   return gthree_clone_shader_from_library ("standard");
 }
 
+static GthreeTexture *
+gthree_mesh_standard_material_real_get_env_map (GthreeMaterial *material)
+{
+  return gthree_mesh_standard_material_get_env_map (GTHREE_MESH_STANDARD_MATERIAL (material));
+}
+
 static void
 gthree_mesh_standard_material_real_set_params (GthreeMaterial *material,
                                                GthreeProgramParameters *params)
@@ -159,10 +165,6 @@ gthree_mesh_standard_material_real_set_params (GthreeMaterial *material,
   params->map = priv->map != NULL;
   if (params->map)
     params->map_channel = gthree_texture_get_channel (priv->map);
-
-  params->env_map = priv->env_map != NULL;
-  if (params->env_map)
-    params->env_map_mode = gthree_texture_get_mapping (priv->env_map);
 
   params->light_map = priv->light_map != NULL;
   if (params->light_map)
@@ -227,12 +229,9 @@ gthree_mesh_standard_material_real_set_uniforms (GthreeMaterial *material,
 
   if (priv->env_map)
     {
-      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), priv->env_map);
       gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (refractionRatio), priv->refraction_ratio);
       gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (envMapIntensity),
                                   priv->env_map_intensity);
-      gthree_uniforms_setq_int (uniforms, GTHREE_QUARK (maxMipLevel),
-                                gthree_texture_get_max_mip_level (priv->env_map));
     }
 
   if (priv->light_map)
@@ -555,6 +554,9 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
   gobject_class->get_property = gthree_mesh_standard_material_get_property;
 
   material_class->get_shader = gthree_mesh_standard_material_real_get_shader;
+  material_class->get_env_map = gthree_mesh_standard_material_real_get_env_map;
+  material_class->use_scene_environment = TRUE;
+  material_class->prefilter_env_map = TRUE;
   material_class->set_params = gthree_mesh_standard_material_real_set_params;
   material_class->set_uniforms = gthree_mesh_standard_material_real_set_uniforms;
   material_class->needs_camera_pos = gthree_mesh_standard_material_needs_camera_pos;

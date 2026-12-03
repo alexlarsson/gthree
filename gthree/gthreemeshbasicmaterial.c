@@ -52,6 +52,12 @@ gthree_mesh_basic_material_finalize (GObject *obj)
   G_OBJECT_CLASS (gthree_mesh_basic_material_parent_class)->finalize (obj);
 }
 
+static GthreeTexture *
+gthree_mesh_basic_material_real_get_env_map (GthreeMaterial *material)
+{
+  return gthree_mesh_basic_material_get_env_map (GTHREE_MESH_BASIC_MATERIAL (material));
+}
+
 static void
 gthree_mesh_basic_material_real_set_params (GthreeMaterial *material,
                                             GthreeProgramParameters *params)
@@ -64,10 +70,6 @@ gthree_mesh_basic_material_real_set_params (GthreeMaterial *material,
   params->map = priv->map != NULL;
   if (params->map)
     params->map_channel = gthree_texture_get_channel (priv->map);
-
-  params->env_map = priv->env_map != NULL;
-  if (params->env_map)
-    params->env_map_mode = gthree_texture_get_mapping (priv->env_map);
 }
 
 static void
@@ -87,7 +89,6 @@ gthree_mesh_basic_material_real_set_uniforms (GthreeMaterial *material,
 
   if (priv->env_map)
     {
-      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), priv->env_map);
       gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (reflectivity), priv->reflectivity);
       gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (refractionRatio), priv->refraction_ratio);
     }
@@ -191,6 +192,7 @@ gthree_mesh_basic_material_class_init (GthreeMeshBasicMaterialClass *klass)
   gobject_class->get_property = gthree_mesh_basic_material_get_property;
   gobject_class->finalize = gthree_mesh_basic_material_finalize;
 
+  material_class->get_env_map = gthree_mesh_basic_material_real_get_env_map;
   material_class->set_params = gthree_mesh_basic_material_real_set_params;
   material_class->set_uniforms = gthree_mesh_basic_material_real_set_uniforms;
   material_class->needs_camera_pos = gthree_mesh_basic_material_needs_camera_pos;
