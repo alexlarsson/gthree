@@ -182,15 +182,6 @@ gthree_skeleton_pose (GthreeSkeleton *skeleton)
     }
 }
 
-static int
-next_power_of_two (int n)
-{
-  int v = 1;
-  while (v < n)
-    v <<= 1;
-  return v;
-}
-
 void
 gthree_skeleton_update (GthreeSkeleton *skeleton)
 {
@@ -210,7 +201,7 @@ gthree_skeleton_update (GthreeSkeleton *skeleton)
   if (priv->bone_texture == NULL)
     {
       int n_bones = priv->bones->len;
-      int size = next_power_of_two ((int) ceil (sqrt (n_bones * 4)));
+      int size = MAX (4, (int) ceil (sqrt (n_bones * 4.0) / 4) * 4);
 
       priv->bone_texture_size = size;
       priv->bone_matrices = g_renew (float, priv->bone_matrices, size * size * 4);
