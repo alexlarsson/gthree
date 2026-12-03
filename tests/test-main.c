@@ -10,5 +10,5 @@ main (int argc, char *argv[])
   gtk_init (NULL, NULL);
 #endif
 
-  return test_main (argc, argv);
+  return test_main (argc, argv, TRUE);
 }

@@ -26,7 +26,7 @@ void register_test_with_pre_render (const char *name,
 
 gboolean test_save_frame (const char *filename, int width, int height);
 int run_visual_test (TestCase *test, const char *output_file, gboolean interactive, int timeout_ms);
-int test_main (int argc, char *argv[]);
+int test_main (int argc, char *argv[], gboolean windowed);
 
 /* Helpers */
 GthreeTexture *test_load_texture (const char *filename);

@@ -175,7 +175,7 @@ extern void register_pbr_tests (void);
 extern void register_advanced_tests (void);
 
 int
-test_main (int argc, char *argv[])
+test_main (int argc, char *argv[], gboolean windowed)
 {
   gboolean do_list = FALSE;
   gboolean interactive = FALSE;
@@ -221,9 +221,16 @@ test_main (int argc, char *argv[])
       return 0;
     }
 
+  if (!windowed && (interactive || timeout_ms))
+    {
+      g_printerr ("Use the GTK visual runner for interactive or timed runs.\n");
+      return 1;
+    }
+
   if (test_names->len == 0)
     {
-      g_print ("Usage: %s [--list] [-i] [-t MS] [-o DIR] [--all] TEST...\n", argv[0]);
+      g_print ("Usage: %s [--list] %s[-o DIR] [--all] TEST...\n", argv[0],
+               windowed ? "[-i] [-t MS] " : "");
       return 1;
     }
 

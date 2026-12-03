@@ -18,6 +18,11 @@ libepoxy and the selected GTK libraries. Both GTK versions are enabled by
 default; use `-Dgtk3=false` or `-Dgtk4=false` to disable one. Rendering requires
 OpenGL 3.3 or OpenGL ES 3.0 or newer.
 
+Run `meson compile -C build visual-test` to compare all reference scenes. The
+reference renderer uses surfaceless EGL and works with both GTK build options
+disabled. To capture a single scene, run
+`build/tests/gthree-reference-renderer -o /tmp shadow-groups`.
+
 Link GTK applications with `gthree-gtk3-1.0` or `gthree-gtk4-1.0` via pkg-config
 and include [gthree/gthreearea.h](gthree/gthreearea.h). The core module is
 `gthree-1.0`, with [gthree/gthree.h](gthree/gthree.h) as its public header.
