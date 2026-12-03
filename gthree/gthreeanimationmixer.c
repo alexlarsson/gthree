@@ -328,6 +328,7 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer,
       if (binding)
         {
           GthreePropertyMixer *old_binding = g_ptr_array_index (bindings, i);
+          binding->reference_count++;
           g_ptr_array_index (bindings, i) = g_object_ref (binding);
           if (old_binding)
             g_object_unref (old_binding);
