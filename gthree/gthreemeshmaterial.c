@@ -4,8 +4,11 @@
 #include "gthreemeshmaterial.h"
 #include "gthreetypebuiltins.h"
 #include "gthreecubetexture.h"
+#include "gthreeprivate.h"
 
 typedef struct {
+  GthreeTexture *shadow_map;
+  GthreeTexture *shadow_alpha_map;
   graphene_euler_t env_map_rotation;
   gboolean wireframe;
   float wireframe_line_width;
@@ -37,6 +40,10 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshMaterial, gthree_mesh_material, GTHREE_TYP
 static void
 gthree_mesh_material_finalize (GObject *obj)
 {
+  GthreeMeshMaterialPrivate *priv =
+      gthree_mesh_material_get_instance_private (GTHREE_MESH_MATERIAL (obj));
+  g_clear_object (&priv->shadow_map);
+  g_clear_object (&priv->shadow_alpha_map);
   G_OBJECT_CLASS (gthree_mesh_material_parent_class)->finalize (obj);
 }
 
@@ -130,6 +137,51 @@ gthree_mesh_material_needs_view_matrix (GthreeMaterial *material)
     return FALSE;
 }
 
+void
+gthree_mesh_material_set_shadow_maps (GthreeMeshMaterial *material,
+                                      GthreeTexture *map,
+                                      GthreeTexture *alpha_map)
+{
+  GthreeMeshMaterialPrivate *priv = gthree_mesh_material_get_instance_private (material);
+  gboolean changed = g_set_object (&priv->shadow_map, map);
+  if (g_set_object (&priv->shadow_alpha_map, alpha_map) || changed)
+    gthree_material_set_needs_update (GTHREE_MATERIAL (material));
+}
+
+static void
+gthree_mesh_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params)
+{
+  GthreeMeshMaterialPrivate *priv =
+      gthree_mesh_material_get_instance_private (GTHREE_MESH_MATERIAL (material));
+  GTHREE_MATERIAL_CLASS (gthree_mesh_material_parent_class)->set_params (material, params);
+  if (priv->shadow_map)
+    {
+      params->map = TRUE;
+      params->map_channel = gthree_texture_get_channel (priv->shadow_map);
+    }
+  if (priv->shadow_alpha_map)
+    {
+      params->alpha_map = TRUE;
+      params->alpha_map_channel = gthree_texture_get_channel (priv->shadow_alpha_map);
+    }
+}
+
+static void
+gthree_mesh_material_set_uniforms (GthreeMaterial *material,
+                                   GthreeUniforms *uniforms,
+                                   GthreeCamera *camera,
+                                   GthreeRenderer *renderer)
+{
+  GthreeMeshMaterialPrivate *priv =
+      gthree_mesh_material_get_instance_private (GTHREE_MESH_MATERIAL (material));
+  GTHREE_MATERIAL_CLASS (gthree_mesh_material_parent_class)
+      ->set_uniforms (material, uniforms, camera, renderer);
+  if (priv->shadow_map)
+    gthree_uniforms_set_texture (uniforms, "map", priv->shadow_map);
+  if (priv->shadow_alpha_map)
+    gthree_uniforms_set_texture (uniforms, "alphaMap", priv->shadow_alpha_map);
+}
+
 static void
 gthree_mesh_material_class_init (GthreeMeshMaterialClass *klass)
 {
@@ -140,6 +192,8 @@ gthree_mesh_material_class_init (GthreeMeshMaterialClass *klass)
   gobject_class->get_property = gthree_mesh_material_get_property;
   gobject_class->finalize = gthree_mesh_material_finalize;
 
+  material_class->set_params = gthree_mesh_material_set_params;
+  material_class->set_uniforms = gthree_mesh_material_set_uniforms;
   material_class->needs_view_matrix = gthree_mesh_material_needs_view_matrix;
 
   obj_props[PROP_WIREFRAME] = g_param_spec_boolean ("wireframe", "Wireframe", "Wireframe", FALSE,

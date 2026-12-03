@@ -177,6 +177,72 @@ gthree_skinned_mesh_set_bind_mode (GthreeSkinnedMesh *mesh, GthreeBindMode bind_
   priv->bind_mode = bind_mode;
 }
 
+static float
+skin_weight_scale (GthreeAttribute *attribute)
+{
+  if (gthree_attribute_get_normalized (attribute))
+    switch (gthree_attribute_get_attribute_type (attribute))
+      {
+      case GTHREE_ATTRIBUTE_TYPE_UINT8:
+        return G_MAXUINT8;
+      case GTHREE_ATTRIBUTE_TYPE_UINT16:
+        return G_MAXUINT16;
+      case GTHREE_ATTRIBUTE_TYPE_UINT32:
+        return G_MAXUINT32;
+      case GTHREE_ATTRIBUTE_TYPE_INT8:
+        return G_MAXINT8;
+      case GTHREE_ATTRIBUTE_TYPE_INT16:
+        return G_MAXINT16;
+      case GTHREE_ATTRIBUTE_TYPE_INT32:
+        return G_MAXINT32;
+      default:
+        break;
+      }
+  return 1;
+}
+
+void
+gthree_skinned_mesh_transform_vertex (GthreeSkinnedMesh *mesh, int index, graphene_vec3_t *vertex)
+{
+  GthreeSkinnedMeshPrivate *priv = gthree_skinned_mesh_get_instance_private (mesh);
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (GTHREE_MESH (mesh));
+  GthreeAttribute *joints = gthree_geometry_get_attribute (geometry, "skinIndex");
+  GthreeAttribute *weights = gthree_geometry_get_attribute (geometry, "skinWeight");
+  if (!priv->skeleton || !joints || !weights)
+    return;
+
+  float joint[4], weight[4];
+  gthree_attribute_array_get_elements_as_float (gthree_attribute_get_array (joints), index,
+                                                gthree_attribute_get_item_offset (joints), joint,
+                                                4);
+  gthree_attribute_array_get_elements_as_float (gthree_attribute_get_array (weights), index,
+                                                gthree_attribute_get_item_offset (weights), weight,
+                                                4);
+  float scale = skin_weight_scale (weights);
+  graphene_vec4_t base, result;
+  graphene_vec4_init_from_vec3 (&base, vertex, 1);
+  graphene_matrix_transform_vec4 (&priv->bind_matrix, &base, &base);
+  graphene_vec4_init (&result, 0, 0, 0, 0);
+  for (int i = 0; i < 4; i++)
+    {
+      if (weight[i] == 0 || joint[i] < 0 ||
+          joint[i] >= gthree_skeleton_get_n_bones (priv->skeleton))
+        continue;
+
+      int j = joint[i];
+      GthreeBone *bone = gthree_skeleton_get_bone (priv->skeleton, j);
+      graphene_vec4_t point;
+      graphene_matrix_transform_vec4 (gthree_skeleton_get_bone_inverse (priv->skeleton, j), &base,
+                                      &point);
+      graphene_matrix_transform_vec4 (gthree_object_get_world_matrix (GTHREE_OBJECT (bone)), &point,
+                                      &point);
+      graphene_vec4_scale (&point, weight[i] / scale, &point);
+      graphene_vec4_add (&result, &point, &result);
+    }
+  graphene_matrix_transform_vec4 (&priv->bind_matrix_inverse, &result, &result);
+  graphene_vec4_get_xyz (&result, vertex);
+}
+
 void
 gthree_skinned_mesh_normalize_skin_weights (GthreeSkinnedMesh *mesh)
 {
@@ -188,19 +254,23 @@ gthree_skinned_mesh_normalize_skin_weights (GthreeSkinnedMesh *mesh)
   if (skin_weight == NULL)
     return;
 
+  GthreeAttributeArray *array = gthree_attribute_get_array (skin_weight);
+  int offset = gthree_attribute_get_item_offset (skin_weight);
+  float scale = skin_weight_scale (skin_weight);
   count = gthree_attribute_get_count (skin_weight);
   for (i = 0; i < count; i++)
     {
-      graphene_vec4_t v;
-      gthree_attribute_get_vec4 (skin_weight, i, &v);
-
-      float sum = graphene_vec4_get_x (&v) + graphene_vec4_get_y (&v) + graphene_vec4_get_z (&v) +
-                  graphene_vec4_get_w (&v);
-
-      graphene_vec4_scale (&v, 1.0 / sum, &v);
-
-      gthree_attribute_set_vec4 (skin_weight, i, &v);
+      float w[4];
+      gthree_attribute_array_get_elements_as_float (array, i, offset, w, 4);
+      float sum = fabsf (w[0]) + fabsf (w[1]) + fabsf (w[2]) + fabsf (w[3]);
+      if (sum == 0)
+        w[0] = scale;
+      else
+        for (int j = 0; j < 4; j++)
+          w[j] = w[j] / sum * scale;
+      gthree_attribute_array_set_elements_from_float (array, i, offset, w, 4);
     }
+  gthree_attribute_set_needs_update (skin_weight);
 }
 
 static gboolean

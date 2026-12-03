@@ -1,5 +1,4 @@
 test_sources = [
-  'test-main.c',
   'test-common.c',
   'test-basic.c',
   'test-materials.c',
@@ -184,6 +183,37 @@ foreach api : ['gl', 'gles']
   )
 endforeach
 
+reference_renderer = executable('gthree-reference-renderer',
+  test_sources, 'test-reference.c',
+  dependencies: [libgthree_dep, epoxy_dep, libm],
+  c_args: test_c_args,
+  install: false,
+)
+
+configure_file(
+  input: 'run-tests.sh',
+  output: 'run-tests.sh',
+  copy: true,
+)
+
+run_target('visual-test',
+  depends: reference_renderer,
+  command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh',
+            '--ref-dir', meson.current_source_dir() / 'reference'],
+)
+
+run_target('visual-test-update-ref',
+  depends: reference_renderer,
+  command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh', '--update-ref',
+            '--ref-dir', meson.current_source_dir() / 'reference'],
+)
+
+run_target('visual-test-threejs',
+  depends: reference_renderer,
+  command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh',
+            '--ref-dir', meson.current_source_dir() / 'reference-three.js'],
+)
+
 if get_option('gtk4')
   area_tests_gtk4 = executable('gthree-area-tests-gtk4',
     'test-area.c',
@@ -193,34 +223,12 @@ if get_option('gtk4')
   )
   test('area-gtk4', area_tests_gtk4, protocol: 'tap')
 
-  visual_tests = executable('gthree-visual-tests',
-    test_sources,
+  executable('gthree-visual-tests',
+    test_sources, 'test-main.c', 'test-gtk.c',
     dependencies: [libgthree_dep, gtk4_dep, epoxy_dep, libm],
     link_with: [libgthree, libgthree_gtk4],
     c_args: test_c_args + ['-DUSE_GTK4'],
     install: false,
-  )
-
-  configure_file(
-    input: 'run-tests.sh',
-    output: 'run-tests.sh',
-    copy: true,
-  )
-
-  run_target('visual-test',
-    depends: visual_tests,
-    command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh'],
-  )
-
-  run_target('visual-test-update-ref',
-    depends: visual_tests,
-    command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh', '--update-ref'],
-  )
-
-  run_target('visual-test-threejs',
-    depends: visual_tests,
-    command: [find_program('bash'), meson.current_build_dir() / 'run-tests.sh',
-              '--ref-dir', meson.current_source_dir() / 'reference-three.js'],
   )
 endif
 
@@ -234,7 +242,7 @@ if get_option('gtk3')
   test('area-gtk3', area_tests_gtk3, protocol: 'tap')
 
   executable('gthree-visual-tests-gtk3',
-    test_sources,
+    test_sources, 'test-main.c', 'test-gtk.c',
     dependencies: [libgthree_dep, gtk3_dep, epoxy_dep, libm],
     link_with: [libgthree, libgthree_gtk3],
     c_args: test_c_args + ['-DUSE_GTK3'],

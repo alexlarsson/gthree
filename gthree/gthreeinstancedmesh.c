@@ -12,11 +12,13 @@ typedef struct {
   int allocated_count;
   GthreeAttribute *instance_matrix;
   GthreeAttribute *instance_color;
+  guint64 bounds_version;
+  int bounds_count;
+  graphene_sphere_t geometry_sphere;
+  graphene_sphere_t bounding_sphere;
 
-  float *morph_texture_data;
   GthreeRawTexture *morph_texture;
   int morph_texture_width;
-  int morph_texture_height;
 } GthreeInstancedMeshPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeInstancedMesh, gthree_instanced_mesh, GTHREE_TYPE_MESH)
@@ -67,7 +69,6 @@ gthree_instanced_mesh_finalize (GObject *obj)
 
   g_clear_object (&priv->instance_matrix);
   g_clear_object (&priv->instance_color);
-  g_clear_pointer (&priv->morph_texture_data, g_free);
   g_clear_object (&priv->morph_texture);
 
   G_OBJECT_CLASS (gthree_instanced_mesh_parent_class)->finalize (obj);
@@ -84,6 +85,53 @@ gthree_instanced_mesh_update (GthreeObject *object, GthreeRenderer *renderer)
   gthree_attribute_update (priv->instance_matrix, renderer, GL_ARRAY_BUFFER);
   if (priv->instance_color)
     gthree_attribute_update (priv->instance_color, renderer, GL_ARRAY_BUFFER);
+}
+
+const graphene_sphere_t *
+gthree_instanced_mesh_get_bounding_sphere (GthreeInstancedMesh *mesh)
+{
+  GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (GTHREE_MESH (mesh));
+  if (!geometry || priv->count == 0)
+    return NULL;
+
+  const graphene_sphere_t *base = gthree_geometry_get_bounding_sphere (geometry);
+  guint64 version = gthree_attribute_get_version (priv->instance_matrix);
+  if (priv->bounds_version == version && priv->bounds_count == priv->count &&
+      graphene_sphere_equal (&priv->geometry_sphere, base))
+    return &priv->bounding_sphere;
+
+  graphene_point3d_t center = { 0 };
+  float radius = -1;
+  for (int i = 0; i < priv->count; i++)
+    {
+      graphene_matrix_t matrix;
+      graphene_sphere_t sphere;
+      graphene_point3d_t next;
+      gthree_instanced_mesh_get_matrix_at (mesh, i, &matrix);
+      graphene_matrix_transform_sphere (&matrix, base, &sphere);
+      graphene_sphere_get_center (&sphere, &next);
+      float r = graphene_sphere_get_radius (&sphere);
+      float distance = graphene_point3d_distance (&center, &next, NULL);
+
+      if (i == 0 || distance + radius <= r)
+        {
+          center = next;
+          radius = r;
+        }
+      else if (distance + r > radius)
+        {
+          float combined = (distance + radius + r) * 0.5f;
+          graphene_point3d_interpolate (&center, &next, (combined - radius) / distance, &center);
+          radius = combined;
+        }
+    }
+
+  graphene_sphere_init (&priv->bounding_sphere, &center, radius);
+  priv->geometry_sphere = *base;
+  priv->bounds_version = version;
+  priv->bounds_count = priv->count;
+  return &priv->bounding_sphere;
 }
 
 static void
@@ -108,11 +156,12 @@ gthree_instanced_mesh_raycast (GthreeObject *object,
       gthree_object_set_world_matrix (GTHREE_OBJECT (proxy), &matrix);
 
       GArray *influences = gthree_mesh_get_morph_targets (proxy);
-      if (influences && priv->morph_texture_data)
+      if (influences && priv->morph_texture)
         for (guint j = 0; j < influences->len; j++)
           g_array_index (influences, float, j) =
               j + 1 < priv->morph_texture_width
-                  ? priv->morph_texture_data[i * priv->morph_texture_width + 1 + j]
+                  ? gthree_raw_texture_get_data (
+                        priv->morph_texture)[i * priv->morph_texture_width + 1 + j]
                   : 0;
 
       guint start = intersections->len;
@@ -262,22 +311,26 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh, int index, Gthree
 
   if (priv->morph_texture_width != len)
     {
-      float *resized = g_new0 (float, len * priv->allocated_count);
+      g_autofree float *resized = g_new0 (float, (gsize) len * priv->allocated_count);
+      const float *old =
+          priv->morph_texture ? gthree_raw_texture_get_data (priv->morph_texture) : NULL;
       for (int i = 0; i < priv->allocated_count; i++)
         {
           float sum = 0;
           for (int j = 1; j < MIN (len, priv->morph_texture_width); j++)
             {
-              float value = priv->morph_texture_data[i * priv->morph_texture_width + j];
+              float value = old[i * priv->morph_texture_width + j];
               resized[i * len + j] = value;
               sum += value;
             }
           resized[i * len] = MAX (0, 1 - sum);
         }
-      g_free (priv->morph_texture_data);
-      priv->morph_texture_data = resized;
+      if (priv->morph_texture)
+        gthree_raw_texture_set_data (priv->morph_texture, len, priv->allocated_count, 0, resized);
+      else
+        priv->morph_texture =
+            gthree_raw_texture_new_2d (len, priv->allocated_count, GL_R32F, GL_RED, resized);
       priv->morph_texture_width = len;
-      priv->morph_texture_height = priv->allocated_count;
     }
 
   float morph_influences_sum = 0;
@@ -288,22 +341,10 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh, int index, Gthree
   if (base_influence < 0.0f)
     base_influence = 0.0f;
 
-  int data_index = len * index;
-  priv->morph_texture_data[data_index] = base_influence;
-  for (int i = 0; i < (int) influences->len; i++)
-    priv->morph_texture_data[data_index + 1 + i] = g_array_index (influences, float, i);
-
-  if (priv->morph_texture == NULL)
-    {
-      priv->morph_texture =
-          gthree_raw_texture_new_2d (priv->morph_texture_width, priv->morph_texture_height, GL_R32F,
-                                     GL_RED, priv->morph_texture_data);
-    }
-  else
-    {
-      gthree_raw_texture_set_data (priv->morph_texture, priv->morph_texture_width,
-                                   priv->morph_texture_height, 0, priv->morph_texture_data);
-    }
+  float *row = gthree_raw_texture_get_data (priv->morph_texture) + (gsize) len * index;
+  row[0] = base_influence;
+  memcpy (row + 1, influences->data, influences->len * sizeof (float));
+  gthree_resource_mark_dirty (GTHREE_RESOURCE (priv->morph_texture));
 }
 
 GthreeRawTexture *

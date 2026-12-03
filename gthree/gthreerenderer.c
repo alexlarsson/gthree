@@ -1487,6 +1487,36 @@ set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float a
 }
 
 static void
+get_sort_position (GthreeObject *object, graphene_vec4_t *position)
+{
+  GthreeGeometry *geometry = NULL;
+  const graphene_sphere_t *sphere = NULL;
+
+  if (GTHREE_IS_INSTANCED_MESH (object))
+    sphere = gthree_instanced_mesh_get_bounding_sphere (GTHREE_INSTANCED_MESH (object));
+  else if (GTHREE_IS_MESH (object))
+    geometry = gthree_mesh_get_geometry (GTHREE_MESH (object));
+  else if (GTHREE_IS_LINE (object))
+    geometry = gthree_line_get_geometry (GTHREE_LINE (object));
+  else if (GTHREE_IS_POINTS (object))
+    geometry = gthree_points_get_geometry (GTHREE_POINTS (object));
+
+  if (geometry)
+    sphere = gthree_geometry_get_bounding_sphere (geometry);
+
+  const graphene_matrix_t *world = gthree_object_get_world_matrix (object);
+  if (sphere)
+    {
+      graphene_point3d_t center;
+      graphene_sphere_get_center (sphere, &center);
+      graphene_vec4_init (position, center.x, center.y, center.z, 1);
+      graphene_matrix_transform_vec4 (world, position, position);
+    }
+  else
+    graphene_matrix_get_row (world, 3, position);
+}
+
+static void
 project_object (GthreeRenderer *renderer,
                 GthreeScene *scene,
                 GthreeObject *object,
@@ -1533,8 +1563,7 @@ project_object (GthreeRenderer *renderer,
                 {
                   graphene_vec4_t vector;
 
-                  /* Get position */
-                  graphene_matrix_get_row (gthree_object_get_world_matrix (object), 3, &vector);
+                  get_sort_position (object, &vector);
 
                   /* project object position to screen */
                   graphene_matrix_transform_vec4 (&priv->render_state->proj_screen_matrix, &vector,
@@ -1557,7 +1586,6 @@ project_object (GthreeRenderer *renderer,
 }
 
 static GthreeTexture *material_get_pmrem_env_map (GthreeMaterial *material);
-static gboolean material_uses_env_map (GthreeMaterial *material);
 static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
 
 GthreeMaterialProperties *
@@ -1607,28 +1635,22 @@ init_material (GthreeRenderer *renderer,
       gthree_material_get_blend_mode (material, NULL, NULL, NULL) == GTHREE_BLEND_NORMAL &&
       !parameters.alpha_to_coverage;
 
-  if (!parameters.env_map && priv->render_state->scene_environment &&
-      (GTHREE_IS_MESH_STANDARD_MATERIAL (material) || GTHREE_IS_MESH_LAMBERT_MATERIAL (material) ||
-       GTHREE_IS_MESH_PHONG_MATERIAL (material)))
+  GthreeTexture *pmrem_env = material_get_pmrem_env_map (material);
+  if (pmrem_env)
+    pmrem_env = gthree_environment_get_pmrem (priv->environment, pmrem_env, NULL);
+  else if (!parameters.env_map && priv->render_state->scene_environment &&
+           (GTHREE_IS_MESH_STANDARD_MATERIAL (material) ||
+            GTHREE_IS_MESH_LAMBERT_MATERIAL (material) || GTHREE_IS_MESH_PHONG_MATERIAL (material)))
     {
       GthreeTexture *effective_env = priv->render_state->scene_environment;
-      GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
-      if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && scene_env_pmrem)
-        effective_env = scene_env_pmrem;
+      pmrem_env = get_scene_environment_pmrem (renderer);
+      if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && pmrem_env)
+        effective_env = pmrem_env;
 
       parameters.env_map = TRUE;
       parameters.env_map_mode = gthree_texture_get_mapping (effective_env);
     }
 
-  GthreeTexture *pmrem_env = NULL;
-  if (parameters.env_map)
-    {
-      pmrem_env = material_get_pmrem_env_map (material);
-      if (pmrem_env)
-        pmrem_env = gthree_environment_get_pmrem (priv->environment, pmrem_env, NULL);
-      else if (!material_uses_env_map (material))
-        pmrem_env = get_scene_environment_pmrem (renderer);
-    }
   if (pmrem_env && gthree_texture_get_is_pmrem (pmrem_env))
     {
       parameters.envmap_pmrem = TRUE;
@@ -2633,20 +2655,6 @@ material_get_pmrem_env_map (GthreeMaterial *material)
   if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
     return gthree_mesh_standard_material_get_env_map (GTHREE_MESH_STANDARD_MATERIAL (material));
   return NULL;
-}
-
-static gboolean
-material_uses_env_map (GthreeMaterial *material)
-{
-  if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
-    return gthree_mesh_standard_material_get_env_map (GTHREE_MESH_STANDARD_MATERIAL (material)) !=
-           NULL;
-  if (GTHREE_IS_MESH_LAMBERT_MATERIAL (material))
-    return gthree_mesh_lambert_material_get_env_map (GTHREE_MESH_LAMBERT_MATERIAL (material)) !=
-           NULL;
-  if (GTHREE_IS_MESH_PHONG_MATERIAL (material))
-    return gthree_mesh_phong_material_get_env_map (GTHREE_MESH_PHONG_MATERIAL (material)) != NULL;
-  return FALSE;
 }
 
 static GthreeTexture *

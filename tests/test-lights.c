@@ -56,7 +56,7 @@ test_hemisphere_light (GthreeScene **scene, GthreeCamera **camera)
 }
 
 static void
-test_shadow (GthreeScene **scene, GthreeCamera **camera)
+setup_shadow_scene (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
   *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
@@ -88,16 +88,6 @@ test_shadow (GthreeScene **scene, GthreeCamera **camera)
     gthree_camera_set_far (shadow_cam, 50);
   }
 
-  g_autoptr(GthreeMeshPhongMaterial) sphere_mat = gthree_mesh_phong_material_new ();
-  graphene_vec3_t red;
-  gthree_mesh_phong_material_set_color (sphere_mat, graphene_vec3_init (&red, 0.8, 0.2, 0.2));
-
-  g_autoptr(GthreeGeometry) sphere_geom = test_geometry_sphere ();
-  GthreeMesh *sphere = gthree_mesh_new (sphere_geom, GTHREE_MATERIAL (sphere_mat));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (sphere), 0, 1.2, 0);
-  gthree_object_set_cast_shadow (GTHREE_OBJECT (sphere), TRUE);
-  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (sphere));
-
   g_autoptr(GthreeMeshPhongMaterial) floor_mat = gthree_mesh_phong_material_new ();
   graphene_vec3_t grey;
   gthree_mesh_phong_material_set_color (floor_mat, graphene_vec3_init (&grey, 0.6, 0.6, 0.6));
@@ -108,6 +98,51 @@ test_shadow (GthreeScene **scene, GthreeCamera **camera)
   gthree_object_set_rotation (GTHREE_OBJECT (floor_mesh), graphene_euler_init (&euler, -90, 0, 0));
   gthree_object_set_receive_shadow (GTHREE_OBJECT (floor_mesh), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (floor_mesh));
+}
+
+static void
+test_shadow (GthreeScene **scene, GthreeCamera **camera)
+{
+  setup_shadow_scene (scene, camera);
+
+  g_autoptr(GthreeMeshPhongMaterial) sphere_mat = gthree_mesh_phong_material_new ();
+  graphene_vec3_t red;
+  gthree_mesh_phong_material_set_color (sphere_mat, graphene_vec3_init (&red, 0.8, 0.2, 0.2));
+
+  g_autoptr(GthreeGeometry) sphere_geom = test_geometry_sphere ();
+  GthreeMesh *sphere = gthree_mesh_new (sphere_geom, GTHREE_MATERIAL (sphere_mat));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (sphere), 0, 1.2, 0);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (sphere), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (sphere));
+}
+
+static void
+test_shadow_groups (GthreeScene **scene, GthreeCamera **camera)
+{
+  setup_shadow_scene (scene, camera);
+
+  const float vertices[] = {
+    -1.6f, 0, 0, -0.5f, 0,    0, -1.05f, 1,    0, -0.5f, 0,     0, 0.5f, 0,
+    0,     0, 1, 0,     0.5f, 0, 0,      1.6f, 0, 0,     1.05f, 1, 0,
+  };
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_from_float ("position", vertices, 9, 3);
+  gthree_geometry_add_attribute (geometry, "position", position);
+  g_autoptr(GthreeMesh) caster = gthree_mesh_new (geometry, NULL);
+  for (int i = 0; i < 3; i++)
+    {
+      g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+      graphene_vec3_t color;
+      gthree_mesh_basic_material_set_color (material,
+                                            graphene_vec3_init (&color, i == 0, 0.25, i == 2));
+      gthree_material_set_is_visible (GTHREE_MATERIAL (material), i != 1);
+      gthree_geometry_add_group (geometry, 3 * i, 3, i);
+      gthree_mesh_set_material (caster, i, GTHREE_MATERIAL (material));
+    }
+  gthree_object_set_position_xyz (GTHREE_OBJECT (caster), 0, 0.25, 0);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (caster), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (caster));
 }
 
 static void
@@ -162,5 +197,6 @@ register_light_tests (void)
   register_test ("point-light", test_point_light);
   register_test ("hemisphere-light", test_hemisphere_light);
   register_test ("rect-area-lights", test_rect_area_lights);
+  register_test_full ("shadow-groups", test_shadow_groups, shadow_renderer_setup);
   register_test_full ("shadow", test_shadow, shadow_renderer_setup);
 }

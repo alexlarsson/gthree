@@ -13,6 +13,7 @@
 #include <gthree/gthreerendertarget.h>
 #include <gthree/gthreemesh.h>
 #include <gthree/gthreeinstancedmesh.h>
+#include <gthree/gthreeskinnedmesh.h>
 #include <gthree/gthreesprite.h>
 #include <gthree/gthreelightshadow.h>
 #include <gthree/gthreedirectionallightshadow.h>
@@ -29,6 +30,9 @@ void gthree_uniform_set_location (GthreeUniform *uniform, int location);
 void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
 GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
 
+void gthree_mesh_material_set_shadow_maps (GthreeMeshMaterial *material,
+                                           GthreeTexture *map,
+                                           GthreeTexture *alpha_map);
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
 void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
 void gthree_material_set_uniforms (GthreeMaterial *material,
@@ -318,6 +322,8 @@ gboolean gthree_render_target_prepare (GthreeRenderTarget *target,
                                        int level,
                                        GError **error);
 
+const graphene_sphere_t *gthree_instanced_mesh_get_bounding_sphere (GthreeInstancedMesh *mesh);
+
 int gthree_geometry_get_max_instance_count (GthreeGeometry *geometry);
 
 void gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry);
@@ -338,6 +344,8 @@ void gthree_geometry_fill_render_list (GthreeGeometry *geometry,
 gboolean gthree_light_setup_hash_equal (GthreeLightSetupHash *a, GthreeLightSetupHash *b);
 void gthree_light_set_shadow (GthreeLight *light, GthreeLightShadow *shadow);
 
+void
+gthree_skinned_mesh_transform_vertex (GthreeSkinnedMesh *mesh, int index, graphene_vec3_t *vertex);
 void gthree_skeleton_update (GthreeSkeleton *skeleton);
 float *gthree_skeleton_get_bone_matrices (GthreeSkeleton *skeleton);
 const graphene_matrix_t *gthree_skeleton_get_bone_inverse (GthreeSkeleton *skeleton, int index);

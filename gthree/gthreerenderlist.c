@@ -1,5 +1,6 @@
 #include "gthreerenderlistprivate.h"
 #include "gthreeprivate.h"
+#include "gthreeobjectprivate.h"
 #include "gthreemeshphysicalmaterial.h"
 
 GthreeRenderList *
@@ -62,7 +63,7 @@ render_list_painter_sort_stable (gconstpointer _a, gconstpointer _b, gpointer us
     }
   else if (a->object != b->object)
     {
-      if ((gsize) a->object > (gsize) b->object)
+      if (gthree_object_get_id (a->object) > gthree_object_get_id (b->object))
         return 1;
       else
         return -1;
@@ -93,7 +94,7 @@ render_list_reverse_painter_sort_stable (gconstpointer _a, gconstpointer _b, gpo
     }
   else if (a->object != b->object)
     {
-      if ((gsize) a->object > (gsize) b->object)
+      if (gthree_object_get_id (a->object) > gthree_object_get_id (b->object))
         return 1;
       else
         return -1;
@@ -106,7 +107,7 @@ void
 gthree_render_list_sort (GthreeRenderList *list)
 {
   g_array_sort_with_data (list->opaque, render_list_painter_sort_stable, list);
-  g_array_sort_with_data (list->transmissive, render_list_painter_sort_stable, list);
+  g_array_sort_with_data (list->transmissive, render_list_reverse_painter_sort_stable, list);
   g_array_sort_with_data (list->transparent, render_list_reverse_painter_sort_stable, list);
 }
 
@@ -130,12 +131,12 @@ gthree_render_list_push (GthreeRenderList *list,
 
   if (list->use_background)
     g_array_append_val (list->background, index);
-  else if (gthree_material_get_is_transparent (material))
-    g_array_append_val (list->transparent, index);
   else if (GTHREE_IS_MESH_PHYSICAL_MATERIAL (material) &&
            gthree_mesh_physical_material_get_transmission (
                GTHREE_MESH_PHYSICAL_MATERIAL (material)) > 0)
     g_array_append_val (list->transmissive, index);
+  else if (gthree_material_get_is_transparent (material))
+    g_array_append_val (list->transparent, index);
   else
     g_array_append_val (list->opaque, index);
 }

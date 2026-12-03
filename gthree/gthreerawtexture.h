@@ -41,6 +41,7 @@ void gthree_raw_texture_set_data (GthreeRawTexture *texture,
                                   int height,
                                   int depth,
                                   const float *data);
+float *gthree_raw_texture_get_data (GthreeRawTexture *texture);
 guint gthree_raw_texture_realize (GthreeRawTexture *texture, GthreeRenderer *renderer);
 
 G_END_DECLS

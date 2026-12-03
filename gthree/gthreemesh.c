@@ -2,6 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreemesh.h"
+#include "gthreeskinnedmesh.h"
 #include "gthreemeshmaterial.h"
 #include "gthreeobjectprivate.h"
 #include "gthreeprivate.h"
@@ -182,8 +183,13 @@ gthree_mesh_in_frustum (GthreeObject *object, const graphene_frustum_t *frustum)
   if (!priv->geometry)
     return FALSE;
 
-  graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
-                                    gthree_geometry_get_bounding_sphere (priv->geometry), &sphere);
+  const graphene_sphere_t *local =
+      GTHREE_IS_INSTANCED_MESH (mesh)
+          ? gthree_instanced_mesh_get_bounding_sphere (GTHREE_INSTANCED_MESH (mesh))
+          : gthree_geometry_get_bounding_sphere (priv->geometry);
+  if (!local)
+    return FALSE;
+  graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object), local, &sphere);
 
   return graphene_frustum_intersects_sphere (frustum, &sphere);
 }
@@ -246,6 +252,33 @@ check_intersection (GthreeObject *object,
 }
 
 static void
+get_vertex_position (GthreeMesh *mesh,
+                     GthreeAttribute *position,
+                     GPtrArray *morphs,
+                     int index,
+                     graphene_vec3_t *vertex)
+{
+  gthree_attribute_get_vec3 (position, index, vertex);
+  if (!morphs)
+    return;
+
+  GArray *influences = gthree_mesh_get_morph_targets (mesh);
+  graphene_vec3_t base = *vertex;
+  for (guint i = 0; influences && i < MIN (influences->len, morphs->len); i++)
+    {
+      float influence = g_array_index (influences, float, i);
+      if (influence == 0)
+        continue;
+
+      graphene_vec3_t delta;
+      gthree_attribute_get_vec3 (g_ptr_array_index (morphs, i), index, &delta);
+      graphene_vec3_subtract (&delta, &base, &delta);
+      graphene_vec3_scale (&delta, influence, &delta);
+      graphene_vec3_add (vertex, &delta, vertex);
+    }
+}
+
+static void
 do_geometry_intersection (GthreeObject *object,
                           GthreeMaterial *material,
                           GthreeRaycaster *raycaster,
@@ -261,65 +294,27 @@ do_geometry_intersection (GthreeObject *object,
                           int material_index)
 {
   GthreeMesh *mesh = GTHREE_MESH (object);
-  GthreeMeshPrivate *priv = gthree_mesh_get_instance_private (mesh);
   graphene_vec2_t uvA, uvB, uvC;
-  graphene_vec3_t morphA, morphB, morphC;
   GthreeRayIntersection *intersection;
   graphene_triangle_t triangle;
   graphene_point3d_t local_intersection_point;
+  graphene_vec3_t va, vb, vc;
 
-  if (material != NULL && GTHREE_IS_MESH_MATERIAL (material) &&
-      gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)) && morph_position &&
-      priv->morph_target_influences)
+  if (!GTHREE_IS_MESH_MATERIAL (material) ||
+      !gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)))
+    morph_position = NULL;
+  get_vertex_position (mesh, position, morph_position, a, &va);
+  get_vertex_position (mesh, position, morph_position, b, &vb);
+  get_vertex_position (mesh, position, morph_position, c, &vc);
+  if (GTHREE_IS_SKINNED_MESH (mesh) && GTHREE_IS_MESH_MATERIAL (material) &&
+      gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material)))
     {
-      graphene_vec3_t vA, vB, vC;
-
-      graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, a), &vA);
-      graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, b), &vB);
-      graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, c), &vC);
-
-      graphene_vec3_init (&morphA, 0, 0, 0);
-      graphene_vec3_init (&morphB, 0, 0, 0);
-      graphene_vec3_init (&morphC, 0, 0, 0);
-
-      for (int i = 0; i < priv->morph_target_influences->len; i++)
-        {
-          float influence = g_array_index (priv->morph_target_influences, float, i);
-          GthreeAttribute *attribute = g_ptr_array_index (morph_position, i);
-          graphene_vec3_t tmpA, tmpB, tmpC;
-
-          if (influence == 0)
-            continue;
-
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (attribute, a), &tmpA);
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (attribute, b), &tmpB);
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (attribute, c), &tmpC);
-
-          graphene_vec3_subtract (&tmpA, &vA, &tmpA);
-          graphene_vec3_scale (&tmpA, influence, &tmpA);
-          graphene_vec3_add (&morphA, &tmpA, &morphA);
-
-          graphene_vec3_subtract (&tmpB, &vB, &tmpB);
-          graphene_vec3_scale (&tmpB, influence, &tmpB);
-          graphene_vec3_add (&morphB, &tmpB, &morphB);
-
-          graphene_vec3_subtract (&tmpC, &vC, &tmpC);
-          graphene_vec3_scale (&tmpC, influence, &tmpC);
-          graphene_vec3_add (&morphC, &tmpC, &morphC);
-        }
-
-      graphene_vec3_add (&vA, &morphA, &vA);
-      graphene_vec3_add (&vB, &morphB, &vB);
-      graphene_vec3_add (&vC, &morphC, &vC);
-
-      graphene_triangle_init_from_vec3 (&triangle, &vA, &vB, &vC);
+      GthreeSkinnedMesh *skinned = GTHREE_SKINNED_MESH (mesh);
+      gthree_skinned_mesh_transform_vertex (skinned, a, &va);
+      gthree_skinned_mesh_transform_vertex (skinned, b, &vb);
+      gthree_skinned_mesh_transform_vertex (skinned, c, &vc);
     }
-  else
-    {
-      graphene_triangle_init_from_float (&triangle, gthree_attribute_peek_float_at (position, a),
-                                         gthree_attribute_peek_float_at (position, b),
-                                         gthree_attribute_peek_float_at (position, c));
-    }
+  graphene_triangle_init_from_vec3 (&triangle, &va, &vb, &vc);
 
   intersection = check_intersection (object, material, raycaster, local_ray, &triangle,
                                      &local_intersection_point);
@@ -362,21 +357,22 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
 
   world_ray = gthree_raycaster_get_ray (raycaster);
 
-  // Checking boundingSphere distance to ray
-
-  graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
-                                    gthree_geometry_get_bounding_sphere (priv->geometry),
-                                    &world_sphere);
-
-  world_ray = gthree_raycaster_get_ray (raycaster);
-  if (!graphene_ray_intersects_sphere (world_ray, &world_sphere))
-    return;
+  gboolean skinned = GTHREE_IS_SKINNED_MESH (object);
+  if (!skinned)
+    {
+      graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
+                                        gthree_geometry_get_bounding_sphere (priv->geometry),
+                                        &world_sphere);
+      if (!graphene_ray_intersects_sphere (world_ray, &world_sphere))
+        return;
+    }
 
   graphene_matrix_inverse (gthree_object_get_world_matrix (object), &inverse_matrix);
   graphene_matrix_transform_ray (&inverse_matrix, world_ray, &local_ray);
 
   // Check boundingBox before continuing
-  if (!graphene_ray_intersects_box (&local_ray, gthree_geometry_get_bounding_box (priv->geometry)))
+  if (!skinned &&
+      !graphene_ray_intersects_box (&local_ray, gthree_geometry_get_bounding_box (priv->geometry)))
     return;
 
   n_groups = gthree_geometry_get_n_groups (priv->geometry);
@@ -419,7 +415,8 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
                   int c = gthree_attribute_get_uint (index, j + 2);
 
                   do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                            morph_position, uv, intersections, a, b, c, j / 3, i);
+                                            morph_position, uv, intersections, a, b, c, j / 3,
+                                            group->material_index);
                 }
             }
         }
@@ -460,7 +457,8 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
                   int c = j + 2;
 
                   do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                            morph_position, uv, intersections, a, b, c, j / 3, i);
+                                            morph_position, uv, intersections, a, b, c, j / 3,
+                                            group->material_index);
                 }
             }
         }

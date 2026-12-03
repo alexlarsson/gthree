@@ -6,6 +6,7 @@
 
 G_BEGIN_DECLS
 
+guint gthree_object_get_id (GthreeObject *object);
 void gthree_object_set_direct_uniforms (GthreeObject *object,
                                         GthreeProgram *program,
                                         GthreeRenderer *renderer);

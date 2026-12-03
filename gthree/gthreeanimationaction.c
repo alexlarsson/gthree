@@ -105,8 +105,12 @@ gthree_animation_action_finalize (GObject *obj)
   g_clear_object (&priv->clip);
   g_clear_object (&priv->local_root);
 
-  g_clear_object (&priv->weight_interpolant);
-  g_clear_object (&priv->time_scale_interpolant);
+  if (priv->mixer)
+    {
+      gthree_animation_action_stop_fading (action);
+      gthree_animation_action_stop_warping (action);
+      g_object_remove_weak_pointer (G_OBJECT (priv->mixer), (gpointer *) &priv->mixer);
+    }
   g_clear_object (&priv->interpolant_settings);
 
   g_ptr_array_unref (priv->interpolants);
@@ -131,6 +135,7 @@ _gthree_animation_action_new (GthreeAnimationMixer *mixer,
   int n_tracks, i;
 
   priv->mixer = mixer;
+  g_object_add_weak_pointer (G_OBJECT (mixer), (gpointer *) &priv->mixer);
   priv->clip = g_object_ref (clip);
   if (local_root)
     priv->local_root = g_object_ref (local_root);
@@ -545,6 +550,8 @@ _gthree_animation_action_update (GthreeAnimationAction *action,
   // apply time scale and advance time
   delta_time *= _gthree_animation_action_update_time_scale (action, time);
   clip_time = _gthree_animation_action_update_time (action, delta_time);
+  if (!_gthree_animation_mixer_is_active_action (priv->mixer, action))
+    return;
 
   // note: update_time may disable the action resulting in
   // an effective weight of 0
