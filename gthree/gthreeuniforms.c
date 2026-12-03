@@ -14,6 +14,7 @@ struct _GthreeUniform {
   gint location;
   gboolean needs_update;
   gboolean value_overridden;
+  GQuark transform_name;
   guint64 layout_version;
   union {
     float floats[4];
@@ -269,10 +270,14 @@ gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms)
   while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &uniform))
     if (uniform->type == GTHREE_UNIFORM_TYPE_TEXTURE && uniform->value.texture)
       {
-        char name[96];
         graphene_matrix_t matrix;
-        g_snprintf (name, sizeof name, "%sTransform", g_quark_to_string (uniform->name));
-        GthreeUniform *transform = gthree_uniforms_lookup_from_string (uniforms, name);
+        if (!uniform->transform_name)
+          {
+            g_autofree char *name =
+                g_strconcat (g_quark_to_string (uniform->name), "Transform", NULL);
+            uniform->transform_name = g_quark_from_string (name);
+          }
+        GthreeUniform *transform = gthree_uniforms_lookup (uniforms, uniform->transform_name);
         if (transform)
           {
             gthree_texture_get_uv_transform (uniform->value.texture, &matrix);
