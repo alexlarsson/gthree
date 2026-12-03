@@ -130,12 +130,12 @@ gthree_render_list_push (GthreeRenderList *list,
 
   if (list->use_background)
     g_array_append_val (list->background, index);
-  else if (gthree_material_get_is_transparent (material))
-    g_array_append_val (list->transparent, index);
   else if (GTHREE_IS_MESH_PHYSICAL_MATERIAL (material) &&
            gthree_mesh_physical_material_get_transmission (
                GTHREE_MESH_PHYSICAL_MATERIAL (material)) > 0)
     g_array_append_val (list->transmissive, index);
+  else if (gthree_material_get_is_transparent (material))
+    g_array_append_val (list->transparent, index);
   else
     g_array_append_val (list->opaque, index);
 }
