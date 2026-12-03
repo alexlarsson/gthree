@@ -182,8 +182,13 @@ gthree_mesh_in_frustum (GthreeObject *object, const graphene_frustum_t *frustum)
   if (!priv->geometry)
     return FALSE;
 
-  graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
-                                    gthree_geometry_get_bounding_sphere (priv->geometry), &sphere);
+  const graphene_sphere_t *local =
+      GTHREE_IS_INSTANCED_MESH (mesh)
+          ? gthree_instanced_mesh_get_bounding_sphere (GTHREE_INSTANCED_MESH (mesh))
+          : gthree_geometry_get_bounding_sphere (priv->geometry);
+  if (!local)
+    return FALSE;
+  graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object), local, &sphere);
 
   return graphene_frustum_intersects_sphere (frustum, &sphere);
 }

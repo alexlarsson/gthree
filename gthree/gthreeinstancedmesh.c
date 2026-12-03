@@ -12,6 +12,10 @@ typedef struct {
   int allocated_count;
   GthreeAttribute *instance_matrix;
   GthreeAttribute *instance_color;
+  guint64 bounds_version;
+  int bounds_count;
+  graphene_sphere_t geometry_sphere;
+  graphene_sphere_t bounding_sphere;
 
   GthreeRawTexture *morph_texture;
   int morph_texture_width;
@@ -81,6 +85,53 @@ gthree_instanced_mesh_update (GthreeObject *object, GthreeRenderer *renderer)
   gthree_attribute_update (priv->instance_matrix, renderer, GL_ARRAY_BUFFER);
   if (priv->instance_color)
     gthree_attribute_update (priv->instance_color, renderer, GL_ARRAY_BUFFER);
+}
+
+const graphene_sphere_t *
+gthree_instanced_mesh_get_bounding_sphere (GthreeInstancedMesh *mesh)
+{
+  GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (GTHREE_MESH (mesh));
+  if (!geometry || priv->count == 0)
+    return NULL;
+
+  const graphene_sphere_t *base = gthree_geometry_get_bounding_sphere (geometry);
+  guint64 version = gthree_attribute_get_version (priv->instance_matrix);
+  if (priv->bounds_version == version && priv->bounds_count == priv->count &&
+      graphene_sphere_equal (&priv->geometry_sphere, base))
+    return &priv->bounding_sphere;
+
+  graphene_point3d_t center = { 0 };
+  float radius = -1;
+  for (int i = 0; i < priv->count; i++)
+    {
+      graphene_matrix_t matrix;
+      graphene_sphere_t sphere;
+      graphene_point3d_t next;
+      gthree_instanced_mesh_get_matrix_at (mesh, i, &matrix);
+      graphene_matrix_transform_sphere (&matrix, base, &sphere);
+      graphene_sphere_get_center (&sphere, &next);
+      float r = graphene_sphere_get_radius (&sphere);
+      float distance = graphene_point3d_distance (&center, &next, NULL);
+
+      if (i == 0 || distance + radius <= r)
+        {
+          center = next;
+          radius = r;
+        }
+      else if (distance + r > radius)
+        {
+          float combined = (distance + radius + r) * 0.5f;
+          graphene_point3d_interpolate (&center, &next, (combined - radius) / distance, &center);
+          radius = combined;
+        }
+    }
+
+  graphene_sphere_init (&priv->bounding_sphere, &center, radius);
+  priv->geometry_sphere = *base;
+  priv->bounds_version = version;
+  priv->bounds_count = priv->count;
+  return &priv->bounding_sphere;
 }
 
 static void

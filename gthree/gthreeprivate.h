@@ -318,6 +318,8 @@ gboolean gthree_render_target_prepare (GthreeRenderTarget *target,
                                        int level,
                                        GError **error);
 
+const graphene_sphere_t *gthree_instanced_mesh_get_bounding_sphere (GthreeInstancedMesh *mesh);
+
 int gthree_geometry_get_max_instance_count (GthreeGeometry *geometry);
 
 void gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry);
