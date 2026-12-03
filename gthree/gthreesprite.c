@@ -108,7 +108,7 @@ gthree_sprite_set_direct_uniforms (GthreeObject *object,
 {
   GthreeSprite *sprite = GTHREE_SPRITE (object);
   GthreeSpritePrivate *priv = gthree_sprite_get_instance_private (sprite);
-  gint location = gthree_program_lookup_uniform_location_from_string (program, "center");
+  gint location = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (center));
   glUniform2f (location, graphene_vec2_get_x (&priv->center), graphene_vec2_get_y (&priv->center));
 
   GTHREE_OBJECT_CLASS (gthree_sprite_parent_class)->set_direct_uniforms (object, program, renderer);

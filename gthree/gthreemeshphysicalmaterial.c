@@ -240,76 +240,50 @@ gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
   GthreeMeshPhysicalMaterial *physical = GTHREE_MESH_PHYSICAL_MATERIAL (material);
   GthreeMeshPhysicalMaterialPrivate *priv =
       gthree_mesh_physical_material_get_instance_private (physical);
-  GthreeUniform *uni;
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_physical_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "ior");
-  if (uni != NULL)
-    gthree_uniform_set_float (uni, priv->ior);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "specularIntensity");
-  if (uni != NULL)
-    gthree_uniform_set_float (uni, priv->specular_intensity);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "specularColor");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->specular_color);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (ior), priv->ior);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (specularIntensity), priv->specular_intensity);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (specularColor), &priv->specular_color);
 
   if (priv->specular_intensity_map)
-    {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "specularIntensityMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->specular_intensity_map);
-    }
+    gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (specularIntensityMap),
+                                  priv->specular_intensity_map);
 
   if (priv->specular_color_map)
-    {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "specularColorMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->specular_color_map);
-    }
+    gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (specularColorMap),
+                                  priv->specular_color_map);
 
   if (priv->clearcoat > 0)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "clearcoat");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->clearcoat);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "clearcoatRoughness");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->clearcoat_roughness);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (clearcoat), priv->clearcoat);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (clearcoatRoughness),
+                                  priv->clearcoat_roughness);
 
       if (priv->clearcoat_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "clearcoatMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->clearcoat_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (clearcoatMap), priv->clearcoat_map);
 
       if (priv->clearcoat_roughness_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "clearcoatRoughnessMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->clearcoat_roughness_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (clearcoatRoughnessMap),
+                                      priv->clearcoat_roughness_map);
 
       if (priv->clearcoat_normal_map)
         {
           float sign = 1.0;
           graphene_vec2_t clearcoat_normal_scale;
 
-          uni = gthree_uniforms_lookup_from_string (uniforms, "clearcoatNormalMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->clearcoat_normal_map);
+          gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (clearcoatNormalMap),
+                                        priv->clearcoat_normal_map);
 
           if (gthree_material_get_side (GTHREE_MATERIAL (material)) == GTHREE_SIDE_BACK)
             sign = -1;
 
           graphene_vec2_scale (&priv->clearcoat_normal_scale, sign, &clearcoat_normal_scale);
 
-          gthree_uniforms_set_vec2 (uniforms, "clearcoatNormalScale", &clearcoat_normal_scale);
+          gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (clearcoatNormalScale),
+                                     &clearcoat_normal_scale);
         }
     }
 
@@ -319,93 +293,51 @@ gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
 
       graphene_vec3_scale (&priv->sheen_color, priv->sheen, &sheen_color);
 
-      uni = gthree_uniforms_lookup_from_string (uniforms, "sheenColor");
-      if (uni != NULL)
-        gthree_uniform_set_vec3 (uni, &sheen_color);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "sheenRoughness");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->sheen_roughness);
+      gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (sheenColor), &sheen_color);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (sheenRoughness), priv->sheen_roughness);
 
       if (priv->sheen_color_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "sheenColorMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->sheen_color_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (sheenColorMap),
+                                      priv->sheen_color_map);
 
       if (priv->sheen_roughness_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "sheenRoughnessMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->sheen_roughness_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (sheenRoughnessMap),
+                                      priv->sheen_roughness_map);
     }
 
   if (priv->iridescence > 0)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "iridescence");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->iridescence);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "iridescenceIOR");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->iridescence_ior);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "iridescenceThicknessMinimum");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->iridescence_thickness_min);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "iridescenceThicknessMaximum");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->iridescence_thickness_max);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (iridescence), priv->iridescence);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (iridescenceIOR), priv->iridescence_ior);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (iridescenceThicknessMinimum),
+                                  priv->iridescence_thickness_min);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (iridescenceThicknessMaximum),
+                                  priv->iridescence_thickness_max);
 
       if (priv->iridescence_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "iridescenceMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->iridescence_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (iridescenceMap),
+                                      priv->iridescence_map);
 
       if (priv->iridescence_thickness_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "iridescenceThicknessMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->iridescence_thickness_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (iridescenceThicknessMap),
+                                      priv->iridescence_thickness_map);
     }
 
   if (priv->transmission > 0)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "transmission");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->transmission);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "thickness");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->thickness);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "attenuationDistance");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->attenuation_distance);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "attenuationColor");
-      if (uni != NULL)
-        gthree_uniform_set_vec3 (uni, &priv->attenuation_color);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (transmission), priv->transmission);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (thickness), priv->thickness);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (attenuationDistance),
+                                  priv->attenuation_distance);
+      gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (attenuationColor),
+                                 &priv->attenuation_color);
 
       if (priv->transmission_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "transmissionMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->transmission_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (transmissionMap),
+                                      priv->transmission_map);
 
       if (priv->thickness_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "thicknessMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->thickness_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (thicknessMap), priv->thickness_map);
     }
 
   if (priv->anisotropy != 0)
@@ -415,24 +347,14 @@ gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
       graphene_vec2_init (&anisotropy_vec, priv->anisotropy * cosf (priv->anisotropy_rotation),
                           priv->anisotropy * sinf (priv->anisotropy_rotation));
 
-      uni = gthree_uniforms_lookup_from_string (uniforms, "anisotropyVector");
-      if (uni != NULL)
-        gthree_uniform_set_vec2 (uni, &anisotropy_vec);
+      gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (anisotropyVector), &anisotropy_vec);
 
       if (priv->anisotropy_map)
-        {
-          uni = gthree_uniforms_lookup_from_string (uniforms, "anisotropyMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, priv->anisotropy_map);
-        }
+        gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (anisotropyMap), priv->anisotropy_map);
     }
 
   if (priv->dispersion > 0)
-    {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "dispersion");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->dispersion);
-    }
+    gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (dispersion), priv->dispersion);
 }
 
 static void

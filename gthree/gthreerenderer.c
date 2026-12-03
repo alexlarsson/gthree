@@ -138,6 +138,7 @@ static GParamSpec *obj_props[N_PROPS];
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderer, gthree_renderer, G_TYPE_OBJECT);
 G_DEFINE_QUARK (gthree - renderer - error, gthree_renderer_error)
+static G_DEFINE_QUARK (morphTargetInfluences[0], morph_target_influences)
 
 static void clear (gboolean color, gboolean depth, gboolean stencil);
 static void set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float alpha);
@@ -1859,7 +1860,7 @@ refresh_uniforms_fog (GthreeRenderer *renderer, GthreeUniforms *uniforms, Gthree
 {
   GthreeUniform *uni;
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "fogColor");
+  uni = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (fogColor));
   if (uni != NULL)
     {
       const graphene_vec3_t *color = gthree_fog_get_color (fog);
@@ -1874,18 +1875,13 @@ refresh_uniforms_fog (GthreeRenderer *renderer, GthreeUniforms *uniforms, Gthree
 
   if (gthree_fog_get_style (fog) == GTHREE_FOG_STYLE_LINEAR)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "fogNear");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, gthree_fog_get_near (fog));
-      uni = gthree_uniforms_lookup_from_string (uniforms, "fogFar");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, gthree_fog_get_far (fog));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (fogNear), gthree_fog_get_near (fog));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (fogFar), gthree_fog_get_far (fog));
     }
   else
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "fogDensity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, gthree_fog_get_density (fog));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (fogDensity),
+                                  gthree_fog_get_density (fog));
     }
 }
 
@@ -2055,8 +2051,8 @@ set_program (GthreeRenderer *renderer,
           if (bone_tex != NULL)
             {
               guint gl_bone_tex = gthree_raw_texture_realize (bone_tex, renderer);
-              gint bone_texture_location = gthree_program_lookup_uniform_location (
-                  program, g_quark_from_static_string ("boneTexture"));
+              gint bone_texture_location =
+                  gthree_program_lookup_uniform_location (program, GTHREE_QUARK (boneTexture));
               if (bone_texture_location >= 0)
                 {
                   guint unit = gthree_renderer_allocate_texture_unit (renderer);
@@ -2123,8 +2119,8 @@ set_program (GthreeRenderer *renderer,
                   GthreeTexture *pmrem = get_scene_environment_pmrem (renderer);
                   if (pmrem)
                     effective_env = pmrem;
-                  gthree_uniforms_set_float (m_uniforms, "envMapIntensity",
-                                             priv->render_state->scene_environment_intensity);
+                  gthree_uniforms_setq_float (m_uniforms, GTHREE_QUARK (envMapIntensity),
+                                              priv->render_state->scene_environment_intensity);
                 }
             }
           else if (mat_env && GTHREE_IS_MESH_STANDARD_MATERIAL (material))
@@ -2138,10 +2134,10 @@ set_program (GthreeRenderer *renderer,
             {
               graphene_matrix_t matrix;
               gthree_environment_rotation_matrix (rotation, effective_env, &matrix);
-              gthree_uniforms_set_matrix3 (m_uniforms, "envMapRotation", &matrix);
-              gthree_uniforms_set_texture (m_uniforms, "envMap", effective_env);
-              gthree_uniforms_set_int (m_uniforms, "maxMipLevel",
-                                       gthree_texture_get_max_mip_level (effective_env));
+              gthree_uniforms_setq_matrix3 (m_uniforms, GTHREE_QUARK (envMapRotation), &matrix);
+              gthree_uniforms_setq_texture (m_uniforms, GTHREE_QUARK (envMap), effective_env);
+              gthree_uniforms_setq_int (m_uniforms, GTHREE_QUARK (maxMipLevel),
+                                        gthree_texture_get_max_mip_level (effective_env));
             }
         }
 
@@ -2152,11 +2148,9 @@ set_program (GthreeRenderer *renderer,
           GthreeTexture *tx_tex =
               gthree_render_target_get_texture (priv->render_state->transmission_render_target);
 
-          uni = gthree_uniforms_lookup_from_string (m_uniforms, "transmissionSamplerMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, tx_tex);
+          gthree_uniforms_setq_texture (m_uniforms, GTHREE_QUARK (transmissionSamplerMap), tx_tex);
 
-          uni = gthree_uniforms_lookup_from_string (m_uniforms, "transmissionSamplerSize");
+          uni = gthree_uniforms_lookup (m_uniforms, GTHREE_QUARK (transmissionSamplerSize));
           if (uni != NULL)
             {
               graphene_vec2_t size;
@@ -2201,8 +2195,7 @@ set_program (GthreeRenderer *renderer,
   gthree_uniforms_load (m_uniforms, renderer);
 
   {
-    gint loc = gthree_program_lookup_uniform_location (
-        program, g_quark_from_static_string ("receiveShadow"));
+    gint loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (receiveShadow));
     if (loc >= 0)
       glUniform1i (loc, gthree_object_get_receive_shadow (object));
   }
@@ -2210,8 +2203,7 @@ set_program (GthreeRenderer *renderer,
   gthree_object_set_direct_uniforms (object, program, renderer);
 
   {
-    gint dfg_location =
-        gthree_program_lookup_uniform_location (program, g_quark_from_static_string ("dfgLUT"));
+    gint dfg_location = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (dfgLUT));
     if (dfg_location >= 0)
       {
         GthreeTexture *dfg_lut = gthree_environment_get_dfg_lut (priv->environment);
@@ -2223,10 +2215,10 @@ set_program (GthreeRenderer *renderer,
 
   if (priv->render_state->lighting.setup.rect_area->len > 0)
     {
-      const char *names[] = { "ltc_1", "ltc_2" };
+      const GQuark names[] = { GTHREE_QUARK (ltc_1), GTHREE_QUARK (ltc_2) };
       for (guint i = 0; i < G_N_ELEMENTS (names); i++)
         {
-          gint location = gthree_program_lookup_uniform_location_from_string (program, names[i]);
+          gint location = gthree_program_lookup_uniform_location (program, names[i]);
           if (location >= 0)
             {
               guint unit = gthree_renderer_allocate_texture_unit (renderer);
@@ -2274,7 +2266,7 @@ update_morphtargets (GthreeRenderer *renderer,
           glActiveTexture (GL_TEXTURE0 + tex_unit);
           glBindTexture (GL_TEXTURE_2D, instance_morph_tex);
 
-          loc = gthree_program_lookup_uniform_location_from_string (program, "morphTexture");
+          loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTexture));
           if (loc >= 0)
             glUniform1i (loc, tex_unit);
         }
@@ -2294,12 +2286,11 @@ update_morphtargets (GthreeRenderer *renderer,
         base_influence = 0.0f;
 
       loc =
-          gthree_program_lookup_uniform_location_from_string (program, "morphTargetBaseInfluence");
+          gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetBaseInfluence));
       if (loc >= 0)
         glUniform1f (loc, base_influence);
 
-      loc =
-          gthree_program_lookup_uniform_location_from_string (program, "morphTargetInfluences[0]");
+      loc = gthree_program_lookup_uniform_location (program, morph_target_influences_quark ());
       if (loc >= 0)
         glUniform1fv (loc, morph_target_count, influences_array);
 
@@ -2311,11 +2302,11 @@ update_morphtargets (GthreeRenderer *renderer,
     glActiveTexture (GL_TEXTURE0 + tex_unit);
     glBindTexture (GL_TEXTURE_2D_ARRAY, morph_tex);
 
-    loc = gthree_program_lookup_uniform_location_from_string (program, "morphTargetsTexture");
+    loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetsTexture));
     if (loc >= 0)
       glUniform1i (loc, tex_unit);
 
-    loc = gthree_program_lookup_uniform_location_from_string (program, "morphTargetsTextureSize");
+    loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetsTextureSize));
     if (loc >= 0)
       glUniform2i (loc, gthree_geometry_get_morph_texture_width (geometry),
                    gthree_geometry_get_morph_texture_height (geometry));

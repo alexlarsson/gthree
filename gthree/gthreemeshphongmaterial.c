@@ -148,68 +148,41 @@ gthree_mesh_phong_material_real_set_uniforms (GthreeMaterial *material,
 {
   GthreeMeshPhongMaterial *phong = GTHREE_MESH_PHONG_MATERIAL (material);
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
-  GthreeUniform *uni;
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_phong_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (emissive), &priv->emissive);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (specular), &priv->specular);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (shininess),
+                              MAX (priv->shininess, 1e-4)); // to prevent pow( 0.0, 0.0 )
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "emissive");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->emissive);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "specular");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->specular);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "shininess");
-  if (uni != NULL)
-    gthree_uniform_set_float (uni, MAX (priv->shininess, 1e-4)); // to prevent pow( 0.0, 0.0 )
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "map");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->map);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
   if (priv->env_map)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "envMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->env_map);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "reflectivity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->reflectivity);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "refractionRatio");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->refraction_ratio);
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), priv->env_map);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (reflectivity), priv->reflectivity);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (refractionRatio), priv->refraction_ratio);
     }
 
   if (priv->specular_map)
-    {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "specularMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->specular_map);
-    }
+    gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (specularMap), priv->specular_map);
 
   if (priv->normal_map)
     {
       float sign = 1.0;
       graphene_vec2_t normal_scale;
 
-      uni = gthree_uniforms_lookup_from_string (uniforms, "normalMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->normal_map);
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (normalMap), priv->normal_map);
 
       if (gthree_material_get_side (GTHREE_MATERIAL (material)) == GTHREE_SIDE_BACK)
         sign = -1;
 
       graphene_vec2_scale (&priv->normal_scale, sign, &normal_scale);
 
-      gthree_uniforms_set_vec2 (uniforms, "normalScale", &normal_scale);
+      gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (normalScale), &normal_scale);
     }
 }
 

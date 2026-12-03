@@ -81,12 +81,12 @@ gthree_hemisphere_light_real_setup (GthreeLight *light,
   graphene_matrix_transform_vec3 (view_matrix, &direction, &direction);
   graphene_vec3_normalize (&direction, &direction);
 
-  gthree_uniforms_set_vec3 (priv->uniforms, "direction", &direction);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (direction), &direction);
 
   graphene_vec3_scale (gthree_light_get_color (light), intensity, &color);
-  gthree_uniforms_set_vec3 (priv->uniforms, "skyColor", &color);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (skyColor), &color);
   graphene_vec3_scale (&priv->ground_color, intensity, &color);
-  gthree_uniforms_set_vec3 (priv->uniforms, "groundColor", &color);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (groundColor), &color);
 
   g_ptr_array_add (setup->hemi, priv->uniforms);
 

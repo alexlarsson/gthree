@@ -4,6 +4,10 @@
 #include "gthreeuniforms.h"
 #include "gthreeprivate.h"
 
+#define GTHREE_DEFINE_QUARK(name) G_DEFINE_QUARK (name, gthree_uniform_##name)
+#include "gthreeuniformquarks.inc"
+#undef GTHREE_DEFINE_QUARK
+
 struct _GthreeUniform {
   GQuark name;
   GthreeUniformType type;
@@ -276,10 +280,10 @@ gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms)
           }
       }
 
-  GthreeUniform *points_transform = gthree_uniforms_lookup_from_string (uniforms, "uvTransform");
-  GthreeUniform *map = gthree_uniforms_lookup_from_string (uniforms, "map");
+  GthreeUniform *points_transform = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (uvTransform));
+  GthreeUniform *map = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (map));
   if (!map || !map->value.texture)
-    map = gthree_uniforms_lookup_from_string (uniforms, "alphaMap");
+    map = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (alphaMap));
   if (points_transform && map && map->type == GTHREE_UNIFORM_TYPE_TEXTURE && map->value.texture)
     {
       graphene_matrix_t matrix;

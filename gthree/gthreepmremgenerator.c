@@ -158,7 +158,7 @@ render_cube (GthreePMREMGeneratorPrivate *priv,
   gthree_mesh_set_material (priv->mesh, 0, GTHREE_MATERIAL (material));
   for (int face = 0; face < 6; face++)
     {
-      gthree_uniforms_set_int (uniforms, "faceIndex", face);
+      gthree_uniforms_setq_int (uniforms, GTHREE_QUARK (faceIndex), face);
       if (!gthree_renderer_set_render_target (priv->renderer, target, face, lod, NULL) ||
           !gthree_renderer_render (priv->renderer, priv->scene, priv->camera, NULL))
         return FALSE;
@@ -203,9 +203,9 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   gboolean success = FALSE;
   GthreeUniforms *uniforms = gthree_shader_get_uniforms (
       gthree_material_get_shader (GTHREE_MATERIAL (priv->cubemap_material)));
-  gthree_uniforms_set_texture (uniforms, "envMap", cube_texture);
-  gthree_uniforms_set_float (uniforms, "flipEnvMap",
-                             GTHREE_IS_CUBE_TEXTURE (cube_texture) ? -1.f : 1.f);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), cube_texture);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (flipEnvMap),
+                              GTHREE_IS_CUBE_TEXTURE (cube_texture) ? -1.f : 1.f);
   if (!render_cube (priv, priv->source_target, 0, priv->cubemap_material))
     goto out;
   gthree_render_target_update_mipmap (priv->source_target, renderer);
@@ -215,11 +215,11 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
       gthree_material_get_shader (GTHREE_MATERIAL (priv->ggx_material)));
   GthreeUniforms *integration = gthree_shader_get_uniforms (
       gthree_material_get_shader (GTHREE_MATERIAL (priv->integration_material)));
-  gthree_uniforms_set_texture (ggx, "envMap", source);
-  gthree_uniforms_set_texture (integration, "envMap", source);
-  gthree_uniforms_set_float (integration, "sourceLod",
-                             log2f ((float) cube_size / INTEGRATION_SIZE));
-  gthree_uniforms_set_int (integration, "sourceSize", INTEGRATION_SIZE);
+  gthree_uniforms_setq_texture (ggx, GTHREE_QUARK (envMap), source);
+  gthree_uniforms_setq_texture (integration, GTHREE_QUARK (envMap), source);
+  gthree_uniforms_setq_float (integration, GTHREE_QUARK (sourceLod),
+                              log2f ((float) cube_size / INTEGRATION_SIZE));
+  gthree_uniforms_setq_int (integration, GTHREE_QUARK (sourceSize), INTEGRATION_SIZE);
 
   for (int lod = 0; lod <= max_lod; lod++)
     {
@@ -227,7 +227,7 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
       GthreeShaderMaterial *material;
       if (lod > max_lod - INTEGRATION_LEVELS)
         {
-          gthree_uniforms_set_float (integration, "roughness", roughness);
+          gthree_uniforms_setq_float (integration, GTHREE_QUARK (roughness), roughness);
           material = priv->integration_material;
         }
       else
@@ -236,8 +236,8 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
                            ? log2f (cube_size) +
                                  0.5f * log2f (6.f / (GGX_SAMPLES * powf (roughness, 4))) + 0.5f
                            : 0;
-          gthree_uniforms_set_float (ggx, "roughness", roughness);
-          gthree_uniforms_set_float (ggx, "lodBias", bias);
+          gthree_uniforms_setq_float (ggx, GTHREE_QUARK (roughness), roughness);
+          gthree_uniforms_setq_float (ggx, GTHREE_QUARK (lodBias), bias);
           material = priv->ggx_material;
         }
       if (!render_cube (priv, target, lod, material))

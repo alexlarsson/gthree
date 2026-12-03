@@ -69,9 +69,9 @@ gthree_mesh_distance_material_real_set_uniforms (GthreeMaterial *material,
   GthreeMeshDistanceMaterialPrivate *priv =
       gthree_mesh_distance_material_get_instance_private (distance);
 
-  gthree_uniforms_set_float (uniforms, "nearDistance", priv->nearDistance);
-  gthree_uniforms_set_float (uniforms, "farDistance", priv->farDistance);
-  gthree_uniforms_set_vec3 (uniforms, "referencePosition", &priv->reference_point);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (nearDistance), priv->nearDistance);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (farDistance), priv->farDistance);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (referencePosition), &priv->reference_point);
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_distance_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);

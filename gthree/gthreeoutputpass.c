@@ -1,3 +1,4 @@
+#include "gthreeprivate.h"
 #include "gthreepostprocessingprivate.h"
 #include "gthreerenderer.h"
 
@@ -60,10 +61,10 @@ gthree_output_pass_render (GthreePass *base,
     gthree_shader_remove_define (shader, "OUTPUT_TONE_MAPPING");
   else
     gthree_shader_set_define (shader, "OUTPUT_TONE_MAPPING", functions[mapping]);
-  gthree_uniforms_set_float (uniforms, "toneMappingExposure",
-                             gthree_renderer_get_tone_mapping_exposure (renderer));
-  gthree_uniforms_set_texture (uniforms, "tDiffuse",
-                               gthree_render_target_get_texture (read_buffer));
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (toneMappingExposure),
+                              gthree_renderer_get_tone_mapping_exposure (renderer));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (read_buffer));
   gthree_postprocessing_draw (pass->quad, pass->material, renderer,
                               render_to_screen ? NULL : write_buffer);
 }

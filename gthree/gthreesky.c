@@ -210,26 +210,26 @@ gthree_sky_set_direct_uniforms (GthreeObject *object,
   GthreeSky *sky = GTHREE_SKY (object);
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
   const struct {
-    const char *name;
+    GQuark name;
     float value;
-  } uniforms[] = { { "turbidity", priv->turbidity },
-                   { "rayleigh", priv->rayleigh },
-                   { "mieCoefficient", priv->mie_coefficient },
-                   { "mieDirectionalG", priv->mie_directional_g },
-                   { "cloudScale", priv->cloud_scale },
-                   { "cloudSpeed", priv->cloud_speed },
-                   { "cloudCoverage", priv->cloud_coverage },
-                   { "cloudDensity", priv->cloud_density },
-                   { "cloudElevation", priv->cloud_elevation },
-                   { "time", priv->time } };
+  } uniforms[] = { { GTHREE_QUARK (turbidity), priv->turbidity },
+                   { GTHREE_QUARK (rayleigh), priv->rayleigh },
+                   { GTHREE_QUARK (mieCoefficient), priv->mie_coefficient },
+                   { GTHREE_QUARK (mieDirectionalG), priv->mie_directional_g },
+                   { GTHREE_QUARK (cloudScale), priv->cloud_scale },
+                   { GTHREE_QUARK (cloudSpeed), priv->cloud_speed },
+                   { GTHREE_QUARK (cloudCoverage), priv->cloud_coverage },
+                   { GTHREE_QUARK (cloudDensity), priv->cloud_density },
+                   { GTHREE_QUARK (cloudElevation), priv->cloud_elevation },
+                   { GTHREE_QUARK (time), priv->time } };
 
   for (guint i = 0; i < G_N_ELEMENTS (uniforms); i++)
-    glUniform1f (gthree_program_lookup_uniform_location_from_string (program, uniforms[i].name),
+    glUniform1f (gthree_program_lookup_uniform_location (program, uniforms[i].name),
                  uniforms[i].value);
-  glUniform3f (gthree_program_lookup_uniform_location_from_string (program, "sunPosition"),
+  glUniform3f (gthree_program_lookup_uniform_location (program, GTHREE_QUARK (sunPosition)),
                graphene_vec3_get_x (&priv->sun_position), graphene_vec3_get_y (&priv->sun_position),
                graphene_vec3_get_z (&priv->sun_position));
-  glUniform3f (gthree_program_lookup_uniform_location_from_string (program, "up"),
+  glUniform3f (gthree_program_lookup_uniform_location (program, GTHREE_QUARK (up)),
                graphene_vec3_get_x (&priv->up), graphene_vec3_get_y (&priv->up),
                graphene_vec3_get_z (&priv->up));
 

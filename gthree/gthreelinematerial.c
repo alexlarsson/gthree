@@ -57,14 +57,14 @@ set_uniforms (GthreeMaterial *material,
   int ratio = target ? 1 : gthree_renderer_get_pixel_ratio (renderer);
   graphene_vec2_init (&priv->resolution, MAX (1, graphene_rect_get_width (viewport) / ratio),
                       MAX (1, graphene_rect_get_height (viewport) / ratio));
-  gthree_uniforms_set_vec2 (uniforms, "resolution", &priv->resolution);
-  gthree_uniforms_set_vec3 (uniforms, "diffuse", &priv->color);
-  gthree_uniforms_set_float (uniforms, "linewidth", priv->line_width);
-  gthree_uniforms_set_float (uniforms, "dashScale", priv->dash_scale);
-  gthree_uniforms_set_float (uniforms, "dashOffset", priv->dash_offset);
-  gthree_uniforms_set_float (uniforms, "dashSize", priv->dash_size);
-  gthree_uniforms_set_float (uniforms, "gapSize",
-                             MAX (priv->gap_size, 0.000001f - priv->dash_size));
+  gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (resolution), &priv->resolution);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (linewidth), priv->line_width);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (dashScale), priv->dash_scale);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (dashOffset), priv->dash_offset);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (dashSize), priv->dash_size);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (gapSize),
+                              MAX (priv->gap_size, 0.000001f - priv->dash_size));
 }
 
 static void

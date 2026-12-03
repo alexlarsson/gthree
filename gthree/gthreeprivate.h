@@ -20,6 +20,12 @@
 #include <gthree/gthreespotlightshadow.h>
 #include <json-glib/json-glib.h>
 
+#define GTHREE_QUARK(name) gthree_uniform_##name##_quark ()
+#define GTHREE_DEFINE_QUARK(name)                                                                  \
+  G_GNUC_INTERNAL GQuark gthree_uniform_##name##_quark (void) G_GNUC_CONST;
+#include "gthreeuniformquarks.inc"
+#undef GTHREE_DEFINE_QUARK
+
 void gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
                                                          GthreeProgram *program);
 GthreeShader *gthree_get_shader_from_library (const char *name);

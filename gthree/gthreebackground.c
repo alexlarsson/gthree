@@ -106,7 +106,7 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           GthreeMaterial *material = gthree_mesh_get_material (background->box, 0);
           GthreeShader *shader = gthree_material_get_shader (material);
           GthreeUniforms *uniforms = gthree_shader_get_uniforms (shader);
-          GthreeUniform *uni = gthree_uniforms_lookup_from_string (uniforms, "tCube");
+          GthreeUniform *uni = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (tCube));
           g_assert (uni != NULL);
 
           gthree_uniform_set_texture (uni, bg_texture);
@@ -121,7 +121,7 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
       graphene_matrix_t rotation;
       gthree_environment_rotation_matrix (gthree_scene_get_background_rotation (scene), bg_texture,
                                           &rotation);
-      gthree_uniforms_set_matrix3 (uniforms, "backgroundRotation", &rotation);
+      gthree_uniforms_setq_matrix3 (uniforms, GTHREE_QUARK (backgroundRotation), &rotation);
       bg_mesh = background->box;
     }
   else if (bg_texture && GTHREE_IS_TEXTURE (bg_texture))
@@ -155,7 +155,7 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           GthreeMaterial *material = gthree_mesh_get_material (background->plane, 0);
           GthreeShader *shader = gthree_material_get_shader (material);
           GthreeUniforms *uniforms = gthree_shader_get_uniforms (shader);
-          GthreeUniform *uni = gthree_uniforms_lookup_from_string (uniforms, "t2D");
+          GthreeUniform *uni = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (t2D));
           g_assert (uni != NULL);
 
           gthree_uniform_set_texture (uni, bg_texture);

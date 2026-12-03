@@ -69,9 +69,10 @@ gtao_resize (GthreePass *base, int width, int height)
   gthree_render_target_set_size (pass->denoise_target, pass->width, pass->height);
   graphene_vec2_t resolution;
   graphene_vec2_init (&resolution, pass->width, pass->height);
-  gthree_uniforms_set_vec2 (gthree_postprocessing_uniforms (pass->ao), "resolution", &resolution);
-  gthree_uniforms_set_vec2 (gthree_postprocessing_uniforms (pass->denoise), "resolution",
-                            &resolution);
+  gthree_uniforms_setq_vec2 (gthree_postprocessing_uniforms (pass->ao), GTHREE_QUARK (resolution),
+                             &resolution);
+  gthree_uniforms_setq_vec2 (gthree_postprocessing_uniforms (pass->denoise),
+                             GTHREE_QUARK (resolution), &resolution);
 }
 
 static void
@@ -106,30 +107,34 @@ gtao_render (GthreePass *base,
       GthreeUniforms *uniforms = gthree_postprocessing_uniforms (materials[i]);
       gthree_shader_set_define (gthree_shader_material_get_shader (materials[i]),
                                 "PERSPECTIVE_CAMERA", perspective);
-      gthree_uniforms_set_float (uniforms, "cameraNear", gthree_camera_get_near (pass->camera));
-      gthree_uniforms_set_float (uniforms, "cameraFar", gthree_camera_get_far (pass->camera));
-      gthree_uniforms_set_matrix4 (uniforms, "cameraProjectionMatrix", projection);
-      gthree_uniforms_set_matrix4 (uniforms, "cameraProjectionMatrixInverse", &inverse);
-      gthree_uniforms_set_matrix4 (uniforms, "cameraWorldMatrix",
-                                   gthree_object_get_world_matrix (GTHREE_OBJECT (pass->camera)));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (cameraNear),
+                                  gthree_camera_get_near (pass->camera));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (cameraFar),
+                                  gthree_camera_get_far (pass->camera));
+      gthree_uniforms_setq_matrix4 (uniforms, GTHREE_QUARK (cameraProjectionMatrix), projection);
+      gthree_uniforms_setq_matrix4 (uniforms, GTHREE_QUARK (cameraProjectionMatrixInverse),
+                                    &inverse);
+      gthree_uniforms_setq_matrix4 (uniforms, GTHREE_QUARK (cameraWorldMatrix),
+                                    gthree_object_get_world_matrix (GTHREE_OBJECT (pass->camera)));
     }
   GthreeUniforms *ao = gthree_postprocessing_uniforms (pass->ao);
-  gthree_uniforms_set_float (ao, "radius", pass->radius);
-  gthree_uniforms_set_float (ao, "thickness", pass->thickness);
+  gthree_uniforms_setq_float (ao, GTHREE_QUARK (radius), pass->radius);
+  gthree_uniforms_setq_float (ao, GTHREE_QUARK (thickness), pass->thickness);
   if (!gthree_postprocessing_draw (pass->quad, pass->ao, renderer, pass->ao_target))
     return;
-  gthree_uniforms_set_float (gthree_postprocessing_uniforms (pass->denoise), "radius",
-                             pass->denoise_radius);
+  gthree_uniforms_setq_float (gthree_postprocessing_uniforms (pass->denoise), GTHREE_QUARK (radius),
+                              pass->denoise_radius);
   if (!gthree_postprocessing_draw (pass->quad, pass->denoise, renderer, pass->denoise_target))
     return;
   GthreeUniforms *uniforms = gthree_postprocessing_uniforms (pass->composite);
-  gthree_uniforms_set_texture (uniforms, "tDiffuse", gthree_render_target_get_texture (read));
-  gthree_uniforms_set_texture (
-      uniforms, "tAO",
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (read));
+  gthree_uniforms_setq_texture (
+      uniforms, GTHREE_QUARK (tAO),
       gthree_render_target_get_texture (
           pass->output == GTHREE_GTAO_OUTPUT_AO ? pass->ao_target : pass->denoise_target));
-  gthree_uniforms_set_float (uniforms, "intensity", pass->intensity);
-  gthree_uniforms_set_int (uniforms, "outputMode", pass->output);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (intensity), pass->intensity);
+  gthree_uniforms_setq_int (uniforms, GTHREE_QUARK (outputMode), pass->output);
   gthree_postprocessing_draw (pass->quad, pass->composite, renderer, screen ? NULL : write);
 }
 
@@ -220,25 +225,25 @@ gthree_gtao_pass_init (GthreeGtaoPass *pass)
                             vectors->str);
   g_string_free (vectors, TRUE);
   GthreeUniforms *uniforms = gthree_postprocessing_uniforms (pass->ao);
-  gthree_uniforms_set_float (uniforms, "distanceExponent", 1);
-  gthree_uniforms_set_float (uniforms, "distanceFallOff", 1);
-  gthree_uniforms_set_float (uniforms, "scale", 1);
-  gthree_uniforms_set_texture (uniforms, "tNoise", pass->ao_noise);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (distanceExponent), 1);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (distanceFallOff), 1);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (scale), 1);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tNoise), pass->ao_noise);
   uniforms = gthree_postprocessing_uniforms (pass->denoise);
-  gthree_uniforms_set_texture (uniforms, "tDiffuse",
-                               gthree_render_target_get_texture (pass->ao_target));
-  gthree_uniforms_set_texture (uniforms, "tNoise", pass->denoise_noise);
-  gthree_uniforms_set_float (uniforms, "lumaPhi", 10);
-  gthree_uniforms_set_float (uniforms, "depthPhi", 2);
-  gthree_uniforms_set_float (uniforms, "normalPhi", 3);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (pass->ao_target));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tNoise), pass->denoise_noise);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (lumaPhi), 10);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (depthPhi), 2);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (normalPhi), 3);
   GthreeShaderMaterial *all[] = { pass->ao, pass->denoise, pass->composite };
   for (guint i = 0; i < G_N_ELEMENTS (all); i++)
     {
       uniforms = gthree_postprocessing_uniforms (all[i]);
-      gthree_uniforms_set_texture (uniforms, "tNormal",
-                                   gthree_render_target_get_texture (pass->gbuffer));
-      gthree_uniforms_set_texture (uniforms, "tDepth",
-                                   gthree_render_target_get_depth_texture (pass->gbuffer));
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tNormal),
+                                    gthree_render_target_get_texture (pass->gbuffer));
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tDepth),
+                                    gthree_render_target_get_depth_texture (pass->gbuffer));
     }
   gtao_resize (GTHREE_PASS (pass), 1, 1);
 }

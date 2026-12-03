@@ -177,9 +177,9 @@ gthree_mesh_material_set_uniforms (GthreeMaterial *material,
   GTHREE_MATERIAL_CLASS (gthree_mesh_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
   if (priv->shadow_map)
-    gthree_uniforms_set_texture (uniforms, "map", priv->shadow_map);
+    gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->shadow_map);
   if (priv->shadow_alpha_map)
-    gthree_uniforms_set_texture (uniforms, "alphaMap", priv->shadow_alpha_map);
+    gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (alphaMap), priv->shadow_alpha_map);
 }
 
 static void

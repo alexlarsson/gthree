@@ -112,36 +112,19 @@ gthree_mesh_lambert_material_real_set_uniforms (GthreeMaterial *material,
   GthreeMeshLambertMaterial *lambert = GTHREE_MESH_LAMBERT_MATERIAL (material);
   GthreeMeshLambertMaterialPrivate *priv =
       gthree_mesh_lambert_material_get_instance_private (lambert);
-  GthreeUniform *uni;
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_lambert_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "emissive");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->emissive);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "map");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->map);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (emissive), &priv->emissive);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
   if (priv->env_map)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "envMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->env_map);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "reflectivity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->reflectivity);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "refractionRatio");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->refraction_ratio);
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), priv->env_map);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (reflectivity), priv->reflectivity);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (refractionRatio), priv->refraction_ratio);
     }
 }
 

@@ -127,22 +127,13 @@ gthree_sprite_material_real_set_uniforms (GthreeMaterial *material,
 {
   GthreeSpriteMaterial *sprite_material = GTHREE_SPRITE_MATERIAL (material);
   GthreeSpriteMaterialPrivate *priv = gthree_sprite_material_get_instance_private (sprite_material);
-  GthreeUniform *uni;
 
   GTHREE_MATERIAL_CLASS (gthree_sprite_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "rotation");
-  if (uni != NULL)
-    gthree_uniform_set_float (uni, priv->rotation);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "map");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->map);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (rotation), priv->rotation);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
 #ifdef TODO
   if (material.map != = null)

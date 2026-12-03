@@ -1,3 +1,4 @@
+#include "gthreeprivate.h"
 #include <math.h>
 #include <epoxy/gl.h>
 
@@ -148,7 +149,7 @@ gthree_fullscreen_quad_pass_set_material (GthreeFullscreenQuadPass *pass, Gthree
 
 struct _GthreeShaderPass {
   GthreePass parent;
-  char *texture_id;
+  GQuark texture_id;
   float time;
   GthreeMaterial *material;
   GthreeUniforms *uniforms; // Owned by shader in material
@@ -171,7 +172,6 @@ gthree_shader_pass_finalize (GObject *obj)
 {
   GthreeShaderPass *pass = GTHREE_SHADER_PASS (obj);
 
-  g_free (pass->texture_id);
   g_clear_object (&pass->material);
   g_clear_object (&pass->fs_quad);
 
@@ -191,10 +191,10 @@ gthree_shader_pass_render (GthreePass *pass,
 
   shader_pass->time += delta_time;
 
-  gthree_uniforms_set_texture (shader_pass->uniforms, shader_pass->texture_id,
-                               gthree_render_target_get_texture (read_buffer));
+  gthree_uniforms_setq_texture (shader_pass->uniforms, shader_pass->texture_id,
+                                gthree_render_target_get_texture (read_buffer));
 
-  gthree_uniforms_set_float (shader_pass->uniforms, "time", shader_pass->time);
+  gthree_uniforms_setq_float (shader_pass->uniforms, GTHREE_QUARK (time), shader_pass->time);
 
   if (!gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : write_buffer, 0, 0,
                                           NULL))
@@ -225,10 +225,7 @@ gthree_shader_pass_new (GthreeShader *shader, const char *texture_id)
   GthreeShaderPass *pass = g_object_new (GTHREE_TYPE_SHADER_PASS, NULL);
   GthreeShaderMaterial *material = NULL;
 
-  if (texture_id == NULL)
-    texture_id = "tDiffuse";
-
-  pass->texture_id = g_strdup (texture_id);
+  pass->texture_id = texture_id ? g_quark_from_string (texture_id) : GTHREE_QUARK (tDiffuse);
 
   material = gthree_shader_material_new (shader);
   gthree_material_set_depth_test (GTHREE_MATERIAL (material), FALSE);
@@ -555,9 +552,10 @@ gthree_bloom_pass_render (GthreePass *pass,
   gthree_fullscreen_quad_pass_set_material (GTHREE_FULLSCREEN_QUAD_PASS (bloom_pass->fs_quad),
                                             GTHREE_MATERIAL (bloom_pass->convolution_material));
 
-  gthree_uniforms_set_texture (bloom_pass->convolution_uniforms, "tDiffuse",
-                               gthree_render_target_get_texture (read_buffer));
-  gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms, "uImageIncrement", &blurX);
+  gthree_uniforms_setq_texture (bloom_pass->convolution_uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (read_buffer));
+  gthree_uniforms_setq_vec2 (bloom_pass->convolution_uniforms, GTHREE_QUARK (uImageIncrement),
+                             &blurX);
 
   if (!gthree_renderer_set_render_target (renderer, bloom_pass->render_target_x, 0, 0, NULL))
     return;
@@ -566,9 +564,10 @@ gthree_bloom_pass_render (GthreePass *pass,
                       mask_active);
 
   // Render quad with blured scene into texture (convolution pass 2)
-  gthree_uniforms_set_texture (bloom_pass->convolution_uniforms, "tDiffuse",
-                               gthree_render_target_get_texture (bloom_pass->render_target_x));
-  gthree_uniforms_set_vec2 (bloom_pass->convolution_uniforms, "uImageIncrement", &blurY);
+  gthree_uniforms_setq_texture (bloom_pass->convolution_uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (bloom_pass->render_target_x));
+  gthree_uniforms_setq_vec2 (bloom_pass->convolution_uniforms, GTHREE_QUARK (uImageIncrement),
+                             &blurY);
 
   if (!gthree_renderer_set_render_target (renderer, bloom_pass->render_target_y, 0, 0, NULL))
     return;
@@ -580,8 +579,8 @@ gthree_bloom_pass_render (GthreePass *pass,
 
   gthree_fullscreen_quad_pass_set_material (GTHREE_FULLSCREEN_QUAD_PASS (bloom_pass->fs_quad),
                                             GTHREE_MATERIAL (bloom_pass->copy_material));
-  gthree_uniforms_set_texture (bloom_pass->copy_uniforms, "tDiffuse",
-                               gthree_render_target_get_texture (bloom_pass->render_target_y));
+  gthree_uniforms_setq_texture (bloom_pass->copy_uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (bloom_pass->render_target_y));
 
   if (mask_active)
     {
@@ -644,7 +643,7 @@ gthree_bloom_pass_new (float strength, float sigma, int resolution)
   copy_shader = gthree_clone_shader_from_library ("copy");
 
   pass->copy_uniforms = gthree_shader_get_uniforms (copy_shader);
-  gthree_uniforms_set_float (pass->copy_uniforms, "opacity", strength);
+  gthree_uniforms_setq_float (pass->copy_uniforms, GTHREE_QUARK (opacity), strength);
 
   pass->copy_material = gthree_shader_material_new (copy_shader);
   gthree_material_set_blend_mode (GTHREE_MATERIAL (pass->copy_material), GTHREE_BLEND_ADDITIVE,
@@ -662,8 +661,8 @@ gthree_bloom_pass_new (float strength, float sigma, int resolution)
   gthree_shader_set_defines (convolution_shader, defines);
 
   pass->convolution_uniforms = gthree_shader_get_uniforms (convolution_shader);
-  gthree_uniforms_set_vec2 (pass->convolution_uniforms, "uImageIncrement", &blurX);
-  gthree_uniforms_set_float_array (pass->convolution_uniforms, "cKernel", kernel);
+  gthree_uniforms_setq_vec2 (pass->convolution_uniforms, GTHREE_QUARK (uImageIncrement), &blurX);
+  gthree_uniforms_setq_float_array (pass->convolution_uniforms, GTHREE_QUARK (cKernel), kernel);
 
   pass->convolution_material = gthree_shader_material_new (convolution_shader);
 

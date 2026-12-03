@@ -1,3 +1,4 @@
+#include "gthreeprivate.h"
 #include <math.h>
 #include <graphene-gobject.h>
 
@@ -48,14 +49,11 @@ gthree_line_basic_material_real_set_uniforms (GthreeMaterial *material,
   GthreeLineBasicMaterial *line_basic = GTHREE_LINE_BASIC_MATERIAL (material);
   GthreeLineBasicMaterialPrivate *priv =
       gthree_line_basic_material_get_instance_private (line_basic);
-  GthreeUniform *uni;
 
   GTHREE_MATERIAL_CLASS (gthree_line_basic_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
 }
 
 static gboolean

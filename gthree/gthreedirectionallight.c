@@ -123,7 +123,7 @@ gthree_directional_light_real_setup (GthreeLight *light,
   graphene_vec3_t direction;
   const graphene_matrix_t *view_matrix = gthree_camera_get_world_inverse_matrix (camera);
   graphene_vec3_scale (gthree_light_get_color (light), intensity, &color);
-  gthree_uniforms_set_vec3 (priv->uniforms, "color", &color);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (color), &color);
 
   graphene_matrix_get_row (gthree_object_get_world_matrix (GTHREE_OBJECT (light)), 3, &light_pos);
   graphene_matrix_get_row (gthree_object_get_world_matrix (priv->target), 3, &target_pos);
@@ -132,10 +132,10 @@ gthree_directional_light_real_setup (GthreeLight *light,
   graphene_vec4_get_xyz (&light_pos, &direction);
   graphene_vec3_normalize (&direction, &direction);
   graphene_matrix_transform_vec3 (view_matrix, &direction, &direction); //transformDirection()
-  gthree_uniforms_set_vec3 (priv->uniforms, "direction", &direction);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (direction), &direction);
 
-  gthree_uniforms_set_int (priv->uniforms, "shadow",
-                           gthree_object_get_cast_shadow (GTHREE_OBJECT (light)) != FALSE);
+  gthree_uniforms_setq_int (priv->uniforms, GTHREE_QUARK (shadow),
+                            gthree_object_get_cast_shadow (GTHREE_OBJECT (light)) != FALSE);
 
   if (gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
     {
@@ -144,14 +144,14 @@ gthree_directional_light_real_setup (GthreeLight *light,
       graphene_matrix_t shadow_matrix;
       graphene_vec2_t size;
 
-      gthree_uniforms_set_float (priv->uniforms, "shadowBias",
-                                 gthree_light_shadow_get_bias (shadow));
-      gthree_uniforms_set_float (priv->uniforms, "shadowRadius",
-                                 gthree_light_shadow_get_radius (shadow));
+      gthree_uniforms_setq_float (priv->uniforms, GTHREE_QUARK (shadowBias),
+                                  gthree_light_shadow_get_bias (shadow));
+      gthree_uniforms_setq_float (priv->uniforms, GTHREE_QUARK (shadowRadius),
+                                  gthree_light_shadow_get_radius (shadow));
 
       graphene_vec2_init (&size, gthree_light_shadow_get_map_width (shadow),
                           gthree_light_shadow_get_map_height (shadow));
-      gthree_uniforms_set_vec2 (priv->uniforms, "shadowMapSize", &size);
+      gthree_uniforms_setq_vec2 (priv->uniforms, GTHREE_QUARK (shadowMapSize), &size);
 
       GthreeRenderTarget *shadow_map = gthree_light_shadow_get_map (shadow);
       if (shadow_map)
@@ -168,15 +168,15 @@ gthree_directional_light_real_setup (GthreeLight *light,
 
       GthreeUniforms *shadow_uniforms = gthree_uniforms_new_from_definitions (
           shadow_uniforms_def, G_N_ELEMENTS (shadow_uniforms_def));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowIntensity",
-                                 gthree_light_shadow_get_intensity (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowBias",
-                                 gthree_light_shadow_get_bias (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowNormalBias",
-                                 gthree_light_shadow_get_normal_bias (shadow));
-      gthree_uniforms_set_float (shadow_uniforms, "shadowRadius",
-                                 gthree_light_shadow_get_radius (shadow));
-      gthree_uniforms_set_vec2 (shadow_uniforms, "shadowMapSize", &size);
+      gthree_uniforms_setq_float (shadow_uniforms, GTHREE_QUARK (shadowIntensity),
+                                  gthree_light_shadow_get_intensity (shadow));
+      gthree_uniforms_setq_float (shadow_uniforms, GTHREE_QUARK (shadowBias),
+                                  gthree_light_shadow_get_bias (shadow));
+      gthree_uniforms_setq_float (shadow_uniforms, GTHREE_QUARK (shadowNormalBias),
+                                  gthree_light_shadow_get_normal_bias (shadow));
+      gthree_uniforms_setq_float (shadow_uniforms, GTHREE_QUARK (shadowRadius),
+                                  gthree_light_shadow_get_radius (shadow));
+      gthree_uniforms_setq_vec2 (shadow_uniforms, GTHREE_QUARK (shadowMapSize), &size);
       g_ptr_array_add (setup->directional_light_shadows, shadow_uniforms);
     }
 

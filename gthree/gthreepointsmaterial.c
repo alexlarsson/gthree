@@ -128,7 +128,6 @@ gthree_points_material_real_set_uniforms (GthreeMaterial *material,
 {
   GthreePointsMaterial *points_material = GTHREE_POINTS_MATERIAL (material);
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
-  GthreeUniform *uni;
 
   int pixel_ratio = gthree_renderer_get_pixel_ratio (renderer);
   int height = gthree_renderer_get_height (renderer);
@@ -136,21 +135,10 @@ gthree_points_material_real_set_uniforms (GthreeMaterial *material,
   GTHREE_MATERIAL_CLASS (gthree_points_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "size");
-  if (uni != NULL)
-    gthree_uniform_set_float (uni, priv->size * pixel_ratio);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "scale");
-  if (uni != NULL)
-    gthree_uniform_set_float (uni, 0.5 * height);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "map");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->map);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (size), priv->size * pixel_ratio);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (scale), 0.5 * height);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
 #ifdef TODO
   if (material.map != = null)

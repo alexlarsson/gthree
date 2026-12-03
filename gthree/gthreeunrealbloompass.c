@@ -1,3 +1,4 @@
+#include "gthreeprivate.h"
 #include <math.h>
 #include "gthreepostprocessingprivate.h"
 
@@ -34,8 +35,9 @@ bloom_resize (GthreePass *base, int width, int height)
       graphene_vec2_t size;
       gthree_render_target_set_size (pass->horizontal[i], width, height);
       gthree_render_target_set_size (pass->vertical[i], width, height);
-      gthree_uniforms_set_vec2 (gthree_postprocessing_uniforms (pass->blur[i]), "invSize",
-                                graphene_vec2_init (&size, 1.f / width, 1.f / height));
+      gthree_uniforms_setq_vec2 (gthree_postprocessing_uniforms (pass->blur[i]),
+                                 GTHREE_QUARK (invSize),
+                                 graphene_vec2_init (&size, 1.f / width, 1.f / height));
       width = MAX (1, (width + 1) / 2);
       height = MAX (1, (height + 1) / 2);
     }
@@ -56,8 +58,9 @@ bloom_render (GthreePass *base,
     bloom_resize (base, gthree_render_target_get_width (read),
                   gthree_render_target_get_height (read));
   GthreeUniforms *uniforms = gthree_postprocessing_uniforms (pass->high);
-  gthree_uniforms_set_texture (uniforms, "tDiffuse", gthree_render_target_get_texture (read));
-  gthree_uniforms_set_float (uniforms, "threshold", pass->threshold);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (read));
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (threshold), pass->threshold);
   if (!gthree_postprocessing_draw (pass->quad, pass->high, renderer, pass->bright))
     return;
   GthreeTexture *input = gthree_render_target_get_texture (pass->bright);
@@ -65,21 +68,24 @@ bloom_render (GthreePass *base,
     {
       graphene_vec2_t direction;
       uniforms = gthree_postprocessing_uniforms (pass->blur[i]);
-      gthree_uniforms_set_texture (uniforms, "colorTexture", input);
-      gthree_uniforms_set_vec2 (uniforms, "direction", graphene_vec2_init (&direction, 1, 0));
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (colorTexture), input);
+      gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (direction),
+                                 graphene_vec2_init (&direction, 1, 0));
       if (!gthree_postprocessing_draw (pass->quad, pass->blur[i], renderer, pass->horizontal[i]))
         return;
-      gthree_uniforms_set_texture (uniforms, "colorTexture",
-                                   gthree_render_target_get_texture (pass->horizontal[i]));
-      gthree_uniforms_set_vec2 (uniforms, "direction", graphene_vec2_init (&direction, 0, 1));
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (colorTexture),
+                                    gthree_render_target_get_texture (pass->horizontal[i]));
+      gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (direction),
+                                 graphene_vec2_init (&direction, 0, 1));
       if (!gthree_postprocessing_draw (pass->quad, pass->blur[i], renderer, pass->vertical[i]))
         return;
       input = gthree_render_target_get_texture (pass->vertical[i]);
     }
   uniforms = gthree_postprocessing_uniforms (pass->composite);
-  gthree_uniforms_set_texture (uniforms, "tDiffuse", gthree_render_target_get_texture (read));
-  gthree_uniforms_set_float (uniforms, "strength", pass->strength);
-  gthree_uniforms_set_float (uniforms, "radius", pass->radius);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (read));
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (strength), pass->strength);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (radius), pass->radius);
   gthree_postprocessing_draw (pass->quad, pass->composite, renderer, screen ? NULL : write);
 }
 
@@ -140,9 +146,9 @@ gthree_unreal_bloom_pass_init (GthreeUnrealBloomPass *pass)
       g_autofree char *pairs = g_strdup_printf ("%u", offsets->len);
       gthree_shader_set_define (shader, "KERNEL_PAIRS", pairs);
       GthreeUniforms *uniforms = gthree_postprocessing_uniforms (pass->blur[i]);
-      gthree_uniforms_set_float (uniforms, "centerWeight", coefficients[0]);
-      gthree_uniforms_set_float_array (uniforms, "gaussianOffsets", offsets);
-      gthree_uniforms_set_float_array (uniforms, "gaussianWeights", weights);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (centerWeight), coefficients[0]);
+      gthree_uniforms_setq_float_array (uniforms, GTHREE_QUARK (gaussianOffsets), offsets);
+      gthree_uniforms_setq_float_array (uniforms, GTHREE_QUARK (gaussianWeights), weights);
       pass->horizontal[i] = gthree_postprocessing_target (1, 1);
       pass->vertical[i] = gthree_postprocessing_target (1, 1);
       g_autofree char *name = g_strdup_printf ("blurTexture%d", i + 1);
