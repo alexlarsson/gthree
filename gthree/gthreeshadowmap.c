@@ -231,49 +231,31 @@ shadow_map_render_object (GthreeShadowMap *shadows,
           gthree_binding_states_reset (shadows->bindings);
           gthree_object_update (object, renderer);
 
-          // TODO: Abstract this out into vfuncs
           if (GTHREE_IS_MESH (object))
             {
-              // TODO: Handle multi material
-              geometry = gthree_mesh_get_geometry (GTHREE_MESH (object));
-              uses_groups = gthree_mesh_get_n_materials (GTHREE_MESH (object)) > 1;
-              material = gthree_mesh_get_material (GTHREE_MESH (object), 0);
+              GthreeMesh *mesh = GTHREE_MESH (object);
+              geometry = gthree_mesh_get_geometry (mesh);
+              uses_groups = gthree_mesh_get_n_materials (mesh) > 1;
+              int draws = uses_groups && geometry ? gthree_geometry_get_n_groups (geometry) : 1;
+
+              for (int i = 0; geometry && i < draws; i++)
+                {
+                  GthreeGeometryGroup *group =
+                      uses_groups ? gthree_geometry_get_group (geometry, i) : NULL;
+                  material = gthree_mesh_get_material (mesh, group ? group->material_index : 0);
+                  if (!material || !gthree_material_get_is_visible (material))
+                    continue;
+
+                  GthreeMaterial *depth_material = get_depth_material (
+                      shadows, object, geometry, material, is_point_light, _lightPositionWorld,
+                      gthree_camera_get_near (shadow_camera),
+                      gthree_camera_get_far (shadow_camera));
+                  GthreeRenderListItem item = { object, geometry, depth_material, group };
+                  shadows->draw_item (renderer, shadow_camera, NULL, depth_material, &item, FALSE);
+                }
             }
           else
-            {
-              g_warning ("Unsupported object type for shadows: %s",
-                         g_type_name_from_instance ((gpointer) object));
-            }
-
-          if (uses_groups)
-            {
-#ifdef TODO
-              var groups = geometry.groups;
-
-              for (var k = 0, kl = groups.length; k < kl; k++)
-                {
-                  var group = groups[k];
-                  var groupMaterial = material[group.materialIndex];
-
-                  if (groupMaterial && groupMaterial.visible)
-                    {
-                      var depthMaterial = getDepthMaterial (object, groupMaterial, is_point_light,
-                                                            _lightPositionWorld, shadow_camera.near,
-                                                            shadow_camera.far);
-                      _renderer.renderBufferDirect (shadow_camera, null, geometry, depthMaterial,
-                                                    object, group);
-                    }
-                }
-#endif
-            }
-          else if (geometry && material && gthree_material_get_is_visible (material))
-            {
-              GthreeMaterial *depthMaterial = get_depth_material (
-                  shadows, object, geometry, material, is_point_light, _lightPositionWorld,
-                  gthree_camera_get_near (shadow_camera), gthree_camera_get_far (shadow_camera));
-              GthreeRenderListItem item = { object, geometry, depthMaterial, NULL, 0.0, 0 };
-              shadows->draw_item (renderer, shadow_camera, NULL, depthMaterial, &item, FALSE);
-            }
+            g_warning ("Unsupported object type for shadows: %s", G_OBJECT_TYPE_NAME (object));
         }
     }
 
