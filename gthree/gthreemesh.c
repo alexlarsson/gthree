@@ -2,6 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreemesh.h"
+#include "gthreeskinnedmesh.h"
 #include "gthreemeshmaterial.h"
 #include "gthreeobjectprivate.h"
 #include "gthreeprivate.h"
@@ -305,6 +306,14 @@ do_geometry_intersection (GthreeObject *object,
   get_vertex_position (mesh, position, morph_position, a, &va);
   get_vertex_position (mesh, position, morph_position, b, &vb);
   get_vertex_position (mesh, position, morph_position, c, &vc);
+  if (GTHREE_IS_SKINNED_MESH (mesh) && GTHREE_IS_MESH_MATERIAL (material) &&
+      gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material)))
+    {
+      GthreeSkinnedMesh *skinned = GTHREE_SKINNED_MESH (mesh);
+      gthree_skinned_mesh_transform_vertex (skinned, a, &va);
+      gthree_skinned_mesh_transform_vertex (skinned, b, &vb);
+      gthree_skinned_mesh_transform_vertex (skinned, c, &vc);
+    }
   graphene_triangle_init_from_vec3 (&triangle, &va, &vb, &vc);
 
   intersection = check_intersection (object, material, raycaster, local_ray, &triangle,
@@ -348,21 +357,22 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
 
   world_ray = gthree_raycaster_get_ray (raycaster);
 
-  // Checking boundingSphere distance to ray
-
-  graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
-                                    gthree_geometry_get_bounding_sphere (priv->geometry),
-                                    &world_sphere);
-
-  world_ray = gthree_raycaster_get_ray (raycaster);
-  if (!graphene_ray_intersects_sphere (world_ray, &world_sphere))
-    return;
+  gboolean skinned = GTHREE_IS_SKINNED_MESH (object);
+  if (!skinned)
+    {
+      graphene_matrix_transform_sphere (gthree_object_get_world_matrix (object),
+                                        gthree_geometry_get_bounding_sphere (priv->geometry),
+                                        &world_sphere);
+      if (!graphene_ray_intersects_sphere (world_ray, &world_sphere))
+        return;
+    }
 
   graphene_matrix_inverse (gthree_object_get_world_matrix (object), &inverse_matrix);
   graphene_matrix_transform_ray (&inverse_matrix, world_ray, &local_ray);
 
   // Check boundingBox before continuing
-  if (!graphene_ray_intersects_box (&local_ray, gthree_geometry_get_bounding_box (priv->geometry)))
+  if (!skinned &&
+      !graphene_ray_intersects_box (&local_ray, gthree_geometry_get_bounding_box (priv->geometry)))
     return;
 
   n_groups = gthree_geometry_get_n_groups (priv->geometry);
