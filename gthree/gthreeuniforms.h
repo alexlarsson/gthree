@@ -84,40 +84,76 @@ GthreeUniform *gthree_uniforms_lookup_from_string (GthreeUniforms *uniforms, con
 GTHREE_API
 void gthree_uniforms_set_float (GthreeUniforms *uniforms, const char *name, double value);
 GTHREE_API
+void gthree_uniforms_setq_float (GthreeUniforms *uniforms, GQuark name, double value);
+GTHREE_API
 void gthree_uniforms_set_float_array (GthreeUniforms *uniforms, const char *name, GArray *array);
+GTHREE_API
+void gthree_uniforms_setq_float_array (GthreeUniforms *uniforms, GQuark name, GArray *array);
 GTHREE_API
 void gthree_uniforms_set_float3_array (GthreeUniforms *uniforms, const char *name, GArray *array);
 GTHREE_API
+void gthree_uniforms_setq_float3_array (GthreeUniforms *uniforms, GQuark name, GArray *array);
+GTHREE_API
 void gthree_uniforms_set_matrix4_array (GthreeUniforms *uniforms, const char *name, GArray *array);
+GTHREE_API
+void gthree_uniforms_setq_matrix4_array (GthreeUniforms *uniforms, GQuark name, GArray *array);
 GTHREE_API
 void gthree_uniforms_set_matrix3 (GthreeUniforms *uniforms,
                                   const char *name,
                                   const graphene_matrix_t *value);
 GTHREE_API
+void gthree_uniforms_setq_matrix3 (GthreeUniforms *uniforms,
+                                   GQuark name,
+                                   const graphene_matrix_t *value);
+GTHREE_API
 void gthree_uniforms_set_matrix4 (GthreeUniforms *uniforms,
                                   const char *name,
                                   const graphene_matrix_t *value);
 GTHREE_API
+void gthree_uniforms_setq_matrix4 (GthreeUniforms *uniforms,
+                                   GQuark name,
+                                   const graphene_matrix_t *value);
+GTHREE_API
 void gthree_uniforms_set_int (GthreeUniforms *uniforms, const char *name, int value);
+GTHREE_API
+void gthree_uniforms_setq_int (GthreeUniforms *uniforms, GQuark name, int value);
 GTHREE_API
 void
 gthree_uniforms_set_vec4 (GthreeUniforms *uniforms, const char *name, const graphene_vec4_t *value);
 GTHREE_API
 void
+gthree_uniforms_setq_vec4 (GthreeUniforms *uniforms, GQuark name, const graphene_vec4_t *value);
+GTHREE_API
+void
 gthree_uniforms_set_vec3 (GthreeUniforms *uniforms, const char *name, const graphene_vec3_t *value);
+GTHREE_API
+void
+gthree_uniforms_setq_vec3 (GthreeUniforms *uniforms, GQuark name, const graphene_vec3_t *value);
 GTHREE_API
 void
 gthree_uniforms_set_vec2 (GthreeUniforms *uniforms, const char *name, const graphene_vec2_t *value);
 GTHREE_API
+void
+gthree_uniforms_setq_vec2 (GthreeUniforms *uniforms, GQuark name, const graphene_vec2_t *value);
+GTHREE_API
 void gthree_uniforms_set_texture (GthreeUniforms *uniforms, const char *name, GthreeTexture *value);
+GTHREE_API
+void gthree_uniforms_setq_texture (GthreeUniforms *uniforms, GQuark name, GthreeTexture *value);
 GTHREE_API
 void
 gthree_uniforms_set_texture_array (GthreeUniforms *uniforms, const char *name, GPtrArray *value);
+GTHREE_API
+void gthree_uniforms_setq_texture_array (GthreeUniforms *uniforms, GQuark name, GPtrArray *value);
 GTHREE_API
 void gthree_uniforms_set_uarray (GthreeUniforms *uniforms,
                                  const char *name,
                                  GPtrArray *uarray,
                                  gboolean update_existing);
+GTHREE_API
+void gthree_uniforms_setq_uarray (GthreeUniforms *uniforms,
+                                  GQuark name,
+                                  GPtrArray *uarray,
+                                  gboolean update_existing);
 
 GTHREE_API
 void gthree_uniform_set_needs_update (GthreeUniform *uniform, gboolean needs_update);
