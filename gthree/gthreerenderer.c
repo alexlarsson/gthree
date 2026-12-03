@@ -1487,6 +1487,36 @@ set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float a
 }
 
 static void
+get_sort_position (GthreeObject *object, graphene_vec4_t *position)
+{
+  GthreeGeometry *geometry = NULL;
+  const graphene_sphere_t *sphere = NULL;
+
+  if (GTHREE_IS_INSTANCED_MESH (object))
+    sphere = gthree_instanced_mesh_get_bounding_sphere (GTHREE_INSTANCED_MESH (object));
+  else if (GTHREE_IS_MESH (object))
+    geometry = gthree_mesh_get_geometry (GTHREE_MESH (object));
+  else if (GTHREE_IS_LINE (object))
+    geometry = gthree_line_get_geometry (GTHREE_LINE (object));
+  else if (GTHREE_IS_POINTS (object))
+    geometry = gthree_points_get_geometry (GTHREE_POINTS (object));
+
+  if (geometry)
+    sphere = gthree_geometry_get_bounding_sphere (geometry);
+
+  const graphene_matrix_t *world = gthree_object_get_world_matrix (object);
+  if (sphere)
+    {
+      graphene_point3d_t center;
+      graphene_sphere_get_center (sphere, &center);
+      graphene_vec4_init (position, center.x, center.y, center.z, 1);
+      graphene_matrix_transform_vec4 (world, position, position);
+    }
+  else
+    graphene_matrix_get_row (world, 3, position);
+}
+
+static void
 project_object (GthreeRenderer *renderer,
                 GthreeScene *scene,
                 GthreeObject *object,
@@ -1533,8 +1563,7 @@ project_object (GthreeRenderer *renderer,
                 {
                   graphene_vec4_t vector;
 
-                  /* Get position */
-                  graphene_matrix_get_row (gthree_object_get_world_matrix (object), 3, &vector);
+                  get_sort_position (object, &vector);
 
                   /* project object position to screen */
                   graphene_matrix_transform_vec4 (&priv->render_state->proj_screen_matrix, &vector,

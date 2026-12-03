@@ -106,7 +106,7 @@ void
 gthree_render_list_sort (GthreeRenderList *list)
 {
   g_array_sort_with_data (list->opaque, render_list_painter_sort_stable, list);
-  g_array_sort_with_data (list->transmissive, render_list_painter_sort_stable, list);
+  g_array_sort_with_data (list->transmissive, render_list_reverse_painter_sort_stable, list);
   g_array_sort_with_data (list->transparent, render_list_reverse_painter_sort_stable, list);
 }
 
