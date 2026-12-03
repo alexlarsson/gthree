@@ -686,24 +686,9 @@ void
 gthree_animation_mixer_stop_all_action (GthreeAnimationMixer *mixer)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
-  int n_actions = priv->n_active_actions;
-  int n_bindings = priv->n_active_bindings;
-  int i;
 
-  priv->n_active_actions = 0;
-  priv->n_active_bindings = 0;
-
-  for (i = 0; i < n_actions; i++)
-    {
-      GthreeAnimationAction *action = g_ptr_array_index (priv->actions, i);
-      gthree_animation_action_reset (action);
-    }
-
-  for (i = 0; i < n_bindings; i++)
-    {
-      GthreePropertyMixer *binding = g_ptr_array_index (priv->bindings, i);
-      binding->use_count = 0;
-    }
+  while (priv->n_active_actions > 0)
+    gthree_animation_action_stop (g_ptr_array_index (priv->actions, priv->n_active_actions - 1));
 }
 
 // advance the time and update apply the animation
