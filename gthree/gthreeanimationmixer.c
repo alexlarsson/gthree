@@ -310,6 +310,9 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer,
   GHashTable *bindings_by_name;
   int i;
 
+  if (n_tracks == 0)
+    return;
+
   bindings_by_name = g_hash_table_lookup (priv->bindings_by_root_and_name, root);
   if (bindings_by_name == NULL)
     {
@@ -730,16 +733,33 @@ gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
 void
 gthree_animation_mixer_uncache_clip (GthreeAnimationMixer *mixer, GthreeAnimationClip *clip)
 {
-  //GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
-  g_warning ("TODO - gthree_animation_mixer_uncache_clip");
+  GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
+  ClipInfo *info = g_hash_table_lookup (priv->actions_by_clip, clip);
+
+  if (info)
+    for (guint i = info->known_actions->len; i > 0; i--)
+      {
+        GthreeAnimationAction *action = g_ptr_array_index (info->known_actions, i - 1);
+        _gthree_animation_mixer_deactivate_action (mixer, action);
+        _gthree_animation_mixer_remove_inactive_action (mixer, action);
+      }
 }
 
 // free all resources specific to a particular root target object
 void
 gthree_animation_mixer_uncache_root (GthreeAnimationMixer *mixer, GthreeObject *object)
 {
-  //GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
-  g_warning ("TODO gthree_animation_mixer_uncache_root");
+  GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
+
+  for (guint i = priv->actions->len; i > 0; i--)
+    {
+      GthreeAnimationAction *action = g_ptr_array_index (priv->actions, i - 1);
+      if (gthree_animation_action_get_root (action) == object)
+        {
+          _gthree_animation_mixer_deactivate_action (mixer, action);
+          _gthree_animation_mixer_remove_inactive_action (mixer, action);
+        }
+    }
 }
 
 // remove a targeted clip from the cache
