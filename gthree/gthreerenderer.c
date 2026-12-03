@@ -1586,7 +1586,6 @@ project_object (GthreeRenderer *renderer,
 }
 
 static GthreeTexture *material_get_pmrem_env_map (GthreeMaterial *material);
-static gboolean material_uses_env_map (GthreeMaterial *material);
 static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
 
 GthreeMaterialProperties *
@@ -1636,28 +1635,22 @@ init_material (GthreeRenderer *renderer,
       gthree_material_get_blend_mode (material, NULL, NULL, NULL) == GTHREE_BLEND_NORMAL &&
       !parameters.alpha_to_coverage;
 
-  if (!parameters.env_map && priv->render_state->scene_environment &&
-      (GTHREE_IS_MESH_STANDARD_MATERIAL (material) || GTHREE_IS_MESH_LAMBERT_MATERIAL (material) ||
-       GTHREE_IS_MESH_PHONG_MATERIAL (material)))
+  GthreeTexture *pmrem_env = material_get_pmrem_env_map (material);
+  if (pmrem_env)
+    pmrem_env = gthree_environment_get_pmrem (priv->environment, pmrem_env, NULL);
+  else if (!parameters.env_map && priv->render_state->scene_environment &&
+           (GTHREE_IS_MESH_STANDARD_MATERIAL (material) ||
+            GTHREE_IS_MESH_LAMBERT_MATERIAL (material) || GTHREE_IS_MESH_PHONG_MATERIAL (material)))
     {
       GthreeTexture *effective_env = priv->render_state->scene_environment;
-      GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
-      if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && scene_env_pmrem)
-        effective_env = scene_env_pmrem;
+      pmrem_env = get_scene_environment_pmrem (renderer);
+      if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && pmrem_env)
+        effective_env = pmrem_env;
 
       parameters.env_map = TRUE;
       parameters.env_map_mode = gthree_texture_get_mapping (effective_env);
     }
 
-  GthreeTexture *pmrem_env = NULL;
-  if (parameters.env_map)
-    {
-      pmrem_env = material_get_pmrem_env_map (material);
-      if (pmrem_env)
-        pmrem_env = gthree_environment_get_pmrem (priv->environment, pmrem_env, NULL);
-      else if (!material_uses_env_map (material))
-        pmrem_env = get_scene_environment_pmrem (renderer);
-    }
   if (pmrem_env && gthree_texture_get_is_pmrem (pmrem_env))
     {
       parameters.envmap_pmrem = TRUE;
@@ -2662,20 +2655,6 @@ material_get_pmrem_env_map (GthreeMaterial *material)
   if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
     return gthree_mesh_standard_material_get_env_map (GTHREE_MESH_STANDARD_MATERIAL (material));
   return NULL;
-}
-
-static gboolean
-material_uses_env_map (GthreeMaterial *material)
-{
-  if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
-    return gthree_mesh_standard_material_get_env_map (GTHREE_MESH_STANDARD_MATERIAL (material)) !=
-           NULL;
-  if (GTHREE_IS_MESH_LAMBERT_MATERIAL (material))
-    return gthree_mesh_lambert_material_get_env_map (GTHREE_MESH_LAMBERT_MATERIAL (material)) !=
-           NULL;
-  if (GTHREE_IS_MESH_PHONG_MATERIAL (material))
-    return gthree_mesh_phong_material_get_env_map (GTHREE_MESH_PHONG_MATERIAL (material)) != NULL;
-  return FALSE;
 }
 
 static GthreeTexture *
