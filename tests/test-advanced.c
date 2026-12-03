@@ -1,6 +1,5 @@
 #include <math.h>
 #include "test-common.h"
-#include <gthree/gthreearea.h>
 
 static GthreeLoader *
 load_gltf_model (const char *name)

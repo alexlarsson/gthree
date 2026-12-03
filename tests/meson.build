@@ -1,5 +1,4 @@
 test_sources = [
-  'test-main.c',
   'test-common.c',
   'test-basic.c',
   'test-materials.c',
@@ -194,7 +193,7 @@ if get_option('gtk4')
   test('area-gtk4', area_tests_gtk4, protocol: 'tap')
 
   visual_tests = executable('gthree-visual-tests',
-    test_sources,
+    test_sources, 'test-main.c', 'test-gtk.c',
     dependencies: [libgthree_dep, gtk4_dep, epoxy_dep, libm],
     link_with: [libgthree, libgthree_gtk4],
     c_args: test_c_args + ['-DUSE_GTK4'],
@@ -234,7 +233,7 @@ if get_option('gtk3')
   test('area-gtk3', area_tests_gtk3, protocol: 'tap')
 
   executable('gthree-visual-tests-gtk3',
-    test_sources,
+    test_sources, 'test-main.c', 'test-gtk.c',
     dependencies: [libgthree_dep, gtk3_dep, epoxy_dep, libm],
     link_with: [libgthree, libgthree_gtk3],
     c_args: test_c_args + ['-DUSE_GTK3'],

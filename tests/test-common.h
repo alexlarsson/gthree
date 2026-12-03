@@ -3,6 +3,9 @@
 
 #include <gthree/gthree.h>
 
+#define TEST_WIDTH 400
+#define TEST_HEIGHT 300
+
 typedef void (*TestSetupFunc) (GthreeScene **scene, GthreeCamera **camera);
 typedef void (*TestRendererFunc) (GthreeRenderer *renderer);
 typedef void (*TestPreRenderFunc) (GthreeRenderer *renderer);
@@ -21,6 +24,8 @@ void register_test_with_pre_render (const char *name,
                                     TestRendererFunc renderer_setup,
                                     TestPreRenderFunc pre_render);
 
+gboolean test_save_frame (const char *filename, int width, int height);
+int run_visual_test (TestCase *test, const char *output_file, gboolean interactive, int timeout_ms);
 int test_main (int argc, char *argv[]);
 
 /* Helpers */
