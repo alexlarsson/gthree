@@ -30,6 +30,9 @@ void gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
                                                          GthreeProgram *program);
 GthreeShader *gthree_get_shader_from_library (const char *name);
 void gthree_uniforms_add (GthreeUniforms *uniforms, GthreeUniform *uniform);
+void gthree_uniforms_add_definitions (GthreeUniforms *uniforms,
+                                      GthreeUniformsDefinition *element,
+                                      int len);
 void gthree_uniforms_load (GthreeUniforms *uniforms, GthreeRenderer *renderer);
 void gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms);
 void gthree_uniform_set_location (GthreeUniform *uniform, int location);
@@ -68,6 +71,12 @@ typedef struct {
   guint8 num_point_shadows;
   guint8 obj_receive_shadow;
 } GthreeLightSetupHash;
+
+void gthree_light_setup_add_shadow (GthreeLight *light,
+                                    GthreeUniforms *light_uniforms,
+                                    GPtrArray *maps,
+                                    GArray *matrices,
+                                    GPtrArray *shadows);
 
 struct _GthreeLightSetup {
   graphene_vec3_t ambient;

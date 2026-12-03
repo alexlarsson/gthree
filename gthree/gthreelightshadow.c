@@ -2,6 +2,8 @@
 #include <epoxy/gl.h>
 
 #include "gthreelightshadow.h"
+#include "gthreecamera.h"
+#include "gthreepointlight.h"
 #include "gthreeprivate.h"
 
 typedef struct {
@@ -20,6 +22,63 @@ typedef struct {
 } GthreeLightShadowPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeLightShadow, gthree_light_shadow, G_TYPE_OBJECT);
+
+void
+gthree_light_setup_add_shadow (GthreeLight *light,
+                               GthreeUniforms *light_uniforms,
+                               GPtrArray *maps,
+                               GArray *matrices,
+                               GPtrArray *shadows)
+{
+  gboolean casts_shadow = gthree_object_get_cast_shadow (GTHREE_OBJECT (light));
+  gthree_uniforms_setq_int (light_uniforms, GTHREE_QUARK (shadow), casts_shadow);
+  if (!casts_shadow)
+    return;
+
+  GthreeLightShadow *shadow = gthree_light_get_shadow (light);
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+  GthreeRenderTarget *map = priv->map;
+  gboolean point = GTHREE_IS_POINT_LIGHT (light);
+  float size[] = { priv->map_width, point ? priv->map_width : priv->map_height };
+  if (point && map)
+    {
+      size[0] = gthree_render_target_get_width (map);
+      size[1] = gthree_render_target_get_height (map);
+    }
+
+  GthreeUniformsDefinition fields[] = {
+    { "shadowIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &priv->intensity },
+    { "shadowBias", GTHREE_UNIFORM_TYPE_FLOAT, &priv->bias },
+    { "shadowNormalBias", GTHREE_UNIFORM_TYPE_FLOAT, &priv->normal_bias },
+    { "shadowRadius", GTHREE_UNIFORM_TYPE_FLOAT, &priv->radius },
+    { "shadowMapSize", GTHREE_UNIFORM_TYPE_VECTOR2, size },
+  };
+  GthreeUniforms *uniforms = gthree_uniforms_new_from_definitions (fields, G_N_ELEMENTS (fields));
+  graphene_vec2_t map_size;
+  gthree_uniforms_setq_vec2 (light_uniforms, GTHREE_QUARK (shadowMapSize),
+                             graphene_vec2_init_from_float (&map_size, size));
+  gthree_uniforms_setq_float (light_uniforms, GTHREE_QUARK (shadowBias), priv->bias);
+  gthree_uniforms_setq_float (light_uniforms, GTHREE_QUARK (shadowRadius), priv->radius);
+  if (point)
+    {
+      float near = gthree_camera_get_near (priv->camera);
+      float far = gthree_camera_get_far (priv->camera);
+      GthreeUniformsDefinition camera_fields[] = {
+        { "shadowCameraNear", GTHREE_UNIFORM_TYPE_FLOAT, &near },
+        { "shadowCameraFar", GTHREE_UNIFORM_TYPE_FLOAT, &far },
+      };
+      gthree_uniforms_add_definitions (uniforms, camera_fields, G_N_ELEMENTS (camera_fields));
+      gthree_uniforms_setq_float (light_uniforms, GTHREE_QUARK (shadowCameraNear), near);
+      gthree_uniforms_setq_float (light_uniforms, GTHREE_QUARK (shadowCameraFar), far);
+    }
+
+  GthreeTexture *texture = map ? gthree_render_target_get_depth_texture (map) : NULL;
+  if (map && !texture)
+    texture = gthree_render_target_get_texture (map);
+  g_ptr_array_add (maps, texture);
+  g_array_append_val (matrices, priv->matrix);
+  g_ptr_array_add (shadows, uniforms);
+}
 
 static void
 gthree_light_shadow_init (GthreeLightShadow *light_shadow)

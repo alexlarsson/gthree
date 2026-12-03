@@ -1381,11 +1381,12 @@ static GthreeUniformsDefinition sprite_lib[] = {
   { "uvTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
 };
 
-GthreeUniforms *
-gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len)
+void
+gthree_uniforms_add_definitions (GthreeUniforms *uniforms,
+                                 GthreeUniformsDefinition *element,
+                                 int len)
 {
   int i;
-  GthreeUniforms *uniforms = gthree_uniforms_new ();
   gpointer value;
 
   for (i = 0; i < len; i++)
@@ -1431,7 +1432,13 @@ gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len
 
       element += 1;
     }
+}
 
+GthreeUniforms *
+gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len)
+{
+  GthreeUniforms *uniforms = gthree_uniforms_new ();
+  gthree_uniforms_add_definitions (uniforms, element, len);
   return uniforms;
 }
 
