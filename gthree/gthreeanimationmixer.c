@@ -52,6 +52,7 @@ typedef struct {
   /* memory manager */
   GPtrArray *actions; // 'n_active_actions' followed by inactive ones
   int n_active_actions;
+  GPtrArray *active_actions;
   GHashTable *actions_by_clip; // GthreeAnimationClip -> ClipInfo
 
   GPtrArray *bindings; // n_active_binding GthreePropertyMixer followed by inactive ones
@@ -99,6 +100,7 @@ gthree_animation_mixer_finalize (GObject *obj)
 
   g_clear_object (&priv->root);
 
+  g_clear_pointer (&priv->active_actions, g_ptr_array_unref);
   g_ptr_array_unref (priv->actions);
   g_hash_table_unref (priv->actions_by_clip);
 
@@ -443,6 +445,7 @@ _gthree_animation_mixer_lend_action (GthreeAnimationMixer *mixer, GthreeAnimatio
   // Note: this just moves the actions around, so no ref/unref needed
 
   prev_index = action_data->cache_index;
+  g_clear_pointer (&priv->active_actions, g_ptr_array_unref);
   last_active_index = priv->n_active_actions++;
 
   first_inactive_action = g_ptr_array_index (priv->actions, last_active_index);
@@ -474,6 +477,7 @@ _gthree_animation_mixer_take_back_action (GthreeAnimationMixer *mixer,
   // Note: this just moves the actions around, so no ref/unref needed
 
   prev_index = action_data->cache_index;
+  g_clear_pointer (&priv->active_actions, g_ptr_array_unref);
   first_inactive_index = --priv->n_active_actions;
 
   last_active_action = g_ptr_array_index (priv->actions, first_inactive_index);
@@ -695,8 +699,7 @@ void
 gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
-  int n_actions = priv->n_active_actions;
-  int n_bindings = priv->n_active_bindings;
+
   float time, time_direction;
   int accu_index, i;
 
@@ -713,15 +716,22 @@ gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
   priv->accu_index ^= 1;
   accu_index = priv->accu_index;
 
-  // run active actions
-  for (i = 0; i < n_actions; i++)
+  /* A loop or finished handler can stop and uncache actions during update. */
+  if (priv->active_actions == NULL)
     {
-      GthreeAnimationAction *action = g_ptr_array_index (priv->actions, i);
-      _gthree_animation_action_update (action, time, delta_time, time_direction, accu_index);
+      priv->active_actions = g_ptr_array_new_with_free_func (g_object_unref);
+      for (i = 0; i < priv->n_active_actions; i++)
+        g_ptr_array_add (priv->active_actions, g_object_ref (g_ptr_array_index (priv->actions, i)));
+    }
+  g_autoptr(GPtrArray) actions = g_ptr_array_ref (priv->active_actions);
+  for (i = 0; i < actions->len; i++)
+    {
+      GthreeAnimationAction *action = g_ptr_array_index (actions, i);
+      if (_gthree_animation_mixer_is_active_action (mixer, action))
+        _gthree_animation_action_update (action, time, delta_time, time_direction, accu_index);
     }
 
-  // update scene graph
-  for (i = 0; i < n_bindings; i++)
+  for (i = 0; i < priv->n_active_bindings; i++)
     {
       GthreePropertyMixer *binding = g_ptr_array_index (priv->bindings, i);
 

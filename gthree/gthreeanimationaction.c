@@ -550,6 +550,8 @@ _gthree_animation_action_update (GthreeAnimationAction *action,
   // apply time scale and advance time
   delta_time *= _gthree_animation_action_update_time_scale (action, time);
   clip_time = _gthree_animation_action_update_time (action, delta_time);
+  if (!_gthree_animation_mixer_is_active_action (priv->mixer, action))
+    return;
 
   // note: update_time may disable the action resulting in
   // an effective weight of 0
