@@ -643,7 +643,7 @@ gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
   // and make the action known to the memory manager
   _gthree_animation_mixer_add_inactive_action (mixer, new_action, clip, root);
 
-  return g_steal_pointer (&new_action);
+  return new_action;
 }
 
 // get an existing action
