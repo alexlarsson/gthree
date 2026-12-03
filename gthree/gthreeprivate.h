@@ -29,6 +29,9 @@ void gthree_uniform_set_location (GthreeUniform *uniform, int location);
 void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
 GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
 
+void gthree_mesh_material_set_shadow_maps (GthreeMeshMaterial *material,
+                                           GthreeTexture *map,
+                                           GthreeTexture *alpha_map);
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
 void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
 void gthree_material_set_uniforms (GthreeMaterial *material,

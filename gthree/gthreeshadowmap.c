@@ -166,7 +166,24 @@ get_depth_material (GthreeShadowMap *shadows,
 #endif
 
   gthree_material_set_is_visible (result, gthree_material_get_is_visible (material));
-  if (GTHREE_MESH_MATERIAL (material))
+  float alpha_test = gthree_material_get_alpha_to_coverage (material)
+                         ? 0.5f
+                         : gthree_material_get_alpha_test (material);
+  g_autoptr(GthreeTexture) map = NULL;
+  g_autoptr(GthreeTexture) alpha_map = NULL;
+  if (alpha_test > 0)
+    {
+      GObjectClass *klass = G_OBJECT_GET_CLASS (material);
+      if (g_object_class_find_property (klass, "map"))
+        g_object_get (material, "map", &map, NULL);
+      if (g_object_class_find_property (klass, "alpha-map"))
+        g_object_get (material, "alpha-map", &alpha_map, NULL);
+    }
+  gthree_mesh_material_set_shadow_maps (GTHREE_MESH_MATERIAL (result), map, alpha_map);
+  if (alpha_test != gthree_material_get_alpha_test (result))
+    gthree_material_set_alpha_test (result, alpha_test);
+
+  if (GTHREE_IS_MESH_MATERIAL (material))
     gthree_mesh_material_set_is_wireframe (
         GTHREE_MESH_MATERIAL (result),
         gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)));
