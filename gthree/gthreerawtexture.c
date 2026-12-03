@@ -155,6 +155,13 @@ gthree_raw_texture_set_data (GthreeRawTexture *texture,
   gthree_resource_mark_dirty (GTHREE_RESOURCE (texture));
 }
 
+float *
+gthree_raw_texture_get_data (GthreeRawTexture *texture)
+{
+  GthreeRawTexturePrivate *priv = gthree_raw_texture_get_instance_private (texture);
+  return priv->data;
+}
+
 static void
 upload_texture (GthreeRawTexturePrivate *priv, GLenum target)
 {
