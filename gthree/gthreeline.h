@@ -37,6 +37,9 @@ GthreeMaterial *gthree_line_get_material (GthreeLine *line);
 GTHREE_API
 GthreeGeometry *gthree_line_get_geometry (GthreeLine *line);
 
+GTHREE_API
+void gthree_line_compute_line_distances (GthreeLine *line);
+
 G_END_DECLS
 
 #endif /* __GTHREE_LINE_H__ */
