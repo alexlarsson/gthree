@@ -126,6 +126,8 @@ typedef enum {
 typedef enum {
   GTHREE_DEPTH_PACKING_FORMAT_BASIC,
   GTHREE_DEPTH_PACKING_FORMAT_RGBA,
+  GTHREE_DEPTH_PACKING_FORMAT_RGB,
+  GTHREE_DEPTH_PACKING_FORMAT_RG,
 } GthreeDepthPackingFormat;
 
 typedef enum {

@@ -64,9 +64,6 @@ void gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
                                      GQuark texture_name,
                                      GQuark scale_name);
 
-void gthree_mesh_material_set_shadow_maps (GthreeMeshMaterial *material,
-                                           GthreeTexture *map,
-                                           GthreeTexture *alpha_map);
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
 void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
 void gthree_material_set_uniforms (GthreeMaterial *material,
@@ -176,7 +173,7 @@ struct _GthreeProgramParameters {
   guint tone_mapping : 3;
   guint double_sided : 1;
   guint flip_sided : 1;
-  guint depth_packing : 2;
+  guint depth_packing : 3;
   guint dithering : 1;
   guint alpha_to_coverage : 1;
   guint opaque : 1;

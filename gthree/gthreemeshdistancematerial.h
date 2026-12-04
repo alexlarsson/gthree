@@ -49,6 +49,49 @@ GTHREE_API
 void gthree_mesh_distance_material_set_far_distance (GthreeMeshDistanceMaterial *distance,
                                                      float far_distance);
 
+/**
+ * gthree_mesh_distance_material_get_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_distance_material_get_map (GthreeMeshDistanceMaterial *material);
+GTHREE_API
+void gthree_mesh_distance_material_set_map (GthreeMeshDistanceMaterial *material,
+                                            GthreeTexture *value);
+
+/**
+ * gthree_mesh_distance_material_get_alpha_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_distance_material_get_alpha_map (GthreeMeshDistanceMaterial *material);
+GTHREE_API
+void gthree_mesh_distance_material_set_alpha_map (GthreeMeshDistanceMaterial *material,
+                                                  GthreeTexture *value);
+
+/**
+ * gthree_mesh_distance_material_get_displacement_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *
+gthree_mesh_distance_material_get_displacement_map (GthreeMeshDistanceMaterial *material);
+GTHREE_API
+void gthree_mesh_distance_material_set_displacement_map (GthreeMeshDistanceMaterial *material,
+                                                         GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_distance_material_get_displacement_scale (GthreeMeshDistanceMaterial *material);
+GTHREE_API
+void gthree_mesh_distance_material_set_displacement_scale (GthreeMeshDistanceMaterial *material,
+                                                           float value);
+
+GTHREE_API
+float gthree_mesh_distance_material_get_displacement_bias (GthreeMeshDistanceMaterial *material);
+GTHREE_API
+void gthree_mesh_distance_material_set_displacement_bias (GthreeMeshDistanceMaterial *material,
+                                                          float value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_DISTANCEMATERIAL_H__ */

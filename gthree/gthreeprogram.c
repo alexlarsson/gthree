@@ -909,13 +909,8 @@ gthree_program_new (GthreeShader *shader,
       get_luminance_function (fragment);
 
       if (parameters->depth_packing > 0)
-        {
-          GthreeDepthPackingFormat format = parameters->depth_packing - 1;
-          if (format == GTHREE_DEPTH_PACKING_FORMAT_BASIC)
-            g_string_append_printf (fragment, "#define DEPTH_PACKING 3200\n");
-          else
-            g_string_append_printf (fragment, "#define DEPTH_PACKING 3201\n");
-        }
+        g_string_append_printf (fragment, "#define DEPTH_PACKING %u\n",
+                                3199 + parameters->depth_packing);
     }
 
   g_string_append (vertex, vertex_shader);
