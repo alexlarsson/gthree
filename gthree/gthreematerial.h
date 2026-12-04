@@ -257,6 +257,11 @@ gboolean gthree_material_get_force_single_pass (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_force_single_pass (GthreeMaterial *material, gboolean value);
 
+GTHREE_API
+gboolean gthree_material_get_allow_override (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_allow_override (GthreeMaterial *material, gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */

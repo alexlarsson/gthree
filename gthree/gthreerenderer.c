@@ -2610,7 +2610,8 @@ render_objects (GthreeRenderer *renderer,
       gthree_object_update_matrix_view (item->object,
                                         gthree_camera_get_world_inverse_matrix (camera));
 
-      if (override_material)
+      if (override_material && item->material &&
+          gthree_material_get_allow_override (item->material))
         material = override_material;
       else
         material = item->material;

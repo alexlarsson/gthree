@@ -8,6 +8,7 @@
 #include "gthreetypebuiltins.h"
 
 typedef struct {
+  gboolean allow_override;
   gboolean force_single_pass;
   float blend_alpha;
   graphene_vec3_t blend_color;
@@ -92,6 +93,7 @@ enum {
   PROP_BLEND_COLOR,
   PROP_BLEND_ALPHA,
   PROP_FORCE_SINGLE_PASS,
+  PROP_ALLOW_OVERRIDE,
   N_PROPS
 };
 
@@ -156,6 +158,7 @@ static void
 gthree_material_init (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  priv->allow_override = TRUE;
   priv->blend_dst_alpha = GTHREE_BLEND_FACTOR_INHERIT;
   priv->blend_src_alpha = GTHREE_BLEND_FACTOR_INHERIT;
   priv->blend_equation_alpha = GTHREE_BLEND_EQUATION_INHERIT;
@@ -259,6 +262,9 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
       break;
     case PROP_FORCE_SINGLE_PASS:
       gthree_material_set_force_single_pass (material, g_value_get_boolean (value));
+      break;
+    case PROP_ALLOW_OVERRIDE:
+      gthree_material_set_allow_override (material, g_value_get_boolean (value));
       break;
     case PROP_ALPHA_TEST:
       gthree_material_set_alpha_test (material, g_value_get_float (value));
@@ -369,6 +375,9 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
       break;
     case PROP_FORCE_SINGLE_PASS:
       g_value_set_boolean (value, gthree_material_get_force_single_pass (material));
+      break;
+    case PROP_ALLOW_OVERRIDE:
+      g_value_set_boolean (value, gthree_material_get_allow_override (material));
       break;
     case PROP_ALPHA_TEST:
       g_value_set_float (value, priv->alpha_test);
@@ -571,6 +580,9 @@ gthree_material_class_init (GthreeMaterialClass *klass)
                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_FORCE_SINGLE_PASS] =
       g_param_spec_boolean ("force-single-pass", "force-single-pass", "force-single-pass", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ALLOW_OVERRIDE] =
+      g_param_spec_boolean ("allow-override", "allow-override", "allow-override", TRUE,
                             G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_TRANSPARENT] =
       g_param_spec_boolean ("transparent", "Transparent", "Transparent", FALSE,
@@ -1185,3 +1197,10 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
                                   force_single_pass,
                                   force_single_pass,
                                   PROP_FORCE_SINGLE_PASS)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  gboolean,
+                                  allow_override,
+                                  allow_override,
+                                  PROP_ALLOW_OVERRIDE)
