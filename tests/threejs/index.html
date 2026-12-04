@@ -402,6 +402,26 @@ tests['shadow'] = () => {
   return result;
 };
 
+tests['shadow-groups'] = () => {
+  const result = makeShadowScene(new THREE.MeshPhongMaterial({ color: new THREE.Color(0.6, 0.6, 0.6) }));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    -1.6, 0, 0, -0.5, 0, 0, -1.05, 1, 0,
+    -0.5, 0, 0, 0.5, 0, 0, 0, 1, 0,
+    0.5, 0, 0, 1.6, 0, 0, 1.05, 1, 0
+  ], 3));
+  const materials = [0, 1, 2].map(i => {
+    geometry.addGroup(i * 3, 3, i);
+    return new THREE.MeshBasicMaterial({ color: new THREE.Color(+(i === 0), 0.25, +(i === 2)),
+      visible: i !== 1, side: THREE.DoubleSide });
+  });
+  const caster = new THREE.Mesh(geometry, materials);
+  caster.position.y = 0.25;
+  caster.castShadow = true;
+  result.scene.add(caster);
+  return result;
+};
+
 tests['classic-maps'] = async () => {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 4/3, 0.1, 100);

@@ -175,6 +175,7 @@ test_shadow_groups (GthreeScene **scene, GthreeCamera **camera)
       gthree_mesh_basic_material_set_color (material,
                                             graphene_vec3_init (&color, i == 0, 0.25, i == 2));
       gthree_material_set_is_visible (GTHREE_MATERIAL (material), i != 1);
+      gthree_material_set_side (GTHREE_MATERIAL (material), GTHREE_SIDE_DOUBLE);
       gthree_geometry_add_group (geometry, 3 * i, 3, i);
       gthree_mesh_set_material (caster, i, GTHREE_MATERIAL (material));
     }
