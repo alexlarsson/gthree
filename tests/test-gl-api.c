@@ -16,6 +16,82 @@ context_version (Fixture *fixture, gconstpointer data)
 }
 
 static void
+material_passes (Fixture *fixture, gconstpointer unused)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (16, 16);
+  gthree_render_target_set_stencil_buffer (target, TRUE);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  gthree_renderer_set_clear_alpha (fixture->renderer, 0);
+
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMaterial) mask = GTHREE_MATERIAL (gthree_mesh_basic_material_new ());
+  g_object_set (mask, "color-write", FALSE, "depth-write", FALSE, "stencil-write", TRUE,
+                "stencil-ref", 1, "stencil-z-pass", GTHREE_STENCIL_REPLACE, "allow-override", FALSE,
+                NULL);
+  g_autoptr(GthreeMesh) writer = gthree_mesh_new (plane, mask);
+  gthree_object_set_scale_xyz (GTHREE_OBJECT (writer), -0.5, 1, 1);
+  gthree_object_set_render_order (GTHREE_OBJECT (writer), -1);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (writer));
+
+  g_autoptr(GthreeMeshBasicMaterial) original = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) reader = gthree_mesh_new (plane, GTHREE_MATERIAL (original));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (reader));
+  graphene_vec3_t green;
+  g_autoptr(GthreeMaterial) fill = GTHREE_MATERIAL (gthree_mesh_basic_material_new ());
+  g_object_set (fill, "stencil-write", TRUE, "stencil-func", GTHREE_COMPARE_EQUAL, "stencil-ref", 1,
+                "stencil-write-mask", 0u, "depth-func", GTHREE_COMPARE_ALWAYS, "blend-mode",
+                GTHREE_BLEND_CUSTOM, "blend-src", (guint) GTHREE_BLEND_FACTOR_CONSTANT_COLOR,
+                "blend-dst", (guint) GTHREE_BLEND_FACTOR_ZERO, "blend-color",
+                graphene_vec3_init (&green, 0, 1, 0), "blend-src-alpha",
+                GTHREE_BLEND_FACTOR_CONSTANT_ALPHA, "blend-alpha", 0.5, NULL);
+  gthree_scene_set_override_material (scene, fill);
+
+  guint8 pixel[4];
+  const guint8 black[] = { 0, 0, 0, 0 };
+  for (int pass = 0; pass < 2; pass++)
+    {
+      gthree_object_set_position_xyz (GTHREE_OBJECT (writer), pass ? 0.5 : -0.5, 0, 0);
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      glReadPixels (pass ? 12 : 4, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpuint (pixel[0], ==, 0);
+      g_assert_cmpuint (pixel[1], ==, 255);
+      g_assert_cmpuint (pixel[2], ==, 0);
+      g_assert_cmpint (ABS ((int) pixel[3] - 128), <=, 1);
+      glReadPixels (pass ? 4 : 12, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpmem (pixel, 4, black, 4);
+    }
+
+  gthree_scene_set_override_material (scene, NULL);
+  gthree_object_remove_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (writer));
+  gthree_object_remove_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (reader));
+  const float vertices[] = { -1, -1, 0.5, 1, -1, 0.5, 0, 1, 0.5, -1, -1, 0, 0, 1, 0, 1, -1, 0 };
+  g_autoptr(GthreeGeometry) layers = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_from_float ("position", vertices, 6, 3);
+  gthree_geometry_add_attribute (layers, "position", position);
+  g_object_set (original, "side", GTHREE_SIDE_DOUBLE, "transparent", TRUE, "opacity", 0.5, NULL);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (layers, GTHREE_MATERIAL (original));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  for (int single = 0; single <= 1; single++)
+    {
+      gthree_material_set_force_single_pass (GTHREE_MATERIAL (original), single);
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (ABS ((int) pixel[3] - (single ? 128 : 192)), <=, 1);
+      g_assert_cmpint (gthree_material_get_side (GTHREE_MATERIAL (original)), ==,
+                       GTHREE_SIDE_DOUBLE);
+    }
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 count_render_callback (GthreeObject *object,
                        GthreeRenderer *renderer,
                        GthreeScene *scene,
@@ -1188,6 +1264,7 @@ main (int argc, char **argv)
   g_test_add ("/gl-api/readback-float", Fixture, NULL, setup, readback_float, teardown);
   g_test_add ("/gl-api/framebuffer-errors", Fixture, NULL, setup, framebuffer_errors, teardown);
   g_test_add ("/gl-api/shader-errors", Fixture, NULL, setup, shader_errors, teardown);
+  g_test_add ("/gl-api/material-passes", Fixture, NULL, setup, material_passes, teardown);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
   g_test_add ("/gl-api/mipmap-updates/2d", Fixture, GINT_TO_POINTER (FALSE), setup, mipmap_updates,
               teardown);
