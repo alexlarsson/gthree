@@ -138,6 +138,7 @@ static GParamSpec *obj_props[N_PROPS];
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderer, gthree_renderer, G_TYPE_OBJECT);
 G_DEFINE_QUARK (gthree - renderer - error, gthree_renderer_error)
+static G_DEFINE_QUARK (morphTargetInfluences[0], morph_target_influences)
 
 static void clear (gboolean color, gboolean depth, gboolean stencil);
 static void set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float alpha);
@@ -1585,8 +1586,54 @@ project_object (GthreeRenderer *renderer,
     project_object (renderer, scene, child, camera, group_order);
 }
 
-static GthreeTexture *material_get_pmrem_env_map (GthreeMaterial *material);
-static GthreeTexture *get_scene_environment_pmrem (GthreeRenderer *renderer);
+static GthreeTexture *
+get_scene_environment_pmrem (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  if (priv->render_state->scene_environment == NULL)
+    return NULL;
+
+  if (priv->render_state->scene_environment_pmrem == NULL)
+    g_set_object (&priv->render_state->scene_environment_pmrem,
+                  gthree_environment_get_pmrem (priv->environment,
+                                                priv->render_state->scene_environment, NULL));
+
+  return priv->render_state->scene_environment_pmrem;
+}
+
+typedef struct {
+  GthreeTexture *texture;
+  gboolean from_scene;
+  gboolean pmrem;
+} MaterialEnvironment;
+
+static MaterialEnvironment
+resolve_environment (GthreeRenderer *renderer, GthreeMaterial *material)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  GthreeMaterialClass *klass = GTHREE_MATERIAL_GET_CLASS (material);
+  MaterialEnvironment env = { 0 };
+  if (!klass->get_env_map)
+    return env;
+
+  env.texture = klass->get_env_map (material);
+  GthreeTexture *filtered = NULL;
+  if (env.texture && klass->prefilter_env_map)
+    filtered = gthree_environment_get_pmrem (priv->environment, env.texture, NULL);
+  else if (!env.texture && klass->use_scene_environment)
+    {
+      env.from_scene = TRUE;
+      env.texture = priv->render_state->scene_environment;
+      filtered = get_scene_environment_pmrem (renderer);
+    }
+  if (filtered)
+    {
+      env.texture = filtered;
+      env.pmrem = gthree_texture_get_is_pmrem (filtered);
+    }
+  return env;
+}
 
 GthreeMaterialProperties *
 gthree_renderer_get_material_properties (GthreeRenderer *renderer, GthreeMaterial *material)
@@ -1602,7 +1649,8 @@ init_material (GthreeRenderer *renderer,
                GthreeFog *fog,
                GthreeObject *object,
                GthreeGeometry *geometry,
-               GthreeMaterialProperties *material_properties)
+               GthreeMaterialProperties *material_properties,
+               const MaterialEnvironment *env)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeProgram *program;
@@ -1635,51 +1683,19 @@ init_material (GthreeRenderer *renderer,
       gthree_material_get_blend_mode (material, NULL, NULL, NULL) == GTHREE_BLEND_NORMAL &&
       !parameters.alpha_to_coverage;
 
-  GthreeTexture *pmrem_env = material_get_pmrem_env_map (material);
-  if (pmrem_env)
-    pmrem_env = gthree_environment_get_pmrem (priv->environment, pmrem_env, NULL);
-  else if (!parameters.env_map && priv->render_state->scene_environment &&
-           (GTHREE_IS_MESH_STANDARD_MATERIAL (material) ||
-            GTHREE_IS_MESH_LAMBERT_MATERIAL (material) || GTHREE_IS_MESH_PHONG_MATERIAL (material)))
+  if (env->texture)
     {
-      GthreeTexture *effective_env = priv->render_state->scene_environment;
-      pmrem_env = get_scene_environment_pmrem (renderer);
-      if (GTHREE_IS_MESH_STANDARD_MATERIAL (material) && pmrem_env)
-        effective_env = pmrem_env;
-
       parameters.env_map = TRUE;
-      parameters.env_map_mode = gthree_texture_get_mapping (effective_env);
-    }
-
-  if (pmrem_env && gthree_texture_get_is_pmrem (pmrem_env))
-    {
-      parameters.envmap_pmrem = TRUE;
-      parameters.envmap_max_lod = gthree_texture_get_max_mip_level (pmrem_env);
-      parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
-    }
-
-  if (parameters.env_map && parameters.env_map_mode == GTHREE_MAPPING_CUBE_UV_REFLECTION)
-    {
-      GthreeTexture *env_tex = material_get_pmrem_env_map (material);
-
-      /* If material has a cube env map, look up its PMREM version for meta */
-      if (env_tex)
+      parameters.env_map_mode = gthree_texture_get_mapping (env->texture);
+      if (env->pmrem)
         {
-          GthreeTexture *pmrem = gthree_environment_get_pmrem (priv->environment, env_tex, NULL);
-          if (pmrem)
-            env_tex = pmrem;
+          parameters.envmap_pmrem = TRUE;
+          parameters.envmap_max_lod = gthree_texture_get_max_mip_level (env->texture);
+          parameters.env_map_mode = GTHREE_MAPPING_CUBE_REFLECTION;
         }
-      else
+      else if (parameters.env_map_mode == GTHREE_MAPPING_CUBE_UV_REFLECTION)
         {
-          GthreeTexture *scene_env_pmrem = get_scene_environment_pmrem (renderer);
-          if (scene_env_pmrem)
-            env_tex = scene_env_pmrem;
-          else
-            env_tex = priv->render_state->scene_environment;
-        }
-      if (env_tex)
-        {
-          float *meta = g_object_get_data (G_OBJECT (env_tex), "cubeuv-meta");
+          float *meta = g_object_get_data (G_OBJECT (env->texture), "cubeuv-meta");
           if (meta)
             {
               parameters.cubeuv_texel_width = meta[0];
@@ -1719,6 +1735,16 @@ init_material (GthreeRenderer *renderer,
   GthreeAttribute *color = gthree_geometry_get_attribute (geometry, "color");
   parameters.vertex_alphas =
       parameters.vertex_colors && color && gthree_attribute_get_item_size (color) == 4;
+  if (GTHREE_IS_MESH_MATERIAL (material))
+    {
+      if (gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
+        parameters.flat_shading = FALSE;
+      else if (!parameters.normal_map && !gthree_geometry_get_attribute (geometry, "normal") &&
+               (GTHREE_IS_MESH_LAMBERT_MATERIAL (material) ||
+                GTHREE_IS_MESH_PHONG_MATERIAL (material) ||
+                GTHREE_IS_MESH_STANDARD_MATERIAL (material)))
+        parameters.flat_shading = TRUE;
+    }
   parameters.vertex_tangents = !parameters.flat_shading &&
                                gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
                                (parameters.normal_map || parameters.anisotropy);
@@ -1859,7 +1885,7 @@ refresh_uniforms_fog (GthreeRenderer *renderer, GthreeUniforms *uniforms, Gthree
 {
   GthreeUniform *uni;
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "fogColor");
+  uni = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (fogColor));
   if (uni != NULL)
     {
       const graphene_vec3_t *color = gthree_fog_get_color (fog);
@@ -1874,18 +1900,13 @@ refresh_uniforms_fog (GthreeRenderer *renderer, GthreeUniforms *uniforms, Gthree
 
   if (gthree_fog_get_style (fog) == GTHREE_FOG_STYLE_LINEAR)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "fogNear");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, gthree_fog_get_near (fog));
-      uni = gthree_uniforms_lookup_from_string (uniforms, "fogFar");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, gthree_fog_get_far (fog));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (fogNear), gthree_fog_get_near (fog));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (fogFar), gthree_fog_get_far (fog));
     }
   else
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "fogDensity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, gthree_fog_get_density (fog));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (fogDensity),
+                                  gthree_fog_get_density (fog));
     }
 }
 
@@ -1918,7 +1939,9 @@ set_program (GthreeRenderer *renderer,
 
   priv->render_state->lighting.setup.hash.obj_receive_shadow =
       gthree_object_get_receive_shadow (object) && priv->shadow_map.enabled;
-  refreshMaterial = init_material (renderer, material, fog, object, geometry, material_properties);
+  MaterialEnvironment env = resolve_environment (renderer, material);
+  refreshMaterial =
+      init_material (renderer, material, fog, object, geometry, material_properties, &env);
 
   program = material_properties->program;
   if (program == NULL)
@@ -2055,8 +2078,8 @@ set_program (GthreeRenderer *renderer,
           if (bone_tex != NULL)
             {
               guint gl_bone_tex = gthree_raw_texture_realize (bone_tex, renderer);
-              gint bone_texture_location = gthree_program_lookup_uniform_location (
-                  program, g_quark_from_static_string ("boneTexture"));
+              gint bone_texture_location =
+                  gthree_program_lookup_uniform_location (program, GTHREE_QUARK (boneTexture));
               if (bone_texture_location >= 0)
                 {
                   guint unit = gthree_renderer_allocate_texture_unit (renderer);
@@ -2106,43 +2129,21 @@ set_program (GthreeRenderer *renderer,
 
       gthree_material_set_uniforms (material, m_uniforms, camera, renderer);
 
-      if (GTHREE_IS_MESH_BASIC_MATERIAL (material) || GTHREE_IS_MESH_STANDARD_MATERIAL (material) ||
-          GTHREE_IS_MESH_LAMBERT_MATERIAL (material) || GTHREE_IS_MESH_PHONG_MATERIAL (material))
+      if (env.texture)
         {
-          g_autoptr(GthreeTexture) mat_env = NULL;
-          g_object_get (material, "env-map", &mat_env, NULL);
-          GthreeTexture *effective_env = mat_env;
           const graphene_euler_t *rotation =
-              gthree_mesh_material_get_env_map_rotation (GTHREE_MESH_MATERIAL (material));
-          if (!mat_env && !GTHREE_IS_MESH_BASIC_MATERIAL (material))
-            {
-              effective_env = priv->render_state->scene_environment;
-              rotation = &priv->render_state->scene_environment_rotation;
-              if (effective_env)
-                {
-                  GthreeTexture *pmrem = get_scene_environment_pmrem (renderer);
-                  if (pmrem)
-                    effective_env = pmrem;
-                  gthree_uniforms_set_float (m_uniforms, "envMapIntensity",
-                                             priv->render_state->scene_environment_intensity);
-                }
-            }
-          else if (mat_env && GTHREE_IS_MESH_STANDARD_MATERIAL (material))
-            {
-              GthreeTexture *pmrem =
-                  gthree_environment_get_pmrem (priv->environment, mat_env, NULL);
-              if (pmrem)
-                effective_env = pmrem;
-            }
-          if (effective_env)
-            {
-              graphene_matrix_t matrix;
-              gthree_environment_rotation_matrix (rotation, effective_env, &matrix);
-              gthree_uniforms_set_matrix3 (m_uniforms, "envMapRotation", &matrix);
-              gthree_uniforms_set_texture (m_uniforms, "envMap", effective_env);
-              gthree_uniforms_set_int (m_uniforms, "maxMipLevel",
-                                       gthree_texture_get_max_mip_level (effective_env));
-            }
+              env.from_scene
+                  ? &priv->render_state->scene_environment_rotation
+                  : gthree_mesh_material_get_env_map_rotation (GTHREE_MESH_MATERIAL (material));
+          graphene_matrix_t matrix;
+          gthree_environment_rotation_matrix (rotation, env.texture, &matrix);
+          gthree_uniforms_setq_matrix3 (m_uniforms, GTHREE_QUARK (envMapRotation), &matrix);
+          gthree_uniforms_setq_texture (m_uniforms, GTHREE_QUARK (envMap), env.texture);
+          gthree_uniforms_setq_int (m_uniforms, GTHREE_QUARK (maxMipLevel),
+                                    gthree_texture_get_max_mip_level (env.texture));
+          if (env.from_scene)
+            gthree_uniforms_setq_float (m_uniforms, GTHREE_QUARK (envMapIntensity),
+                                        priv->render_state->scene_environment_intensity);
         }
 
       if (GTHREE_IS_MESH_PHYSICAL_MATERIAL (material) &&
@@ -2152,11 +2153,9 @@ set_program (GthreeRenderer *renderer,
           GthreeTexture *tx_tex =
               gthree_render_target_get_texture (priv->render_state->transmission_render_target);
 
-          uni = gthree_uniforms_lookup_from_string (m_uniforms, "transmissionSamplerMap");
-          if (uni != NULL)
-            gthree_uniform_set_texture (uni, tx_tex);
+          gthree_uniforms_setq_texture (m_uniforms, GTHREE_QUARK (transmissionSamplerMap), tx_tex);
 
-          uni = gthree_uniforms_lookup_from_string (m_uniforms, "transmissionSamplerSize");
+          uni = gthree_uniforms_lookup (m_uniforms, GTHREE_QUARK (transmissionSamplerSize));
           if (uni != NULL)
             {
               graphene_vec2_t size;
@@ -2201,8 +2200,7 @@ set_program (GthreeRenderer *renderer,
   gthree_uniforms_load (m_uniforms, renderer);
 
   {
-    gint loc = gthree_program_lookup_uniform_location (
-        program, g_quark_from_static_string ("receiveShadow"));
+    gint loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (receiveShadow));
     if (loc >= 0)
       glUniform1i (loc, gthree_object_get_receive_shadow (object));
   }
@@ -2210,8 +2208,7 @@ set_program (GthreeRenderer *renderer,
   gthree_object_set_direct_uniforms (object, program, renderer);
 
   {
-    gint dfg_location =
-        gthree_program_lookup_uniform_location (program, g_quark_from_static_string ("dfgLUT"));
+    gint dfg_location = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (dfgLUT));
     if (dfg_location >= 0)
       {
         GthreeTexture *dfg_lut = gthree_environment_get_dfg_lut (priv->environment);
@@ -2223,10 +2220,10 @@ set_program (GthreeRenderer *renderer,
 
   if (priv->render_state->lighting.setup.rect_area->len > 0)
     {
-      const char *names[] = { "ltc_1", "ltc_2" };
+      const GQuark names[] = { GTHREE_QUARK (ltc_1), GTHREE_QUARK (ltc_2) };
       for (guint i = 0; i < G_N_ELEMENTS (names); i++)
         {
-          gint location = gthree_program_lookup_uniform_location_from_string (program, names[i]);
+          gint location = gthree_program_lookup_uniform_location (program, names[i]);
           if (location >= 0)
             {
               guint unit = gthree_renderer_allocate_texture_unit (renderer);
@@ -2274,7 +2271,7 @@ update_morphtargets (GthreeRenderer *renderer,
           glActiveTexture (GL_TEXTURE0 + tex_unit);
           glBindTexture (GL_TEXTURE_2D, instance_morph_tex);
 
-          loc = gthree_program_lookup_uniform_location_from_string (program, "morphTexture");
+          loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTexture));
           if (loc >= 0)
             glUniform1i (loc, tex_unit);
         }
@@ -2294,12 +2291,11 @@ update_morphtargets (GthreeRenderer *renderer,
         base_influence = 0.0f;
 
       loc =
-          gthree_program_lookup_uniform_location_from_string (program, "morphTargetBaseInfluence");
+          gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetBaseInfluence));
       if (loc >= 0)
         glUniform1f (loc, base_influence);
 
-      loc =
-          gthree_program_lookup_uniform_location_from_string (program, "morphTargetInfluences[0]");
+      loc = gthree_program_lookup_uniform_location (program, morph_target_influences_quark ());
       if (loc >= 0)
         glUniform1fv (loc, morph_target_count, influences_array);
 
@@ -2311,11 +2307,11 @@ update_morphtargets (GthreeRenderer *renderer,
     glActiveTexture (GL_TEXTURE0 + tex_unit);
     glBindTexture (GL_TEXTURE_2D_ARRAY, morph_tex);
 
-    loc = gthree_program_lookup_uniform_location_from_string (program, "morphTargetsTexture");
+    loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetsTexture));
     if (loc >= 0)
       glUniform1i (loc, tex_unit);
 
-    loc = gthree_program_lookup_uniform_location_from_string (program, "morphTargetsTextureSize");
+    loc = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetsTextureSize));
     if (loc >= 0)
       glUniform2i (loc, gthree_geometry_get_morph_texture_width (geometry),
                    gthree_geometry_get_morph_texture_height (geometry));
@@ -2644,33 +2640,6 @@ gthree_renderer_render_background (GthreeRenderer *renderer, GthreeScene *scene)
       clear (priv->auto_clear_color, priv->auto_clear_depth, priv->auto_clear_stencil);
     }
   gthree_background_update (priv->render_state->background, scene, priv->render_state->render_list);
-}
-
-/* Returns the material's env map if it should be PMREM-converted.
-   Lambert/phong only get PMREM for the scene environment (IBL irradiance),
-   not for per-material env maps (which use direct cube reflection). */
-static GthreeTexture *
-material_get_pmrem_env_map (GthreeMaterial *material)
-{
-  if (GTHREE_IS_MESH_STANDARD_MATERIAL (material))
-    return gthree_mesh_standard_material_get_env_map (GTHREE_MESH_STANDARD_MATERIAL (material));
-  return NULL;
-}
-
-static GthreeTexture *
-get_scene_environment_pmrem (GthreeRenderer *renderer)
-{
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-
-  if (priv->render_state->scene_environment == NULL)
-    return NULL;
-
-  if (priv->render_state->scene_environment_pmrem == NULL)
-    g_set_object (&priv->render_state->scene_environment_pmrem,
-                  gthree_environment_get_pmrem (priv->environment,
-                                                priv->render_state->scene_environment, NULL));
-
-  return priv->render_state->scene_environment_pmrem;
 }
 
 void

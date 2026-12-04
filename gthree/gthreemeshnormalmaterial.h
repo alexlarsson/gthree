@@ -38,6 +38,74 @@ GTHREE_API
 void gthree_mesh_normal_material_set_shading_type (GthreeMeshNormalMaterial *normal,
                                                    GthreeShadingType shading_type);
 
+/**
+ * gthree_mesh_normal_material_get_bump_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_normal_material_get_bump_map (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_bump_map (GthreeMeshNormalMaterial *material,
+                                               GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_normal_material_get_bump_scale (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_bump_scale (GthreeMeshNormalMaterial *material, float value);
+
+/**
+ * gthree_mesh_normal_material_get_normal_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_normal_material_get_normal_map (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_normal_map (GthreeMeshNormalMaterial *material,
+                                                 GthreeTexture *value);
+
+GTHREE_API
+GthreeNormalMapType
+gthree_mesh_normal_material_get_normal_map_type (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_normal_map_type (GthreeMeshNormalMaterial *material,
+                                                      GthreeNormalMapType value);
+
+GTHREE_API
+const graphene_vec2_t *
+gthree_mesh_normal_material_get_normal_scale (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_normal_scale (GthreeMeshNormalMaterial *material,
+                                                   const graphene_vec2_t *value);
+
+/**
+ * gthree_mesh_normal_material_get_displacement_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *
+gthree_mesh_normal_material_get_displacement_map (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_displacement_map (GthreeMeshNormalMaterial *material,
+                                                       GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_normal_material_get_displacement_scale (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_displacement_scale (GthreeMeshNormalMaterial *material,
+                                                         float value);
+
+GTHREE_API
+float gthree_mesh_normal_material_get_displacement_bias (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_displacement_bias (GthreeMeshNormalMaterial *material,
+                                                        float value);
+
+GTHREE_API
+gboolean gthree_mesh_normal_material_get_flat_shading (GthreeMeshNormalMaterial *material);
+GTHREE_API
+void gthree_mesh_normal_material_set_flat_shading (GthreeMeshNormalMaterial *material,
+                                                   gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_NORMALMATERIAL_H__ */

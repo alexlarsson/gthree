@@ -1,3 +1,4 @@
+#include "gthreematerialaccessorsprivate.h"
 #include <math.h>
 #include <epoxy/gl.h>
 #include <graphene-gobject.h>
@@ -21,10 +22,21 @@ typedef struct {
 
   GthreeTexture *specular_map;
 
-  GthreeTexture *normal_map;
+  GthreeNormalMap normal;
   GthreeNormalMapType normal_map_type;
-  graphene_vec2_t normal_scale;
 
+  GthreeTexture *light_map;
+  float light_map_intensity;
+  GthreeTexture *ao_map;
+  float ao_map_intensity;
+  float emissive_intensity;
+  GthreeTexture *emissive_map;
+  GthreeBumpMap bump;
+  GthreeTexture *displacement_map;
+  float displacement_scale;
+  float displacement_bias;
+  GthreeTexture *alpha_map;
+  float env_map_intensity;
 } GthreeMeshPhongMaterialPrivate;
 
 enum {
@@ -45,6 +57,19 @@ enum {
   PROP_NORMAL_MAP_TYPE,
   PROP_NORMAL_SCALE,
 
+  PROP_LIGHT_MAP,
+  PROP_LIGHT_MAP_INTENSITY,
+  PROP_AO_MAP,
+  PROP_AO_MAP_INTENSITY,
+  PROP_EMISSIVE_INTENSITY,
+  PROP_EMISSIVE_MAP,
+  PROP_BUMP_MAP,
+  PROP_BUMP_SCALE,
+  PROP_DISPLACEMENT_MAP,
+  PROP_DISPLACEMENT_SCALE,
+  PROP_DISPLACEMENT_BIAS,
+  PROP_ALPHA_MAP,
+  PROP_ENV_MAP_INTENSITY,
   N_PROPS
 };
 
@@ -84,7 +109,13 @@ gthree_mesh_phong_material_init (GthreeMeshPhongMaterial *phong)
   priv->shininess = 30;
 
   priv->normal_map_type = GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
-  graphene_vec2_init (&priv->normal_scale, 1.0, 1.0);
+  graphene_vec2_init (&priv->normal.scale, 1.0, 1.0);
+  priv->light_map_intensity = 1;
+  priv->ao_map_intensity = 1;
+  priv->emissive_intensity = 1;
+  priv->bump.scale = 1;
+  priv->displacement_scale = 1;
+  priv->env_map_intensity = 1;
 }
 
 static void
@@ -96,8 +127,14 @@ gthree_mesh_phong_material_finalize (GObject *obj)
   g_clear_object (&priv->map);
   g_clear_object (&priv->env_map);
   g_clear_object (&priv->specular_map);
-  g_clear_object (&priv->normal_map);
+  g_clear_object (&priv->normal.texture);
 
+  g_clear_object (&priv->light_map);
+  g_clear_object (&priv->ao_map);
+  g_clear_object (&priv->emissive_map);
+  g_clear_object (&priv->bump.texture);
+  g_clear_object (&priv->displacement_map);
+  g_clear_object (&priv->alpha_map);
   G_OBJECT_CLASS (gthree_mesh_phong_material_parent_class)->finalize (obj);
 }
 
@@ -107,6 +144,12 @@ gthree_mesh_phong_material_real_get_shader (GthreeMaterial *material)
   return gthree_clone_shader_from_library ("phong");
 }
 
+static GthreeTexture *
+gthree_mesh_phong_material_real_get_env_map (GthreeMaterial *material)
+{
+  return gthree_mesh_phong_material_get_env_map (GTHREE_MESH_PHONG_MATERIAL (material));
+}
+
 static void
 gthree_mesh_phong_material_real_set_params (GthreeMaterial *material,
                                             GthreeProgramParameters *params)
@@ -114,30 +157,35 @@ gthree_mesh_phong_material_real_set_params (GthreeMaterial *material,
   GthreeMeshPhongMaterial *phong = GTHREE_MESH_PHONG_MATERIAL (material);
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
+  params->combine = priv->combine;
   params->map = priv->map != NULL;
   if (params->map)
     params->map_channel = gthree_texture_get_channel (priv->map);
 
-  params->env_map = priv->env_map != NULL;
-  if (params->env_map)
-    params->env_map_mode = gthree_texture_get_mapping (priv->env_map);
-
   params->specular_map = priv->specular_map != NULL;
   if (params->specular_map)
     params->specular_map_channel = gthree_texture_get_channel (priv->specular_map);
-  params->normal_map = priv->normal_map != NULL;
-  if (params->normal_map)
-    {
-      params->normal_map_object_space =
-          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_OBJECT_SPACE;
-      params->normal_map_tangent_space =
-          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
-      params->normal_map_channel = gthree_texture_get_channel (priv->normal_map);
-    }
+  gthree_normal_map_set_params (&priv->normal, priv->normal_map_type, params);
 
   params->flat_shading = priv->flat_shading;
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_phong_material_parent_class)->set_params (material, params);
+  params->light_map = priv->light_map != NULL;
+  if (params->light_map)
+    params->light_map_channel = gthree_texture_get_channel (priv->light_map);
+  params->ao_map = priv->ao_map != NULL;
+  if (params->ao_map)
+    params->ao_map_channel = gthree_texture_get_channel (priv->ao_map);
+  params->emissive_map = priv->emissive_map != NULL;
+  if (params->emissive_map)
+    params->emissive_map_channel = gthree_texture_get_channel (priv->emissive_map);
+  gthree_bump_map_set_params (&priv->bump, GTHREE_MESH_MATERIAL (material), params);
+  params->displacement_map = priv->displacement_map != NULL;
+  if (params->displacement_map)
+    params->displacement_map_channel = gthree_texture_get_channel (priv->displacement_map);
+  params->alpha_map = priv->alpha_map != NULL;
+  if (params->alpha_map)
+    params->alpha_map_channel = gthree_texture_get_channel (priv->alpha_map);
 }
 
 static void
@@ -148,69 +196,43 @@ gthree_mesh_phong_material_real_set_uniforms (GthreeMaterial *material,
 {
   GthreeMeshPhongMaterial *phong = GTHREE_MESH_PHONG_MATERIAL (material);
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
-  GthreeUniform *uni;
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_phong_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  graphene_vec3_t emissive;
+  graphene_vec3_scale (&priv->emissive, priv->emissive_intensity, &emissive);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (emissive), &emissive);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (specular), &priv->specular);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (shininess),
+                              MAX (priv->shininess, 1e-4)); // to prevent pow( 0.0, 0.0 )
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "emissive");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->emissive);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "specular");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->specular);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "shininess");
-  if (uni != NULL)
-    gthree_uniform_set_float (uni, MAX (priv->shininess, 1e-4)); // to prevent pow( 0.0, 0.0 )
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "map");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->map);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
   if (priv->env_map)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "envMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->env_map);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "reflectivity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->reflectivity);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "refractionRatio");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->refraction_ratio);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (reflectivity), priv->reflectivity);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (refractionRatio), priv->refraction_ratio);
     }
 
   if (priv->specular_map)
-    {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "specularMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->specular_map);
-    }
+    gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (specularMap), priv->specular_map);
 
-  if (priv->normal_map)
-    {
-      float sign = 1.0;
-      graphene_vec2_t normal_scale;
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "normalMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->normal_map);
-
-      if (gthree_material_get_side (GTHREE_MATERIAL (material)) == GTHREE_SIDE_BACK)
-        sign = -1;
-
-      graphene_vec2_scale (&priv->normal_scale, sign, &normal_scale);
-
-      gthree_uniforms_set_vec2 (uniforms, "normalScale", &normal_scale);
-    }
+  gthree_normal_map_set_uniforms (&priv->normal, material, uniforms, GTHREE_QUARK (normalMap),
+                                  GTHREE_QUARK (normalScale));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (lightMap), priv->light_map);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (lightMapIntensity),
+                              priv->light_map_intensity);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (aoMap), priv->ao_map);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (aoMapIntensity), priv->ao_map_intensity);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (emissiveMap), priv->emissive_map);
+  gthree_bump_map_set_uniforms (&priv->bump, material, uniforms);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (displacementMap), priv->displacement_map);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (displacementScale), priv->displacement_scale);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (displacementBias), priv->displacement_bias);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (alphaMap), priv->alpha_map);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (envMapIntensity), priv->env_map_intensity);
 }
 
 static gboolean
@@ -297,6 +319,58 @@ gthree_mesh_phong_material_set_property (GObject *obj,
       gthree_mesh_phong_material_set_flat_shading (phong, g_value_get_boolean (value));
       break;
 
+    case PROP_LIGHT_MAP:
+      gthree_mesh_phong_material_set_light_map (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                g_value_get_object (value));
+      break;
+    case PROP_LIGHT_MAP_INTENSITY:
+      gthree_mesh_phong_material_set_light_map_intensity (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                          g_value_get_float (value));
+      break;
+    case PROP_AO_MAP:
+      gthree_mesh_phong_material_set_ao_map (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                             g_value_get_object (value));
+      break;
+    case PROP_AO_MAP_INTENSITY:
+      gthree_mesh_phong_material_set_ao_map_intensity (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                       g_value_get_float (value));
+      break;
+    case PROP_EMISSIVE_INTENSITY:
+      gthree_mesh_phong_material_set_emissive_intensity (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                         g_value_get_float (value));
+      break;
+    case PROP_EMISSIVE_MAP:
+      gthree_mesh_phong_material_set_emissive_map (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                   g_value_get_object (value));
+      break;
+    case PROP_BUMP_MAP:
+      gthree_mesh_phong_material_set_bump_map (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                               g_value_get_object (value));
+      break;
+    case PROP_BUMP_SCALE:
+      gthree_mesh_phong_material_set_bump_scale (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                 g_value_get_float (value));
+      break;
+    case PROP_DISPLACEMENT_MAP:
+      gthree_mesh_phong_material_set_displacement_map (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                       g_value_get_object (value));
+      break;
+    case PROP_DISPLACEMENT_SCALE:
+      gthree_mesh_phong_material_set_displacement_scale (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                         g_value_get_float (value));
+      break;
+    case PROP_DISPLACEMENT_BIAS:
+      gthree_mesh_phong_material_set_displacement_bias (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                        g_value_get_float (value));
+      break;
+    case PROP_ALPHA_MAP:
+      gthree_mesh_phong_material_set_alpha_map (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                g_value_get_object (value));
+      break;
+    case PROP_ENV_MAP_INTENSITY:
+      gthree_mesh_phong_material_set_env_map_intensity (GTHREE_MESH_PHONG_MATERIAL (obj),
+                                                        g_value_get_float (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -350,7 +424,7 @@ gthree_mesh_phong_material_get_property (GObject *obj,
       break;
 
     case PROP_NORMAL_MAP:
-      g_value_set_object (value, priv->normal_map);
+      g_value_set_object (value, priv->normal.texture);
       break;
 
     case PROP_NORMAL_MAP_TYPE:
@@ -358,7 +432,7 @@ gthree_mesh_phong_material_get_property (GObject *obj,
       break;
 
     case PROP_NORMAL_SCALE:
-      g_value_set_boxed (value, &priv->normal_scale);
+      g_value_set_boxed (value, &priv->normal.scale);
       break;
 
     case PROP_COMBINE:
@@ -369,6 +443,58 @@ gthree_mesh_phong_material_get_property (GObject *obj,
       g_value_set_boolean (value, priv->flat_shading);
       break;
 
+    case PROP_LIGHT_MAP:
+      g_value_set_object (
+          value, gthree_mesh_phong_material_get_light_map (GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_LIGHT_MAP_INTENSITY:
+      g_value_set_float (value, gthree_mesh_phong_material_get_light_map_intensity (
+                                    GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_AO_MAP:
+      g_value_set_object (value,
+                          gthree_mesh_phong_material_get_ao_map (GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_AO_MAP_INTENSITY:
+      g_value_set_float (value, gthree_mesh_phong_material_get_ao_map_intensity (
+                                    GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_EMISSIVE_INTENSITY:
+      g_value_set_float (value, gthree_mesh_phong_material_get_emissive_intensity (
+                                    GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_EMISSIVE_MAP:
+      g_value_set_object (
+          value, gthree_mesh_phong_material_get_emissive_map (GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_BUMP_MAP:
+      g_value_set_object (
+          value, gthree_mesh_phong_material_get_bump_map (GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_BUMP_SCALE:
+      g_value_set_float (
+          value, gthree_mesh_phong_material_get_bump_scale (GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_DISPLACEMENT_MAP:
+      g_value_set_object (value, gthree_mesh_phong_material_get_displacement_map (
+                                     GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_DISPLACEMENT_SCALE:
+      g_value_set_float (value, gthree_mesh_phong_material_get_displacement_scale (
+                                    GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_DISPLACEMENT_BIAS:
+      g_value_set_float (value, gthree_mesh_phong_material_get_displacement_bias (
+                                    GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_ALPHA_MAP:
+      g_value_set_object (
+          value, gthree_mesh_phong_material_get_alpha_map (GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
+    case PROP_ENV_MAP_INTENSITY:
+      g_value_set_float (value, gthree_mesh_phong_material_get_env_map_intensity (
+                                    GTHREE_MESH_PHONG_MATERIAL (obj)));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -385,6 +511,8 @@ gthree_mesh_phong_material_class_init (GthreeMeshPhongMaterialClass *klass)
   gobject_class->get_property = gthree_mesh_phong_material_get_property;
 
   material_class->get_shader = gthree_mesh_phong_material_real_get_shader;
+  material_class->get_env_map = gthree_mesh_phong_material_real_get_env_map;
+  material_class->use_scene_environment = TRUE;
   material_class->set_params = gthree_mesh_phong_material_real_set_params;
   material_class->set_uniforms = gthree_mesh_phong_material_real_set_uniforms;
   material_class->needs_camera_pos = gthree_mesh_phong_material_needs_camera_pos;
@@ -431,6 +559,46 @@ gthree_mesh_phong_material_class_init (GthreeMeshPhongMaterialClass *klass)
   obj_props[PROP_FLAT_SHADING] =
       g_param_spec_boolean ("flat-shading", "Flat shading", "Flat shading", FALSE,
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  obj_props[PROP_LIGHT_MAP] =
+      g_param_spec_object ("light-map", "Light map", "Light map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_LIGHT_MAP_INTENSITY] = g_param_spec_float (
+      "light-map-intensity", "Light map intensity", "Light map intensity", -G_MAXFLOAT, G_MAXFLOAT,
+      1, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_AO_MAP] =
+      g_param_spec_object ("ao-map", "Ao map", "Ao map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_AO_MAP_INTENSITY] = g_param_spec_float (
+      "ao-map-intensity", "Ao map intensity", "Ao map intensity", -G_MAXFLOAT, G_MAXFLOAT, 1,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_EMISSIVE_INTENSITY] = g_param_spec_float (
+      "emissive-intensity", "Emissive intensity", "Emissive intensity", -G_MAXFLOAT, G_MAXFLOAT, 1,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_EMISSIVE_MAP] =
+      g_param_spec_object ("emissive-map", "Emissive map", "Emissive map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BUMP_MAP] =
+      g_param_spec_object ("bump-map", "Bump map", "Bump map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BUMP_SCALE] =
+      g_param_spec_float ("bump-scale", "Bump scale", "Bump scale", -G_MAXFLOAT, G_MAXFLOAT, 1,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DISPLACEMENT_MAP] = g_param_spec_object (
+      "displacement-map", "Displacement map", "Displacement map", GTHREE_TYPE_TEXTURE,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DISPLACEMENT_SCALE] = g_param_spec_float (
+      "displacement-scale", "Displacement scale", "Displacement scale", -G_MAXFLOAT, G_MAXFLOAT, 1,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DISPLACEMENT_BIAS] = g_param_spec_float (
+      "displacement-bias", "Displacement bias", "Displacement bias", -G_MAXFLOAT, G_MAXFLOAT, 0,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ALPHA_MAP] =
+      g_param_spec_object ("alpha-map", "Alpha map", "Alpha map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ENV_MAP_INTENSITY] = g_param_spec_float (
+      "env-map-intensity", "Env map intensity", "Env map intensity", -G_MAXFLOAT, G_MAXFLOAT, 1,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -664,7 +832,7 @@ gthree_mesh_phong_material_get_normal_map (GthreeMeshPhongMaterial *phong)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  return priv->normal_map;
+  return priv->normal.texture;
 }
 
 void
@@ -672,7 +840,7 @@ gthree_mesh_phong_material_set_normal_map (GthreeMeshPhongMaterial *phong, Gthre
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  if (g_set_object (&priv->normal_map, texture))
+  if (g_set_object (&priv->normal.texture, texture))
     {
       gthree_material_set_needs_update (GTHREE_MATERIAL (phong));
 
@@ -706,7 +874,7 @@ gthree_mesh_phong_material_get_normal_map_scale (GthreeMeshPhongMaterial *phong)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  return &priv->normal_scale;
+  return &priv->normal.scale;
 }
 
 void
@@ -715,7 +883,7 @@ gthree_mesh_phong_material_set_normal_map_scale (GthreeMeshPhongMaterial *phong,
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  priv->normal_scale = *scale;
+  priv->normal.scale = *scale;
 
   gthree_material_set_needs_update (GTHREE_MATERIAL (phong));
 
@@ -744,3 +912,76 @@ gthree_mesh_phong_material_get_combine (GthreeMeshPhongMaterial *phong)
 
   return priv->combine;
 }
+
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshPhongMaterial,
+                                   gthree_mesh_phong_material,
+                                   light_map,
+                                   light_map,
+                                   PROP_LIGHT_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhongMaterial,
+                                  gthree_mesh_phong_material,
+                                  float,
+                                  light_map_intensity,
+                                  light_map_intensity,
+                                  PROP_LIGHT_MAP_INTENSITY)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshPhongMaterial,
+                                   gthree_mesh_phong_material,
+                                   ao_map,
+                                   ao_map,
+                                   PROP_AO_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhongMaterial,
+                                  gthree_mesh_phong_material,
+                                  float,
+                                  ao_map_intensity,
+                                  ao_map_intensity,
+                                  PROP_AO_MAP_INTENSITY)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhongMaterial,
+                                  gthree_mesh_phong_material,
+                                  float,
+                                  emissive_intensity,
+                                  emissive_intensity,
+                                  PROP_EMISSIVE_INTENSITY)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshPhongMaterial,
+                                   gthree_mesh_phong_material,
+                                   emissive_map,
+                                   emissive_map,
+                                   PROP_EMISSIVE_MAP)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshPhongMaterial,
+                                   gthree_mesh_phong_material,
+                                   bump_map,
+                                   bump.texture,
+                                   PROP_BUMP_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhongMaterial,
+                                  gthree_mesh_phong_material,
+                                  float,
+                                  bump_scale,
+                                  bump.scale,
+                                  PROP_BUMP_SCALE)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshPhongMaterial,
+                                   gthree_mesh_phong_material,
+                                   displacement_map,
+                                   displacement_map,
+                                   PROP_DISPLACEMENT_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhongMaterial,
+                                  gthree_mesh_phong_material,
+                                  float,
+                                  displacement_scale,
+                                  displacement_scale,
+                                  PROP_DISPLACEMENT_SCALE)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhongMaterial,
+                                  gthree_mesh_phong_material,
+                                  float,
+                                  displacement_bias,
+                                  displacement_bias,
+                                  PROP_DISPLACEMENT_BIAS)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshPhongMaterial,
+                                   gthree_mesh_phong_material,
+                                   alpha_map,
+                                   alpha_map,
+                                   PROP_ALPHA_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhongMaterial,
+                                  gthree_mesh_phong_material,
+                                  float,
+                                  env_map_intensity,
+                                  env_map_intensity,
+                                  PROP_ENV_MAP_INTENSITY)

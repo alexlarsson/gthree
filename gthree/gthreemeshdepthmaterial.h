@@ -38,6 +38,47 @@ GTHREE_API
 void gthree_mesh_depth_material_set_depth_packing_format (GthreeMeshDepthMaterial *depth,
                                                           GthreeDepthPackingFormat format);
 
+/**
+ * gthree_mesh_depth_material_get_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_depth_material_get_map (GthreeMeshDepthMaterial *material);
+GTHREE_API
+void gthree_mesh_depth_material_set_map (GthreeMeshDepthMaterial *material, GthreeTexture *value);
+
+/**
+ * gthree_mesh_depth_material_get_alpha_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_depth_material_get_alpha_map (GthreeMeshDepthMaterial *material);
+GTHREE_API
+void gthree_mesh_depth_material_set_alpha_map (GthreeMeshDepthMaterial *material,
+                                               GthreeTexture *value);
+
+/**
+ * gthree_mesh_depth_material_get_displacement_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_depth_material_get_displacement_map (GthreeMeshDepthMaterial *material);
+GTHREE_API
+void gthree_mesh_depth_material_set_displacement_map (GthreeMeshDepthMaterial *material,
+                                                      GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_depth_material_get_displacement_scale (GthreeMeshDepthMaterial *material);
+GTHREE_API
+void gthree_mesh_depth_material_set_displacement_scale (GthreeMeshDepthMaterial *material,
+                                                        float value);
+
+GTHREE_API
+float gthree_mesh_depth_material_get_displacement_bias (GthreeMeshDepthMaterial *material);
+GTHREE_API
+void gthree_mesh_depth_material_set_displacement_bias (GthreeMeshDepthMaterial *material,
+                                                       float value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_DEPTHMATERIAL_H__ */

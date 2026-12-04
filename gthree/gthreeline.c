@@ -2,6 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreeline.h"
+#include "gthreelinesegments.h"
 #include "gthreemeshbasicmaterial.h"
 #include "gthreeobjectprivate.h"
 #include "gthreeprivate.h"
@@ -176,4 +177,34 @@ gthree_line_get_geometry (GthreeLine *line)
 {
   GthreeLinePrivate *priv = gthree_line_get_instance_private (line);
   return priv->geometry;
+}
+
+void
+gthree_line_compute_line_distances (GthreeLine *line)
+{
+  GthreeGeometry *geometry = gthree_line_get_geometry (line);
+  g_return_if_fail (geometry != NULL);
+  g_return_if_fail (gthree_geometry_get_index (geometry) == NULL);
+  GthreeAttribute *position = gthree_geometry_get_position (geometry);
+  g_return_if_fail (position != NULL);
+  int count = gthree_attribute_get_count (position);
+  g_autoptr(GthreeAttribute) distances =
+                gthree_attribute_new ("lineDistance", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 1, FALSE);
+  gboolean segments = GTHREE_IS_LINE_SEGMENTS (line);
+  float distance = 0;
+  graphene_vec3_t previous;
+  for (int i = 0; i < count; i++)
+    {
+      graphene_vec3_t current;
+      gthree_attribute_get_vec3 (position, i, &current);
+      if (i > 0 && (!segments || i % 2 == 1))
+        {
+          graphene_vec3_t delta;
+          graphene_vec3_subtract (&current, &previous, &delta);
+          distance += graphene_vec3_length (&delta);
+        }
+      gthree_attribute_set_x (distances, i, distance);
+      previous = current;
+    }
+  gthree_geometry_add_attribute (geometry, "lineDistance", distances);
 }

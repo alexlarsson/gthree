@@ -349,8 +349,6 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
   graphene_matrix_t inverse_matrix;
   GthreeAttribute *index, *position, *uv;
   GPtrArray *morph_position;
-  int n_groups, i;
-  int start, end, j, jl;
 
   if (priv->materials->len == 0)
     return;
@@ -375,7 +373,6 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
       !graphene_ray_intersects_box (&local_ray, gthree_geometry_get_bounding_box (priv->geometry)))
     return;
 
-  n_groups = gthree_geometry_get_n_groups (priv->geometry);
   index = gthree_geometry_get_index (priv->geometry);
 
   position = gthree_geometry_get_position (priv->geometry);
@@ -385,100 +382,41 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
   uv = gthree_geometry_get_attribute (priv->geometry, "uv");
   morph_position = gthree_geometry_get_morph_attributes (priv->geometry, "position");
 
-  int draw_range_start = gthree_geometry_get_draw_range_start (priv->geometry);
-  int draw_range_end = gthree_geometry_get_draw_range_count (priv->geometry);
-  if (draw_range_end < 0)
-    draw_range_end = gthree_geometry_get_vertex_count (priv->geometry);
-  else
-    draw_range_end =
-        MIN (gthree_geometry_get_vertex_count (priv->geometry), draw_range_start + draw_range_end);
+  int vertex_count = gthree_geometry_get_vertex_count (priv->geometry);
+  int draw_start = gthree_geometry_get_draw_range_start (priv->geometry);
+  int draw_count = gthree_geometry_get_draw_range_count (priv->geometry);
+  gint64 draw_end = draw_count < 0 ? vertex_count : (gint64) draw_start + draw_count;
 
-  // TODO: Should we check material.visible here? three.js doesn't
-  if (index)
+  const GthreeGeometryGroup whole_mesh = { 0, vertex_count, 0 };
+  const GthreeGeometryGroup *groups = &whole_mesh;
+  int n_groups = 1;
+  if (priv->materials->len > 1)
     {
-      // Indexed geometry
-      if (priv->materials->len > 1)
-        {
-          // Use groups
-          for (i = 0; i < n_groups; i++)
-            {
-              GthreeGeometryGroup *group = gthree_geometry_get_group (priv->geometry, i);
-              GthreeMaterial *material = gthree_mesh_get_material (mesh, group->material_index);
-
-              start = MAX (group->start, draw_range_start);
-              end = MIN (group->start + group->count, draw_range_end);
-
-              for (j = start, jl = end; j < jl; j += 3)
-                {
-                  int a = gthree_attribute_get_uint (index, j + 0);
-                  int b = gthree_attribute_get_uint (index, j + 1);
-                  int c = gthree_attribute_get_uint (index, j + 2);
-
-                  do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                            morph_position, uv, intersections, a, b, c, j / 3,
-                                            group->material_index);
-                }
-            }
-        }
-      else
-        {
-          // No groups
-          GthreeMaterial *material = gthree_mesh_get_material (mesh, 0);
-
-          for (j = draw_range_start, jl = draw_range_end; j < jl; j += 3)
-            {
-              int a = gthree_attribute_get_uint (index, j + 0);
-              int b = gthree_attribute_get_uint (index, j + 1);
-              int c = gthree_attribute_get_uint (index, j + 2);
-
-              do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                        morph_position, uv, intersections, a, b, c, j / 3, 0);
-            }
-        }
+      groups = gthree_geometry_peek_groups (priv->geometry);
+      n_groups = gthree_geometry_get_n_groups (priv->geometry);
     }
-  else
+
+  for (int i = 0; i < n_groups; i++)
     {
-      // Non-indexed geometry
-      if (priv->materials->len > 1)
+      const GthreeGeometryGroup *group = &groups[i];
+      GthreeMaterial *material = gthree_mesh_get_material (mesh, group->material_index);
+      if (!material)
+        continue;
+
+      int start = MAX (0, MAX (draw_start, group->start));
+      gint64 end = MIN (draw_end, (gint64) group->start + group->count);
+      for (int j = start; j < end && j <= vertex_count - 3; j += 3)
         {
-          // Use groups
-          for (i = 0; i < n_groups; i++)
+          int a = j, b = j + 1, c = j + 2;
+          if (index)
             {
-              GthreeGeometryGroup *group = gthree_geometry_get_group (priv->geometry, i);
-              GthreeMaterial *material = gthree_mesh_get_material (mesh, group->material_index);
-
-              start = MAX (group->start, draw_range_start);
-              end = MIN (group->start + group->count, draw_range_end);
-
-              for (j = start, jl = end; j < jl; j += 3)
-                {
-                  int a = j + 0;
-                  int b = j + 1;
-                  int c = j + 2;
-
-                  do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                            morph_position, uv, intersections, a, b, c, j / 3,
-                                            group->material_index);
-                }
+              a = gthree_attribute_get_uint (index, j);
+              b = gthree_attribute_get_uint (index, j + 1);
+              c = gthree_attribute_get_uint (index, j + 2);
             }
-        }
-      else
-        {
-          // No groups
-          GthreeMaterial *material = gthree_mesh_get_material (mesh, 0);
-
-          if (material == NULL)
-            return;
-
-          for (j = draw_range_start, jl = draw_range_end; j < jl; j += 3)
-            {
-              int a = j + 0;
-              int b = j + 1;
-              int c = j + 2;
-
-              do_geometry_intersection (object, material, raycaster, &local_ray, position,
-                                        morph_position, uv, intersections, a, b, c, j / 3, 0);
-            }
+          do_geometry_intersection (object, material, raycaster, &local_ray, position,
+                                    morph_position, uv, intersections, a, b, c, j / 3,
+                                    group->material_index);
         }
     }
 }

@@ -1,3 +1,4 @@
+#include "gthreematerialaccessorsprivate.h"
 #include <math.h>
 #include <graphene-gobject.h>
 
@@ -17,6 +18,12 @@ typedef struct {
   GthreeOperation combine;
 
   gboolean fog;
+  GthreeTexture *light_map;
+  float light_map_intensity;
+  GthreeTexture *ao_map;
+  float ao_map_intensity;
+  GthreeTexture *specular_map;
+  GthreeTexture *alpha_map;
 } GthreeMeshBasicMaterialPrivate;
 
 enum {
@@ -29,6 +36,12 @@ enum {
   PROP_REFLECTIVITY,
   PROP_REFRACTION_RATIO,
 
+  PROP_LIGHT_MAP,
+  PROP_LIGHT_MAP_INTENSITY,
+  PROP_AO_MAP,
+  PROP_AO_MAP_INTENSITY,
+  PROP_SPECULAR_MAP,
+  PROP_ALPHA_MAP,
   N_PROPS
 };
 
@@ -49,7 +62,17 @@ gthree_mesh_basic_material_finalize (GObject *obj)
   g_clear_object (&priv->map);
   g_clear_object (&priv->env_map);
 
+  g_clear_object (&priv->light_map);
+  g_clear_object (&priv->ao_map);
+  g_clear_object (&priv->specular_map);
+  g_clear_object (&priv->alpha_map);
   G_OBJECT_CLASS (gthree_mesh_basic_material_parent_class)->finalize (obj);
+}
+
+static GthreeTexture *
+gthree_mesh_basic_material_real_get_env_map (GthreeMaterial *material)
+{
+  return gthree_mesh_basic_material_get_env_map (GTHREE_MESH_BASIC_MATERIAL (material));
 }
 
 static void
@@ -61,13 +84,22 @@ gthree_mesh_basic_material_real_set_params (GthreeMaterial *material,
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_basic_material_parent_class)->set_params (material, params);
 
+  params->combine = priv->combine;
   params->map = priv->map != NULL;
   if (params->map)
     params->map_channel = gthree_texture_get_channel (priv->map);
-
-  params->env_map = priv->env_map != NULL;
-  if (params->env_map)
-    params->env_map_mode = gthree_texture_get_mapping (priv->env_map);
+  params->light_map = priv->light_map != NULL;
+  if (params->light_map)
+    params->light_map_channel = gthree_texture_get_channel (priv->light_map);
+  params->ao_map = priv->ao_map != NULL;
+  if (params->ao_map)
+    params->ao_map_channel = gthree_texture_get_channel (priv->ao_map);
+  params->specular_map = priv->specular_map != NULL;
+  if (params->specular_map)
+    params->specular_map_channel = gthree_texture_get_channel (priv->specular_map);
+  params->alpha_map = priv->alpha_map != NULL;
+  if (params->alpha_map)
+    params->alpha_map_channel = gthree_texture_get_channel (priv->alpha_map);
 }
 
 static void
@@ -78,76 +110,25 @@ gthree_mesh_basic_material_real_set_uniforms (GthreeMaterial *material,
 {
   GthreeMeshBasicMaterial *basic = GTHREE_MESH_BASIC_MATERIAL (material);
   GthreeMeshBasicMaterialPrivate *priv = gthree_mesh_basic_material_get_instance_private (basic);
-  GthreeTexture *scale_map;
-  GthreeUniform *uni;
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_basic_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
-
-  //TODO: from refreshUniformsCommon
-  uni = gthree_uniforms_lookup_from_string (uniforms, "emissive");
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "map");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->map);
-
-  //TODO: from refreshUniformsCommon
-  uni = gthree_uniforms_lookup_from_string (uniforms, "alphaMap");
-
-  //TODO: from refreshUniformsCommon
-  uni = gthree_uniforms_lookup_from_string (uniforms, "specularMap");
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
   if (priv->env_map)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "envMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->env_map);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "reflectivity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->reflectivity);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "refractionRatio");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->refraction_ratio);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (reflectivity), priv->reflectivity);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (refractionRatio), priv->refraction_ratio);
     }
-
-  //TODO: from refreshUniformsCommon
-  uni = gthree_uniforms_lookup_from_string (uniforms, "lightMap");
-  uni = gthree_uniforms_lookup_from_string (uniforms, "lightMapIntensity");
-
-  //TODO: from refreshUniformsCommon
-  uni = gthree_uniforms_lookup_from_string (uniforms, "aoMap");
-  uni = gthree_uniforms_lookup_from_string (uniforms, "aoMapIntensity");
-
-  // uv repeat and offset setting priorities
-  // 1. color map
-  // 2. specular map
-  // 3. normal map
-  // 4. bump map
-  // 5. alpha map
-  // 6. emissive map
-
-  scale_map = NULL;
-  if (priv->map != NULL)
-    scale_map = priv->map;
-  // ... other maps
-
-  if (scale_map != NULL)
-    {
-      /* TODO: from refreshUniformsCommon
-      if ( uvScaleMap.matrixAutoUpdate === true ) {
-        uvScaleMap.updateMatrix();
-      }
-      */
-
-      //TODO: from refreshUniformsCommon
-      uni = gthree_uniforms_lookup_from_string (uniforms, "uvTransform");
-    }
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (lightMap), priv->light_map);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (lightMapIntensity),
+                              priv->light_map_intensity);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (aoMap), priv->ao_map);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (aoMapIntensity), priv->ao_map_intensity);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (specularMap), priv->specular_map);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (alphaMap), priv->alpha_map);
 }
 
 static gboolean
@@ -193,6 +174,30 @@ gthree_mesh_basic_material_set_property (GObject *obj,
       gthree_mesh_basic_material_set_combine (basic, g_value_get_enum (value));
       break;
 
+    case PROP_LIGHT_MAP:
+      gthree_mesh_basic_material_set_light_map (GTHREE_MESH_BASIC_MATERIAL (obj),
+                                                g_value_get_object (value));
+      break;
+    case PROP_LIGHT_MAP_INTENSITY:
+      gthree_mesh_basic_material_set_light_map_intensity (GTHREE_MESH_BASIC_MATERIAL (obj),
+                                                          g_value_get_float (value));
+      break;
+    case PROP_AO_MAP:
+      gthree_mesh_basic_material_set_ao_map (GTHREE_MESH_BASIC_MATERIAL (obj),
+                                             g_value_get_object (value));
+      break;
+    case PROP_AO_MAP_INTENSITY:
+      gthree_mesh_basic_material_set_ao_map_intensity (GTHREE_MESH_BASIC_MATERIAL (obj),
+                                                       g_value_get_float (value));
+      break;
+    case PROP_SPECULAR_MAP:
+      gthree_mesh_basic_material_set_specular_map (GTHREE_MESH_BASIC_MATERIAL (obj),
+                                                   g_value_get_object (value));
+      break;
+    case PROP_ALPHA_MAP:
+      gthree_mesh_basic_material_set_alpha_map (GTHREE_MESH_BASIC_MATERIAL (obj),
+                                                g_value_get_object (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -233,6 +238,30 @@ gthree_mesh_basic_material_get_property (GObject *obj,
       g_value_set_enum (value, priv->combine);
       break;
 
+    case PROP_LIGHT_MAP:
+      g_value_set_object (
+          value, gthree_mesh_basic_material_get_light_map (GTHREE_MESH_BASIC_MATERIAL (obj)));
+      break;
+    case PROP_LIGHT_MAP_INTENSITY:
+      g_value_set_float (value, gthree_mesh_basic_material_get_light_map_intensity (
+                                    GTHREE_MESH_BASIC_MATERIAL (obj)));
+      break;
+    case PROP_AO_MAP:
+      g_value_set_object (value,
+                          gthree_mesh_basic_material_get_ao_map (GTHREE_MESH_BASIC_MATERIAL (obj)));
+      break;
+    case PROP_AO_MAP_INTENSITY:
+      g_value_set_float (value, gthree_mesh_basic_material_get_ao_map_intensity (
+                                    GTHREE_MESH_BASIC_MATERIAL (obj)));
+      break;
+    case PROP_SPECULAR_MAP:
+      g_value_set_object (
+          value, gthree_mesh_basic_material_get_specular_map (GTHREE_MESH_BASIC_MATERIAL (obj)));
+      break;
+    case PROP_ALPHA_MAP:
+      g_value_set_object (
+          value, gthree_mesh_basic_material_get_alpha_map (GTHREE_MESH_BASIC_MATERIAL (obj)));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -248,6 +277,7 @@ gthree_mesh_basic_material_class_init (GthreeMeshBasicMaterialClass *klass)
   gobject_class->get_property = gthree_mesh_basic_material_get_property;
   gobject_class->finalize = gthree_mesh_basic_material_finalize;
 
+  material_class->get_env_map = gthree_mesh_basic_material_real_get_env_map;
   material_class->set_params = gthree_mesh_basic_material_real_set_params;
   material_class->set_uniforms = gthree_mesh_basic_material_real_set_uniforms;
   material_class->needs_camera_pos = gthree_mesh_basic_material_needs_camera_pos;
@@ -269,6 +299,25 @@ gthree_mesh_basic_material_class_init (GthreeMeshBasicMaterialClass *klass)
       g_param_spec_object ("env-map", "Env Map", "Env Map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
+  obj_props[PROP_LIGHT_MAP] =
+      g_param_spec_object ("light-map", "Light map", "Light map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_LIGHT_MAP_INTENSITY] = g_param_spec_float (
+      "light-map-intensity", "Light map intensity", "Light map intensity", -G_MAXFLOAT, G_MAXFLOAT,
+      1, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_AO_MAP] =
+      g_param_spec_object ("ao-map", "Ao map", "Ao map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_AO_MAP_INTENSITY] = g_param_spec_float (
+      "ao-map-intensity", "Ao map intensity", "Ao map intensity", -G_MAXFLOAT, G_MAXFLOAT, 1,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SPECULAR_MAP] =
+      g_param_spec_object ("specular-map", "Specular map", "Specular map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ALPHA_MAP] =
+      g_param_spec_object ("alpha-map", "Alpha map", "Alpha map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
@@ -283,6 +332,8 @@ gthree_mesh_basic_material_init (GthreeMeshBasicMaterial *basic)
 
   priv->reflectivity = 1;
   priv->refraction_ratio = 0.98;
+  priv->light_map_intensity = 1;
+  priv->ao_map_intensity = 1;
 }
 
 GthreeMeshBasicMaterial *
@@ -428,3 +479,36 @@ gthree_mesh_basic_material_get_combine (GthreeMeshBasicMaterial *basic)
 
   return priv->combine;
 }
+
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshBasicMaterial,
+                                   gthree_mesh_basic_material,
+                                   light_map,
+                                   light_map,
+                                   PROP_LIGHT_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshBasicMaterial,
+                                  gthree_mesh_basic_material,
+                                  float,
+                                  light_map_intensity,
+                                  light_map_intensity,
+                                  PROP_LIGHT_MAP_INTENSITY)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshBasicMaterial,
+                                   gthree_mesh_basic_material,
+                                   ao_map,
+                                   ao_map,
+                                   PROP_AO_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshBasicMaterial,
+                                  gthree_mesh_basic_material,
+                                  float,
+                                  ao_map_intensity,
+                                  ao_map_intensity,
+                                  PROP_AO_MAP_INTENSITY)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshBasicMaterial,
+                                   gthree_mesh_basic_material,
+                                   specular_map,
+                                   specular_map,
+                                   PROP_SPECULAR_MAP)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshBasicMaterial,
+                                   gthree_mesh_basic_material,
+                                   alpha_map,
+                                   alpha_map,
+                                   PROP_ALPHA_MAP)

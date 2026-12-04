@@ -20,19 +20,50 @@
 #include <gthree/gthreespotlightshadow.h>
 #include <json-glib/json-glib.h>
 
+#define GTHREE_QUARK(name) gthree_uniform_##name##_quark ()
+#define GTHREE_DEFINE_QUARK(name)                                                                  \
+  G_GNUC_INTERNAL GQuark gthree_uniform_##name##_quark (void) G_GNUC_CONST;
+#include "gthreeuniformquarks.inc"
+#undef GTHREE_DEFINE_QUARK
+
 void gthree_shader_update_uniform_locations_for_program (GthreeShader *shader,
                                                          GthreeProgram *program);
 GthreeShader *gthree_get_shader_from_library (const char *name);
 void gthree_uniforms_add (GthreeUniforms *uniforms, GthreeUniform *uniform);
+void gthree_uniforms_add_definitions (GthreeUniforms *uniforms,
+                                      GthreeUniformsDefinition *element,
+                                      int len);
 void gthree_uniforms_load (GthreeUniforms *uniforms, GthreeRenderer *renderer);
 void gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms);
 void gthree_uniform_set_location (GthreeUniform *uniform, int location);
 void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
 GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
 
-void gthree_mesh_material_set_shadow_maps (GthreeMeshMaterial *material,
-                                           GthreeTexture *map,
-                                           GthreeTexture *alpha_map);
+typedef struct {
+  GthreeTexture *texture;
+  float scale;
+} GthreeBumpMap;
+
+typedef struct {
+  GthreeTexture *texture;
+  graphene_vec2_t scale;
+} GthreeNormalMap;
+
+void gthree_bump_map_set_params (const GthreeBumpMap *map,
+                                 GthreeMeshMaterial *material,
+                                 GthreeProgramParameters *params);
+void gthree_bump_map_set_uniforms (const GthreeBumpMap *map,
+                                   GthreeMaterial *material,
+                                   GthreeUniforms *uniforms);
+void gthree_normal_map_set_params (const GthreeNormalMap *map,
+                                   GthreeNormalMapType type,
+                                   GthreeProgramParameters *params);
+void gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
+                                     GthreeMaterial *material,
+                                     GthreeUniforms *uniforms,
+                                     GQuark texture_name,
+                                     GQuark scale_name);
+
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
 void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
 void gthree_material_set_uniforms (GthreeMaterial *material,
@@ -62,6 +93,12 @@ typedef struct {
   guint8 num_point_shadows;
   guint8 obj_receive_shadow;
 } GthreeLightSetupHash;
+
+void gthree_light_setup_add_shadow (GthreeLight *light,
+                                    GthreeUniforms *light_uniforms,
+                                    GPtrArray *maps,
+                                    GArray *matrices,
+                                    GPtrArray *shadows);
 
 struct _GthreeLightSetup {
   graphene_vec3_t ambient;
@@ -109,7 +146,7 @@ struct _GthreeProgramParameters {
   guint gradient_map : 1;
   guint alpha_map : 1;
   guint alpha_hash : 1;
-  guint combine : 1;
+  guint combine : 2;
   guint vertex_colors : 1;
   guint vertex_alphas : 1;
   guint vertex_tangents : 1;
@@ -136,7 +173,7 @@ struct _GthreeProgramParameters {
   guint tone_mapping : 3;
   guint double_sided : 1;
   guint flip_sided : 1;
-  guint depth_packing : 2;
+  guint depth_packing : 3;
   guint dithering : 1;
   guint alpha_to_coverage : 1;
   guint opaque : 1;

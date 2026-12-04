@@ -90,25 +90,25 @@ gthree_rect_area_light_real_setup (GthreeLight *light,
     return;
 
   graphene_vec3_scale (gthree_light_get_color (light), gthree_light_get_intensity (light), &color);
-  gthree_uniforms_set_vec3 (priv->uniforms, "color", &color);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (color), &color);
   graphene_matrix_get_row (world, 3, &vector);
   graphene_matrix_transform_vec4 (view, &vector, &vector);
   graphene_vec4_get_xyz (&vector, &position);
-  gthree_uniforms_set_vec3 (priv->uniforms, "position", &position);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (position), &position);
 
   graphene_matrix_get_row (world, 0, &vector);
   graphene_matrix_transform_vec4 (view, &vector, &vector);
   graphene_vec4_get_xyz (&vector, &half_width);
   graphene_vec3_normalize (&half_width, &half_width);
   graphene_vec3_scale (&half_width, priv->width * 0.5f, &half_width);
-  gthree_uniforms_set_vec3 (priv->uniforms, "halfWidth", &half_width);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (halfWidth), &half_width);
 
   graphene_matrix_get_row (world, 1, &vector);
   graphene_matrix_transform_vec4 (view, &vector, &vector);
   graphene_vec4_get_xyz (&vector, &half_height);
   graphene_vec3_normalize (&half_height, &half_height);
   graphene_vec3_scale (&half_height, priv->height * 0.5f, &half_height);
-  gthree_uniforms_set_vec3 (priv->uniforms, "halfHeight", &half_height);
+  gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (halfHeight), &half_height);
 
   g_ptr_array_add (setup->rect_area, priv->uniforms);
 }

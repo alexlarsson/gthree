@@ -171,15 +171,22 @@ get_depth_material (GthreeShadowMap *shadows,
                          : gthree_material_get_alpha_test (material);
   g_autoptr(GthreeTexture) map = NULL;
   g_autoptr(GthreeTexture) alpha_map = NULL;
+  GObjectClass *klass = G_OBJECT_GET_CLASS (material);
   if (alpha_test > 0)
     {
-      GObjectClass *klass = G_OBJECT_GET_CLASS (material);
       if (g_object_class_find_property (klass, "map"))
         g_object_get (material, "map", &map, NULL);
       if (g_object_class_find_property (klass, "alpha-map"))
         g_object_get (material, "alpha-map", &alpha_map, NULL);
     }
-  gthree_mesh_material_set_shadow_maps (GTHREE_MESH_MATERIAL (result), map, alpha_map);
+  g_autoptr(GthreeTexture) displacement_map = NULL;
+  float displacement_scale = 1, displacement_bias = 0;
+  if (g_object_class_find_property (klass, "displacement-map"))
+    g_object_get (material, "displacement-map", &displacement_map, "displacement-scale",
+                  &displacement_scale, "displacement-bias", &displacement_bias, NULL);
+  g_object_set (result, "map", map, "alpha-map", alpha_map, "displacement-map", displacement_map,
+                "displacement-scale", displacement_scale, "displacement-bias", displacement_bias,
+                NULL);
   if (alpha_test != gthree_material_get_alpha_test (result))
     gthree_material_set_alpha_test (result, alpha_test);
 

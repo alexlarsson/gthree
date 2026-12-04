@@ -4,12 +4,17 @@
 #include "gthreeuniforms.h"
 #include "gthreeprivate.h"
 
+#define GTHREE_DEFINE_QUARK(name) G_DEFINE_QUARK (name, gthree_uniform_##name)
+#include "gthreeuniformquarks.inc"
+#undef GTHREE_DEFINE_QUARK
+
 struct _GthreeUniform {
   GQuark name;
   GthreeUniformType type;
   gint location;
   gboolean needs_update;
   gboolean value_overridden;
+  GQuark transform_name;
   guint64 layout_version;
   union {
     float floats[4];
@@ -265,10 +270,14 @@ gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms)
   while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &uniform))
     if (uniform->type == GTHREE_UNIFORM_TYPE_TEXTURE && uniform->value.texture)
       {
-        char name[96];
         graphene_matrix_t matrix;
-        g_snprintf (name, sizeof name, "%sTransform", g_quark_to_string (uniform->name));
-        GthreeUniform *transform = gthree_uniforms_lookup_from_string (uniforms, name);
+        if (!uniform->transform_name)
+          {
+            g_autofree char *name =
+                g_strconcat (g_quark_to_string (uniform->name), "Transform", NULL);
+            uniform->transform_name = g_quark_from_string (name);
+          }
+        GthreeUniform *transform = gthree_uniforms_lookup (uniforms, uniform->transform_name);
         if (transform)
           {
             gthree_texture_get_uv_transform (uniform->value.texture, &matrix);
@@ -276,10 +285,10 @@ gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms)
           }
       }
 
-  GthreeUniform *points_transform = gthree_uniforms_lookup_from_string (uniforms, "uvTransform");
-  GthreeUniform *map = gthree_uniforms_lookup_from_string (uniforms, "map");
+  GthreeUniform *points_transform = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (uvTransform));
+  GthreeUniform *map = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (map));
   if (!map || !map->value.texture)
-    map = gthree_uniforms_lookup_from_string (uniforms, "alphaMap");
+    map = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (alphaMap));
   if (points_transform && map && map->type == GTHREE_UNIFORM_TYPE_TEXTURE && map->value.texture)
     {
       graphene_matrix_t matrix;
@@ -291,11 +300,15 @@ gthree_uniforms_update_texture_transforms (GthreeUniforms *uniforms)
 void
 gthree_uniforms_set_float (GthreeUniforms *uniforms, const char *name, double value)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_float (uniforms, g_quark_from_string (name), value);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_float (uni, value);
+void
+gthree_uniforms_setq_float (GthreeUniforms *uniforms, GQuark name, double value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_float (uniform, value);
 }
 
 /**
@@ -305,11 +318,19 @@ gthree_uniforms_set_float (GthreeUniforms *uniforms, const char *name, double va
 void
 gthree_uniforms_set_float_array (GthreeUniforms *uniforms, const char *name, GArray *array)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_float_array (uniforms, g_quark_from_string (name), array);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_float_array (uni, array);
+/**
+ * gthree_uniforms_setq_float_array:
+ * @array: (element-type float):
+ */
+void
+gthree_uniforms_setq_float_array (GthreeUniforms *uniforms, GQuark name, GArray *array)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_float_array (uniform, array);
 }
 
 /**
@@ -319,11 +340,19 @@ gthree_uniforms_set_float_array (GthreeUniforms *uniforms, const char *name, GAr
 void
 gthree_uniforms_set_float3_array (GthreeUniforms *uniforms, const char *name, GArray *array)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_float3_array (uniforms, g_quark_from_string (name), array);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_float3_array (uni, array);
+/**
+ * gthree_uniforms_setq_float3_array:
+ * @array: (element-type float):
+ */
+void
+gthree_uniforms_setq_float3_array (GthreeUniforms *uniforms, GQuark name, GArray *array)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_float3_array (uniform, array);
 }
 
 /**
@@ -333,61 +362,89 @@ gthree_uniforms_set_float3_array (GthreeUniforms *uniforms, const char *name, GA
 void
 gthree_uniforms_set_matrix4_array (GthreeUniforms *uniforms, const char *name, GArray *array)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_matrix4_array (uniforms, g_quark_from_string (name), array);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_matrix4_array (uni, array);
+/**
+ * gthree_uniforms_setq_matrix4_array:
+ * @array: (element-type float):
+ */
+void
+gthree_uniforms_setq_matrix4_array (GthreeUniforms *uniforms, GQuark name, GArray *array)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_matrix4_array (uniform, array);
 }
 
 void
 gthree_uniforms_set_int (GthreeUniforms *uniforms, const char *name, int value)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_int (uniforms, g_quark_from_string (name), value);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_int (uni, value);
+void
+gthree_uniforms_setq_int (GthreeUniforms *uniforms, GQuark name, int value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_int (uniform, value);
 }
 
 void
 gthree_uniforms_set_vec4 (GthreeUniforms *uniforms, const char *name, const graphene_vec4_t *value)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_vec4 (uniforms, g_quark_from_string (name), value);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_vec4 (uni, value);
+void
+gthree_uniforms_setq_vec4 (GthreeUniforms *uniforms, GQuark name, const graphene_vec4_t *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_vec4 (uniform, value);
 }
 
 void
 gthree_uniforms_set_vec3 (GthreeUniforms *uniforms, const char *name, const graphene_vec3_t *value)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_vec3 (uniforms, g_quark_from_string (name), value);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_vec3 (uni, value);
+void
+gthree_uniforms_setq_vec3 (GthreeUniforms *uniforms, GQuark name, const graphene_vec3_t *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_vec3 (uniform, value);
 }
 
 void
 gthree_uniforms_set_vec2 (GthreeUniforms *uniforms, const char *name, const graphene_vec2_t *value)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_vec2 (uniforms, g_quark_from_string (name), value);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_vec2 (uni, value);
+void
+gthree_uniforms_setq_vec2 (GthreeUniforms *uniforms, GQuark name, const graphene_vec2_t *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_vec2 (uniform, value);
 }
 
 void
 gthree_uniforms_set_texture (GthreeUniforms *uniforms, const char *name, GthreeTexture *value)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_texture (uniforms, g_quark_from_string (name), value);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_texture (uni, value);
+void
+gthree_uniforms_setq_texture (GthreeUniforms *uniforms, GQuark name, GthreeTexture *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_texture (uniform, value);
 }
 
 /**
@@ -397,11 +454,19 @@ gthree_uniforms_set_texture (GthreeUniforms *uniforms, const char *name, GthreeT
 void
 gthree_uniforms_set_texture_array (GthreeUniforms *uniforms, const char *name, GPtrArray *value)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_texture_array (uniforms, g_quark_from_string (name), value);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_texture_array (uni, value);
+/**
+ * gthree_uniforms_setq_texture_array:
+ * @value: (element-type GthreeTexture):
+ */
+void
+gthree_uniforms_setq_texture_array (GthreeUniforms *uniforms, GQuark name, GPtrArray *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_texture_array (uniform, value);
 }
 
 /**
@@ -411,14 +476,25 @@ gthree_uniforms_set_texture_array (GthreeUniforms *uniforms, const char *name, G
 void
 gthree_uniforms_set_uarray (GthreeUniforms *uniforms,
                             const char *name,
-                            GPtrArray *value,
+                            GPtrArray *uarray,
                             gboolean update_existing)
 {
-  GthreeUniform *uni;
+  gthree_uniforms_setq_uarray (uniforms, g_quark_from_string (name), uarray, update_existing);
+}
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, name);
-  if (uni)
-    gthree_uniform_set_uarray (uni, value, update_existing);
+/**
+ * gthree_uniforms_setq_uarray:
+ * @uarray: (element-type GthreeUniforms):
+ */
+void
+gthree_uniforms_setq_uarray (GthreeUniforms *uniforms,
+                             GQuark name,
+                             GPtrArray *uarray,
+                             gboolean update_existing)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
+  if (uniform)
+    gthree_uniform_set_uarray (uniform, uarray, update_existing);
 }
 
 void
@@ -706,7 +782,19 @@ gthree_uniforms_set_matrix3 (GthreeUniforms *uniforms,
                              const char *name,
                              const graphene_matrix_t *value)
 {
-  GthreeUniform *uniform = gthree_uniforms_lookup_from_string (uniforms, name);
+  gthree_uniforms_setq_matrix3 (uniforms, g_quark_from_string (name), value);
+}
+
+/**
+ * gthree_uniforms_setq_matrix3:
+ * @uniforms: a uniform set
+ * @name: interned uniform name
+ * @value: matrix whose upper-left 3 by 3 portion is uploaded
+ */
+void
+gthree_uniforms_setq_matrix3 (GthreeUniforms *uniforms, GQuark name, const graphene_matrix_t *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
   if (uniform)
     gthree_uniform_set_matrix3 (uniform, value);
 }
@@ -735,7 +823,13 @@ gthree_uniforms_set_matrix4 (GthreeUniforms *uniforms,
                              const char *name,
                              const graphene_matrix_t *value)
 {
-  GthreeUniform *uniform = gthree_uniforms_lookup_from_string (uniforms, name);
+  gthree_uniforms_setq_matrix4 (uniforms, g_quark_from_string (name), value);
+}
+
+void
+gthree_uniforms_setq_matrix4 (GthreeUniforms *uniforms, GQuark name, const graphene_matrix_t *value)
+{
+  GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, name);
   if (uniform)
     gthree_uniform_set_matrix4 (uniform, value);
 }
@@ -1287,11 +1381,12 @@ static GthreeUniformsDefinition sprite_lib[] = {
   { "uvTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
 };
 
-GthreeUniforms *
-gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len)
+void
+gthree_uniforms_add_definitions (GthreeUniforms *uniforms,
+                                 GthreeUniformsDefinition *element,
+                                 int len)
 {
   int i;
-  GthreeUniforms *uniforms = gthree_uniforms_new ();
   gpointer value;
 
   for (i = 0; i < len; i++)
@@ -1337,7 +1432,13 @@ gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len
 
       element += 1;
     }
+}
 
+GthreeUniforms *
+gthree_uniforms_new_from_definitions (GthreeUniformsDefinition *element, int len)
+{
+  GthreeUniforms *uniforms = gthree_uniforms_new ();
+  gthree_uniforms_add_definitions (uniforms, element, len);
   return uniforms;
 }
 

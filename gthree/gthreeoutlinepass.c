@@ -1,3 +1,4 @@
+#include "gthreeprivate.h"
 #include <math.h>
 #include "gthreepostprocessingprivate.h"
 #include "gthreemeshdepthmaterial.h"
@@ -43,8 +44,8 @@ outline_resize (GthreePass *base, int width, int height)
   gthree_render_target_set_size (pass->mask_target, pass->width, pass->height);
   int w = MAX (1, (pass->width + 1) / 2), h = MAX (1, (pass->height + 1) / 2);
   graphene_vec2_t size;
-  gthree_uniforms_set_vec2 (gthree_postprocessing_uniforms (pass->edge), "texSize",
-                            graphene_vec2_init (&size, w, h));
+  gthree_uniforms_setq_vec2 (gthree_postprocessing_uniforms (pass->edge), GTHREE_QUARK (texSize),
+                             graphene_vec2_init (&size, w, h));
   for (int i = 0; i < 2; i++)
     {
       gthree_render_target_set_size (pass->edges[i], w, h);
@@ -69,13 +70,14 @@ outline_render (GthreePass *base,
     outline_resize (base, gthree_render_target_get_width (read),
                     gthree_render_target_get_height (read));
   GthreeUniforms *composite = gthree_postprocessing_uniforms (pass->composite);
-  gthree_uniforms_set_texture (composite, "tDiffuse", gthree_render_target_get_texture (read));
+  gthree_uniforms_setq_texture (composite, GTHREE_QUARK (tDiffuse),
+                                gthree_render_target_get_texture (read));
   g_autoptr(GHashTable) selection = g_hash_table_new (g_direct_hash, g_direct_equal);
   for (guint i = 0; i < pass->selected->len; i++)
     gthree_object_traverse (g_ptr_array_index (pass->selected, i), gather_mesh, selection);
   if (g_hash_table_size (selection) == 0 || pass->strength == 0)
     {
-      gthree_uniforms_set_float (composite, "edgeStrength", 0);
+      gthree_uniforms_setq_float (composite, GTHREE_QUARK (edgeStrength), 0);
       gthree_postprocessing_draw (pass->quad, pass->composite, renderer, screen ? NULL : write);
       return;
     }
@@ -93,41 +95,46 @@ outline_render (GthreePass *base,
   GthreeUniforms *uniforms = gthree_postprocessing_uniforms (pass->mask);
   gthree_shader_set_define (gthree_shader_material_get_shader (pass->mask), "PERSPECTIVE_CAMERA",
                             GTHREE_IS_PERSPECTIVE_CAMERA (pass->camera) ? "1" : "0");
-  gthree_uniforms_set_float (uniforms, "cameraNear", gthree_camera_get_near (pass->camera));
-  gthree_uniforms_set_float (uniforms, "cameraFar", gthree_camera_get_far (pass->camera));
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (cameraNear),
+                              gthree_camera_get_near (pass->camera));
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (cameraFar),
+                              gthree_camera_get_far (pass->camera));
   if (!gthree_postprocessing_draw (pass->quad, pass->mask, renderer, pass->mask_target))
     return;
   uniforms = gthree_postprocessing_uniforms (pass->edge);
   float pulse = pass->pulse > 0 ? 0.625 + 0.375 * cos (2 * G_PI * pass->elapsed / pass->pulse) : 1;
   graphene_vec3_t color;
   graphene_vec3_scale (&pass->visible_color, pulse, &color);
-  gthree_uniforms_set_vec3 (uniforms, "visibleEdgeColor", &color);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (visibleEdgeColor), &color);
   graphene_vec3_scale (&pass->hidden_color, pulse, &color);
-  gthree_uniforms_set_vec3 (uniforms, "hiddenEdgeColor", &color);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (hiddenEdgeColor), &color);
   if (!gthree_postprocessing_draw (pass->quad, pass->edge, renderer, pass->edges[0]))
     return;
   uniforms = gthree_postprocessing_uniforms (pass->blur);
   for (int i = 0; i < 2; i++)
     {
       graphene_vec2_t size, direction;
-      gthree_uniforms_set_vec2 (
-          uniforms, "texSize",
+      gthree_uniforms_setq_vec2 (
+          uniforms, GTHREE_QUARK (texSize),
           graphene_vec2_init (&size, gthree_render_target_get_width (pass->edges[i]),
                               gthree_render_target_get_height (pass->edges[i])));
-      gthree_uniforms_set_float (uniforms, "kernelRadius", i == 0 ? pass->thickness : 4);
-      gthree_uniforms_set_texture (uniforms, "colorTexture",
-                                   gthree_render_target_get_texture (pass->edges[0]));
-      gthree_uniforms_set_vec2 (uniforms, "direction", graphene_vec2_init (&direction, 1, 0));
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (kernelRadius),
+                                  i == 0 ? pass->thickness : 4);
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (colorTexture),
+                                    gthree_render_target_get_texture (pass->edges[0]));
+      gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (direction),
+                                 graphene_vec2_init (&direction, 1, 0));
       if (!gthree_postprocessing_draw (pass->quad, pass->blur, renderer, pass->blur_targets[i]))
         return;
-      gthree_uniforms_set_texture (uniforms, "colorTexture",
-                                   gthree_render_target_get_texture (pass->blur_targets[i]));
-      gthree_uniforms_set_vec2 (uniforms, "direction", graphene_vec2_init (&direction, 0, 1));
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (colorTexture),
+                                    gthree_render_target_get_texture (pass->blur_targets[i]));
+      gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (direction),
+                                 graphene_vec2_init (&direction, 0, 1));
       if (!gthree_postprocessing_draw (pass->quad, pass->blur, renderer, pass->edges[i]))
         return;
     }
-  gthree_uniforms_set_float (composite, "edgeStrength", pass->strength);
-  gthree_uniforms_set_float (composite, "edgeGlow", pass->glow);
+  gthree_uniforms_setq_float (composite, GTHREE_QUARK (edgeStrength), pass->strength);
+  gthree_uniforms_setq_float (composite, GTHREE_QUARK (edgeGlow), pass->glow);
   gthree_postprocessing_draw (pass->quad, pass->composite, renderer, screen ? NULL : write);
 }
 
@@ -185,19 +192,20 @@ gthree_outline_pass_init (GthreeOutlinePass *pass)
       "outline_composite", "outline_composite_frag.glsl", composite, G_N_ELEMENTS (composite));
   gthree_shader_set_define (gthree_shader_material_get_shader (pass->blur), "MAX_RADIUS", "4");
   GthreeUniforms *uniforms = gthree_postprocessing_uniforms (pass->mask);
-  gthree_uniforms_set_texture (uniforms, "selectedDepth",
-                               gthree_render_target_get_depth_texture (pass->selected_depth));
-  gthree_uniforms_set_texture (uniforms, "sceneDepth",
-                               gthree_render_target_get_depth_texture (pass->scene_depth));
-  gthree_uniforms_set_texture (gthree_postprocessing_uniforms (pass->edge), "maskTexture",
-                               gthree_render_target_get_texture (pass->mask_target));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (selectedDepth),
+                                gthree_render_target_get_depth_texture (pass->selected_depth));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (sceneDepth),
+                                gthree_render_target_get_depth_texture (pass->scene_depth));
+  gthree_uniforms_setq_texture (gthree_postprocessing_uniforms (pass->edge),
+                                GTHREE_QUARK (maskTexture),
+                                gthree_render_target_get_texture (pass->mask_target));
   uniforms = gthree_postprocessing_uniforms (pass->composite);
-  gthree_uniforms_set_texture (uniforms, "maskTexture",
-                               gthree_render_target_get_texture (pass->mask_target));
-  gthree_uniforms_set_texture (uniforms, "edgeTexture1",
-                               gthree_render_target_get_texture (pass->edges[0]));
-  gthree_uniforms_set_texture (uniforms, "edgeTexture2",
-                               gthree_render_target_get_texture (pass->edges[1]));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (maskTexture),
+                                gthree_render_target_get_texture (pass->mask_target));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (edgeTexture1),
+                                gthree_render_target_get_texture (pass->edges[0]));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (edgeTexture2),
+                                gthree_render_target_get_texture (pass->edges[1]));
   pass->strength = 3;
   pass->thickness = 1;
   graphene_vec3_init (&pass->visible_color, 1, 1, 1);

@@ -1,3 +1,4 @@
+#include "gthreeprivate.h"
 #include "gthreelightsprivate.h"
 
 void
@@ -148,48 +149,52 @@ gthree_lights_apply_uniforms (GthreeLights *lighting,
                               gboolean update_only)
 {
   GthreeLightSetup *light_setup = &lighting->setup;
-  gthree_uniforms_set_vec3 (m_uniforms, "ambientLightColor", &light_setup->ambient);
+  gthree_uniforms_setq_vec3 (m_uniforms, GTHREE_QUARK (ambientLightColor), &light_setup->ambient);
 
-  gthree_uniforms_set_uarray (m_uniforms, "directionalLights", light_setup->directional,
-                              update_only);
-  gthree_uniforms_set_uarray (m_uniforms, "pointLights", light_setup->point, update_only);
-  gthree_uniforms_set_uarray (m_uniforms, "spotLights", light_setup->spot, update_only);
-  gthree_uniforms_set_uarray (m_uniforms, "hemisphereLights", light_setup->hemi, update_only);
-  gthree_uniforms_set_uarray (m_uniforms, "rectAreaLights", light_setup->rect_area, update_only);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (directionalLights),
+                               light_setup->directional, update_only);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (pointLights), light_setup->point,
+                               update_only);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (spotLights), light_setup->spot,
+                               update_only);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (hemisphereLights), light_setup->hemi,
+                               update_only);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (rectAreaLights), light_setup->rect_area,
+                               update_only);
 
-  gthree_uniforms_set_texture_array (m_uniforms, "directionalShadowMap",
-                                     light_setup->directional_shadow_map);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "directionalShadowMatrix",
-                                     light_setup->directional_shadow_map_matrix);
-  gthree_uniforms_set_uarray (m_uniforms, "directionalLightShadows",
-                              light_setup->directional_light_shadows, update_only);
+  gthree_uniforms_setq_texture_array (m_uniforms, GTHREE_QUARK (directionalShadowMap),
+                                      light_setup->directional_shadow_map);
+  gthree_uniforms_setq_matrix4_array (m_uniforms, GTHREE_QUARK (directionalShadowMatrix),
+                                      light_setup->directional_shadow_map_matrix);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (directionalLightShadows),
+                               light_setup->directional_light_shadows, update_only);
 
-  gthree_uniforms_set_texture_array (m_uniforms, "spotShadowMap", light_setup->spot_shadow_map);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "spotShadowMatrix",
-                                     light_setup->spot_shadow_map_matrix);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "spotLightMatrix",
-                                     light_setup->spot_shadow_map_matrix);
-  gthree_uniforms_set_uarray (m_uniforms, "spotLightShadows", light_setup->spot_light_shadows,
-                              update_only);
+  gthree_uniforms_setq_texture_array (m_uniforms, GTHREE_QUARK (spotShadowMap),
+                                      light_setup->spot_shadow_map);
+  gthree_uniforms_setq_matrix4_array (m_uniforms, GTHREE_QUARK (spotShadowMatrix),
+                                      light_setup->spot_shadow_map_matrix);
+  gthree_uniforms_setq_matrix4_array (m_uniforms, GTHREE_QUARK (spotLightMatrix),
+                                      light_setup->spot_shadow_map_matrix);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (spotLightShadows),
+                               light_setup->spot_light_shadows, update_only);
 
-  gthree_uniforms_set_texture_array (m_uniforms, "pointShadowMap", light_setup->point_shadow_map);
-  gthree_uniforms_set_matrix4_array (m_uniforms, "pointShadowMatrix",
-                                     light_setup->point_shadow_map_matrix);
-  gthree_uniforms_set_uarray (m_uniforms, "pointLightShadows", light_setup->point_light_shadows,
-                              update_only);
+  gthree_uniforms_setq_texture_array (m_uniforms, GTHREE_QUARK (pointShadowMap),
+                                      light_setup->point_shadow_map);
+  gthree_uniforms_setq_matrix4_array (m_uniforms, GTHREE_QUARK (pointShadowMatrix),
+                                      light_setup->point_shadow_map_matrix);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (pointLightShadows),
+                               light_setup->point_light_shadows, update_only);
 }
 
 void
 gthree_lights_mark_uniforms (GthreeUniforms *uniforms, gboolean needs_update)
 {
-  static const char *names[] = { "ambientLightColor", "directionalLights", "pointLights",
-                                 "hemisphereLights",  "spotLights",        "rectAreaLights" };
-  static GQuark quarks[G_N_ELEMENTS (names)];
+  const GQuark quarks[] = { GTHREE_QUARK (ambientLightColor), GTHREE_QUARK (directionalLights),
+                            GTHREE_QUARK (pointLights),       GTHREE_QUARK (hemisphereLights),
+                            GTHREE_QUARK (spotLights),        GTHREE_QUARK (rectAreaLights) };
 
-  for (guint i = 0; i < G_N_ELEMENTS (names); i++)
+  for (guint i = 0; i < G_N_ELEMENTS (quarks); i++)
     {
-      if (quarks[i] == 0)
-        quarks[i] = g_quark_from_static_string (names[i]);
       GthreeUniform *uniform = gthree_uniforms_lookup (uniforms, quarks[i]);
       if (uniform)
         gthree_uniform_set_needs_update (uniform, needs_update);

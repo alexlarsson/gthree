@@ -57,7 +57,11 @@ typedef struct {
 
   void (*copy) (GthreeMaterial *material, GthreeMaterial *source);
 
-  gpointer padding[7];
+  GthreeTexture *(*get_env_map) (GthreeMaterial *material);
+  guint use_scene_environment : 1;
+  guint prefilter_env_map : 1;
+
+  gpointer padding[5];
 #endif
 } GthreeMaterialClass;
 

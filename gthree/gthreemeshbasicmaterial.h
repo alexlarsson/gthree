@@ -61,6 +61,58 @@ GTHREE_API
 void gthree_mesh_basic_material_set_combine (GthreeMeshBasicMaterial *basic,
                                              GthreeOperation combine);
 
+/**
+ * gthree_mesh_basic_material_get_light_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_basic_material_get_light_map (GthreeMeshBasicMaterial *material);
+GTHREE_API
+void gthree_mesh_basic_material_set_light_map (GthreeMeshBasicMaterial *material,
+                                               GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_basic_material_get_light_map_intensity (GthreeMeshBasicMaterial *material);
+GTHREE_API
+void gthree_mesh_basic_material_set_light_map_intensity (GthreeMeshBasicMaterial *material,
+                                                         float value);
+
+/**
+ * gthree_mesh_basic_material_get_ao_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_basic_material_get_ao_map (GthreeMeshBasicMaterial *material);
+GTHREE_API
+void gthree_mesh_basic_material_set_ao_map (GthreeMeshBasicMaterial *material,
+                                            GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_basic_material_get_ao_map_intensity (GthreeMeshBasicMaterial *material);
+GTHREE_API
+void gthree_mesh_basic_material_set_ao_map_intensity (GthreeMeshBasicMaterial *material,
+                                                      float value);
+
+/**
+ * gthree_mesh_basic_material_get_specular_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_basic_material_get_specular_map (GthreeMeshBasicMaterial *material);
+GTHREE_API
+void gthree_mesh_basic_material_set_specular_map (GthreeMeshBasicMaterial *material,
+                                                  GthreeTexture *value);
+
+/**
+ * gthree_mesh_basic_material_get_alpha_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_basic_material_get_alpha_map (GthreeMeshBasicMaterial *material);
+GTHREE_API
+void gthree_mesh_basic_material_set_alpha_map (GthreeMeshBasicMaterial *material,
+                                               GthreeTexture *value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_BASICMATERIAL_H__ */

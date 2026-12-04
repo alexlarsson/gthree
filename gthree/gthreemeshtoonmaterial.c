@@ -22,12 +22,10 @@ typedef struct {
   GthreeTexture *emissive_map;
   float emissive_intensity;
 
-  GthreeTexture *bump_map;
-  float bump_scale;
+  GthreeBumpMap bump;
 
-  GthreeTexture *normal_map;
+  GthreeNormalMap normal;
   GthreeNormalMapType normal_map_type;
-  graphene_vec2_t normal_scale;
 
   GthreeTexture *displacement_map;
   float displacement_scale;
@@ -92,9 +90,9 @@ gthree_mesh_toon_material_init (GthreeMeshToonMaterial *toon)
 
   priv->light_map_intensity = 1.0;
   priv->ao_map_intensity = 1.0;
-  priv->bump_scale = 1.0;
+  priv->bump.scale = 1.0;
   priv->normal_map_type = GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
-  graphene_vec2_init (&priv->normal_scale, 1.0, 1.0);
+  graphene_vec2_init (&priv->normal.scale, 1.0, 1.0);
   priv->displacement_scale = 1.0;
   priv->displacement_bias = 0;
 }
@@ -110,8 +108,8 @@ gthree_mesh_toon_material_finalize (GObject *obj)
   g_clear_object (&priv->light_map);
   g_clear_object (&priv->ao_map);
   g_clear_object (&priv->emissive_map);
-  g_clear_object (&priv->bump_map);
-  g_clear_object (&priv->normal_map);
+  g_clear_object (&priv->bump.texture);
+  g_clear_object (&priv->normal.texture);
   g_clear_object (&priv->displacement_map);
   g_clear_object (&priv->alpha_map);
 
@@ -149,18 +147,8 @@ gthree_mesh_toon_material_real_set_params (GthreeMaterial *material,
   if (params->emissive_map)
     params->emissive_map_channel = gthree_texture_get_channel (priv->emissive_map);
 
-  params->bump_map = priv->bump_map != NULL;
-  if (params->bump_map)
-    params->bump_map_channel = gthree_texture_get_channel (priv->bump_map);
-  params->normal_map = priv->normal_map != NULL;
-  if (params->normal_map)
-    {
-      params->normal_map_object_space =
-          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_OBJECT_SPACE;
-      params->normal_map_tangent_space =
-          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
-      params->normal_map_channel = gthree_texture_get_channel (priv->normal_map);
-    }
+  gthree_bump_map_set_params (&priv->bump, GTHREE_MESH_MATERIAL (material), params);
+  gthree_normal_map_set_params (&priv->normal, priv->normal_map_type, params);
   params->displacement_map = priv->displacement_map != NULL;
   if (params->displacement_map)
     params->displacement_map_channel = gthree_texture_get_channel (priv->displacement_map);
@@ -179,111 +167,52 @@ gthree_mesh_toon_material_real_set_uniforms (GthreeMaterial *material,
 {
   GthreeMeshToonMaterial *toon = GTHREE_MESH_TOON_MATERIAL (material);
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
-  GthreeUniform *uni;
+  graphene_vec3_t emissive;
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_toon_material_parent_class)
       ->set_uniforms (material, uniforms, camera, renderer);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "diffuse");
-  if (uni != NULL)
-    gthree_uniform_set_vec3 (uni, &priv->color);
-
-  uni = gthree_uniforms_lookup_from_string (uniforms, "map");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->map);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
   // TODO: Apply uv scale from first material that has one
 
   if (priv->gradient_map)
-    {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "gradientMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->gradient_map);
-    }
+    gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (gradientMap), priv->gradient_map);
 
   if (priv->light_map)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "lightMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->light_map);
-      uni = gthree_uniforms_lookup_from_string (uniforms, "lightMapIntensity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->light_map_intensity);
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (lightMap), priv->light_map);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (lightMapIntensity),
+                                  priv->light_map_intensity);
     }
 
   if (priv->ao_map)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "aoMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->ao_map);
-      uni = gthree_uniforms_lookup_from_string (uniforms, "aoMapIntensity");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->ao_map_intensity);
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (aoMap), priv->ao_map);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (aoMapIntensity), priv->ao_map_intensity);
     }
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "emissive");
-  if (uni != NULL)
-    {
-      graphene_vec3_t emissive;
+  graphene_vec3_scale (&priv->emissive_color, priv->emissive_intensity, &emissive);
+  gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (emissive), &emissive);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (emissiveMap), priv->emissive_map);
 
-      graphene_vec3_scale (&priv->emissive_color, priv->emissive_intensity, &emissive);
-      gthree_uniform_set_vec3 (uni, &emissive);
-    }
+  gthree_bump_map_set_uniforms (&priv->bump, material, uniforms);
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "emissiveMap");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->emissive_map);
-
-  if (priv->bump_map)
-    {
-      float bump_scale;
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "bumpMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->bump_map);
-
-      bump_scale = priv->bump_scale;
-      if (gthree_material_get_side (GTHREE_MATERIAL (material)) == GTHREE_SIDE_BACK)
-        bump_scale *= -1;
-      uni = gthree_uniforms_lookup_from_string (uniforms, "bumpScale");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, bump_scale);
-    }
-
-  if (priv->normal_map)
-    {
-      float sign = 1.0;
-      graphene_vec2_t normal_scale;
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "normalMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->normal_map);
-
-      if (gthree_material_get_side (GTHREE_MATERIAL (material)) == GTHREE_SIDE_BACK)
-        sign = -1;
-
-      graphene_vec2_scale (&priv->normal_scale, sign, &normal_scale);
-
-      gthree_uniforms_set_vec2 (uniforms, "normalScale", &normal_scale);
-    }
+  gthree_normal_map_set_uniforms (&priv->normal, material, uniforms, GTHREE_QUARK (normalMap),
+                                  GTHREE_QUARK (normalScale));
 
   if (priv->displacement_map)
     {
-      uni = gthree_uniforms_lookup_from_string (uniforms, "displacementMap");
-      if (uni != NULL)
-        gthree_uniform_set_texture (uni, priv->displacement_map);
-
-      uni = gthree_uniforms_lookup_from_string (uniforms, "displacementScale");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->displacement_scale);
-      uni = gthree_uniforms_lookup_from_string (uniforms, "displacementBias");
-      if (uni != NULL)
-        gthree_uniform_set_float (uni, priv->displacement_bias);
+      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (displacementMap),
+                                    priv->displacement_map);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (displacementScale),
+                                  priv->displacement_scale);
+      gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (displacementBias),
+                                  priv->displacement_bias);
     }
 
-  uni = gthree_uniforms_lookup_from_string (uniforms, "alphaMap");
-  if (uni != NULL)
-    gthree_uniform_set_texture (uni, priv->alpha_map);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (alphaMap), priv->alpha_map);
 }
 
 static gboolean
@@ -447,15 +376,15 @@ gthree_mesh_toon_material_get_property (GObject *obj,
       break;
 
     case PROP_BUMP_MAP:
-      g_value_set_object (value, priv->bump_map);
+      g_value_set_object (value, priv->bump.texture);
       break;
 
     case PROP_BUMP_SCALE:
-      g_value_set_float (value, priv->bump_scale);
+      g_value_set_float (value, priv->bump.scale);
       break;
 
     case PROP_NORMAL_MAP:
-      g_value_set_object (value, priv->normal_map);
+      g_value_set_object (value, priv->normal.texture);
       break;
 
     case PROP_NORMAL_MAP_TYPE:
@@ -463,7 +392,7 @@ gthree_mesh_toon_material_get_property (GObject *obj,
       break;
 
     case PROP_NORMAL_SCALE:
-      g_value_set_boxed (value, &priv->normal_scale);
+      g_value_set_boxed (value, &priv->normal.scale);
       break;
 
     case PROP_DISPLACEMENT_MAP:
@@ -804,7 +733,7 @@ gthree_mesh_toon_material_get_bump_map (GthreeMeshToonMaterial *toon)
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  return priv->bump_map;
+  return priv->bump.texture;
 }
 
 void
@@ -812,7 +741,7 @@ gthree_mesh_toon_material_set_bump_map (GthreeMeshToonMaterial *toon, GthreeText
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  if (g_set_object (&priv->bump_map, texture))
+  if (g_set_object (&priv->bump.texture, texture))
     {
       gthree_material_set_needs_update (GTHREE_MATERIAL (toon));
 
@@ -825,7 +754,7 @@ gthree_mesh_toon_material_get_bump_scale (GthreeMeshToonMaterial *toon)
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  return priv->bump_scale;
+  return priv->bump.scale;
 }
 
 void
@@ -833,7 +762,7 @@ gthree_mesh_toon_material_set_bump_scale (GthreeMeshToonMaterial *toon, float va
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  priv->bump_scale = value;
+  priv->bump.scale = value;
 
   gthree_material_set_needs_update (GTHREE_MATERIAL (toon));
 
@@ -850,7 +779,7 @@ gthree_mesh_toon_material_get_normal_map (GthreeMeshToonMaterial *toon)
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  return priv->normal_map;
+  return priv->normal.texture;
 }
 
 void
@@ -858,7 +787,7 @@ gthree_mesh_toon_material_set_normal_map (GthreeMeshToonMaterial *toon, GthreeTe
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  if (g_set_object (&priv->normal_map, texture))
+  if (g_set_object (&priv->normal.texture, texture))
     {
       gthree_material_set_needs_update (GTHREE_MATERIAL (toon));
 
@@ -892,7 +821,7 @@ gthree_mesh_toon_material_get_normal_map_scale (GthreeMeshToonMaterial *toon)
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  return &priv->normal_scale;
+  return &priv->normal.scale;
 }
 
 void
@@ -901,7 +830,7 @@ gthree_mesh_toon_material_set_normal_map_scale (GthreeMeshToonMaterial *toon,
 {
   GthreeMeshToonMaterialPrivate *priv = gthree_mesh_toon_material_get_instance_private (toon);
 
-  priv->normal_scale = *scale;
+  priv->normal.scale = *scale;
 
   gthree_material_set_needs_update (GTHREE_MATERIAL (toon));
 
