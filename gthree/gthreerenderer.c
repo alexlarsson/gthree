@@ -2459,6 +2459,8 @@ render_item (GthreeRenderer *renderer,
       float width = 1.0;
       if (GTHREE_IS_LINE_BASIC_MATERIAL (material))
         width = gthree_line_basic_material_get_line_width (GTHREE_LINE_BASIC_MATERIAL (material));
+      else if (GTHREE_IS_SHADER_MATERIAL (material))
+        width = gthree_shader_material_get_line_width (GTHREE_SHADER_MATERIAL (material));
       gthree_gl_state_set_line_width (&priv->gl_state, width);
       if (GTHREE_IS_LINE_SEGMENTS (object))
         draw_mode = GL_LINES;

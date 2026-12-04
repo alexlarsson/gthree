@@ -2,6 +2,7 @@
 #include <epoxy/gl.h>
 
 #include "gthreeshadermaterial.h"
+#include "gthreematerialaccessorsprivate.h"
 #include "gthreetypebuiltins.h"
 #include "gthreeprivate.h"
 
@@ -10,6 +11,7 @@ typedef struct {
 
   GthreeShadingType shading_type;
 
+  float line_width;
   gboolean use_lights;
   gboolean skinning;
   gboolean morphTargets;
@@ -22,6 +24,7 @@ enum {
 
   PROP_SHADER,
   PROP_SHADING_TYPE,
+  PROP_LINE_WIDTH,
   PROP_USE_LIGHTS,
 
   N_PROPS
@@ -62,6 +65,7 @@ gthree_shader_material_init (GthreeShaderMaterial *shader)
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 
   priv->shading_type = GTHREE_SHADING_SMOOTH;
+  priv->line_width = 1;
   priv->use_lights = FALSE;
   gthree_material_set_fog (GTHREE_MATERIAL (shader), FALSE);
 }
@@ -164,6 +168,9 @@ gthree_shader_material_set_property (GObject *obj,
       gthree_shader_material_set_shading_type (shader, g_value_get_enum (value));
       break;
 
+    case PROP_LINE_WIDTH:
+      gthree_shader_material_set_line_width (shader, g_value_get_float (value));
+      break;
     case PROP_USE_LIGHTS:
       gthree_shader_material_set_use_lights (shader, g_value_get_boolean (value));
       break;
@@ -189,6 +196,9 @@ gthree_shader_material_get_property (GObject *obj, guint prop_id, GValue *value,
       g_value_set_enum (value, priv->shading_type);
       break;
 
+    case PROP_LINE_WIDTH:
+      g_value_set_float (value, priv->line_width);
+      break;
     case PROP_USE_LIGHTS:
       g_value_set_boolean (value, priv->use_lights);
       break;
@@ -223,6 +233,9 @@ gthree_shader_material_class_init (GthreeShaderMaterialClass *klass)
   obj_props[PROP_SHADING_TYPE] =
       g_param_spec_enum ("shading-type", "Shading Type", "Shading Type", GTHREE_TYPE_SHADING_TYPE,
                          GTHREE_SHADING_SMOOTH, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_LINE_WIDTH] =
+      g_param_spec_float ("line-width", "Line width", "Width of line primitives", 0, G_MAXFLOAT, 1,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_USE_LIGHTS] = g_param_spec_boolean (
       "use-lights", "Use Lights", "Use Lights", FALSE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
@@ -294,3 +307,10 @@ gthree_shader_material_get_use_lights (GthreeShaderMaterial *shader)
 
   return priv->use_lights;
 }
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeShaderMaterial,
+                                  gthree_shader_material,
+                                  float,
+                                  line_width,
+                                  line_width,
+                                  PROP_LINE_WIDTH)

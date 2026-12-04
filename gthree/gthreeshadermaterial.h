@@ -48,6 +48,11 @@ void gthree_shader_material_set_use_lights (GthreeShaderMaterial *shader, gboole
 GTHREE_API
 gboolean gthree_shader_material_get_use_lights (GthreeShaderMaterial *shader);
 
+GTHREE_API
+float gthree_shader_material_get_line_width (GthreeShaderMaterial *material);
+GTHREE_API
+void gthree_shader_material_set_line_width (GthreeShaderMaterial *material, float width);
+
 G_END_DECLS
 
 #endif /* __GTHREE_SHADER_MATERIAL_H__ */
