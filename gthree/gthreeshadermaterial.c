@@ -9,7 +9,6 @@ typedef struct {
   GthreeShader *shader;
 
   GthreeShadingType shading_type;
-  gboolean vertex_colors;
 
   gboolean use_lights;
   gboolean skinning;
@@ -22,7 +21,6 @@ enum {
   PROP_0,
 
   PROP_SHADER,
-  PROP_VERTEX_COLORS,
   PROP_SHADING_TYPE,
   PROP_USE_LIGHTS,
 
@@ -63,7 +61,6 @@ gthree_shader_material_init (GthreeShaderMaterial *shader)
 {
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 
-  priv->vertex_colors = FALSE;
   priv->shading_type = GTHREE_SHADING_SMOOTH;
   priv->use_lights = FALSE;
   gthree_material_set_fog (GTHREE_MATERIAL (shader), FALSE);
@@ -88,7 +85,7 @@ gthree_shader_material_real_set_params (GthreeMaterial *material, GthreeProgramP
 
   GTHREE_MATERIAL_CLASS (gthree_shader_material_parent_class)->set_params (material, params);
 
-  params->vertex_colors = priv->vertex_colors;
+  params->flat_shading = priv->shading_type == GTHREE_SHADING_FLAT;
 }
 
 static void
@@ -167,10 +164,6 @@ gthree_shader_material_set_property (GObject *obj,
       gthree_shader_material_set_shading_type (shader, g_value_get_enum (value));
       break;
 
-    case PROP_VERTEX_COLORS:
-      gthree_shader_material_set_vertex_colors (shader, g_value_get_boolean (value));
-      break;
-
     case PROP_USE_LIGHTS:
       gthree_shader_material_set_use_lights (shader, g_value_get_boolean (value));
       break;
@@ -194,10 +187,6 @@ gthree_shader_material_get_property (GObject *obj, guint prop_id, GValue *value,
 
     case PROP_SHADING_TYPE:
       g_value_set_enum (value, priv->shading_type);
-      break;
-
-    case PROP_VERTEX_COLORS:
-      g_value_set_boolean (value, priv->vertex_colors);
       break;
 
     case PROP_USE_LIGHTS:
@@ -234,9 +223,6 @@ gthree_shader_material_class_init (GthreeShaderMaterialClass *klass)
   obj_props[PROP_SHADING_TYPE] =
       g_param_spec_enum ("shading-type", "Shading Type", "Shading Type", GTHREE_TYPE_SHADING_TYPE,
                          GTHREE_SHADING_SMOOTH, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_VERTEX_COLORS] =
-      g_param_spec_boolean ("vertex-colors", "Vertex Colors", "Vertex Colors", FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_USE_LIGHTS] = g_param_spec_boolean (
       "use-lights", "Use Lights", "Use Lights", FALSE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
@@ -275,25 +261,13 @@ gthree_shader_material_set_shading_type (GthreeShaderMaterial *shader,
 void
 gthree_shader_material_set_vertex_colors (GthreeShaderMaterial *shader, gboolean vertex_colors)
 {
-  GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
-
-  vertex_colors = !!vertex_colors;
-  if (priv->vertex_colors == vertex_colors)
-    return;
-
-  priv->vertex_colors = vertex_colors;
-
-  gthree_material_set_needs_update (GTHREE_MATERIAL (shader));
-
-  g_object_notify_by_pspec (G_OBJECT (shader), obj_props[PROP_VERTEX_COLORS]);
+  gthree_material_set_vertex_colors (GTHREE_MATERIAL (shader), vertex_colors);
 }
 
 gboolean
 gthree_shader_material_get_vertex_colors (GthreeShaderMaterial *shader)
 {
-  GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
-
-  return priv->vertex_colors;
+  return gthree_material_get_vertex_colors (GTHREE_MATERIAL (shader));
 }
 
 void
