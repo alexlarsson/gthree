@@ -44,6 +44,15 @@ GTHREE_API
 void gthree_line_basic_material_set_line_width (GthreeLineBasicMaterial *line_basic,
                                                 float line_width);
 
+/**
+ * gthree_line_basic_material_get_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_line_basic_material_get_map (GthreeLineBasicMaterial *material);
+GTHREE_API
+void gthree_line_basic_material_set_map (GthreeLineBasicMaterial *material, GthreeTexture *value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_LINE_BASICMATERIAL_H__ */

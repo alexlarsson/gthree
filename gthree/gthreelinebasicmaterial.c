@@ -9,6 +9,7 @@
 typedef struct {
   graphene_vec3_t color;
   float line_width;
+  GthreeTexture *map;
 } GthreeLineBasicMaterialPrivate;
 
 enum {
@@ -17,6 +18,7 @@ enum {
   PROP_LINE_WIDTH,
   PROP_COLOR,
 
+  PROP_MAP,
   N_PROPS
 };
 
@@ -31,6 +33,10 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeLineBasicMaterial,
 static void
 gthree_line_basic_material_finalize (GObject *obj)
 {
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (GTHREE_LINE_BASIC_MATERIAL (obj));
+
+  g_clear_object (&priv->map);
   G_OBJECT_CLASS (gthree_line_basic_material_parent_class)->finalize (obj);
 }
 
@@ -38,7 +44,13 @@ static void
 gthree_line_basic_material_real_set_params (GthreeMaterial *material,
                                             GthreeProgramParameters *params)
 {
+  GthreeLineBasicMaterialPrivate *priv =
+      gthree_line_basic_material_get_instance_private (GTHREE_LINE_BASIC_MATERIAL (material));
+
   GTHREE_MATERIAL_CLASS (gthree_line_basic_material_parent_class)->set_params (material, params);
+  params->map = priv->map != NULL;
+  if (params->map)
+    params->map_channel = gthree_texture_get_channel (priv->map);
 }
 
 static void
@@ -55,6 +67,7 @@ gthree_line_basic_material_real_set_uniforms (GthreeMaterial *material,
       ->set_uniforms (material, uniforms, camera, renderer);
 
   gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 }
 
 static gboolean
@@ -81,6 +94,10 @@ gthree_line_basic_material_set_property (GObject *obj,
       gthree_line_basic_material_set_line_width (line_basic, g_value_get_float (value));
       break;
 
+    case PROP_MAP:
+      gthree_line_basic_material_set_map (GTHREE_LINE_BASIC_MATERIAL (obj),
+                                          g_value_get_object (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -106,6 +123,10 @@ gthree_line_basic_material_get_property (GObject *obj,
       g_value_set_float (value, priv->line_width);
       break;
 
+    case PROP_MAP:
+      g_value_set_object (value,
+                          gthree_line_basic_material_get_map (GTHREE_LINE_BASIC_MATERIAL (obj)));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -130,6 +151,10 @@ gthree_line_basic_material_class_init (GthreeLineBasicMaterialClass *klass)
   obj_props[PROP_LINE_WIDTH] =
       g_param_spec_float ("line-width", "Line width", "Line width", 0.f, 100.f, 1.0f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  obj_props[PROP_MAP] =
+      g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -163,3 +188,9 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeLineBasicMaterial,
                                   line_width,
                                   line_width,
                                   PROP_LINE_WIDTH)
+
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeLineBasicMaterial,
+                                   gthree_line_basic_material,
+                                   map,
+                                   map,
+                                   PROP_MAP)
