@@ -98,6 +98,17 @@ enum {
   PROP_ALLOW_OVERRIDE,
   PROP_SHADOW_SIDE,
   PROP_CLIP_SHADOWS,
+  PROP_NAME,
+  PROP_VISIBLE,
+  PROP_DEPTH_TEST,
+  PROP_DEPTH_WRITE,
+  PROP_BLEND_MODE,
+  PROP_BLEND_EQUATION,
+  PROP_BLEND_SRC,
+  PROP_BLEND_DST,
+  PROP_POLYGON_OFFSET,
+  PROP_POLYGON_OFFSET_FACTOR,
+  PROP_POLYGON_OFFSET_UNITS,
   N_PROPS
 };
 
@@ -145,14 +156,6 @@ static void
 gthree_material_real_copy (GthreeMaterial *clone, GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
-  gthree_material_set_name (clone, priv->name);
-  gthree_material_set_is_visible (clone, priv->visible);
-  gthree_material_set_depth_test (clone, priv->depth_test);
-  gthree_material_set_depth_write (clone, priv->depth_write);
-  gthree_material_set_blend_mode (clone, priv->blend_mode, priv->blend_equation,
-                                  priv->blend_src_factor, priv->blend_dst_factor);
-  gthree_material_set_polygon_offset (clone, priv->polygon_offset, priv->polygon_offset_factor,
-                                      priv->polygon_offset_units);
   for (guint i = 0; i < priv->clipping_planes->len; i++)
     gthree_material_set_clipping_plane (
         clone, -1, &g_array_index (priv->clipping_planes, graphene_plane_t, i));
@@ -218,8 +221,50 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
 {
   GthreeMaterial *material = GTHREE_MATERIAL (obj);
 
+  GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+
   switch (prop_id)
     {
+    case PROP_NAME:
+      gthree_material_set_name (material, g_value_get_string (value));
+      break;
+    case PROP_VISIBLE:
+      gthree_material_set_is_visible (material, g_value_get_boolean (value));
+      break;
+    case PROP_DEPTH_TEST:
+      gthree_material_set_depth_test (material, g_value_get_boolean (value));
+      break;
+    case PROP_DEPTH_WRITE:
+      gthree_material_set_depth_write (material, g_value_get_boolean (value));
+      break;
+    case PROP_BLEND_MODE:
+      gthree_material_set_blend_mode (material, g_value_get_enum (value), priv->blend_equation,
+                                      priv->blend_src_factor, priv->blend_dst_factor);
+      break;
+    case PROP_BLEND_EQUATION:
+      gthree_material_set_blend_mode (material, priv->blend_mode, g_value_get_uint (value),
+                                      priv->blend_src_factor, priv->blend_dst_factor);
+      break;
+    case PROP_BLEND_SRC:
+      gthree_material_set_blend_mode (material, priv->blend_mode, priv->blend_equation,
+                                      g_value_get_uint (value), priv->blend_dst_factor);
+      break;
+    case PROP_BLEND_DST:
+      gthree_material_set_blend_mode (material, priv->blend_mode, priv->blend_equation,
+                                      priv->blend_src_factor, g_value_get_uint (value));
+      break;
+    case PROP_POLYGON_OFFSET:
+      gthree_material_set_polygon_offset (material, g_value_get_boolean (value),
+                                          priv->polygon_offset_factor, priv->polygon_offset_units);
+      break;
+    case PROP_POLYGON_OFFSET_FACTOR:
+      gthree_material_set_polygon_offset (material, priv->polygon_offset, g_value_get_float (value),
+                                          priv->polygon_offset_units);
+      break;
+    case PROP_POLYGON_OFFSET_UNITS:
+      gthree_material_set_polygon_offset (material, priv->polygon_offset,
+                                          priv->polygon_offset_factor, g_value_get_float (value));
+      break;
     case PROP_COLOR_WRITE:
       gthree_material_set_color_write (material, g_value_get_boolean (value));
       break;
@@ -339,6 +384,39 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
 
   switch (prop_id)
     {
+    case PROP_NAME:
+      g_value_set_string (value, priv->name);
+      break;
+    case PROP_VISIBLE:
+      g_value_set_boolean (value, priv->visible);
+      break;
+    case PROP_DEPTH_TEST:
+      g_value_set_boolean (value, priv->depth_test);
+      break;
+    case PROP_DEPTH_WRITE:
+      g_value_set_boolean (value, priv->depth_write);
+      break;
+    case PROP_BLEND_MODE:
+      g_value_set_enum (value, priv->blend_mode);
+      break;
+    case PROP_BLEND_EQUATION:
+      g_value_set_uint (value, priv->blend_equation);
+      break;
+    case PROP_BLEND_SRC:
+      g_value_set_uint (value, priv->blend_src_factor);
+      break;
+    case PROP_BLEND_DST:
+      g_value_set_uint (value, priv->blend_dst_factor);
+      break;
+    case PROP_POLYGON_OFFSET:
+      g_value_set_boolean (value, priv->polygon_offset);
+      break;
+    case PROP_POLYGON_OFFSET_FACTOR:
+      g_value_set_float (value, priv->polygon_offset_factor);
+      break;
+    case PROP_POLYGON_OFFSET_UNITS:
+      g_value_set_float (value, priv->polygon_offset_units);
+      break;
     case PROP_COLOR_WRITE:
       g_value_set_boolean (value, gthree_material_get_color_write (material));
       break;
@@ -547,6 +625,39 @@ gthree_material_class_init (GthreeMaterialClass *klass)
   klass->set_params = gthree_material_real_set_params;
   klass->set_uniforms = gthree_material_real_set_uniforms;
 
+  obj_props[PROP_NAME] =
+      g_param_spec_string ("name", NULL, NULL, NULL,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_VISIBLE] =
+      g_param_spec_boolean ("visible", NULL, NULL, TRUE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DEPTH_TEST] =
+      g_param_spec_boolean ("depth-test", NULL, NULL, TRUE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DEPTH_WRITE] =
+      g_param_spec_boolean ("depth-write", NULL, NULL, TRUE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_MODE] =
+      g_param_spec_enum ("blend-mode", NULL, NULL, GTHREE_TYPE_BLEND_MODE, GTHREE_BLEND_NORMAL,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_EQUATION] =
+      g_param_spec_uint ("blend-equation", NULL, NULL, 0, G_MAXUINT, GL_FUNC_ADD,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_SRC] =
+      g_param_spec_uint ("blend-src", NULL, NULL, 0, G_MAXUINT, GL_SRC_ALPHA,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_DST] =
+      g_param_spec_uint ("blend-dst", NULL, NULL, 0, G_MAXUINT, GL_ONE_MINUS_SRC_ALPHA,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_POLYGON_OFFSET] =
+      g_param_spec_boolean ("polygon-offset", NULL, NULL, FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_POLYGON_OFFSET_FACTOR] =
+      g_param_spec_float ("polygon-offset-factor", NULL, NULL, -G_MAXFLOAT, G_MAXFLOAT, 0,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_POLYGON_OFFSET_UNITS] =
+      g_param_spec_float ("polygon-offset-units", NULL, NULL, -G_MAXFLOAT, G_MAXFLOAT, 0,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_COLOR_WRITE] =
       g_param_spec_boolean ("color-write", "color-write", "color-write", TRUE,
                             G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
@@ -661,8 +772,11 @@ gthree_material_set_name (GthreeMaterial *material, const char *name)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
+  if (g_strcmp0 (priv->name, name) == 0)
+    return;
   g_free (priv->name);
   priv->name = g_strdup (name);
+  g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_NAME]);
 }
 
 gboolean
@@ -678,9 +792,11 @@ gthree_material_set_is_visible (GthreeMaterial *material, gboolean visible)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
+  if (priv->visible == !!visible)
+    return;
   priv->visible = !!visible;
-
   gthree_material_set_needs_update (material);
+  g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_VISIBLE]);
 }
 
 float
@@ -778,12 +894,29 @@ gthree_material_set_blend_mode (GthreeMaterial *material,
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  priv->blend_mode = mode;
-  priv->blend_equation = equation;
-  priv->blend_src_factor = src_factor;
-  priv->blend_dst_factor = dst_factor;
-
+  g_object_freeze_notify (G_OBJECT (material));
+  if (priv->blend_mode != mode)
+    {
+      priv->blend_mode = mode;
+      g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_BLEND_MODE]);
+    }
+  if (priv->blend_equation != equation)
+    {
+      priv->blend_equation = equation;
+      g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_BLEND_EQUATION]);
+    }
+  if (priv->blend_src_factor != src_factor)
+    {
+      priv->blend_src_factor = src_factor;
+      g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_BLEND_SRC]);
+    }
+  if (priv->blend_dst_factor != dst_factor)
+    {
+      priv->blend_dst_factor = dst_factor;
+      g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_BLEND_DST]);
+    }
   gthree_material_set_needs_update (material);
+  g_object_thaw_notify (G_OBJECT (material));
 }
 
 gboolean
@@ -808,11 +941,24 @@ gthree_material_set_polygon_offset (GthreeMaterial *material,
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  priv->polygon_offset = polygon_offset;
-  priv->polygon_offset_factor = factor;
-  priv->polygon_offset_units = units;
-
+  g_object_freeze_notify (G_OBJECT (material));
+  if (priv->polygon_offset != !!polygon_offset)
+    {
+      priv->polygon_offset = !!polygon_offset;
+      g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_POLYGON_OFFSET]);
+    }
+  if (priv->polygon_offset_factor != factor)
+    {
+      priv->polygon_offset_factor = factor;
+      g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_POLYGON_OFFSET_FACTOR]);
+    }
+  if (priv->polygon_offset_units != units)
+    {
+      priv->polygon_offset_units = units;
+      g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_POLYGON_OFFSET_UNITS]);
+    }
   gthree_material_set_needs_update (material);
+  g_object_thaw_notify (G_OBJECT (material));
 }
 
 gboolean
@@ -828,9 +974,11 @@ gthree_material_set_depth_test (GthreeMaterial *material, gboolean depth_test)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  priv->depth_test = depth_test;
-
+  if (priv->depth_test == !!depth_test)
+    return;
+  priv->depth_test = !!depth_test;
   gthree_material_set_needs_update (material);
+  g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_DEPTH_TEST]);
 }
 
 gboolean
@@ -846,9 +994,11 @@ gthree_material_set_depth_write (GthreeMaterial *material, gboolean depth_write)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  priv->depth_write = depth_write;
-
+  if (priv->depth_write == !!depth_write)
+    return;
+  priv->depth_write = !!depth_write;
   gthree_material_set_needs_update (material);
+  g_object_notify_by_pspec (G_OBJECT (material), obj_props[PROP_DEPTH_WRITE]);
 }
 
 GthreeSide
