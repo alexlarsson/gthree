@@ -149,7 +149,7 @@ struct _GthreeProgramParameters {
   guint gradient_map : 1;
   guint alpha_map : 1;
   guint alpha_hash : 1;
-  guint combine : 1;
+  guint combine : 2;
   guint vertex_colors : 1;
   guint vertex_alphas : 1;
   guint vertex_tangents : 1;

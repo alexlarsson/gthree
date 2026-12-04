@@ -402,6 +402,10 @@ gthree_program_new (GthreeShader *shader,
 
   if (parameters->env_map)
     {
+      if (parameters->combine == GTHREE_OPERATION_MIX)
+        env_map_blending_define = "ENVMAP_BLENDING_MIX";
+      else if (parameters->combine == GTHREE_OPERATION_ADD)
+        env_map_blending_define = "ENVMAP_BLENDING_ADD";
       switch (parameters->env_map_mode)
         {
         case GTHREE_MAPPING_CUBE_REFLECTION:

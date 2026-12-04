@@ -157,6 +157,7 @@ gthree_mesh_phong_material_real_set_params (GthreeMaterial *material,
   GthreeMeshPhongMaterial *phong = GTHREE_MESH_PHONG_MATERIAL (material);
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
+  params->combine = priv->combine;
   params->map = priv->map != NULL;
   if (params->map)
     params->map_channel = gthree_texture_get_channel (priv->map);
