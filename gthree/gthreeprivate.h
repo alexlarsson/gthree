@@ -64,6 +64,8 @@ void gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
                                      GQuark texture_name,
                                      GQuark scale_name);
 
+#define GTHREE_PARAM_ALIAS ((GParamFlags) (1 << G_PARAM_USER_SHIFT))
+
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
 void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
 void gthree_material_set_uniforms (GthreeMaterial *material,

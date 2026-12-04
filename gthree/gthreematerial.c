@@ -83,7 +83,7 @@ gthree_material_clone (GthreeMaterial *material)
   for (guint i = 0; i < num_properties; i++)
     {
       GParamSpec *prop = props[i];
-      if ((prop->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE)
+      if ((prop->flags & (G_PARAM_READWRITE | GTHREE_PARAM_ALIAS)) != G_PARAM_READWRITE)
         continue;
 
       GValue *value = &values[n_values];

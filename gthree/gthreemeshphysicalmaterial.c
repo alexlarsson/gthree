@@ -60,6 +60,7 @@ enum {
   PROP_CLEARCOAT_ROUGHNESS_MAP,
   PROP_CLEARCOAT_NORMAL_MAP,
   PROP_CLEARCOAT_NORMAL_SCALE,
+  PROP_REFLECTIVITY,
   PROP_IOR,
   PROP_IRIDESCENCE,
   PROP_IRIDESCENCE_MAP,
@@ -399,6 +400,9 @@ gthree_mesh_physical_material_set_property (GObject *obj,
                                                                 g_value_get_boxed (value));
       break;
 
+    case PROP_REFLECTIVITY:
+      gthree_mesh_physical_material_set_reflectivity (physical, g_value_get_float (value));
+      break;
     case PROP_IOR:
       gthree_mesh_physical_material_set_ior (physical, g_value_get_float (value));
       break;
@@ -560,6 +564,9 @@ gthree_mesh_physical_material_get_property (GObject *obj,
       g_value_set_boxed (value, &priv->clearcoat_normal.scale);
       break;
 
+    case PROP_REFLECTIVITY:
+      g_value_set_float (value, gthree_mesh_physical_material_get_reflectivity (physical));
+      break;
     case PROP_IOR:
       g_value_set_float (value, priv->ior);
       break;
@@ -712,6 +719,9 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
   obj_props[PROP_CLEARCOAT_NORMAL_SCALE] = g_param_spec_boxed (
       "clearcoat-normal-scale", "Clearcoat normal scale", "Clearcoat normal scale",
       GRAPHENE_TYPE_VEC2, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_REFLECTIVITY] = g_param_spec_float (
+      "reflectivity", "Reflectivity", "Dielectric reflectivity derived from IOR", 0, 1, 0.5,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS | GTHREE_PARAM_ALIAS);
   obj_props[PROP_IOR] = g_param_spec_float ("ior", "IOR", "IOR", 0.f, 1000.f, 1.5f,
                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE] =
@@ -972,11 +982,14 @@ gthree_mesh_physical_material_set_ior (GthreeMeshPhysicalMaterial *physical, flo
   GthreeMeshPhysicalMaterialPrivate *priv =
       gthree_mesh_physical_material_get_instance_private (physical);
 
+  if (priv->ior == value)
+    return;
   priv->ior = value;
 
   gthree_material_set_needs_update (GTHREE_MATERIAL (physical));
 
   g_object_notify_by_pspec (G_OBJECT (physical), obj_props[PROP_IOR]);
+  g_object_notify_by_pspec (G_OBJECT (physical), obj_props[PROP_REFLECTIVITY]);
 }
 
 float
@@ -1619,3 +1632,18 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhysicalMaterial,
                                   retroreflectivity,
                                   retroreflectivity,
                                   PROP_RETROREFLECTIVITY)
+
+float
+gthree_mesh_physical_material_get_reflectivity (GthreeMeshPhysicalMaterial *physical)
+{
+  float ior = gthree_mesh_physical_material_get_ior (physical);
+  return CLAMP (2.5f * (ior - 1) / (ior + 1), 0, 1);
+}
+
+void
+gthree_mesh_physical_material_set_reflectivity (GthreeMeshPhysicalMaterial *physical,
+                                                float reflectivity)
+{
+  gthree_mesh_physical_material_set_ior (physical,
+                                         (1 + 0.4f * reflectivity) / (1 - 0.4f * reflectivity));
+}

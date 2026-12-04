@@ -237,6 +237,12 @@ GTHREE_API
 void gthree_mesh_physical_material_set_retroreflectivity (GthreeMeshPhysicalMaterial *material,
                                                           float value);
 
+GTHREE_API
+float gthree_mesh_physical_material_get_reflectivity (GthreeMeshPhysicalMaterial *physical);
+GTHREE_API
+void gthree_mesh_physical_material_set_reflectivity (GthreeMeshPhysicalMaterial *physical,
+                                                     float reflectivity);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MESH_PHYSICAL_MATERIAL_H__ */
