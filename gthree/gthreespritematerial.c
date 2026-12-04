@@ -1,3 +1,4 @@
+#include "gthreematerialaccessorsprivate.h"
 #include <math.h>
 #include <graphene-gobject.h>
 
@@ -11,6 +12,7 @@ typedef struct {
   float rotation;
   GthreeTexture *map;
   gboolean size_attenuation;
+  GthreeTexture *alpha_map;
 } GthreeSpriteMaterialPrivate;
 
 enum {
@@ -21,6 +23,7 @@ enum {
   PROP_ROTATION,
   PROP_SIZE_ATTENUATION,
 
+  PROP_ALPHA_MAP,
   N_PROPS
 };
 
@@ -37,6 +40,7 @@ gthree_sprite_material_finalize (GObject *obj)
   GthreeSpriteMaterialPrivate *priv = gthree_sprite_material_get_instance_private (sprite_material);
 
   g_clear_object (&priv->map);
+  g_clear_object (&priv->alpha_map);
   G_OBJECT_CLASS (gthree_sprite_material_parent_class)->finalize (obj);
 }
 
@@ -66,6 +70,10 @@ gthree_sprite_material_set_property (GObject *obj,
       gthree_sprite_material_set_size_attenuation (sprite_material, g_value_get_boolean (value));
       break;
 
+    case PROP_ALPHA_MAP:
+      gthree_sprite_material_set_alpha_map (GTHREE_SPRITE_MATERIAL (obj),
+                                            g_value_get_object (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -95,6 +103,10 @@ gthree_sprite_material_get_property (GObject *obj, guint prop_id, GValue *value,
       g_value_set_boolean (value, priv->size_attenuation);
       break;
 
+    case PROP_ALPHA_MAP:
+      g_value_set_object (value,
+                          gthree_sprite_material_get_alpha_map (GTHREE_SPRITE_MATERIAL (obj)));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -115,8 +127,13 @@ gthree_sprite_material_real_set_params (GthreeMaterial *material, GthreeProgramP
   GTHREE_MATERIAL_CLASS (gthree_sprite_material_parent_class)->set_params (material, params);
 
   params->map = priv->map != NULL;
+  if (params->map)
+    params->map_channel = gthree_texture_get_channel (priv->map);
 
   params->size_attenuation = priv->size_attenuation;
+  params->alpha_map = priv->alpha_map != NULL;
+  if (params->alpha_map)
+    params->alpha_map_channel = gthree_texture_get_channel (priv->alpha_map);
 }
 
 static void
@@ -134,15 +151,7 @@ gthree_sprite_material_real_set_uniforms (GthreeMaterial *material,
   gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (rotation), priv->rotation);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
-
-#ifdef TODO
-  if (material.map != = null)
-    {
-      if (material.map.matrixAutoUpdate)
-        material.map.updateMatrix ();
-      uniforms.uvTransform.value.copy (material.map.matrix);
-    }
-#endif
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (alphaMap), priv->alpha_map);
 }
 
 static void
@@ -167,8 +176,12 @@ gthree_sprite_material_class_init (GthreeSpriteMaterialClass *klass)
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_SIZE_ATTENUATION] =
-      g_param_spec_boolean ("size-attenuation", "Size attenuation", "Size attenuation", FALSE,
+      g_param_spec_boolean ("size-attenuation", "Size attenuation", "Size attenuation", TRUE,
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  obj_props[PROP_ALPHA_MAP] =
+      g_param_spec_object ("alpha-map", "Alpha map", "Alpha map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -280,3 +293,9 @@ gthree_sprite_material_set_size_attenuation (GthreeSpriteMaterial *sprite_materi
   gthree_material_set_needs_update (GTHREE_MATERIAL (sprite_material));
   g_object_notify_by_pspec (G_OBJECT (sprite_material), obj_props[PROP_SIZE_ATTENUATION]);
 }
+
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeSpriteMaterial,
+                                   gthree_sprite_material,
+                                   alpha_map,
+                                   alpha_map,
+                                   PROP_ALPHA_MAP)

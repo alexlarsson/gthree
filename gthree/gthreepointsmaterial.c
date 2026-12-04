@@ -1,3 +1,4 @@
+#include "gthreematerialaccessorsprivate.h"
 #include <math.h>
 #include <graphene-gobject.h>
 
@@ -12,6 +13,7 @@ typedef struct {
   float size;
   GthreeTexture *map;
   gboolean size_attenuation;
+  GthreeTexture *alpha_map;
 } GthreePointsMaterialPrivate;
 
 enum {
@@ -22,6 +24,7 @@ enum {
   PROP_SIZE,
   PROP_SIZE_ATTENUATION,
 
+  PROP_ALPHA_MAP,
   N_PROPS
 };
 
@@ -38,6 +41,7 @@ gthree_points_material_finalize (GObject *obj)
   GthreePointsMaterialPrivate *priv = gthree_points_material_get_instance_private (points_material);
 
   g_clear_object (&priv->map);
+  g_clear_object (&priv->alpha_map);
   G_OBJECT_CLASS (gthree_points_material_parent_class)->finalize (obj);
 }
 
@@ -67,6 +71,10 @@ gthree_points_material_set_property (GObject *obj,
       gthree_points_material_set_size_attenuation (points_material, g_value_get_boolean (value));
       break;
 
+    case PROP_ALPHA_MAP:
+      gthree_points_material_set_alpha_map (GTHREE_POINTS_MATERIAL (obj),
+                                            g_value_get_object (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -96,6 +104,10 @@ gthree_points_material_get_property (GObject *obj, guint prop_id, GValue *value,
       g_value_set_boolean (value, priv->size_attenuation);
       break;
 
+    case PROP_ALPHA_MAP:
+      g_value_set_object (value,
+                          gthree_points_material_get_alpha_map (GTHREE_POINTS_MATERIAL (obj)));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -118,6 +130,7 @@ gthree_points_material_real_set_params (GthreeMaterial *material, GthreeProgramP
   params->map = priv->map != NULL;
 
   params->size_attenuation = priv->size_attenuation;
+  params->alpha_map = priv->alpha_map != NULL;
 }
 
 static void
@@ -139,15 +152,7 @@ gthree_points_material_real_set_uniforms (GthreeMaterial *material,
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (size), priv->size * pixel_ratio);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (scale), 0.5 * height);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
-
-#ifdef TODO
-  if (material.map != = null)
-    {
-      if (material.map.matrixAutoUpdate)
-        material.map.updateMatrix ();
-      uniforms.uvTransform.value.copy (material.map.matrix);
-    }
-#endif
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (alphaMap), priv->alpha_map);
 }
 
 static void
@@ -167,12 +172,16 @@ gthree_points_material_class_init (GthreePointsMaterialClass *klass)
                                               G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MAP] = g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SIZE] = g_param_spec_float ("size", "Size", "Size", -G_MAXFLOAT, G_MAXFLOAT, 0.0f,
+  obj_props[PROP_SIZE] = g_param_spec_float ("size", "Size", "Size", -G_MAXFLOAT, G_MAXFLOAT, 1.0f,
                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_SIZE_ATTENUATION] =
-      g_param_spec_boolean ("size-attenuation", "Size attenuation", "Size attenuation", FALSE,
+      g_param_spec_boolean ("size-attenuation", "Size attenuation", "Size attenuation", TRUE,
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  obj_props[PROP_ALPHA_MAP] =
+      g_param_spec_object ("alpha-map", "Alpha map", "Alpha map", GTHREE_TYPE_TEXTURE,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -186,8 +195,6 @@ gthree_points_material_init (GthreePointsMaterial *points_material)
 
   priv->size = 1;
   priv->size_attenuation = TRUE;
-
-  gthree_material_set_is_transparent (GTHREE_MATERIAL (points_material), TRUE);
 }
 
 GthreePointsMaterial *
@@ -284,3 +291,9 @@ gthree_points_material_set_size_attenuation (GthreePointsMaterial *points_materi
   gthree_material_set_needs_update (GTHREE_MATERIAL (points_material));
   g_object_notify_by_pspec (G_OBJECT (points_material), obj_props[PROP_SIZE_ATTENUATION]);
 }
+
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreePointsMaterial,
+                                   gthree_points_material,
+                                   alpha_map,
+                                   alpha_map,
+                                   PROP_ALPHA_MAP)
