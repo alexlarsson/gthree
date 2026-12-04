@@ -21,6 +21,7 @@ typedef struct _GthreeMeshToonMaterial GthreeMeshToonMaterial;
 typedef struct _GthreeMeshStandardMaterial GthreeMeshStandardMaterial;
 typedef struct _GthreeMeshPhysicalMaterial GthreeMeshPhysicalMaterial;
 typedef struct _GthreeMeshNormalMaterial GthreeMeshNormalMaterial;
+typedef struct _GthreeShadowMaterial GthreeShadowMaterial;
 typedef struct _GthreeMeshMatcapMaterial GthreeMeshMatcapMaterial;
 typedef struct _GthreeLineDashedMaterial GthreeLineDashedMaterial;
 typedef struct _GthreeMeshDepthMaterial GthreeMeshDepthMaterial;
