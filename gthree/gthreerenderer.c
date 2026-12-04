@@ -2800,35 +2800,21 @@ render_scene (GthreeRenderer *renderer,
 
   fog = gthree_scene_get_fog (scene);
   override_material = gthree_scene_get_override_material (scene);
-  if (override_material)
-    {
-      render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog,
-                      override_material);
-      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog,
-                      override_material);
-      render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
-                      override_material);
-      render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog,
-                      override_material);
-    }
+  GthreeRenderList *list = priv->render_state->render_list;
+  render_objects (renderer, scene, list->background, camera, fog, override_material);
+  render_objects (renderer, scene, list->opaque, camera, fog, override_material);
+  if (!preparing && !override_material && list->transmissive->len > 0)
+    render_transmission_pass (renderer, scene, camera, fog);
   else
+    render_objects (renderer, scene, list->transmissive, camera, fog, override_material);
+  render_objects (renderer, scene, list->transparent, camera, fog, override_material);
+
+  if (!preparing)
     {
-      render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog,
-                      NULL);
-
-      // opaque pass (front-to-back order)
-      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, NULL);
-
-      // transmission pass
-      if (!preparing && priv->render_state->render_list->transmissive->len > 0)
-        render_transmission_pass (renderer, scene, camera, fog);
-      if (preparing)
-        render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
-                        NULL);
-
-      // transparent pass (back-to-front order)
-      render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog,
-                      NULL);
+      gthree_gl_state_set_depth_test (&priv->gl_state, TRUE);
+      gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
+      gthree_gl_state_set_color_write (&priv->gl_state, TRUE);
+      gthree_gl_state_set_polygon_offset (&priv->gl_state, FALSE, 0, 0);
     }
 
   if (!preparing && priv->current_render_target != NULL)
