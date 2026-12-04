@@ -11,8 +11,7 @@ typedef struct {
   GthreeTexture *clearcoat_map;
   float clearcoat_roughness;
   GthreeTexture *clearcoat_roughness_map;
-  GthreeTexture *clearcoat_normal_map;
-  graphene_vec2_t clearcoat_normal_scale;
+  GthreeNormalMap clearcoat_normal;
 
   float ior;
 
@@ -113,7 +112,7 @@ gthree_mesh_physical_material_init (GthreeMeshPhysicalMaterial *physical)
 
   priv->clearcoat = 0;
   priv->clearcoat_roughness = 0;
-  graphene_vec2_init (&priv->clearcoat_normal_scale, 1.0, 1.0);
+  graphene_vec2_init (&priv->clearcoat_normal.scale, 1.0, 1.0);
 
   priv->ior = 1.5;
 
@@ -148,7 +147,7 @@ gthree_mesh_physical_material_finalize (GObject *obj)
 
   g_clear_object (&priv->clearcoat_map);
   g_clear_object (&priv->clearcoat_roughness_map);
-  g_clear_object (&priv->clearcoat_normal_map);
+  g_clear_object (&priv->clearcoat_normal.texture);
   g_clear_object (&priv->iridescence_map);
   g_clear_object (&priv->iridescence_thickness_map);
   g_clear_object (&priv->sheen_color_map);
@@ -186,9 +185,10 @@ gthree_mesh_physical_material_real_set_params (GthreeMaterial *material,
   if (params->clearcoat_roughness_map)
     params->clearcoat_roughness_map_channel =
         gthree_texture_get_channel (priv->clearcoat_roughness_map);
-  params->clearcoat_normal_map = priv->clearcoat_normal_map != NULL;
+  params->clearcoat_normal_map = priv->clearcoat_normal.texture != NULL;
   if (params->clearcoat_normal_map)
-    params->clearcoat_normal_map_channel = gthree_texture_get_channel (priv->clearcoat_normal_map);
+    params->clearcoat_normal_map_channel =
+        gthree_texture_get_channel (priv->clearcoat_normal.texture);
 
   params->anisotropy = priv->anisotropy != 0;
   params->anisotropy_map = priv->anisotropy_map != NULL;
@@ -269,22 +269,9 @@ gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
         gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (clearcoatRoughnessMap),
                                       priv->clearcoat_roughness_map);
 
-      if (priv->clearcoat_normal_map)
-        {
-          float sign = 1.0;
-          graphene_vec2_t clearcoat_normal_scale;
-
-          gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (clearcoatNormalMap),
-                                        priv->clearcoat_normal_map);
-
-          if (gthree_material_get_side (GTHREE_MATERIAL (material)) == GTHREE_SIDE_BACK)
-            sign = -1;
-
-          graphene_vec2_scale (&priv->clearcoat_normal_scale, sign, &clearcoat_normal_scale);
-
-          gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (clearcoatNormalScale),
-                                     &clearcoat_normal_scale);
-        }
+      gthree_normal_map_set_uniforms (&priv->clearcoat_normal, material, uniforms,
+                                      GTHREE_QUARK (clearcoatNormalMap),
+                                      GTHREE_QUARK (clearcoatNormalScale));
     }
 
   if (priv->sheen > 0)
@@ -535,11 +522,11 @@ gthree_mesh_physical_material_get_property (GObject *obj,
       break;
 
     case PROP_CLEARCOAT_NORMAL_MAP:
-      g_value_set_object (value, priv->clearcoat_normal_map);
+      g_value_set_object (value, priv->clearcoat_normal.texture);
       break;
 
     case PROP_CLEARCOAT_NORMAL_SCALE:
-      g_value_set_boxed (value, &priv->clearcoat_normal_scale);
+      g_value_set_boxed (value, &priv->clearcoat_normal.scale);
       break;
 
     case PROP_IOR:
@@ -876,7 +863,7 @@ gthree_mesh_physical_material_get_clearcoat_normal_map (GthreeMeshPhysicalMateri
   GthreeMeshPhysicalMaterialPrivate *priv =
       gthree_mesh_physical_material_get_instance_private (physical);
 
-  return priv->clearcoat_normal_map;
+  return priv->clearcoat_normal.texture;
 }
 
 void
@@ -886,7 +873,7 @@ gthree_mesh_physical_material_set_clearcoat_normal_map (GthreeMeshPhysicalMateri
   GthreeMeshPhysicalMaterialPrivate *priv =
       gthree_mesh_physical_material_get_instance_private (physical);
 
-  if (g_set_object (&priv->clearcoat_normal_map, texture))
+  if (g_set_object (&priv->clearcoat_normal.texture, texture))
     {
       gthree_material_set_needs_update (GTHREE_MATERIAL (physical));
 
@@ -900,7 +887,7 @@ gthree_mesh_physical_material_get_clearcoat_normal_scale (GthreeMeshPhysicalMate
   GthreeMeshPhysicalMaterialPrivate *priv =
       gthree_mesh_physical_material_get_instance_private (physical);
 
-  return &priv->clearcoat_normal_scale;
+  return &priv->clearcoat_normal.scale;
 }
 
 void
@@ -910,7 +897,7 @@ gthree_mesh_physical_material_set_clearcoat_normal_scale (GthreeMeshPhysicalMate
   GthreeMeshPhysicalMaterialPrivate *priv =
       gthree_mesh_physical_material_get_instance_private (physical);
 
-  priv->clearcoat_normal_scale = *scale;
+  priv->clearcoat_normal.scale = *scale;
 
   gthree_material_set_needs_update (GTHREE_MATERIAL (physical));
 

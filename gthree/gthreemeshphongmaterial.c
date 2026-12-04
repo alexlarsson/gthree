@@ -21,9 +21,8 @@ typedef struct {
 
   GthreeTexture *specular_map;
 
-  GthreeTexture *normal_map;
+  GthreeNormalMap normal;
   GthreeNormalMapType normal_map_type;
-  graphene_vec2_t normal_scale;
 
 } GthreeMeshPhongMaterialPrivate;
 
@@ -84,7 +83,7 @@ gthree_mesh_phong_material_init (GthreeMeshPhongMaterial *phong)
   priv->shininess = 30;
 
   priv->normal_map_type = GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
-  graphene_vec2_init (&priv->normal_scale, 1.0, 1.0);
+  graphene_vec2_init (&priv->normal.scale, 1.0, 1.0);
 }
 
 static void
@@ -96,7 +95,7 @@ gthree_mesh_phong_material_finalize (GObject *obj)
   g_clear_object (&priv->map);
   g_clear_object (&priv->env_map);
   g_clear_object (&priv->specular_map);
-  g_clear_object (&priv->normal_map);
+  g_clear_object (&priv->normal.texture);
 
   G_OBJECT_CLASS (gthree_mesh_phong_material_parent_class)->finalize (obj);
 }
@@ -127,15 +126,7 @@ gthree_mesh_phong_material_real_set_params (GthreeMaterial *material,
   params->specular_map = priv->specular_map != NULL;
   if (params->specular_map)
     params->specular_map_channel = gthree_texture_get_channel (priv->specular_map);
-  params->normal_map = priv->normal_map != NULL;
-  if (params->normal_map)
-    {
-      params->normal_map_object_space =
-          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_OBJECT_SPACE;
-      params->normal_map_tangent_space =
-          priv->normal_map_type == GTHREE_NORMAL_MAP_TYPE_TANGENT_SPACE;
-      params->normal_map_channel = gthree_texture_get_channel (priv->normal_map);
-    }
+  gthree_normal_map_set_params (&priv->normal, priv->normal_map_type, params);
 
   params->flat_shading = priv->flat_shading;
 
@@ -171,20 +162,8 @@ gthree_mesh_phong_material_real_set_uniforms (GthreeMaterial *material,
   if (priv->specular_map)
     gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (specularMap), priv->specular_map);
 
-  if (priv->normal_map)
-    {
-      float sign = 1.0;
-      graphene_vec2_t normal_scale;
-
-      gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (normalMap), priv->normal_map);
-
-      if (gthree_material_get_side (GTHREE_MATERIAL (material)) == GTHREE_SIDE_BACK)
-        sign = -1;
-
-      graphene_vec2_scale (&priv->normal_scale, sign, &normal_scale);
-
-      gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (normalScale), &normal_scale);
-    }
+  gthree_normal_map_set_uniforms (&priv->normal, material, uniforms, GTHREE_QUARK (normalMap),
+                                  GTHREE_QUARK (normalScale));
 }
 
 static gboolean
@@ -324,7 +303,7 @@ gthree_mesh_phong_material_get_property (GObject *obj,
       break;
 
     case PROP_NORMAL_MAP:
-      g_value_set_object (value, priv->normal_map);
+      g_value_set_object (value, priv->normal.texture);
       break;
 
     case PROP_NORMAL_MAP_TYPE:
@@ -332,7 +311,7 @@ gthree_mesh_phong_material_get_property (GObject *obj,
       break;
 
     case PROP_NORMAL_SCALE:
-      g_value_set_boxed (value, &priv->normal_scale);
+      g_value_set_boxed (value, &priv->normal.scale);
       break;
 
     case PROP_COMBINE:
@@ -640,7 +619,7 @@ gthree_mesh_phong_material_get_normal_map (GthreeMeshPhongMaterial *phong)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  return priv->normal_map;
+  return priv->normal.texture;
 }
 
 void
@@ -648,7 +627,7 @@ gthree_mesh_phong_material_set_normal_map (GthreeMeshPhongMaterial *phong, Gthre
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  if (g_set_object (&priv->normal_map, texture))
+  if (g_set_object (&priv->normal.texture, texture))
     {
       gthree_material_set_needs_update (GTHREE_MATERIAL (phong));
 
@@ -682,7 +661,7 @@ gthree_mesh_phong_material_get_normal_map_scale (GthreeMeshPhongMaterial *phong)
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  return &priv->normal_scale;
+  return &priv->normal.scale;
 }
 
 void
@@ -691,7 +670,7 @@ gthree_mesh_phong_material_set_normal_map_scale (GthreeMeshPhongMaterial *phong,
 {
   GthreeMeshPhongMaterialPrivate *priv = gthree_mesh_phong_material_get_instance_private (phong);
 
-  priv->normal_scale = *scale;
+  priv->normal.scale = *scale;
 
   gthree_material_set_needs_update (GTHREE_MATERIAL (phong));
 

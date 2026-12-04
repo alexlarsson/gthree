@@ -39,6 +39,31 @@ void gthree_uniform_set_location (GthreeUniform *uniform, int location);
 void gthree_uniform_load (GthreeUniform *uniform, GthreeRenderer *renderer);
 GthreeUniforms *gthree_get_uniforms_from_library (const char *name);
 
+typedef struct {
+  GthreeTexture *texture;
+  float scale;
+} GthreeBumpMap;
+
+typedef struct {
+  GthreeTexture *texture;
+  graphene_vec2_t scale;
+} GthreeNormalMap;
+
+void gthree_bump_map_set_params (const GthreeBumpMap *map,
+                                 GthreeMeshMaterial *material,
+                                 GthreeProgramParameters *params);
+void gthree_bump_map_set_uniforms (const GthreeBumpMap *map,
+                                   GthreeMaterial *material,
+                                   GthreeUniforms *uniforms);
+void gthree_normal_map_set_params (const GthreeNormalMap *map,
+                                   GthreeNormalMapType type,
+                                   GthreeProgramParameters *params);
+void gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
+                                     GthreeMaterial *material,
+                                     GthreeUniforms *uniforms,
+                                     GQuark texture_name,
+                                     GQuark scale_name);
+
 void gthree_mesh_material_set_shadow_maps (GthreeMeshMaterial *material,
                                            GthreeTexture *map,
                                            GthreeTexture *alpha_map);
