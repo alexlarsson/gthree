@@ -138,33 +138,6 @@ get_depth_material (GthreeShadowMap *shadows,
       result = customMaterial;
     }
 
-#ifdef TODO
-  if (_renderer.localClippingEnabled &&material.clipShadows ==
-      = true &&material.clippingPlanes.length != = 0)
-    {
-      // in this case we need a unique material instance reflecting the
-      // appropriate state
-
-      var keyA = result.uuid, keyB = material.uuid;
-      var materialsForVariant = _materialCache[keyA];
-
-      if (materialsForVariant == = undefined)
-        {
-          materialsForVariant = {};
-          _materialCache[keyA] = materialsForVariant;
-        }
-
-      var cachedMaterial = materialsForVariant[keyB];
-      if (cachedMaterial == = undefined)
-        {
-          cachedMaterial = result.clone ();
-          materialsForVariant[keyB] = cachedMaterial;
-        }
-
-      result = cachedMaterial;
-    }
-#endif
-
   gthree_material_set_is_visible (result, gthree_material_get_is_visible (material));
   float alpha_test = gthree_material_get_alpha_to_coverage (material)
                          ? 0.5f
@@ -190,25 +163,34 @@ get_depth_material (GthreeShadowMap *shadows,
   if (alpha_test != gthree_material_get_alpha_test (result))
     gthree_material_set_alpha_test (result, alpha_test);
 
-  if (GTHREE_IS_MESH_MATERIAL (material))
-    gthree_mesh_material_set_is_wireframe (
+  gboolean wireframe = GTHREE_IS_MESH_MATERIAL (material) &&
+                       gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material));
+  gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (result), wireframe);
+  if (wireframe)
+    gthree_mesh_material_set_wireframe_line_width (
         GTHREE_MESH_MATERIAL (result),
-        gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)));
+        gthree_mesh_material_get_wireframe_line_width (GTHREE_MESH_MATERIAL (material)));
 
-#ifdef TODO
-  result.side = (material.shadowSide != null) ? material.shadowSide : shadowSide[material.side];
-#endif
+  GthreeShadowSide shadow_side = gthree_material_get_shadow_side (material);
+  GthreeSide side = gthree_material_get_side (material);
+  if (shadow_side != GTHREE_SHADOW_SIDE_AUTO)
+    side = (GthreeSide) shadow_side;
+  else if (side != GTHREE_SIDE_DOUBLE)
+    side = side == GTHREE_SIDE_FRONT ? GTHREE_SIDE_BACK : GTHREE_SIDE_FRONT;
+  if (gthree_material_get_side (result) != side)
+    gthree_material_set_side (result, side);
 
-#ifdef TODO
-  result.clipShadows = material.clipShadows;
-  result.clippingPlanes = material.clippingPlanes;
-  result.clipIntersection = material.clipIntersection;
-#endif
-
-#ifdef TODO
-  result.wireframeLinewidth = material.wireframeLinewidth;
-  result.linewidth = material.linewidth;
-#endif
+  gboolean clip = gthree_material_get_clip_shadows (material);
+  gthree_material_set_clip_shadows (result, clip);
+  GArray *planes = gthree_material_get_clipping_planes (result);
+  g_array_set_size (planes, 0);
+  if (clip)
+    {
+      GArray *source = gthree_material_get_clipping_planes (material);
+      g_array_append_vals (planes, source->data, source->len);
+      gthree_material_set_clip_intersection (result,
+                                             gthree_material_get_clip_intersection (material));
+    }
 
   if (isPointLight && GTHREE_IS_MESH_DISTANCE_MATERIAL (result))
     {

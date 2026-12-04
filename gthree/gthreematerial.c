@@ -8,6 +8,8 @@
 #include "gthreetypebuiltins.h"
 
 typedef struct {
+  gboolean clip_shadows;
+  GthreeShadowSide shadow_side;
   gboolean allow_override;
   gboolean force_single_pass;
   float blend_alpha;
@@ -94,6 +96,8 @@ enum {
   PROP_BLEND_ALPHA,
   PROP_FORCE_SINGLE_PASS,
   PROP_ALLOW_OVERRIDE,
+  PROP_SHADOW_SIDE,
+  PROP_CLIP_SHADOWS,
   N_PROPS
 };
 
@@ -158,6 +162,7 @@ static void
 gthree_material_init (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  priv->shadow_side = GTHREE_SHADOW_SIDE_AUTO;
   priv->allow_override = TRUE;
   priv->blend_dst_alpha = GTHREE_BLEND_FACTOR_INHERIT;
   priv->blend_src_alpha = GTHREE_BLEND_FACTOR_INHERIT;
@@ -265,6 +270,12 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
       break;
     case PROP_ALLOW_OVERRIDE:
       gthree_material_set_allow_override (material, g_value_get_boolean (value));
+      break;
+    case PROP_SHADOW_SIDE:
+      gthree_material_set_shadow_side (material, g_value_get_enum (value));
+      break;
+    case PROP_CLIP_SHADOWS:
+      gthree_material_set_clip_shadows (material, g_value_get_boolean (value));
       break;
     case PROP_ALPHA_TEST:
       gthree_material_set_alpha_test (material, g_value_get_float (value));
@@ -378,6 +389,12 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
       break;
     case PROP_ALLOW_OVERRIDE:
       g_value_set_boolean (value, gthree_material_get_allow_override (material));
+      break;
+    case PROP_SHADOW_SIDE:
+      g_value_set_enum (value, gthree_material_get_shadow_side (material));
+      break;
+    case PROP_CLIP_SHADOWS:
+      g_value_set_boolean (value, gthree_material_get_clip_shadows (material));
       break;
     case PROP_ALPHA_TEST:
       g_value_set_float (value, priv->alpha_test);
@@ -583,6 +600,12 @@ gthree_material_class_init (GthreeMaterialClass *klass)
                             G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ALLOW_OVERRIDE] =
       g_param_spec_boolean ("allow-override", "allow-override", "allow-override", TRUE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SHADOW_SIDE] = g_param_spec_enum (
+      "shadow-side", "shadow-side", "shadow-side", GTHREE_TYPE_SHADOW_SIDE, GTHREE_SHADOW_SIDE_AUTO,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_CLIP_SHADOWS] =
+      g_param_spec_boolean ("clip-shadows", "clip-shadows", "clip-shadows", FALSE,
                             G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_TRANSPARENT] =
       g_param_spec_boolean ("transparent", "Transparent", "Transparent", FALSE,
@@ -1204,3 +1227,17 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
                                   allow_override,
                                   allow_override,
                                   PROP_ALLOW_OVERRIDE)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeShadowSide,
+                                  shadow_side,
+                                  shadow_side,
+                                  PROP_SHADOW_SIDE)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  gboolean,
+                                  clip_shadows,
+                                  clip_shadows,
+                                  PROP_CLIP_SHADOWS)

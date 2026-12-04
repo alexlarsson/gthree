@@ -131,7 +131,7 @@ gthree_clipping_set_material (GthreeClipping *clipping,
                               GthreeMaterial *material)
 {
   GArray *material_planes = gthree_material_get_clipping_planes (material);
-  gboolean clip_shadows = FALSE; // gthree_material_get_clip_shadows (material);
+  gboolean clip_shadows = gthree_material_get_clip_shadows (material);
   int i;
 
   if (!clipping->local_enabled || material_planes == NULL || material_planes->len == 0 ||
@@ -140,8 +140,10 @@ gthree_clipping_set_material (GthreeClipping *clipping,
       // there's no local clipping
       if (clipping->rendering_shadows)
         {
-          // there's no global clipping
-          //TODO: projectPlanes( null );
+          g_array_set_size (clipping->state, 0);
+          clipping->num_planes = 0;
+          clipping->num_intersections = 0;
+          clipping->is_global = FALSE;
         }
       else
         {

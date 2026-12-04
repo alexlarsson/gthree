@@ -262,6 +262,16 @@ gboolean gthree_material_get_allow_override (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_allow_override (GthreeMaterial *material, gboolean value);
 
+GTHREE_API
+GthreeShadowSide gthree_material_get_shadow_side (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_shadow_side (GthreeMaterial *material, GthreeShadowSide value);
+
+GTHREE_API
+gboolean gthree_material_get_clip_shadows (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_clip_shadows (GthreeMaterial *material, gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */
