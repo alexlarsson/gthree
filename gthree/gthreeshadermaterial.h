@@ -53,6 +53,11 @@ float gthree_shader_material_get_line_width (GthreeShaderMaterial *material);
 GTHREE_API
 void gthree_shader_material_set_line_width (GthreeShaderMaterial *material, float width);
 
+GTHREE_API
+gboolean gthree_shader_material_get_clipping (GthreeShaderMaterial *material);
+GTHREE_API
+void gthree_shader_material_set_clipping (GthreeShaderMaterial *material, gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_SHADER_MATERIAL_H__ */

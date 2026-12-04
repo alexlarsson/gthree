@@ -1655,10 +1655,14 @@ init_material (GthreeRenderer *renderer,
   shader = gthree_material_get_shader (material);
   GthreeUniforms *source_uniforms = gthree_shader_get_uniforms (shader);
   guint64 uniforms_version = source_uniforms ? gthree_uniforms_get_version (source_uniforms) : 0;
-  if (material_properties->source_shader != shader || material_properties->uniforms == NULL ||
+  gboolean use_clipping = !GTHREE_IS_SHADER_MATERIAL (material) ||
+                          gthree_shader_material_get_clipping (GTHREE_SHADER_MATERIAL (material));
+  if (material_properties->use_clipping != use_clipping ||
+      material_properties->source_shader != shader || material_properties->uniforms == NULL ||
       material_properties->source_uniforms != source_uniforms ||
       material_properties->uniforms_version != uniforms_version)
     {
+      material_properties->use_clipping = use_clipping;
       g_set_object (&material_properties->source_shader, shader);
       g_hash_table_remove_all (material_properties->program_uniforms);
       material_properties->uniforms = NULL;
@@ -1826,11 +1830,7 @@ init_material (GthreeRenderer *renderer,
   // store the light setup it was created for
   material_properties->light_hash = priv->render_state->lighting.setup.hash;
 
-  if (!GTHREE_IS_SHADER_MATERIAL (material)
-#ifdef TODO
-          || material.clipping == = true
-#endif
-  )
+  if (new_bindings && use_clipping)
     {
       GthreeUniform *uni = gthree_uniforms_lookup (m_uniforms, q_clippingPlanes);
       if (uni == NULL)
@@ -2092,7 +2092,7 @@ set_program (GthreeRenderer *renderer,
       refreshLights = TRUE;
     }
 
-  if (priv->render_state->clipping.enabled)
+  if (priv->render_state->clipping.enabled && material_properties->use_clipping)
     {
       // We always update the clipping planes because they changes outside of the material
       GthreeUniform *uni = gthree_uniforms_lookup (m_uniforms, q_clippingPlanes);

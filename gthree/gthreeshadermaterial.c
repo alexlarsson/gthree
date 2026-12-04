@@ -7,6 +7,7 @@
 #include "gthreeprivate.h"
 
 typedef struct {
+  gboolean clipping;
   GthreeShader *shader;
 
   GthreeShadingType shading_type;
@@ -27,6 +28,7 @@ enum {
   PROP_LINE_WIDTH,
   PROP_USE_LIGHTS,
 
+  PROP_CLIPPING,
   N_PROPS
 };
 
@@ -161,6 +163,9 @@ gthree_shader_material_set_property (GObject *obj,
 
   switch (prop_id)
     {
+    case PROP_CLIPPING:
+      gthree_shader_material_set_clipping (shader, g_value_get_boolean (value));
+      break;
     case PROP_SHADER:
       g_set_object (&priv->shader, g_value_get_object (value));
       break;
@@ -189,6 +194,9 @@ gthree_shader_material_get_property (GObject *obj, guint prop_id, GValue *value,
 
   switch (prop_id)
     {
+    case PROP_CLIPPING:
+      g_value_set_boolean (value, gthree_shader_material_get_clipping (shader));
+      break;
     case PROP_SHADER:
       g_value_set_object (value, priv->shader);
       break;
@@ -228,6 +236,9 @@ gthree_shader_material_class_init (GthreeShaderMaterialClass *klass)
   material_class->needs_view_matrix = gthree_shader_material_needs_view_matrix;
   material_class->needs_camera_pos = gthree_shader_material_needs_camera_pos;
 
+  obj_props[PROP_CLIPPING] =
+      g_param_spec_boolean ("clipping", "clipping", "clipping", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHADER] =
       g_param_spec_object ("shader", "Shader", "Shader", GTHREE_TYPE_SHADER,
                            G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
@@ -315,3 +326,10 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeShaderMaterial,
                                   line_width,
                                   line_width,
                                   PROP_LINE_WIDTH)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeShaderMaterial,
+                                  gthree_shader_material,
+                                  gboolean,
+                                  clipping,
+                                  clipping,
+                                  PROP_CLIPPING)

@@ -259,6 +259,7 @@ struct _GthreeMaterialProperties {
   GthreeProgram *program;   /* Owned by the renderer's program cache */
   GthreeUniforms *uniforms; /* Borrowed from program_uniforms */
   GHashTable *program_uniforms;
+  gboolean use_clipping;
   GthreeShader *source_shader;
   GthreeUniforms *source_uniforms; /* Owned by the material's shader */
   guint64 uniforms_version;
