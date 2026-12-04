@@ -554,9 +554,10 @@ static float one_matrix3[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
 
 static const char *basic_uniform_libs[] = { "common",   "specularmap", "envmap", "aomap",
                                             "lightmap", "fog",         NULL };
-static const char *lambert_uniform_libs[] = { "common", "specularmap", "envmap",
-                                              "aomap",  "lightmap",    "emissivemap",
-                                              "fog",    "lights",      NULL };
+static const char *lambert_uniform_libs[] = { "common",  "specularmap", "envmap",
+                                              "aomap",   "lightmap",    "emissivemap",
+                                              "bumpmap", "normalmap",   "displacementmap",
+                                              "fog",     "lights",      NULL };
 static GthreeUniformsDefinition lambert_uniforms[] = {
   { "emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
 };

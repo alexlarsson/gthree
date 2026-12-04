@@ -103,6 +103,107 @@ GTHREE_API
 void gthree_mesh_phong_material_set_flat_shading (GthreeMeshPhongMaterial *phong,
                                                   gboolean flat_shading);
 
+/**
+ * gthree_mesh_phong_material_get_light_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_phong_material_get_light_map (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_light_map (GthreeMeshPhongMaterial *material,
+                                               GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_phong_material_get_light_map_intensity (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_light_map_intensity (GthreeMeshPhongMaterial *material,
+                                                         float value);
+
+/**
+ * gthree_mesh_phong_material_get_ao_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_phong_material_get_ao_map (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_ao_map (GthreeMeshPhongMaterial *material,
+                                            GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_phong_material_get_ao_map_intensity (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_ao_map_intensity (GthreeMeshPhongMaterial *material,
+                                                      float value);
+
+GTHREE_API
+float gthree_mesh_phong_material_get_emissive_intensity (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_emissive_intensity (GthreeMeshPhongMaterial *material,
+                                                        float value);
+
+/**
+ * gthree_mesh_phong_material_get_emissive_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_phong_material_get_emissive_map (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_emissive_map (GthreeMeshPhongMaterial *material,
+                                                  GthreeTexture *value);
+
+/**
+ * gthree_mesh_phong_material_get_bump_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_phong_material_get_bump_map (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_bump_map (GthreeMeshPhongMaterial *material,
+                                              GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_phong_material_get_bump_scale (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_bump_scale (GthreeMeshPhongMaterial *material, float value);
+
+/**
+ * gthree_mesh_phong_material_get_displacement_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_phong_material_get_displacement_map (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_displacement_map (GthreeMeshPhongMaterial *material,
+                                                      GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_phong_material_get_displacement_scale (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_displacement_scale (GthreeMeshPhongMaterial *material,
+                                                        float value);
+
+GTHREE_API
+float gthree_mesh_phong_material_get_displacement_bias (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_displacement_bias (GthreeMeshPhongMaterial *material,
+                                                       float value);
+
+/**
+ * gthree_mesh_phong_material_get_alpha_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *gthree_mesh_phong_material_get_alpha_map (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_alpha_map (GthreeMeshPhongMaterial *material,
+                                               GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_phong_material_get_env_map_intensity (GthreeMeshPhongMaterial *material);
+GTHREE_API
+void gthree_mesh_phong_material_set_env_map_intensity (GthreeMeshPhongMaterial *material,
+                                                       float value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MESH_PHONG_MATERIAL_H__ */
