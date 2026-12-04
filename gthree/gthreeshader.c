@@ -593,7 +593,7 @@ static GthreeUniformsDefinition standard_uniforms[] = {
 static const char *matcap_uniform_libs[] = { "common",          "bumpmap", "normalmap",
                                              "displacementmap", "fog",     NULL };
 static GthreeUniformsDefinition matcap_uniforms[] = {
-  { "emissive", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "matcap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
 };
 
 static const char *points_uniform_libs[] = { "points", "fog", NULL };
