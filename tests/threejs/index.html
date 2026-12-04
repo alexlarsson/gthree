@@ -360,7 +360,7 @@ tests['hemisphere-light'] = () => {
   return { scene, camera };
 };
 
-tests['shadow'] = () => {
+function makeShadowScene(floorMat) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 4/3, 0.1, 100);
   camera.position.set(0, 2, 5);
@@ -381,14 +381,6 @@ tests['shadow'] = () => {
   dir.shadow.camera.far = 50;
   scene.add(dir);
 
-  const sphereMat = new THREE.MeshPhongMaterial({ color: new THREE.Color(0.8, 0.2, 0.2) });
-  const sphereGeom = testGeometrySphere();
-  const sphere = new THREE.Mesh(sphereGeom, sphereMat);
-  sphere.position.set(0, 1.2, 0);
-  sphere.castShadow = true;
-  scene.add(sphere);
-
-  const floorMat = new THREE.MeshPhongMaterial({ color: new THREE.Color(0.6, 0.6, 0.6) });
   const floorGeom = new THREE.PlaneGeometry(10, 10, 1, 1);
   const floor = new THREE.Mesh(floorGeom, floorMat);
   floor.rotation.x = THREE.MathUtils.degToRad(-90);
@@ -396,7 +388,67 @@ tests['shadow'] = () => {
   scene.add(floor);
 
   return { scene, camera, rendererSetup: (r) => { r.shadowMap.enabled = true; } };
+}
+tests['shadow'] = () => {
+  const result = makeShadowScene(new THREE.MeshPhongMaterial({ color: new THREE.Color(0.6, 0.6, 0.6) }));
+  const {scene} = result;
+  const sphereMat = new THREE.MeshPhongMaterial({ color: new THREE.Color(0.8, 0.2, 0.2) });
+  const sphereGeom = testGeometrySphere();
+  const sphere = new THREE.Mesh(sphereGeom, sphereMat);
+  sphere.position.set(0, 1.2, 0);
+  sphere.castShadow = true;
+  scene.add(sphere);
+
+  return result;
 };
+
+tests['classic-maps'] = async () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 4/3, 0.1, 100);
+  camera.position.z = 3.5;
+  addDirLight(scene);
+  const checker = await loadTexture('checkerboard.png');
+  checker.colorSpace = THREE.NoColorSpace;
+  const color = new THREE.Color(0.16, 0.4, 0.62);
+  const materials = [
+    new THREE.MeshBasicMaterial({ color, alphaMap: checker, alphaTest: 0.5, side: THREE.DoubleSide }),
+    new THREE.MeshLambertMaterial({ color, displacementMap: checker, displacementScale: 0.08,
+      lightMap: checker, lightMapIntensity: 0.35 }),
+    new THREE.MeshPhongMaterial({ color, emissive: new THREE.Color(0.8, 0.12, 0.02),
+      emissiveIntensity: 0.65, emissiveMap: checker, aoMap: checker, aoMapIntensity: 0.7 })
+  ];
+  const geometry = new THREE.SphereGeometry(0.5, 64, 32);
+  materials.forEach((material, i) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.x = (i - 1) * 1.2;
+    scene.add(mesh);
+  });
+  return { scene, camera };
+};
+
+tests['matcap-shadow'] = () => {
+  const result = makeShadowScene(new THREE.ShadowMaterial({ opacity: 0.65 }));
+  const {scene} = result;
+  scene.background = new THREE.Color(0.48, 0.56, 0.66);
+  const texture = new THREE.DataTexture(new Uint8Array([
+    18, 30, 65, 255, 40, 100, 160, 255, 48, 155, 175, 255, 255, 225, 175, 255
+  ]), 2, 2);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  const knot = new THREE.Mesh(testGeometryTorusKnot(), new THREE.MeshMatcapMaterial({ matcap: texture }));
+  knot.position.y = 0.9;
+  knot.castShadow = true;
+  scene.add(knot);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    -1.6, 0.01, 1.15, 1.6, 0.01, 1.15, 1.6, 0.01, -1.15, -1.6, 0.01, -1.15, -1.6, 0.01, 1.15
+  ], 3));
+  const line = new THREE.Line(geometry, new THREE.LineDashedMaterial({ dashSize: 0.18, gapSize: 0.09 }));
+  line.computeLineDistances();
+  scene.add(line);
+  return result;
+};
+
 
 // ---------- FEATURES ----------
 
@@ -848,6 +900,28 @@ tests['standard-metalness'] = () => {
     });
     const mesh = new THREE.Mesh(geom, mat);
     mesh.position.set((i - 1.5) * 1.0, 0, 0);
+    scene.add(mesh);
+  }
+  return { scene, camera };
+};
+
+tests['physical-surface'] = async () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 4/3, 0.1, 100);
+  camera.position.z = 3.5;
+  addEnvmapLights(scene);
+  const env = testCubeTextureColored();
+  const checker = await loadTexture('checkerboard.png');
+  checker.colorSpace = THREE.NoColorSpace;
+  const geometry = new THREE.SphereGeometry(0.53, 64, 32);
+  for (let i = 0; i < 3; i++) {
+    const material = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0.75, 0.17, 0.05), roughness: 0.27, metalness: 0.2, envMap: env,
+      diffuseRoughness: i === 1 ? 1 : 0, diffuseRoughnessMap: i === 1 ? checker : null,
+      retroreflectivity: i === 2 ? 1 : 0
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.x = (i - 1) * 1.2;
     scene.add(mesh);
   }
   return { scene, camera };
