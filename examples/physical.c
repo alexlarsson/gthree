@@ -184,6 +184,18 @@ on_env_map_intensity (GtkRange *r)
                                                        gtk_range_get_value (r));
 }
 static void
+on_diffuse_roughness (GtkRange *range)
+{
+  gthree_mesh_physical_material_set_diffuse_roughness (material, gtk_range_get_value (range));
+}
+
+static void
+on_retroreflectivity (GtkRange *range)
+{
+  gthree_mesh_physical_material_set_retroreflectivity (material, gtk_range_get_value (range));
+}
+
+static void
 on_clearcoat (GtkRange *r)
 {
   gthree_mesh_physical_material_set_clearcoat (material, gtk_range_get_value (r));
@@ -363,6 +375,8 @@ main (int argc, char *argv[])
               G_CALLBACK (on_background_rotation));
 
   /* Physical material properties */
+  add_slider (grid, &row, "Diffuse roughness", 0, 1, 0, 0.01, G_CALLBACK (on_diffuse_roughness));
+  add_slider (grid, &row, "Retroreflectivity", 0, 1, 0, 0.01, G_CALLBACK (on_retroreflectivity));
   add_slider (grid, &row, "Clearcoat", 0, 1, 0, 0.01, G_CALLBACK (on_clearcoat));
   add_slider (grid, &row, "Clearcoat roughness", 0, 1, 0, 0.01,
               G_CALLBACK (on_clearcoat_roughness));
