@@ -1,4 +1,5 @@
 #include "gthreeprivate.h"
+#include "gthreematerialaccessorsprivate.h"
 #include <math.h>
 #include <graphene-gobject.h>
 
@@ -150,53 +151,15 @@ gthree_line_basic_material_new (void)
   return g_object_new (gthree_line_basic_material_get_type (), NULL);
 }
 
-const graphene_vec3_t *
-gthree_line_basic_material_get_color (GthreeLineBasicMaterial *line_basic)
-{
-  GthreeLineBasicMaterialPrivate *priv =
-      gthree_line_basic_material_get_instance_private (line_basic);
-
-  return &priv->color;
-}
-
-void
-gthree_line_basic_material_set_color (GthreeLineBasicMaterial *line_basic,
-                                      const graphene_vec3_t *color)
-{
-  GthreeLineBasicMaterialPrivate *priv =
-      gthree_line_basic_material_get_instance_private (line_basic);
-
-  if (graphene_vec3_equal (color, &priv->color))
-    return;
-
-  priv->color = *color;
-
-  gthree_material_set_needs_update (GTHREE_MATERIAL (line_basic));
-
-  g_object_notify_by_pspec (G_OBJECT (line_basic), obj_props[PROP_COLOR]);
-}
-
-float
-gthree_line_basic_material_get_line_width (GthreeLineBasicMaterial *line_basic)
-{
-  GthreeLineBasicMaterialPrivate *priv =
-      gthree_line_basic_material_get_instance_private (line_basic);
-
-  return priv->line_width;
-}
-
-void
-gthree_line_basic_material_set_line_width (GthreeLineBasicMaterial *line_basic, float line_width)
-{
-  GthreeLineBasicMaterialPrivate *priv =
-      gthree_line_basic_material_get_instance_private (line_basic);
-
-  if (priv->line_width == line_width)
-    return;
-
-  priv->line_width = line_width;
-
-  gthree_material_set_needs_update (GTHREE_MATERIAL (line_basic));
-
-  g_object_notify_by_pspec (G_OBJECT (line_basic), obj_props[PROP_COLOR]);
-}
+GTHREE_MATERIAL_VECTOR_ACCESSORS (GthreeLineBasicMaterial,
+                                  gthree_line_basic_material,
+                                  vec3,
+                                  color,
+                                  color,
+                                  PROP_COLOR)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeLineBasicMaterial,
+                                  gthree_line_basic_material,
+                                  float,
+                                  line_width,
+                                  line_width,
+                                  PROP_LINE_WIDTH)
