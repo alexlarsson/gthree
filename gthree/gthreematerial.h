@@ -162,6 +162,11 @@ gboolean gthree_material_get_alpha_to_coverage (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_alpha_to_coverage (GthreeMaterial *material, gboolean enabled);
 
+GTHREE_API
+gboolean gthree_material_get_dithering (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_dithering (GthreeMaterial *material, gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */
