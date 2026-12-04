@@ -23,6 +23,7 @@
 #include "gthreelinebasicmaterial.h"
 #include "gthreeprimitives.h"
 #include "gthreegroup.h"
+#include "gthreelod.h"
 #include "gthreeattribute.h"
 #include "gthreesprite.h"
 #include "gthreepoints.h"
@@ -1531,6 +1532,11 @@ project_object (GthreeRenderer *renderer,
       if (GTHREE_IS_GROUP (object))
         {
           group_order = gthree_object_get_render_order (object);
+        }
+      else if (GTHREE_IS_LOD (object))
+        {
+          if (gthree_lod_get_auto_update (GTHREE_LOD (object)))
+            gthree_lod_update (GTHREE_LOD (object), camera);
         }
       else if (GTHREE_IS_LIGHT (object))
         {

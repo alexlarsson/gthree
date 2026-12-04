@@ -57,6 +57,7 @@
       <title>Scene</title>
       <xi:include href="xml/gthreescene.xml" />
       <xi:include href="xml/gthreegroup.xml" />
+      <xi:include href="xml/gthreelod.xml" />
       <xi:include href="xml/gthreeline.xml" />
       <xi:include href="xml/gthreelinesegments.xml" />
       <xi:include href="xml/gthreelinesegments2.xml" />

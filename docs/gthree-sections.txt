@@ -516,6 +516,31 @@ gthree_geometry_get_type
 </SECTION>
 
 <SECTION>
+<FILE>gthreelod</FILE>
+GthreeLOD
+GthreeLODClass
+<SUBSECTION>
+gthree_lod_new
+gthree_lod_add_level
+gthree_lod_remove_level
+gthree_lod_get_n_levels
+gthree_lod_get_level
+gthree_lod_get_object_for_distance
+gthree_lod_get_current_level
+gthree_lod_get_auto_update
+gthree_lod_set_auto_update
+gthree_lod_update
+<SUBSECTION Standard>
+GTHREE_LOD
+GTHREE_LOD_CLASS
+GTHREE_LOD_GET_CLASS
+GTHREE_IS_LOD
+GTHREE_IS_LOD_CLASS
+GTHREE_TYPE_LOD
+gthree_lod_get_type
+</SECTION>
+
+<SECTION>
 <FILE>gthreegroup</FILE>
 GthreeGroup
 GthreeGroupClass
