@@ -208,8 +208,8 @@ gthree_mesh_lambert_material_real_set_uniforms (GthreeMaterial *material,
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (aoMap), priv->ao_map);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (aoMapIntensity), priv->ao_map_intensity);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (emissiveMap), priv->emissive_map);
-  gthree_bump_map_set_uniforms (&priv->bump, material, uniforms);
-  gthree_normal_map_set_uniforms (&priv->normal, material, uniforms, GTHREE_QUARK (normalMap),
+  gthree_bump_map_set_uniforms (&priv->bump, renderer, uniforms);
+  gthree_normal_map_set_uniforms (&priv->normal, renderer, uniforms, GTHREE_QUARK (normalMap),
                                   GTHREE_QUARK (normalScale));
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (displacementMap), priv->displacement_map);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (displacementScale), priv->displacement_scale);

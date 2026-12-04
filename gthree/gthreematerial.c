@@ -8,6 +8,7 @@
 #include "gthreetypebuiltins.h"
 
 typedef struct {
+  gboolean force_single_pass;
   float blend_alpha;
   graphene_vec3_t blend_color;
   GthreeBlendFactor blend_dst_alpha;
@@ -90,6 +91,7 @@ enum {
   PROP_BLEND_DST_ALPHA,
   PROP_BLEND_COLOR,
   PROP_BLEND_ALPHA,
+  PROP_FORCE_SINGLE_PASS,
   N_PROPS
 };
 
@@ -255,6 +257,9 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
     case PROP_BLEND_ALPHA:
       gthree_material_set_blend_alpha (material, g_value_get_float (value));
       break;
+    case PROP_FORCE_SINGLE_PASS:
+      gthree_material_set_force_single_pass (material, g_value_get_boolean (value));
+      break;
     case PROP_ALPHA_TEST:
       gthree_material_set_alpha_test (material, g_value_get_float (value));
       break;
@@ -362,6 +367,9 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
     case PROP_BLEND_ALPHA:
       g_value_set_float (value, gthree_material_get_blend_alpha (material));
       break;
+    case PROP_FORCE_SINGLE_PASS:
+      g_value_set_boolean (value, gthree_material_get_force_single_pass (material));
+      break;
     case PROP_ALPHA_TEST:
       g_value_set_float (value, priv->alpha_test);
       break;
@@ -429,8 +437,6 @@ gthree_material_real_set_params (GthreeMaterial *material, GthreeProgramParamete
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
 
-  params->double_sided = priv->side == GTHREE_SIDE_DOUBLE;
-  params->flip_sided = priv->side == GTHREE_SIDE_BACK;
   params->alpha_test = priv->alpha_test > 0;
   params->dithering = priv->dithering;
   params->precision = priv->precision;
@@ -563,6 +569,9 @@ gthree_material_class_init (GthreeMaterialClass *klass)
   obj_props[PROP_BLEND_ALPHA] =
       g_param_spec_float ("blend-alpha", "blend-alpha", "blend-alpha", 0, 1, 0,
                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_FORCE_SINGLE_PASS] =
+      g_param_spec_boolean ("force-single-pass", "force-single-pass", "force-single-pass", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_TRANSPARENT] =
       g_param_spec_boolean ("transparent", "Transparent", "Transparent", FALSE,
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -1169,3 +1178,10 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
                                   blend_alpha,
                                   blend_alpha,
                                   PROP_BLEND_ALPHA)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  gboolean,
+                                  force_single_pass,
+                                  force_single_pass,
+                                  PROP_FORCE_SINGLE_PASS)

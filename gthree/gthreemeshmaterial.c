@@ -137,12 +137,13 @@ gthree_bump_map_set_params (const GthreeBumpMap *map,
 
 void
 gthree_bump_map_set_uniforms (const GthreeBumpMap *map,
-                              GthreeMaterial *material,
+                              GthreeRenderer *renderer,
                               GthreeUniforms *uniforms)
 {
   if (!map->texture)
     return;
-  float scale = gthree_material_get_side (material) == GTHREE_SIDE_BACK ? -map->scale : map->scale;
+  float scale =
+      gthree_renderer_get_draw_side (renderer) == GTHREE_SIDE_BACK ? -map->scale : map->scale;
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (bumpMap), map->texture);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (bumpScale), scale);
 }
@@ -163,7 +164,7 @@ gthree_normal_map_set_params (const GthreeNormalMap *map,
 
 void
 gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
-                                GthreeMaterial *material,
+                                GthreeRenderer *renderer,
                                 GthreeUniforms *uniforms,
                                 GQuark texture_name,
                                 GQuark scale_name)
@@ -171,7 +172,7 @@ gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
   if (!map->texture)
     return;
   graphene_vec2_t scale = map->scale;
-  if (gthree_material_get_side (material) == GTHREE_SIDE_BACK)
+  if (gthree_renderer_get_draw_side (renderer) == GTHREE_SIDE_BACK)
     graphene_vec2_negate (&scale, &scale);
   gthree_uniforms_setq_texture (uniforms, texture_name, map->texture);
   gthree_uniforms_setq_vec2 (uniforms, scale_name, &scale);

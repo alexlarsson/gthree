@@ -252,6 +252,11 @@ float gthree_material_get_blend_alpha (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_blend_alpha (GthreeMaterial *material, float value);
 
+GTHREE_API
+gboolean gthree_material_get_force_single_pass (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_force_single_pass (GthreeMaterial *material, gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */

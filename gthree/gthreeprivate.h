@@ -53,16 +53,18 @@ void gthree_bump_map_set_params (const GthreeBumpMap *map,
                                  GthreeMeshMaterial *material,
                                  GthreeProgramParameters *params);
 void gthree_bump_map_set_uniforms (const GthreeBumpMap *map,
-                                   GthreeMaterial *material,
+                                   GthreeRenderer *renderer,
                                    GthreeUniforms *uniforms);
 void gthree_normal_map_set_params (const GthreeNormalMap *map,
                                    GthreeNormalMapType type,
                                    GthreeProgramParameters *params);
 void gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
-                                     GthreeMaterial *material,
+                                     GthreeRenderer *renderer,
                                      GthreeUniforms *uniforms,
                                      GQuark texture_name,
                                      GQuark scale_name);
+
+GthreeSide gthree_renderer_get_draw_side (GthreeRenderer *renderer);
 
 #define GTHREE_PARAM_ALIAS ((GParamFlags) (1 << G_PARAM_USER_SHIFT))
 

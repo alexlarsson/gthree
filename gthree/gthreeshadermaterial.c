@@ -64,6 +64,7 @@ gthree_shader_material_init (GthreeShaderMaterial *shader)
 {
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 
+  gthree_material_set_force_single_pass (GTHREE_MATERIAL (shader), TRUE);
   priv->shading_type = GTHREE_SHADING_SMOOTH;
   priv->line_width = 1;
   priv->use_lights = FALSE;

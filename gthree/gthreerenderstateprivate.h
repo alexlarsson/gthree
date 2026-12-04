@@ -24,6 +24,7 @@ typedef struct {
   GthreeRenderTarget *transmission_render_target;
   GthreeOutput *output;
   GError *error;
+  GthreeSide material_side;
   gboolean preparing;
 } GthreeRenderState;
 

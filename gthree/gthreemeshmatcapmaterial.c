@@ -81,8 +81,8 @@ gthree_mesh_matcap_material_real_set_uniforms (GthreeMaterial *material,
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (matcap), priv->matcap);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (alphaMap), priv->alpha_map);
-  gthree_bump_map_set_uniforms (&priv->bump, material, uniforms);
-  gthree_normal_map_set_uniforms (&priv->normal, material, uniforms, GTHREE_QUARK (normalMap),
+  gthree_bump_map_set_uniforms (&priv->bump, renderer, uniforms);
+  gthree_normal_map_set_uniforms (&priv->normal, renderer, uniforms, GTHREE_QUARK (normalMap),
                                   GTHREE_QUARK (normalScale));
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (displacementMap), priv->displacement_map);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (displacementScale), priv->displacement_scale);

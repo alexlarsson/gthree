@@ -285,7 +285,7 @@ gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
         gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (clearcoatRoughnessMap),
                                       priv->clearcoat_roughness_map);
 
-      gthree_normal_map_set_uniforms (&priv->clearcoat_normal, material, uniforms,
+      gthree_normal_map_set_uniforms (&priv->clearcoat_normal, renderer, uniforms,
                                       GTHREE_QUARK (clearcoatNormalMap),
                                       GTHREE_QUARK (clearcoatNormalScale));
     }

@@ -1670,6 +1670,8 @@ init_material (GthreeRenderer *renderer,
   parameters.output_color_space = gthree_renderer_get_output_color_space (renderer);
 
   gthree_material_set_params (material, &parameters);
+  parameters.double_sided = priv->render_state->material_side == GTHREE_SIDE_DOUBLE;
+  parameters.flip_sided = priv->render_state->material_side == GTHREE_SIDE_BACK;
 
   parameters.opaque =
       !gthree_material_get_is_transparent (material) &&
@@ -2311,12 +2313,20 @@ update_morphtargets (GthreeRenderer *renderer,
   }
 }
 
+GthreeSide
+gthree_renderer_get_draw_side (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->render_state->material_side;
+}
+
 static void
-render_item (GthreeRenderer *renderer,
-             GthreeCamera *camera,
-             GthreeFog *fog,
-             GthreeMaterial *material,
-             GthreeRenderListItem *item)
+render_item_side (GthreeRenderer *renderer,
+                  GthreeCamera *camera,
+                  GthreeFog *fog,
+                  GthreeMaterial *material,
+                  GthreeRenderListItem *item,
+                  GthreeSide side)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeGeometry *geometry = item->geometry;
@@ -2337,6 +2347,7 @@ render_item (GthreeRenderer *renderer,
       gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
     wireframe = TRUE;
 
+  priv->render_state->material_side = side;
   program = set_program (renderer, camera, fog, material, object, geometry);
   if (program == NULL || priv->render_state->preparing)
     return;
@@ -2360,7 +2371,7 @@ render_item (GthreeRenderer *renderer,
     polygon_offset = gthree_material_get_polygon_offset (material, &factor, &units);
     gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
   }
-  gthree_gl_state_set_side (&priv->gl_state, gthree_material_get_side (material));
+  gthree_gl_state_set_side (&priv->gl_state, side);
 
   if (GTHREE_IS_MESH (object) && gthree_mesh_has_morph_targets (GTHREE_MESH (object)) &&
       GTHREE_IS_MESH_MATERIAL (material))
@@ -2497,6 +2508,23 @@ render_item (GthreeRenderer *renderer,
     {
       glDrawArrays (draw_mode, draw_start, draw_count);
     }
+}
+
+static void
+render_item (GthreeRenderer *renderer,
+             GthreeCamera *camera,
+             GthreeFog *fog,
+             GthreeMaterial *material,
+             GthreeRenderListItem *item)
+{
+  GthreeSide side = gthree_material_get_side (material);
+  if (side == GTHREE_SIDE_DOUBLE && gthree_material_get_is_transparent (material) &&
+      !gthree_material_get_force_single_pass (material))
+    {
+      render_item_side (renderer, camera, fog, material, item, GTHREE_SIDE_BACK);
+      side = GTHREE_SIDE_FRONT;
+    }
+  render_item_side (renderer, camera, fog, material, item, side);
 }
 
 static void render_objects (GthreeRenderer *renderer,

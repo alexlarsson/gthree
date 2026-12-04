@@ -212,6 +212,7 @@ static void
 gthree_line_material_init (GthreeLineMaterial *self)
 {
   GthreeLineMaterialPrivate *priv = gthree_line_material_get_instance_private (self);
+  gthree_material_set_force_single_pass (GTHREE_MATERIAL (self), TRUE);
   priv->shader = gthree_clone_shader_from_library ("wideline");
   graphene_vec3_init (&priv->color, 1, 1, 1);
   graphene_vec2_init (&priv->resolution, 0, 0);
