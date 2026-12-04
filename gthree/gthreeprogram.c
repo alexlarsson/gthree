@@ -502,6 +502,8 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (vertex, "#define USE_SPECULAR_INTENSITYMAP\n");
       if (parameters->roughness_map)
         g_string_append (vertex, "#define USE_ROUGHNESSMAP\n");
+      if (parameters->diffuse_roughness_map)
+        g_string_append (vertex, "#define USE_DIFFUSE_ROUGHNESSMAP\n");
       if (parameters->metalness_map)
         g_string_append (vertex, "#define USE_METALNESSMAP\n");
       if (parameters->alpha_map)
@@ -534,6 +536,9 @@ gthree_program_new (GthreeShader *shader,
       if (parameters->metalness_map)
         append_uv_channel_define (vertex, "METALNESSMAP_UV", parameters->metalness_map_channel,
                                   active_channels);
+      if (parameters->diffuse_roughness_map)
+        append_uv_channel_define (vertex, "DIFFUSE_ROUGHNESSMAP_UV",
+                                  parameters->diffuse_roughness_map_channel, active_channels);
       if (parameters->roughness_map)
         append_uv_channel_define (vertex, "ROUGHNESSMAP_UV", parameters->roughness_map_channel,
                                   active_channels);
@@ -802,6 +807,12 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (fragment, "#define USE_SPECULAR_INTENSITYMAP\n");
       if (parameters->roughness_map)
         g_string_append (fragment, "#define USE_ROUGHNESSMAP\n");
+      if (parameters->diffuse_roughness_map)
+        g_string_append (fragment, "#define USE_DIFFUSE_ROUGHNESSMAP\n");
+      if (parameters->diffuse_roughness)
+        g_string_append (fragment, "#define USE_DIFFUSE_ROUGHNESS\n");
+      if (parameters->retroreflectivity)
+        g_string_append (fragment, "#define USE_RETROREFLECTION\n");
       if (parameters->metalness_map)
         g_string_append (fragment, "#define USE_METALNESSMAP\n");
       if (parameters->alpha_map)

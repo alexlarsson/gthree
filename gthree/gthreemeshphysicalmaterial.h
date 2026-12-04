@@ -214,6 +214,29 @@ GTHREE_API
 void gthree_mesh_physical_material_set_anisotropy_map (GthreeMeshPhysicalMaterial *physical,
                                                        GthreeTexture *texture);
 
+GTHREE_API
+float gthree_mesh_physical_material_get_diffuse_roughness (GthreeMeshPhysicalMaterial *material);
+GTHREE_API
+void gthree_mesh_physical_material_set_diffuse_roughness (GthreeMeshPhysicalMaterial *material,
+                                                          float value);
+
+/**
+ * gthree_mesh_physical_material_get_diffuse_roughness_map:
+ * Returns: (transfer none) (nullable): the texture
+ */
+GTHREE_API
+GthreeTexture *
+gthree_mesh_physical_material_get_diffuse_roughness_map (GthreeMeshPhysicalMaterial *material);
+GTHREE_API
+void gthree_mesh_physical_material_set_diffuse_roughness_map (GthreeMeshPhysicalMaterial *material,
+                                                              GthreeTexture *value);
+
+GTHREE_API
+float gthree_mesh_physical_material_get_retroreflectivity (GthreeMeshPhysicalMaterial *material);
+GTHREE_API
+void gthree_mesh_physical_material_set_retroreflectivity (GthreeMeshPhysicalMaterial *material,
+                                                          float value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MESH_PHYSICAL_MATERIAL_H__ */

@@ -57,6 +57,13 @@
 	varying vec2 vMetalnessMapUv;
 
 #endif
+#ifdef USE_DIFFUSE_ROUGHNESSMAP
+
+	uniform mat3 diffuseRoughnessMapTransform;
+	varying vec2 vDiffuseRoughnessMapUv;
+
+#endif
+
 #ifdef USE_ROUGHNESSMAP
 
 	uniform mat3 roughnessMapTransform;

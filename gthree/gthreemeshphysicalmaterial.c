@@ -1,3 +1,4 @@
+#include "gthreematerialaccessorsprivate.h"
 #include <math.h>
 #include <epoxy/gl.h>
 #include <graphene-gobject.h>
@@ -45,6 +46,9 @@ typedef struct {
   float anisotropy;
   float anisotropy_rotation;
   GthreeTexture *anisotropy_map;
+  float diffuse_roughness;
+  GthreeTexture *diffuse_roughness_map;
+  float retroreflectivity;
 } GthreeMeshPhysicalMaterialPrivate;
 
 enum {
@@ -83,6 +87,9 @@ enum {
   PROP_ANISOTROPY_ROTATION,
   PROP_ANISOTROPY_MAP,
 
+  PROP_DIFFUSE_ROUGHNESS,
+  PROP_DIFFUSE_ROUGHNESS_MAP,
+  PROP_RETROREFLECTIVITY,
   N_PROPS
 };
 
@@ -158,6 +165,7 @@ gthree_mesh_physical_material_finalize (GObject *obj)
   g_clear_object (&priv->specular_color_map);
   g_clear_object (&priv->anisotropy_map);
 
+  g_clear_object (&priv->diffuse_roughness_map);
   G_OBJECT_CLASS (gthree_mesh_physical_material_parent_class)->finalize (obj);
 }
 
@@ -229,6 +237,13 @@ gthree_mesh_physical_material_real_set_params (GthreeMaterial *material,
   if (params->specular_intensity_map)
     params->specular_intensity_map_channel =
         gthree_texture_get_channel (priv->specular_intensity_map);
+  params->diffuse_roughness_map =
+      priv->diffuse_roughness > 0 && priv->diffuse_roughness_map != NULL;
+  if (params->diffuse_roughness_map)
+    params->diffuse_roughness_map_channel =
+        gthree_texture_get_channel (priv->diffuse_roughness_map);
+  params->diffuse_roughness = priv->diffuse_roughness > 0;
+  params->retroreflectivity = priv->retroreflectivity > 0;
 }
 
 static void
@@ -342,6 +357,10 @@ gthree_mesh_physical_material_real_set_uniforms (GthreeMaterial *material,
 
   if (priv->dispersion > 0)
     gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (dispersion), priv->dispersion);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (diffuseRoughness), priv->diffuse_roughness);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (diffuseRoughnessMap),
+                                priv->diffuse_roughness_map);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (retroreflectivity), priv->retroreflectivity);
 }
 
 static void
@@ -488,6 +507,18 @@ gthree_mesh_physical_material_set_property (GObject *obj,
       gthree_mesh_physical_material_set_anisotropy_map (physical, g_value_get_object (value));
       break;
 
+    case PROP_DIFFUSE_ROUGHNESS:
+      gthree_mesh_physical_material_set_diffuse_roughness (GTHREE_MESH_PHYSICAL_MATERIAL (obj),
+                                                           g_value_get_float (value));
+      break;
+    case PROP_DIFFUSE_ROUGHNESS_MAP:
+      gthree_mesh_physical_material_set_diffuse_roughness_map (GTHREE_MESH_PHYSICAL_MATERIAL (obj),
+                                                               g_value_get_object (value));
+      break;
+    case PROP_RETROREFLECTIVITY:
+      gthree_mesh_physical_material_set_retroreflectivity (GTHREE_MESH_PHYSICAL_MATERIAL (obj),
+                                                           g_value_get_float (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -633,6 +664,18 @@ gthree_mesh_physical_material_get_property (GObject *obj,
       g_value_set_object (value, priv->anisotropy_map);
       break;
 
+    case PROP_DIFFUSE_ROUGHNESS:
+      g_value_set_float (value, gthree_mesh_physical_material_get_diffuse_roughness (
+                                    GTHREE_MESH_PHYSICAL_MATERIAL (obj)));
+      break;
+    case PROP_DIFFUSE_ROUGHNESS_MAP:
+      g_value_set_object (value, gthree_mesh_physical_material_get_diffuse_roughness_map (
+                                     GTHREE_MESH_PHYSICAL_MATERIAL (obj)));
+      break;
+    case PROP_RETROREFLECTIVITY:
+      g_value_set_float (value, gthree_mesh_physical_material_get_retroreflectivity (
+                                    GTHREE_MESH_PHYSICAL_MATERIAL (obj)));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -745,6 +788,16 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
   obj_props[PROP_ANISOTROPY_MAP] =
       g_param_spec_object ("anisotropy-map", "Anisotropy map", "Anisotropy map",
                            GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  obj_props[PROP_DIFFUSE_ROUGHNESS] =
+      g_param_spec_float ("diffuse-roughness", "Diffuse roughness", "Diffuse roughness", 0, 1, 0,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DIFFUSE_ROUGHNESS_MAP] = g_param_spec_object (
+      "diffuse-roughness-map", "Diffuse roughness map", "Diffuse roughness map",
+      GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_RETROREFLECTIVITY] =
+      g_param_spec_float ("retroreflectivity", "Retroreflectivity", "Retroreflectivity", 0, 1, 0,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -1548,3 +1601,21 @@ gthree_mesh_physical_material_set_anisotropy_map (GthreeMeshPhysicalMaterial *ph
       g_object_notify_by_pspec (G_OBJECT (physical), obj_props[PROP_ANISOTROPY_MAP]);
     }
 }
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhysicalMaterial,
+                                  gthree_mesh_physical_material,
+                                  float,
+                                  diffuse_roughness,
+                                  diffuse_roughness,
+                                  PROP_DIFFUSE_ROUGHNESS)
+GTHREE_MATERIAL_TEXTURE_ACCESSORS (GthreeMeshPhysicalMaterial,
+                                   gthree_mesh_physical_material,
+                                   diffuse_roughness_map,
+                                   diffuse_roughness_map,
+                                   PROP_DIFFUSE_ROUGHNESS_MAP)
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshPhysicalMaterial,
+                                  gthree_mesh_physical_material,
+                                  float,
+                                  retroreflectivity,
+                                  retroreflectivity,
+                                  PROP_RETROREFLECTIVITY)

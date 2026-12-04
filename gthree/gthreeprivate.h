@@ -179,6 +179,9 @@ struct _GthreeProgramParameters {
   guint opaque : 1;
 
   /* Advanced PBR material features */
+  guint diffuse_roughness : 1;
+  guint diffuse_roughness_map : 1;
+  guint retroreflectivity : 1;
   guint anisotropy : 1;
   guint anisotropy_map : 1;
   guint clearcoat : 1;
@@ -212,6 +215,7 @@ struct _GthreeProgramParameters {
   guint8 roughness_map_channel;
   guint8 metalness_map_channel;
   guint8 gradient_map_channel;
+  guint8 diffuse_roughness_map_channel;
   guint8 anisotropy_map_channel;
   guint8 clearcoat_map_channel;
   guint8 clearcoat_roughness_map_channel;
