@@ -140,7 +140,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderer, gthree_renderer, G_TYPE_OBJECT);
 G_DEFINE_QUARK (gthree - renderer - error, gthree_renderer_error)
 static G_DEFINE_QUARK (morphTargetInfluences[0], morph_target_influences)
 
-static void clear (gboolean color, gboolean depth, gboolean stencil);
+static void clear (GthreeGLState *state, gboolean color, gboolean depth, gboolean stencil);
 static void set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float alpha);
 
 static void render_item (GthreeRenderer *renderer,
@@ -1437,10 +1437,7 @@ gthree_renderer_clear (GthreeRenderer *renderer, gboolean color, gboolean depth,
   if (color)
     set_clear_color (renderer, &priv->clear_color, priv->clear_alpha);
 
-  if (depth)
-    gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
-
-  clear (color, depth, stencil);
+  clear (&priv->gl_state, color, depth, stencil);
   mark_render_target_changed (renderer, color, depth || stencil);
 
   gthree_renderer_pop_current (renderer);
@@ -1454,9 +1451,7 @@ gthree_renderer_clear_depth (GthreeRenderer *renderer)
 
   gthree_renderer_push_current (renderer);
 
-  gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
-
-  clear (FALSE, TRUE, FALSE);
+  clear (&priv->gl_state, FALSE, TRUE, FALSE);
   mark_render_target_changed (renderer, FALSE, TRUE);
 
   gthree_renderer_pop_current (renderer);
@@ -1473,7 +1468,7 @@ gthree_renderer_clear_color (GthreeRenderer *renderer)
 
   set_clear_color (renderer, &priv->clear_color, priv->clear_alpha);
 
-  clear (TRUE, FALSE, FALSE);
+  clear (&priv->gl_state, TRUE, FALSE, FALSE);
   mark_render_target_changed (renderer, TRUE, FALSE);
 
   gthree_renderer_pop_current (renderer);
@@ -2367,6 +2362,7 @@ render_item (GthreeRenderer *renderer,
     glEnable (GL_SAMPLE_ALPHA_TO_COVERAGE);
   else
     glDisable (GL_SAMPLE_ALPHA_TO_COVERAGE);
+  gthree_gl_state_set_fragment_tests (&priv->gl_state, material);
   gthree_gl_state_set_depth_test (&priv->gl_state, gthree_material_get_depth_test (material));
   gthree_gl_state_set_depth_write (&priv->gl_state, gthree_material_get_depth_write (material));
   {
@@ -2614,15 +2610,24 @@ render_objects (GthreeRenderer *renderer,
 }
 
 static void
-clear (gboolean color, gboolean depth, gboolean stencil)
+clear (GthreeGLState *state, gboolean color, gboolean depth, gboolean stencil)
 {
   guint bits = 0;
   if (color)
-    bits |= GL_COLOR_BUFFER_BIT;
+    {
+      gthree_gl_state_set_color_write (state, TRUE);
+      bits |= GL_COLOR_BUFFER_BIT;
+    }
   if (depth)
-    bits |= GL_DEPTH_BUFFER_BIT;
+    {
+      gthree_gl_state_set_depth_write (state, TRUE);
+      bits |= GL_DEPTH_BUFFER_BIT;
+    }
   if (stencil)
-    bits |= GL_STENCIL_BUFFER_BIT;
+    {
+      gthree_gl_state_set_stencil_mask (state, G_MAXUINT);
+      bits |= GL_STENCIL_BUFFER_BIT;
+    }
 
   glClear (bits);
 }
@@ -2637,9 +2642,8 @@ gthree_renderer_render_background (GthreeRenderer *renderer, GthreeScene *scene)
   if (!priv->render_state->preparing && (priv->auto_clear || background.force_clear))
     {
       set_clear_color (renderer, &background.color, background.alpha);
-      if (priv->auto_clear_depth)
-        gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
-      clear (priv->auto_clear_color, priv->auto_clear_depth, priv->auto_clear_stencil);
+      clear (&priv->gl_state, priv->auto_clear_color, priv->auto_clear_depth,
+             priv->auto_clear_stencil);
     }
   gthree_background_update (priv->render_state->background, scene, priv->render_state->render_list);
 }

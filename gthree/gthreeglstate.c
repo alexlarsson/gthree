@@ -3,6 +3,7 @@
 
 #include "gthreeglstateprivate.h"
 #include "gthreecolor.h"
+#include "gthreematerial.h"
 #include "gthreeprogramprivate.h"
 
 void
@@ -31,6 +32,14 @@ gthree_gl_state_init (GthreeGLState *state, int texture_units)
   glPolygonOffset (0, 0);
   glLineWidth (1);
   state->line_width = 1;
+  state->color_write = TRUE;
+  state->depth_func = GTHREE_COMPARE_LEQUAL;
+  state->stencil_write_mask = state->stencil_func_mask = G_MAXUINT;
+  state->stencil_func = GTHREE_COMPARE_ALWAYS;
+  state->stencil_fail = state->stencil_z_fail = state->stencil_z_pass = GTHREE_STENCIL_KEEP;
+  glStencilMask (G_MAXUINT);
+  glStencilFunc (GL_ALWAYS, 0, G_MAXUINT);
+  glStencilOp (GL_KEEP, GL_KEEP, GL_KEEP);
   glDisable (GL_STENCIL_TEST);
   glDisable (GL_RASTERIZER_DISCARD);
   glDisable (GL_SAMPLE_ALPHA_TO_COVERAGE);
@@ -134,6 +143,73 @@ gthree_gl_state_set_scissor_test (GthreeGLState *state, gboolean scissor_test)
         glDisable (GL_SCISSOR_TEST);
 
       state->scissor_test = scissor_test;
+    }
+}
+
+void
+gthree_gl_state_set_color_write (GthreeGLState *state, gboolean enabled)
+{
+  if (state->color_write != enabled)
+    {
+      glColorMask (enabled, enabled, enabled, enabled);
+      state->color_write = enabled;
+    }
+}
+
+void
+gthree_gl_state_set_stencil_mask (GthreeGLState *state, guint mask)
+{
+  if (state->stencil_write_mask != mask)
+    {
+      glStencilMask (mask);
+      state->stencil_write_mask = mask;
+    }
+}
+
+void
+gthree_gl_state_set_fragment_tests (GthreeGLState *state, GthreeMaterial *material)
+{
+  GthreeCompareFunc depth_func = gthree_material_get_depth_func (material);
+  if (state->depth_func != depth_func)
+    {
+      glDepthFunc (depth_func);
+      state->depth_func = depth_func;
+    }
+
+  gthree_gl_state_set_color_write (state, gthree_material_get_color_write (material));
+  gboolean enabled = gthree_material_get_stencil_write (material);
+  if (state->stencil_write != enabled)
+    {
+      if (enabled)
+        glEnable (GL_STENCIL_TEST);
+      else
+        glDisable (GL_STENCIL_TEST);
+      state->stencil_write = enabled;
+    }
+  if (!enabled)
+    return;
+
+  gthree_gl_state_set_stencil_mask (state, gthree_material_get_stencil_write_mask (material));
+  GthreeCompareFunc func = gthree_material_get_stencil_func (material);
+  int ref = gthree_material_get_stencil_ref (material);
+  guint mask = gthree_material_get_stencil_func_mask (material);
+  if (func != state->stencil_func || ref != state->stencil_ref || mask != state->stencil_func_mask)
+    {
+      glStencilFunc (func, ref, mask);
+      state->stencil_func = func;
+      state->stencil_ref = ref;
+      state->stencil_func_mask = mask;
+    }
+  GthreeStencilOp fail = gthree_material_get_stencil_fail (material);
+  GthreeStencilOp z_fail = gthree_material_get_stencil_z_fail (material);
+  GthreeStencilOp z_pass = gthree_material_get_stencil_z_pass (material);
+  if (fail != state->stencil_fail || z_fail != state->stencil_z_fail ||
+      z_pass != state->stencil_z_pass)
+    {
+      glStencilOp (fail, z_fail, z_pass);
+      state->stencil_fail = fail;
+      state->stencil_z_fail = z_fail;
+      state->stencil_z_pass = z_pass;
     }
 }
 

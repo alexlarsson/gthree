@@ -177,6 +177,56 @@ gboolean gthree_material_get_premultiplied_alpha (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_premultiplied_alpha (GthreeMaterial *material, gboolean value);
 
+GTHREE_API
+gboolean gthree_material_get_color_write (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_color_write (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+GthreeCompareFunc gthree_material_get_depth_func (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_depth_func (GthreeMaterial *material, GthreeCompareFunc value);
+
+GTHREE_API
+gboolean gthree_material_get_stencil_write (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_write (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+guint gthree_material_get_stencil_write_mask (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_write_mask (GthreeMaterial *material, guint value);
+
+GTHREE_API
+GthreeCompareFunc gthree_material_get_stencil_func (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_func (GthreeMaterial *material, GthreeCompareFunc value);
+
+GTHREE_API
+int gthree_material_get_stencil_ref (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_ref (GthreeMaterial *material, int value);
+
+GTHREE_API
+guint gthree_material_get_stencil_func_mask (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_func_mask (GthreeMaterial *material, guint value);
+
+GTHREE_API
+GthreeStencilOp gthree_material_get_stencil_fail (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_fail (GthreeMaterial *material, GthreeStencilOp value);
+
+GTHREE_API
+GthreeStencilOp gthree_material_get_stencil_z_fail (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_z_fail (GthreeMaterial *material, GthreeStencilOp value);
+
+GTHREE_API
+GthreeStencilOp gthree_material_get_stencil_z_pass (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_z_pass (GthreeMaterial *material, GthreeStencilOp value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */

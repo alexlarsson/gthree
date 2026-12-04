@@ -7,6 +7,16 @@
 #include "gthreetypebuiltins.h"
 
 typedef struct {
+  GthreeStencilOp stencil_z_pass;
+  GthreeStencilOp stencil_z_fail;
+  GthreeStencilOp stencil_fail;
+  guint stencil_func_mask;
+  int stencil_ref;
+  GthreeCompareFunc stencil_func;
+  guint stencil_write_mask;
+  gboolean stencil_write;
+  GthreeCompareFunc depth_func;
+  gboolean color_write;
   char *name;
 
   gboolean transparent;
@@ -59,6 +69,16 @@ enum {
   PROP_PREMULTIPLIED_ALPHA,
   PROP_TONE_MAPPED,
 
+  PROP_COLOR_WRITE,
+  PROP_DEPTH_FUNC,
+  PROP_STENCIL_WRITE,
+  PROP_STENCIL_WRITE_MASK,
+  PROP_STENCIL_FUNC,
+  PROP_STENCIL_REF,
+  PROP_STENCIL_FUNC_MASK,
+  PROP_STENCIL_FAIL,
+  PROP_STENCIL_Z_FAIL,
+  PROP_STENCIL_Z_PASS,
   N_PROPS
 };
 
@@ -123,6 +143,14 @@ static void
 gthree_material_init (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  priv->stencil_z_pass = GTHREE_STENCIL_KEEP;
+  priv->stencil_z_fail = GTHREE_STENCIL_KEEP;
+  priv->stencil_fail = GTHREE_STENCIL_KEEP;
+  priv->stencil_func_mask = 0xff;
+  priv->stencil_func = GTHREE_COMPARE_ALWAYS;
+  priv->stencil_write_mask = 0xff;
+  priv->depth_func = GTHREE_COMPARE_LEQUAL;
+  priv->color_write = TRUE;
 
   priv->version = 1;
   priv->visible = TRUE;
@@ -168,6 +196,36 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
 
   switch (prop_id)
     {
+    case PROP_COLOR_WRITE:
+      gthree_material_set_color_write (material, g_value_get_boolean (value));
+      break;
+    case PROP_DEPTH_FUNC:
+      gthree_material_set_depth_func (material, g_value_get_enum (value));
+      break;
+    case PROP_STENCIL_WRITE:
+      gthree_material_set_stencil_write (material, g_value_get_boolean (value));
+      break;
+    case PROP_STENCIL_WRITE_MASK:
+      gthree_material_set_stencil_write_mask (material, g_value_get_uint (value));
+      break;
+    case PROP_STENCIL_FUNC:
+      gthree_material_set_stencil_func (material, g_value_get_enum (value));
+      break;
+    case PROP_STENCIL_REF:
+      gthree_material_set_stencil_ref (material, g_value_get_int (value));
+      break;
+    case PROP_STENCIL_FUNC_MASK:
+      gthree_material_set_stencil_func_mask (material, g_value_get_uint (value));
+      break;
+    case PROP_STENCIL_FAIL:
+      gthree_material_set_stencil_fail (material, g_value_get_enum (value));
+      break;
+    case PROP_STENCIL_Z_FAIL:
+      gthree_material_set_stencil_z_fail (material, g_value_get_enum (value));
+      break;
+    case PROP_STENCIL_Z_PASS:
+      gthree_material_set_stencil_z_pass (material, g_value_get_enum (value));
+      break;
     case PROP_ALPHA_TEST:
       gthree_material_set_alpha_test (material, g_value_get_float (value));
       break;
@@ -230,6 +288,36 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
 
   switch (prop_id)
     {
+    case PROP_COLOR_WRITE:
+      g_value_set_boolean (value, gthree_material_get_color_write (material));
+      break;
+    case PROP_DEPTH_FUNC:
+      g_value_set_enum (value, gthree_material_get_depth_func (material));
+      break;
+    case PROP_STENCIL_WRITE:
+      g_value_set_boolean (value, gthree_material_get_stencil_write (material));
+      break;
+    case PROP_STENCIL_WRITE_MASK:
+      g_value_set_uint (value, gthree_material_get_stencil_write_mask (material));
+      break;
+    case PROP_STENCIL_FUNC:
+      g_value_set_enum (value, gthree_material_get_stencil_func (material));
+      break;
+    case PROP_STENCIL_REF:
+      g_value_set_int (value, gthree_material_get_stencil_ref (material));
+      break;
+    case PROP_STENCIL_FUNC_MASK:
+      g_value_set_uint (value, gthree_material_get_stencil_func_mask (material));
+      break;
+    case PROP_STENCIL_FAIL:
+      g_value_set_enum (value, gthree_material_get_stencil_fail (material));
+      break;
+    case PROP_STENCIL_Z_FAIL:
+      g_value_set_enum (value, gthree_material_get_stencil_z_fail (material));
+      break;
+    case PROP_STENCIL_Z_PASS:
+      g_value_set_enum (value, gthree_material_get_stencil_z_pass (material));
+      break;
     case PROP_ALPHA_TEST:
       g_value_set_float (value, priv->alpha_test);
       break;
@@ -383,6 +471,36 @@ gthree_material_class_init (GthreeMaterialClass *klass)
   klass->set_params = gthree_material_real_set_params;
   klass->set_uniforms = gthree_material_real_set_uniforms;
 
+  obj_props[PROP_COLOR_WRITE] =
+      g_param_spec_boolean ("color-write", "color-write", "color-write", TRUE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DEPTH_FUNC] = g_param_spec_enum (
+      "depth-func", "depth-func", "depth-func", GTHREE_TYPE_COMPARE_FUNC, GTHREE_COMPARE_LEQUAL,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_WRITE] =
+      g_param_spec_boolean ("stencil-write", "stencil-write", "stencil-write", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_WRITE_MASK] = g_param_spec_uint (
+      "stencil-write-mask", "stencil-write-mask", "stencil-write-mask", 0, G_MAXUINT, 0xff,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_FUNC] = g_param_spec_enum (
+      "stencil-func", "stencil-func", "stencil-func", GTHREE_TYPE_COMPARE_FUNC,
+      GTHREE_COMPARE_ALWAYS, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_REF] =
+      g_param_spec_int ("stencil-ref", "stencil-ref", "stencil-ref", G_MININT, G_MAXINT, 0,
+                        G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_FUNC_MASK] = g_param_spec_uint (
+      "stencil-func-mask", "stencil-func-mask", "stencil-func-mask", 0, G_MAXUINT, 0xff,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_FAIL] = g_param_spec_enum (
+      "stencil-fail", "stencil-fail", "stencil-fail", GTHREE_TYPE_STENCIL_OP, GTHREE_STENCIL_KEEP,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_Z_FAIL] = g_param_spec_enum (
+      "stencil-z-fail", "stencil-z-fail", "stencil-z-fail", GTHREE_TYPE_STENCIL_OP,
+      GTHREE_STENCIL_KEEP, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_STENCIL_Z_PASS] = g_param_spec_enum (
+      "stencil-z-pass", "stencil-z-pass", "stencil-z-pass", GTHREE_TYPE_STENCIL_OP,
+      GTHREE_STENCIL_KEEP, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_TRANSPARENT] =
       g_param_spec_boolean ("transparent", "Transparent", "Transparent", FALSE,
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -884,3 +1002,73 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
                                   premultiplied_alpha,
                                   premultiplied_alpha,
                                   PROP_PREMULTIPLIED_ALPHA)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  gboolean,
+                                  color_write,
+                                  color_write,
+                                  PROP_COLOR_WRITE)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeCompareFunc,
+                                  depth_func,
+                                  depth_func,
+                                  PROP_DEPTH_FUNC)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  gboolean,
+                                  stencil_write,
+                                  stencil_write,
+                                  PROP_STENCIL_WRITE)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  guint,
+                                  stencil_write_mask,
+                                  stencil_write_mask,
+                                  PROP_STENCIL_WRITE_MASK)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeCompareFunc,
+                                  stencil_func,
+                                  stencil_func,
+                                  PROP_STENCIL_FUNC)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  int,
+                                  stencil_ref,
+                                  stencil_ref,
+                                  PROP_STENCIL_REF)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  guint,
+                                  stencil_func_mask,
+                                  stencil_func_mask,
+                                  PROP_STENCIL_FUNC_MASK)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeStencilOp,
+                                  stencil_fail,
+                                  stencil_fail,
+                                  PROP_STENCIL_FAIL)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeStencilOp,
+                                  stencil_z_fail,
+                                  stencil_z_fail,
+                                  PROP_STENCIL_Z_FAIL)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeStencilOp,
+                                  stencil_z_pass,
+                                  stencil_z_pass,
+                                  PROP_STENCIL_Z_PASS)
