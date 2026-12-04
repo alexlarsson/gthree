@@ -227,6 +227,31 @@ GthreeStencilOp gthree_material_get_stencil_z_pass (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_stencil_z_pass (GthreeMaterial *material, GthreeStencilOp value);
 
+GTHREE_API
+GthreeBlendEquation gthree_material_get_blend_equation_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_equation_alpha (GthreeMaterial *material, GthreeBlendEquation value);
+
+GTHREE_API
+GthreeBlendFactor gthree_material_get_blend_src_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_src_alpha (GthreeMaterial *material, GthreeBlendFactor value);
+
+GTHREE_API
+GthreeBlendFactor gthree_material_get_blend_dst_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_dst_alpha (GthreeMaterial *material, GthreeBlendFactor value);
+
+GTHREE_API
+const graphene_vec3_t *gthree_material_get_blend_color (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_color (GthreeMaterial *material, const graphene_vec3_t *value);
+
+GTHREE_API
+float gthree_material_get_blend_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_alpha (GthreeMaterial *material, float value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */

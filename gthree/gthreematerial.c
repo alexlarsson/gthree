@@ -1,4 +1,5 @@
 #include <math.h>
+#include <graphene-gobject.h>
 #include <epoxy/gl.h>
 
 #include "gthreematerial.h"
@@ -7,6 +8,11 @@
 #include "gthreetypebuiltins.h"
 
 typedef struct {
+  float blend_alpha;
+  graphene_vec3_t blend_color;
+  GthreeBlendFactor blend_dst_alpha;
+  GthreeBlendFactor blend_src_alpha;
+  GthreeBlendEquation blend_equation_alpha;
   GthreeStencilOp stencil_z_pass;
   GthreeStencilOp stencil_z_fail;
   GthreeStencilOp stencil_fail;
@@ -79,6 +85,11 @@ enum {
   PROP_STENCIL_FAIL,
   PROP_STENCIL_Z_FAIL,
   PROP_STENCIL_Z_PASS,
+  PROP_BLEND_EQUATION_ALPHA,
+  PROP_BLEND_SRC_ALPHA,
+  PROP_BLEND_DST_ALPHA,
+  PROP_BLEND_COLOR,
+  PROP_BLEND_ALPHA,
   N_PROPS
 };
 
@@ -143,6 +154,9 @@ static void
 gthree_material_init (GthreeMaterial *material)
 {
   GthreeMaterialPrivate *priv = gthree_material_get_instance_private (material);
+  priv->blend_dst_alpha = GTHREE_BLEND_FACTOR_INHERIT;
+  priv->blend_src_alpha = GTHREE_BLEND_FACTOR_INHERIT;
+  priv->blend_equation_alpha = GTHREE_BLEND_EQUATION_INHERIT;
   priv->stencil_z_pass = GTHREE_STENCIL_KEEP;
   priv->stencil_z_fail = GTHREE_STENCIL_KEEP;
   priv->stencil_fail = GTHREE_STENCIL_KEEP;
@@ -225,6 +239,21 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
       break;
     case PROP_STENCIL_Z_PASS:
       gthree_material_set_stencil_z_pass (material, g_value_get_enum (value));
+      break;
+    case PROP_BLEND_EQUATION_ALPHA:
+      gthree_material_set_blend_equation_alpha (material, g_value_get_enum (value));
+      break;
+    case PROP_BLEND_SRC_ALPHA:
+      gthree_material_set_blend_src_alpha (material, g_value_get_enum (value));
+      break;
+    case PROP_BLEND_DST_ALPHA:
+      gthree_material_set_blend_dst_alpha (material, g_value_get_enum (value));
+      break;
+    case PROP_BLEND_COLOR:
+      gthree_material_set_blend_color (material, g_value_get_boxed (value));
+      break;
+    case PROP_BLEND_ALPHA:
+      gthree_material_set_blend_alpha (material, g_value_get_float (value));
       break;
     case PROP_ALPHA_TEST:
       gthree_material_set_alpha_test (material, g_value_get_float (value));
@@ -317,6 +346,21 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
       break;
     case PROP_STENCIL_Z_PASS:
       g_value_set_enum (value, gthree_material_get_stencil_z_pass (material));
+      break;
+    case PROP_BLEND_EQUATION_ALPHA:
+      g_value_set_enum (value, gthree_material_get_blend_equation_alpha (material));
+      break;
+    case PROP_BLEND_SRC_ALPHA:
+      g_value_set_enum (value, gthree_material_get_blend_src_alpha (material));
+      break;
+    case PROP_BLEND_DST_ALPHA:
+      g_value_set_enum (value, gthree_material_get_blend_dst_alpha (material));
+      break;
+    case PROP_BLEND_COLOR:
+      g_value_set_boxed (value, gthree_material_get_blend_color (material));
+      break;
+    case PROP_BLEND_ALPHA:
+      g_value_set_float (value, gthree_material_get_blend_alpha (material));
       break;
     case PROP_ALPHA_TEST:
       g_value_set_float (value, priv->alpha_test);
@@ -501,6 +545,24 @@ gthree_material_class_init (GthreeMaterialClass *klass)
   obj_props[PROP_STENCIL_Z_PASS] = g_param_spec_enum (
       "stencil-z-pass", "stencil-z-pass", "stencil-z-pass", GTHREE_TYPE_STENCIL_OP,
       GTHREE_STENCIL_KEEP, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_EQUATION_ALPHA] =
+      g_param_spec_enum ("blend-equation-alpha", "blend-equation-alpha", "blend-equation-alpha",
+                         GTHREE_TYPE_BLEND_EQUATION, GTHREE_BLEND_EQUATION_INHERIT,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_SRC_ALPHA] =
+      g_param_spec_enum ("blend-src-alpha", "blend-src-alpha", "blend-src-alpha",
+                         GTHREE_TYPE_BLEND_FACTOR, GTHREE_BLEND_FACTOR_INHERIT,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_DST_ALPHA] =
+      g_param_spec_enum ("blend-dst-alpha", "blend-dst-alpha", "blend-dst-alpha",
+                         GTHREE_TYPE_BLEND_FACTOR, GTHREE_BLEND_FACTOR_INHERIT,
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_COLOR] =
+      g_param_spec_boxed ("blend-color", "blend-color", "blend-color", GRAPHENE_TYPE_VEC3,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_BLEND_ALPHA] =
+      g_param_spec_float ("blend-alpha", "blend-alpha", "blend-alpha", 0, 1, 0,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_TRANSPARENT] =
       g_param_spec_boolean ("transparent", "Transparent", "Transparent", FALSE,
                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -1072,3 +1134,38 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
                                   stencil_z_pass,
                                   stencil_z_pass,
                                   PROP_STENCIL_Z_PASS)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeBlendEquation,
+                                  blend_equation_alpha,
+                                  blend_equation_alpha,
+                                  PROP_BLEND_EQUATION_ALPHA)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeBlendFactor,
+                                  blend_src_alpha,
+                                  blend_src_alpha,
+                                  PROP_BLEND_SRC_ALPHA)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreeBlendFactor,
+                                  blend_dst_alpha,
+                                  blend_dst_alpha,
+                                  PROP_BLEND_DST_ALPHA)
+
+GTHREE_MATERIAL_VECTOR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  vec3,
+                                  blend_color,
+                                  blend_color,
+                                  PROP_BLEND_COLOR)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  float,
+                                  blend_alpha,
+                                  blend_alpha,
+                                  PROP_BLEND_ALPHA)

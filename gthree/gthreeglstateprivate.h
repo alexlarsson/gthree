@@ -28,6 +28,9 @@ typedef struct {
   guint blend_equation;
   guint blend_src;
   guint blend_dst;
+  guint blend_equation_alpha, blend_src_alpha, blend_dst_alpha;
+  graphene_vec3_t blend_color;
+  float blend_alpha;
   graphene_vec4_t clear_color;
   GthreeColorSpace clear_color_space;
   GthreeProgram *program;
@@ -58,12 +61,7 @@ void gthree_gl_state_set_clear_color (GthreeGLState *state,
                                       const graphene_vec3_t *color,
                                       float alpha,
                                       GthreeColorSpace color_space);
-void gthree_gl_state_set_blending (GthreeGLState *state,
-                                   GthreeBlendMode mode,
-                                   guint equation,
-                                   guint src,
-                                   guint dst,
-                                   gboolean premultiplied_alpha);
+void gthree_gl_state_set_blending (GthreeGLState *state, GthreeMaterial *material);
 void gthree_gl_state_use_program (GthreeGLState *state, GthreeProgram *program);
 void gthree_gl_state_bind_vertex_array (GthreeGLState *state, guint vao);
 void gthree_gl_state_bind_framebuffer (GthreeGLState *state, guint framebuffer);

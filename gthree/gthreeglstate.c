@@ -88,6 +88,7 @@ gthree_gl_state_init (GthreeGLState *state, int texture_units)
   glEnable (GL_CULL_FACE);
 
   glEnable (GL_BLEND);
+  glBlendColor (0, 0, 0, 0);
   glBlendEquation (GL_FUNC_ADD);
   glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
@@ -310,14 +311,15 @@ gthree_gl_state_set_clear_color (GthreeGLState *state,
 }
 
 void
-gthree_gl_state_set_blending (GthreeGLState *state,
-                              GthreeBlendMode blending,
-                              guint blend_equation,
-                              guint blend_src,
-                              guint blend_dst,
-                              gboolean premultiplied_alpha)
+gthree_gl_state_set_blending (GthreeGLState *state, GthreeMaterial *material)
 {
 
+  guint blend_equation, blend_src, blend_dst;
+  GthreeBlendMode blending =
+      gthree_material_get_blend_mode (material, &blend_equation, &blend_src, &blend_dst);
+  gboolean premultiplied_alpha = gthree_material_get_premultiplied_alpha (material);
+  if (blending == GTHREE_BLEND_NORMAL && !gthree_material_get_is_transparent (material))
+    blending = GTHREE_BLEND_NO;
   if (blending != state->blending || premultiplied_alpha != state->premultiplied_alpha)
     {
       switch (blending)
@@ -368,15 +370,34 @@ gthree_gl_state_set_blending (GthreeGLState *state,
 
   if (blending == GTHREE_BLEND_CUSTOM)
     {
-      if (blend_equation != state->blend_equation)
+      GthreeBlendEquation alpha_eq = gthree_material_get_blend_equation_alpha (material);
+      GthreeBlendFactor alpha_src = gthree_material_get_blend_src_alpha (material);
+      GthreeBlendFactor alpha_dst = gthree_material_get_blend_dst_alpha (material);
+      guint eq = alpha_eq == GTHREE_BLEND_EQUATION_INHERIT ? blend_equation : (guint) alpha_eq;
+      guint src = alpha_src == GTHREE_BLEND_FACTOR_INHERIT ? blend_src : (guint) alpha_src;
+      guint dst = alpha_dst == GTHREE_BLEND_FACTOR_INHERIT ? blend_dst : (guint) alpha_dst;
+      const graphene_vec3_t *color = gthree_material_get_blend_color (material);
+      float alpha = gthree_material_get_blend_alpha (material);
+      if (!graphene_vec3_equal (color, &state->blend_color) || alpha != state->blend_alpha)
         {
-          glBlendEquation (blend_equation);
+          glBlendColor (graphene_vec3_get_x (color), graphene_vec3_get_y (color),
+                        graphene_vec3_get_z (color), alpha);
+          state->blend_color = *color;
+          state->blend_alpha = alpha;
+        }
+      if (blend_equation != state->blend_equation || eq != state->blend_equation_alpha)
+        {
+          glBlendEquationSeparate (blend_equation, eq);
+          state->blend_equation_alpha = eq;
           state->blend_equation = blend_equation;
         }
 
-      if (blend_src != state->blend_src || blend_dst != state->blend_dst)
+      if (blend_src != state->blend_src || blend_dst != state->blend_dst ||
+          src != state->blend_src_alpha || dst != state->blend_dst_alpha)
         {
-          glBlendFunc (blend_src, blend_dst);
+          glBlendFuncSeparate (blend_src, blend_dst, src, dst);
+          state->blend_src_alpha = src;
+          state->blend_dst_alpha = dst;
 
           state->blend_src = blend_src;
           state->blend_dst = blend_dst;

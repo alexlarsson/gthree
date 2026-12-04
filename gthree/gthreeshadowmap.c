@@ -275,7 +275,7 @@ shadow_map_render_object (GthreeShadowMap *shadows,
                       gthree_camera_get_near (shadow_camera),
                       gthree_camera_get_far (shadow_camera));
                   GthreeRenderListItem item = { object, geometry, depth_material, group };
-                  shadows->draw_item (renderer, shadow_camera, NULL, depth_material, &item, FALSE);
+                  shadows->draw_item (renderer, shadow_camera, NULL, depth_material, &item);
                 }
             }
           else
@@ -318,7 +318,6 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
   g_set_object (&current_render_target, saved_target);
 
   // Set GL state for depth map.
-  gthree_gl_state_set_blending (shadows->state, GTHREE_BLEND_NO, 0, 0, 0, FALSE);
   gthree_gl_state_set_depth_test (shadows->state, TRUE);
 
   gthree_gl_state_set_clear_color (shadows->state, graphene_vec3_init (&c, 1, 1, 1), 1,

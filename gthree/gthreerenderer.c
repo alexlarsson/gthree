@@ -147,8 +147,7 @@ static void render_item (GthreeRenderer *renderer,
                          GthreeCamera *camera,
                          GthreeFog *fog,
                          GthreeMaterial *material,
-                         GthreeRenderListItem *item,
-                         gboolean use_blending);
+                         GthreeRenderListItem *item);
 
 /* Call this whenever we're sure that the renderer gl context is
    current, this is used by the resource system to track of whether
@@ -2317,8 +2316,7 @@ render_item (GthreeRenderer *renderer,
              GthreeCamera *camera,
              GthreeFog *fog,
              GthreeMaterial *material,
-             GthreeRenderListItem *item,
-             gboolean use_blending)
+             GthreeRenderListItem *item)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeGeometry *geometry = item->geometry;
@@ -2348,16 +2346,7 @@ render_item (GthreeRenderer *renderer,
      PMREM generation via nested render() calls, which leave the renderer's
      GL state cache in a different state. Matching three.js's renderBufferDirect
      where state.setMaterial() follows setProgram(). */
-  if (use_blending)
-    {
-      guint equation, src_factor, dst_factor;
-      GthreeBlendMode mode =
-          gthree_material_get_blend_mode (material, &equation, &src_factor, &dst_factor);
-      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor,
-                                    gthree_material_get_premultiplied_alpha (material));
-    }
-  else
-    gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0, FALSE);
+  gthree_gl_state_set_blending (&priv->gl_state, material);
   if (gthree_material_get_alpha_to_coverage (material))
     glEnable (GL_SAMPLE_ALPHA_TO_COVERAGE);
   else
@@ -2515,7 +2504,6 @@ static void render_objects (GthreeRenderer *renderer,
                             GArray *render_list_indexes,
                             GthreeCamera *camera,
                             GthreeFog *fog,
-                            gboolean use_blending,
                             GthreeMaterial *override_material);
 
 static void
@@ -2558,17 +2546,15 @@ render_transmission_pass (GthreeRenderer *renderer,
     }
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
 
-  render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, FALSE,
-                  NULL);
-  render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, FALSE,
-                  NULL);
+  render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, NULL);
+  render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, NULL);
 
   gthree_render_target_update_mipmap (priv->render_state->transmission_render_target, renderer);
 
   gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_mip, NULL);
   g_clear_object (&saved_target);
 
-  render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog, TRUE,
+  render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
                   NULL);
 }
 
@@ -2578,7 +2564,6 @@ render_objects (GthreeRenderer *renderer,
                 GArray *render_list_indexes,
                 GthreeCamera *camera,
                 GthreeFog *fog,
-                gboolean use_blending,
                 GthreeMaterial *override_material)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
@@ -2605,7 +2590,7 @@ render_objects (GthreeRenderer *renderer,
       if (material == NULL)
         continue;
 
-      render_item (renderer, camera, fog, material, item, use_blending);
+      render_item (renderer, camera, fog, material, item);
     }
 }
 
@@ -2777,52 +2762,33 @@ render_scene (GthreeRenderer *renderer,
   override_material = gthree_scene_get_override_material (scene);
   if (override_material)
     {
-      gboolean polygon_offset;
-      float factor, units;
-      guint equation, src_factor, dst_factor;
-      GthreeBlendMode mode =
-          gthree_material_get_blend_mode (override_material, &equation, &src_factor, &dst_factor);
-
-      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor,
-                                    gthree_material_get_premultiplied_alpha (override_material));
-
-      gthree_gl_state_set_depth_test (&priv->gl_state,
-                                      gthree_material_get_depth_test (override_material));
-      gthree_gl_state_set_depth_write (&priv->gl_state,
-                                       gthree_material_get_depth_write (override_material));
-      polygon_offset = gthree_material_get_polygon_offset (override_material, &factor, &units);
-      gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
-
       render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog,
-                      TRUE, override_material);
-      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, TRUE,
+                      override_material);
+      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog,
                       override_material);
       render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
-                      TRUE, override_material);
+                      override_material);
       render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog,
-                      TRUE, override_material);
+                      override_material);
     }
   else
     {
-      gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0, FALSE);
-
       render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog,
-                      FALSE, NULL);
+                      NULL);
 
       // opaque pass (front-to-back order)
-      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, FALSE,
-                      NULL);
+      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, NULL);
 
       // transmission pass
       if (!preparing && priv->render_state->render_list->transmissive->len > 0)
         render_transmission_pass (renderer, scene, camera, fog);
       if (preparing)
         render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
-                        FALSE, NULL);
+                        NULL);
 
       // transparent pass (back-to-front order)
       render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog,
-                      TRUE, NULL);
+                      NULL);
     }
 
   if (!preparing && priv->current_render_target != NULL)
