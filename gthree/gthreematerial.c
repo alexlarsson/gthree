@@ -273,7 +273,7 @@ gthree_material_real_set_params (GthreeMaterial *material, GthreeProgramParamete
 
   params->double_sided = priv->side == GTHREE_SIDE_DOUBLE;
   params->flip_sided = priv->side == GTHREE_SIDE_BACK;
-  params->alpha_test = MIN (MAX (0, roundf (priv->alpha_test * 255.0)), 255);
+  params->alpha_test = priv->alpha_test > 0;
   params->alpha_hash = priv->alpha_hash;
   params->alpha_to_coverage = priv->alpha_to_coverage;
   params->vertex_colors = priv->vertex_colors;

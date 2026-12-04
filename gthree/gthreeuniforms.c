@@ -1370,6 +1370,7 @@ static GthreeUniformsDefinition points_lib[] = {
 
 static GthreeUniforms *sprite;
 static GthreeUniformsDefinition sprite_lib[] = {
+  { "alphaTest", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
   { "diffuse", GTHREE_UNIFORM_TYPE_VECTOR3, &grey },
   { "opacity", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
   { "center", GTHREE_UNIFORM_TYPE_VECTOR2, &halfv2 },

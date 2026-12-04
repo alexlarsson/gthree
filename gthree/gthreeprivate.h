@@ -199,7 +199,7 @@ struct _GthreeProgramParameters {
   guint transmission_map : 1;
   guint thickness_map : 1;
 
-  guint8 alpha_test;
+  guint alpha_test : 1;
 
   guint8 map_channel;
   guint8 alpha_map_channel;
