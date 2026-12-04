@@ -1673,7 +1673,6 @@ init_material (GthreeRenderer *renderer,
       material_properties->program = NULL;
     }
 
-  parameters.precision = GTHREE_PRECISION_HIGH;
   parameters.output_color_space = gthree_renderer_get_output_color_space (renderer);
 
   gthree_material_set_params (material, &parameters);

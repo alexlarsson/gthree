@@ -26,6 +26,7 @@ typedef struct {
   gboolean vertex_colors;
   gboolean fog;
   gboolean dithering;
+  GthreePrecision precision;
   gboolean tone_mapped;
   gboolean alpha_hash;
   gboolean alpha_to_coverage;
@@ -53,6 +54,7 @@ enum {
   PROP_ALPHA_HASH,
   PROP_ALPHA_TO_COVERAGE,
   PROP_DITHERING,
+  PROP_PRECISION,
   PROP_TONE_MAPPED,
 
   N_PROPS
@@ -132,6 +134,7 @@ gthree_material_init (GthreeMaterial *material)
   priv->depth_write = TRUE;
   priv->vertex_colors = FALSE;
   priv->fog = TRUE;
+  priv->precision = GTHREE_PRECISION_HIGH;
   priv->tone_mapped = TRUE;
 
   priv->polygon_offset = FALSE;
@@ -202,6 +205,9 @@ gthree_material_set_property (GObject *obj, guint prop_id, const GValue *value, 
     case PROP_DITHERING:
       gthree_material_set_dithering (material, g_value_get_boolean (value));
       break;
+    case PROP_PRECISION:
+      gthree_material_set_precision (material, g_value_get_enum (value));
+      break;
     case PROP_ALPHA_HASH:
       gthree_material_set_alpha_hash (material, g_value_get_boolean (value));
       break;
@@ -258,6 +264,9 @@ gthree_material_get_property (GObject *obj, guint prop_id, GValue *value, GParam
     case PROP_DITHERING:
       g_value_set_boolean (value, priv->dithering);
       break;
+    case PROP_PRECISION:
+      g_value_set_enum (value, priv->precision);
+      break;
     case PROP_ALPHA_HASH:
       g_value_set_boolean (value, priv->alpha_hash);
       break;
@@ -284,6 +293,7 @@ gthree_material_real_set_params (GthreeMaterial *material, GthreeProgramParamete
   params->flip_sided = priv->side == GTHREE_SIDE_BACK;
   params->alpha_test = priv->alpha_test > 0;
   params->dithering = priv->dithering;
+  params->precision = priv->precision;
   params->alpha_hash = priv->alpha_hash;
   params->alpha_to_coverage = priv->alpha_to_coverage;
   params->vertex_colors = priv->vertex_colors;
@@ -386,6 +396,9 @@ gthree_material_class_init (GthreeMaterialClass *klass)
   obj_props[PROP_DITHERING] =
       g_param_spec_boolean ("dithering", "Dithering", "Dithering", FALSE,
                             G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_PRECISION] = g_param_spec_enum (
+      "precision", "Precision", "Precision", GTHREE_TYPE_PRECISION, GTHREE_PRECISION_HIGH,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ALPHA_HASH] = g_param_spec_boolean (
       "alpha-hash", "Alpha Hash", "Alpha Hash", FALSE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
@@ -845,3 +858,10 @@ GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
                                   dithering,
                                   dithering,
                                   PROP_DITHERING)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMaterial,
+                                  gthree_material,
+                                  GthreePrecision,
+                                  precision,
+                                  precision,
+                                  PROP_PRECISION)

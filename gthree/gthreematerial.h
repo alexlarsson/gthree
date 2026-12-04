@@ -167,6 +167,11 @@ gboolean gthree_material_get_dithering (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_dithering (GthreeMaterial *material, gboolean value);
 
+GTHREE_API
+GthreePrecision gthree_material_get_precision (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_precision (GthreeMaterial *material, GthreePrecision value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */
