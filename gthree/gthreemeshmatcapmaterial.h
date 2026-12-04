@@ -44,6 +44,11 @@ void gthree_mesh_matcap_material_set_color (GthreeMeshMatcapMaterial *material,
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_matcap_material_get_matcap (GthreeMeshMatcapMaterial *material);
+/**
+ * gthree_mesh_matcap_material_set_matcap:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_matcap_material_set_matcap (GthreeMeshMatcapMaterial *material,
                                              GthreeTexture *value);
@@ -54,6 +59,11 @@ void gthree_mesh_matcap_material_set_matcap (GthreeMeshMatcapMaterial *material,
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_matcap_material_get_map (GthreeMeshMatcapMaterial *material);
+/**
+ * gthree_mesh_matcap_material_set_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_matcap_material_set_map (GthreeMeshMatcapMaterial *material, GthreeTexture *value);
 
@@ -63,6 +73,11 @@ void gthree_mesh_matcap_material_set_map (GthreeMeshMatcapMaterial *material, Gt
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_matcap_material_get_alpha_map (GthreeMeshMatcapMaterial *material);
+/**
+ * gthree_mesh_matcap_material_set_alpha_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_matcap_material_set_alpha_map (GthreeMeshMatcapMaterial *material,
                                                 GthreeTexture *value);
@@ -73,6 +88,11 @@ void gthree_mesh_matcap_material_set_alpha_map (GthreeMeshMatcapMaterial *materi
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_matcap_material_get_bump_map (GthreeMeshMatcapMaterial *material);
+/**
+ * gthree_mesh_matcap_material_set_bump_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_matcap_material_set_bump_map (GthreeMeshMatcapMaterial *material,
                                                GthreeTexture *value);
@@ -88,6 +108,11 @@ void gthree_mesh_matcap_material_set_bump_scale (GthreeMeshMatcapMaterial *mater
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_matcap_material_get_normal_map (GthreeMeshMatcapMaterial *material);
+/**
+ * gthree_mesh_matcap_material_set_normal_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_matcap_material_set_normal_map (GthreeMeshMatcapMaterial *material,
                                                  GthreeTexture *value);
@@ -113,6 +138,11 @@ void gthree_mesh_matcap_material_set_normal_scale (GthreeMeshMatcapMaterial *mat
 GTHREE_API
 GthreeTexture *
 gthree_mesh_matcap_material_get_displacement_map (GthreeMeshMatcapMaterial *material);
+/**
+ * gthree_mesh_matcap_material_set_displacement_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_matcap_material_set_displacement_map (GthreeMeshMatcapMaterial *material,
                                                        GthreeTexture *value);

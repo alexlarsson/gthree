@@ -67,6 +67,11 @@ void gthree_mesh_basic_material_set_combine (GthreeMeshBasicMaterial *basic,
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_basic_material_get_light_map (GthreeMeshBasicMaterial *material);
+/**
+ * gthree_mesh_basic_material_set_light_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_basic_material_set_light_map (GthreeMeshBasicMaterial *material,
                                                GthreeTexture *value);
@@ -83,6 +88,11 @@ void gthree_mesh_basic_material_set_light_map_intensity (GthreeMeshBasicMaterial
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_basic_material_get_ao_map (GthreeMeshBasicMaterial *material);
+/**
+ * gthree_mesh_basic_material_set_ao_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_basic_material_set_ao_map (GthreeMeshBasicMaterial *material,
                                             GthreeTexture *value);
@@ -99,6 +109,11 @@ void gthree_mesh_basic_material_set_ao_map_intensity (GthreeMeshBasicMaterial *m
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_basic_material_get_specular_map (GthreeMeshBasicMaterial *material);
+/**
+ * gthree_mesh_basic_material_set_specular_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_basic_material_set_specular_map (GthreeMeshBasicMaterial *material,
                                                   GthreeTexture *value);
@@ -109,6 +124,11 @@ void gthree_mesh_basic_material_set_specular_map (GthreeMeshBasicMaterial *mater
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_basic_material_get_alpha_map (GthreeMeshBasicMaterial *material);
+/**
+ * gthree_mesh_basic_material_set_alpha_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_basic_material_set_alpha_map (GthreeMeshBasicMaterial *material,
                                                GthreeTexture *value);
