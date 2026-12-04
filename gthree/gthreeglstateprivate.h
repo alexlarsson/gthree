@@ -44,7 +44,7 @@ typedef struct {
 } GthreeGLState;
 
 void gthree_gl_state_init (GthreeGLState *state, int texture_units);
-void gthree_gl_state_set_side (GthreeGLState *state, GthreeSide side);
+void gthree_gl_state_set_side (GthreeGLState *state, GthreeSide side, gboolean mirrored);
 void gthree_gl_state_set_scissor_rect (GthreeGLState *state, const graphene_rect_t *rect);
 void gthree_gl_state_set_scissor_test (GthreeGLState *state, gboolean enabled);
 void gthree_gl_state_set_color_write (GthreeGLState *state, gboolean enabled);

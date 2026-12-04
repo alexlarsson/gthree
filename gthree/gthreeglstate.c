@@ -94,10 +94,10 @@ gthree_gl_state_init (GthreeGLState *state, int texture_units)
 }
 
 void
-gthree_gl_state_set_side (GthreeGLState *state, GthreeSide side)
+gthree_gl_state_set_side (GthreeGLState *state, GthreeSide side, gboolean mirrored)
 {
   gboolean double_sided = side == GTHREE_SIDE_DOUBLE;
-  gboolean flip_sided = side == GTHREE_SIDE_BACK;
+  gboolean flip_sided = (side == GTHREE_SIDE_BACK) != mirrored;
 
   if (state->double_sided != double_sided)
     {

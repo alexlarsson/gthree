@@ -2371,7 +2371,9 @@ render_item_side (GthreeRenderer *renderer,
     polygon_offset = gthree_material_get_polygon_offset (material, &factor, &units);
     gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
   }
-  gthree_gl_state_set_side (&priv->gl_state, side);
+  gboolean mirrored = GTHREE_IS_MESH (object) &&
+                      graphene_matrix_determinant (gthree_object_get_world_matrix (object)) < 0;
+  gthree_gl_state_set_side (&priv->gl_state, side, mirrored);
 
   if (GTHREE_IS_MESH (object) && gthree_mesh_has_morph_targets (GTHREE_MESH (object)) &&
       GTHREE_IS_MESH_MATERIAL (material))
