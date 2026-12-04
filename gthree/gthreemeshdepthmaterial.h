@@ -40,6 +40,8 @@ void gthree_mesh_depth_material_set_depth_packing_format (GthreeMeshDepthMateria
 
 /**
  * gthree_mesh_depth_material_get_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -54,6 +56,8 @@ void gthree_mesh_depth_material_set_map (GthreeMeshDepthMaterial *material, Gthr
 
 /**
  * gthree_mesh_depth_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -69,6 +73,8 @@ void gthree_mesh_depth_material_set_alpha_map (GthreeMeshDepthMaterial *material
 
 /**
  * gthree_mesh_depth_material_get_displacement_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API

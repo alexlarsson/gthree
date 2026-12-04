@@ -105,6 +105,8 @@ void gthree_mesh_phong_material_set_flat_shading (GthreeMeshPhongMaterial *phong
 
 /**
  * gthree_mesh_phong_material_get_light_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -126,6 +128,8 @@ void gthree_mesh_phong_material_set_light_map_intensity (GthreeMeshPhongMaterial
 
 /**
  * gthree_mesh_phong_material_get_ao_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -153,6 +157,8 @@ void gthree_mesh_phong_material_set_emissive_intensity (GthreeMeshPhongMaterial 
 
 /**
  * gthree_mesh_phong_material_get_emissive_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -168,6 +174,8 @@ void gthree_mesh_phong_material_set_emissive_map (GthreeMeshPhongMaterial *mater
 
 /**
  * gthree_mesh_phong_material_get_bump_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -188,6 +196,8 @@ void gthree_mesh_phong_material_set_bump_scale (GthreeMeshPhongMaterial *materia
 
 /**
  * gthree_mesh_phong_material_get_displacement_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -215,6 +225,8 @@ void gthree_mesh_phong_material_set_displacement_bias (GthreeMeshPhongMaterial *
 
 /**
  * gthree_mesh_phong_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API

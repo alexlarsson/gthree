@@ -54,6 +54,8 @@ void gthree_points_material_set_size_attenuation (GthreePointsMaterial *points_m
 
 /**
  * gthree_points_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API

@@ -51,6 +51,8 @@ void gthree_mesh_distance_material_set_far_distance (GthreeMeshDistanceMaterial 
 
 /**
  * gthree_mesh_distance_material_get_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -66,6 +68,8 @@ void gthree_mesh_distance_material_set_map (GthreeMeshDistanceMaterial *material
 
 /**
  * gthree_mesh_distance_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -81,6 +85,8 @@ void gthree_mesh_distance_material_set_alpha_map (GthreeMeshDistanceMaterial *ma
 
 /**
  * gthree_mesh_distance_material_get_displacement_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API

@@ -30,6 +30,13 @@
           <row><entry>#GthreeMeshPhysicalMaterial</entry>
             <entry>Standard shading plus clearcoat, transmission, sheen,
               iridescence and other specialized surface effects.</entry></row>
+          <row><entry>#GthreeMeshMatcapMaterial</entry>
+            <entry>View-dependent shading from a material capture texture.</entry></row>
+          <row><entry>#GthreeShadowMaterial</entry>
+            <entry>A transparent surface that shows the shadows it receives.</entry></row>
+          <row><entry>#GthreeLineDashedMaterial</entry>
+            <entry>Dashed line strips and segments. Call gthree_line_compute_line_distances()
+              after setting or changing the positions of non-indexed geometry.</entry></row>
           <row><entry>#GthreeMeshNormalMaterial and #GthreeMeshDepthMaterial</entry>
             <entry>Surface-normal and depth views for inspection or effects.</entry></row>
         </tbody>
@@ -41,6 +48,9 @@
       metal. Metals depend strongly on reflected light, so give them an
       environment to reflect. Physical inherits Standard's settings; use the
       Standard API for its base color, roughness, metalness and maps.
+      Physical's diffuse roughness controls the scattering of diffuse light.
+      Its texture modulates that value with the red channel. Retroreflectivity
+      controls how strongly the surface reflects light back toward the source.
       The <filename>examples/materials.c</filename> and
       <filename>examples/physical.c</filename> demos let you compare these choices.
     </para>
@@ -241,13 +251,19 @@ gthree_object_set_receive_shadow (GTHREE_OBJECT (floor), TRUE);</programlisting>
       and is useful for glass; keep opacity at one when transmission alone
       should control the effect. Surface rendering normally culls back faces;
       use the material's side setting when both sides should be visible.
+      Transparent double-sided meshes draw back faces first, then front faces.
+      Enable <literal>force-single-pass</literal> for flat geometry where a
+      second draw adds no coverage.
     </para>
     <para>
       Clipping planes can cut away part of a scene. Renderer planes apply
       globally; material planes require
       gthree_renderer_set_local_clipping_enabled(). Plane definitions are in
       world space. <filename>examples/clipping.c</filename> demonstrates both
-      global and local clipping.
+      global and local clipping. Enable <literal>clip-shadows</literal> on the
+      caster to apply its local planes to the shadow map. Custom shader materials
+      can opt into renderer-managed plane uniforms with
+      gthree_shader_material_set_clipping().
     </para>
   </sect1>
 
@@ -269,6 +285,11 @@ gthree_object_set_receive_shadow (GTHREE_OBJECT (floor), TRUE);</programlisting>
       tone mapping and output encoding; custom fragment shaders must include
       the output operations they need. The
       <filename>examples/shader.c</filename> demo shows source and uniform setup.
+    </para>
+    <para>
+      #GthreeRawShaderMaterial accepts shader sources with application-declared
+      GLSL inputs. Supply the version directive, precision, attributes,
+      uniforms and fragment outputs required by the target GL context.
     </para>
     <para>
       Change named compile-time options with gthree_shader_set_define() and

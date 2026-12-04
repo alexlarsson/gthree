@@ -53,6 +53,8 @@ void gthree_sprite_material_set_size_attenuation (GthreeSpriteMaterial *sprite_m
 
 /**
  * gthree_sprite_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API

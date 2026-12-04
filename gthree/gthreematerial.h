@@ -87,6 +87,13 @@ GTHREE_API
 float gthree_material_get_opacity (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_opacity (GthreeMaterial *material, float opacity);
+/**
+ * gthree_material_get_blend_mode:
+ * @material: the material
+ * @equation: (out) (optional): RGB blend equation
+ * @src_factor: (out) (optional): source RGB blend factor
+ * @dst_factor: (out) (optional): destination RGB blend factor
+ */
 GTHREE_API
 GthreeBlendMode gthree_material_get_blend_mode (GthreeMaterial *material,
                                                 guint *equation,
@@ -98,6 +105,12 @@ void gthree_material_set_blend_mode (GthreeMaterial *material,
                                      guint equation,
                                      guint src_factor,
                                      guint dst_factor);
+/**
+ * gthree_material_get_polygon_offset:
+ * @material: the material
+ * @factor: (out) (optional): polygon offset factor
+ * @units: (out) (optional): polygon offset units
+ */
 GTHREE_API
 gboolean gthree_material_get_polygon_offset (GthreeMaterial *material, float *factor, float *units);
 GTHREE_API

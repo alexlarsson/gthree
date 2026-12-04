@@ -222,6 +222,8 @@ void gthree_mesh_physical_material_set_diffuse_roughness (GthreeMeshPhysicalMate
 
 /**
  * gthree_mesh_physical_material_get_diffuse_roughness_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API

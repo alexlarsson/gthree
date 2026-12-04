@@ -57,6 +57,7 @@
       <title>Scene</title>
       <xi:include href="xml/gthreescene.xml" />
       <xi:include href="xml/gthreegroup.xml" />
+      <xi:include href="xml/gthreeline.xml" />
       <xi:include href="xml/gthreelinesegments.xml" />
       <xi:include href="xml/gthreelinesegments2.xml" />
       <xi:include href="xml/gthreeline2.xml" />
@@ -69,16 +70,20 @@
     <chapter>
       <title>Materials</title>
       <xi:include href="xml/gthreelinebasicmaterial.xml" />
+      <xi:include href="xml/gthreelinedashedmaterial.xml" />
       <xi:include href="xml/gthreepointsmaterial.xml" />
       <xi:include href="xml/gthreeshadermaterial.xml" />
+      <xi:include href="xml/gthreerawshadermaterial.xml" />
       <xi:include href="xml/gthreespritematerial.xml" />
       <xi:include href="xml/gthreemeshmaterial.xml" />
+      <xi:include href="xml/gthreeshadowmaterial.xml" />
       <xi:include href="xml/gthreelinematerial.xml" />
     </chapter>
 
     <chapter>
       <title>Mesh materials</title>
       <xi:include href="xml/gthreemeshbasicmaterial.xml" />
+      <xi:include href="xml/gthreemeshmatcapmaterial.xml" />
       <xi:include href="xml/gthreemeshdepthmaterial.xml" />
       <xi:include href="xml/gthreemeshlambertmaterial.xml" />
       <xi:include href="xml/gthreemeshnormalmaterial.xml" />

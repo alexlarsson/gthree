@@ -63,6 +63,8 @@ void gthree_mesh_basic_material_set_combine (GthreeMeshBasicMaterial *basic,
 
 /**
  * gthree_mesh_basic_material_get_light_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -84,6 +86,8 @@ void gthree_mesh_basic_material_set_light_map_intensity (GthreeMeshBasicMaterial
 
 /**
  * gthree_mesh_basic_material_get_ao_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -105,6 +109,8 @@ void gthree_mesh_basic_material_set_ao_map_intensity (GthreeMeshBasicMaterial *m
 
 /**
  * gthree_mesh_basic_material_get_specular_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
@@ -120,6 +126,8 @@ void gthree_mesh_basic_material_set_specular_map (GthreeMeshBasicMaterial *mater
 
 /**
  * gthree_mesh_basic_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
