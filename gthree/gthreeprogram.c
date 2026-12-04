@@ -345,6 +345,42 @@ append_uv_channel_define (GString *str,
     active_channels[channel - 1] = TRUE;
 }
 
+static void
+append_raw_prefix (GString *out, const char **source, const char *shader_name, GPtrArray *defines)
+{
+  const char *p = *source;
+  while (*p)
+    {
+      if (g_ascii_isspace (*p))
+        p++;
+      else if (g_str_has_prefix (p, "//"))
+        p += strcspn (p, "\n");
+      else if (g_str_has_prefix (p, "/*") && strstr (p + 2, "*/"))
+        p = strstr (p + 2, "*/") + 2;
+      else
+        break;
+    }
+  if (*p == '#')
+    {
+      p++;
+      while (*p == ' ' || *p == '\t')
+        p++;
+      if (g_str_has_prefix (p, "version") && g_ascii_isspace (p[7]))
+        {
+          p += strcspn (p, "\n");
+          g_string_append_len (out, *source, p - *source);
+          g_string_append_c (out, '\n');
+          *source = p;
+        }
+    }
+
+  g_string_append (out, "#define SHADER_TYPE RawShaderMaterial\n");
+  if (shader_name)
+    g_string_append_printf (out, "#define SHADER_NAME %s\n", shader_name);
+  if (defines)
+    generate_defines (out, defines);
+}
+
 GthreeProgram *
 gthree_program_new (GthreeShader *shader,
                     GthreeProgramParameters *parameters,
@@ -445,7 +481,12 @@ gthree_program_new (GthreeShader *shader,
 
   shader_name = gthree_shader_get_name (shader);
 
-  if (TRUE /*! material instanceof THREE.RawShaderMaterial */)
+  if (parameters->raw_shader)
+    {
+      append_raw_prefix (vertex, &vertex_shader, shader_name, defines);
+      append_raw_prefix (fragment, &fragment_shader, shader_name, defines);
+    }
+  else
     {
       gboolean is_gles = !epoxy_is_desktop_gl ();
 

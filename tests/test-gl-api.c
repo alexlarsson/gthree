@@ -99,6 +99,21 @@ shader_errors (Fixture *fixture, gconstpointer unused)
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmpmem (pixel, 4, red, 4);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  gthree_object_remove_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  const char *version = epoxy_is_desktop_gl () ? "#version 330 core\n" : "#version 300 es\n";
+  g_autofree char *raw_vertex = g_strconcat (
+      version, "uniform mat4 projectionMatrix, modelViewMatrix; in vec3 position;\n", vertex, NULL);
+  g_autofree char *raw_fragment = g_strconcat (
+      version,
+      "precision highp float; out vec4 color; void main() { color = vec4(0, GREEN, 0, 1); }", NULL);
+  g_autoptr(GthreeShader) raw = gthree_shader_new (NULL, NULL, raw_vertex, raw_fragment);
+  gthree_shader_set_define (raw, "GREEN", "1.0");
+  g_autoptr(GthreeRawShaderMaterial) raw_material = gthree_raw_shader_material_new (raw);
+  gthree_mesh_set_material (mesh, 0, GTHREE_MATERIAL (raw_material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 4, green, 4);
   gthree_renderer_unrealize (fixture->renderer);
   g_assert_false (gthree_renderer_compile (fixture->renderer, scene, camera, &error));
   g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE);

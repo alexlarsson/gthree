@@ -126,6 +126,7 @@ struct _GthreeLightSetup {
 struct _GthreeProgramParameters {
   guint precision : 2;          /* GthreePrecision */
   guint output_color_space : 3; /* GthreeColorSpace */
+  guint raw_shader : 1;
   guint map : 1;
   guint matcap : 1;
   guint env_map : 1;

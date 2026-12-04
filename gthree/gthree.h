@@ -49,6 +49,7 @@
 #include <gthree/gthreemeshstandardmaterial.h>
 #include <gthree/gthreemeshphysicalmaterial.h>
 #include <gthree/gthreemeshnormalmaterial.h>
+#include <gthree/gthreerawshadermaterial.h>
 #include <gthree/gthreeshadowmaterial.h>
 #include <gthree/gthreemeshmatcapmaterial.h>
 #include <gthree/gthreelinedashedmaterial.h>
