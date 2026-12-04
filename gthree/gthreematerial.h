@@ -172,6 +172,11 @@ GthreePrecision gthree_material_get_precision (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_precision (GthreeMaterial *material, GthreePrecision value);
 
+GTHREE_API
+gboolean gthree_material_get_premultiplied_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_premultiplied_alpha (GthreeMaterial *material, gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_MATERIAL_H__ */

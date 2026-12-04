@@ -238,10 +238,11 @@ gthree_gl_state_set_blending (GthreeGLState *state,
                               GthreeBlendMode blending,
                               guint blend_equation,
                               guint blend_src,
-                              guint blend_dst)
+                              guint blend_dst,
+                              gboolean premultiplied_alpha)
 {
 
-  if (blending != state->blending)
+  if (blending != state->blending || premultiplied_alpha != state->premultiplied_alpha)
     {
       switch (blending)
         {
@@ -253,28 +254,32 @@ gthree_gl_state_set_blending (GthreeGLState *state,
         case GTHREE_BLEND_NORMAL:
           glEnable (GL_BLEND);
           glBlendEquationSeparate (GL_FUNC_ADD, GL_FUNC_ADD);
-          glBlendFuncSeparate (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
-                               GL_ONE_MINUS_SRC_ALPHA);
+          glBlendFuncSeparate (premultiplied_alpha ? GL_ONE : GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                               GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
           break;
 
         case GTHREE_BLEND_ADDITIVE:
           glEnable (GL_BLEND);
           glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_SRC_ALPHA, GL_ONE);
+          glBlendFuncSeparate (premultiplied_alpha ? GL_ONE : GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE);
           break;
 
         case GTHREE_BLEND_SUBTRACTIVE:
-          // TODO: Find blendFuncSeparate() combination
           glEnable (GL_BLEND);
           glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
+          if (premultiplied_alpha)
+            glBlendFuncSeparate (GL_ZERO, GL_ONE_MINUS_SRC_COLOR, GL_ZERO, GL_ONE);
+          else
+            glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
           break;
 
         case GTHREE_BLEND_MULTIPLY:
-          // TODO: Find blendFuncSeparate() combination
           glEnable (GL_BLEND);
           glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_ZERO, GL_SRC_COLOR);
+          if (premultiplied_alpha)
+            glBlendFuncSeparate (GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+          else
+            glBlendFunc (GL_ZERO, GL_SRC_COLOR);
           break;
 
         case GTHREE_BLEND_CUSTOM:
@@ -282,6 +287,7 @@ gthree_gl_state_set_blending (GthreeGLState *state,
           break;
         }
       state->blending = blending;
+      state->premultiplied_alpha = premultiplied_alpha;
     }
 
   if (blending == GTHREE_BLEND_CUSTOM)

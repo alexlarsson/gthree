@@ -2358,10 +2358,11 @@ render_item (GthreeRenderer *renderer,
       guint equation, src_factor, dst_factor;
       GthreeBlendMode mode =
           gthree_material_get_blend_mode (material, &equation, &src_factor, &dst_factor);
-      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor);
+      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor,
+                                    gthree_material_get_premultiplied_alpha (material));
     }
   else
-    gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
+    gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0, FALSE);
   if (gthree_material_get_alpha_to_coverage (material))
     glEnable (GL_SAMPLE_ALPHA_TO_COVERAGE);
   else
@@ -2776,7 +2777,8 @@ render_scene (GthreeRenderer *renderer,
       GthreeBlendMode mode =
           gthree_material_get_blend_mode (override_material, &equation, &src_factor, &dst_factor);
 
-      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor);
+      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor,
+                                    gthree_material_get_premultiplied_alpha (override_material));
 
       gthree_gl_state_set_depth_test (&priv->gl_state,
                                       gthree_material_get_depth_test (override_material));
@@ -2796,7 +2798,7 @@ render_scene (GthreeRenderer *renderer,
     }
   else
     {
-      gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
+      gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0, FALSE);
 
       render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog,
                       FALSE, NULL);

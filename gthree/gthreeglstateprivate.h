@@ -16,6 +16,7 @@ typedef struct {
   float polygon_offset_factor;
   float polygon_offset_units;
   GthreeBlendMode blending;
+  gboolean premultiplied_alpha;
   guint blend_equation;
   guint blend_src;
   guint blend_dst;
@@ -50,7 +51,8 @@ void gthree_gl_state_set_blending (GthreeGLState *state,
                                    GthreeBlendMode mode,
                                    guint equation,
                                    guint src,
-                                   guint dst);
+                                   guint dst,
+                                   gboolean premultiplied_alpha);
 void gthree_gl_state_use_program (GthreeGLState *state, GthreeProgram *program);
 void gthree_gl_state_bind_vertex_array (GthreeGLState *state, guint vao);
 void gthree_gl_state_bind_framebuffer (GthreeGLState *state, guint framebuffer);
