@@ -2320,6 +2320,16 @@ gthree_renderer_get_draw_side (GthreeRenderer *renderer)
   return priv->render_state->material_side;
 }
 
+static gboolean
+world_matrix_is_mirrored (GthreeObject *object)
+{
+  float m[16];
+  gthree_object_get_world_matrix_floats (object, m);
+  float determinant = m[0] * (m[5] * m[10] - m[6] * m[9]) + m[1] * (m[6] * m[8] - m[4] * m[10]) +
+                      m[2] * (m[4] * m[9] - m[5] * m[8]);
+  return determinant < 0;
+}
+
 static void
 render_item_side (GthreeRenderer *renderer,
                   GthreeCamera *camera,
@@ -2371,8 +2381,7 @@ render_item_side (GthreeRenderer *renderer,
     polygon_offset = gthree_material_get_polygon_offset (material, &factor, &units);
     gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
   }
-  gboolean mirrored = GTHREE_IS_MESH (object) &&
-                      graphene_matrix_determinant (gthree_object_get_world_matrix (object)) < 0;
+  gboolean mirrored = GTHREE_IS_MESH (object) && world_matrix_is_mirrored (object);
   gthree_gl_state_set_side (&priv->gl_state, side, mirrored);
 
   if (GTHREE_IS_MESH (object) && gthree_mesh_has_morph_targets (GTHREE_MESH (object)) &&
