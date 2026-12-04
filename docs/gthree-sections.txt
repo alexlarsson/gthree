@@ -320,6 +320,8 @@ GthreeCamera
 GthreeCameraClass
 <SUBSECTION>
 gthree_camera_set_far
+gthree_camera_get_zoom
+gthree_camera_set_zoom
 gthree_camera_get_far
 gthree_camera_set_near
 gthree_camera_get_near
