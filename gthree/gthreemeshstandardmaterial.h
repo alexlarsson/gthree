@@ -167,6 +167,12 @@ GTHREE_API
 void gthree_mesh_standard_material_set_alpha_map (GthreeMeshStandardMaterial *standard,
                                                   GthreeTexture *texture);
 
+GTHREE_API
+gboolean gthree_mesh_standard_material_get_flat_shading (GthreeMeshStandardMaterial *material);
+GTHREE_API
+void gthree_mesh_standard_material_set_flat_shading (GthreeMeshStandardMaterial *material,
+                                                     gboolean value);
+
 G_END_DECLS
 
 #endif /* __GTHREE_STANDARDMATERIAL_H__ */

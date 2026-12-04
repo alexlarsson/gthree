@@ -1735,6 +1735,16 @@ init_material (GthreeRenderer *renderer,
   GthreeAttribute *color = gthree_geometry_get_attribute (geometry, "color");
   parameters.vertex_alphas =
       parameters.vertex_colors && color && gthree_attribute_get_item_size (color) == 4;
+  if (GTHREE_IS_MESH_MATERIAL (material))
+    {
+      if (gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
+        parameters.flat_shading = FALSE;
+      else if (!parameters.normal_map && !gthree_geometry_get_attribute (geometry, "normal") &&
+               (GTHREE_IS_MESH_LAMBERT_MATERIAL (material) ||
+                GTHREE_IS_MESH_PHONG_MATERIAL (material) ||
+                GTHREE_IS_MESH_STANDARD_MATERIAL (material)))
+        parameters.flat_shading = TRUE;
+    }
   parameters.vertex_tangents = !parameters.flat_shading &&
                                gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
                                (parameters.normal_map || parameters.anisotropy);

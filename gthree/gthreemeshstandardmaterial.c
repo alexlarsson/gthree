@@ -1,3 +1,4 @@
+#include "gthreematerialaccessorsprivate.h"
 #include <math.h>
 #include <epoxy/gl.h>
 #include <graphene-gobject.h>
@@ -42,6 +43,7 @@ typedef struct {
   GthreeTexture *env_map;
   float env_map_intensity;
   float refraction_ratio;
+  gboolean flat_shading;
 } GthreeMeshStandardMaterialPrivate;
 
 enum {
@@ -73,6 +75,7 @@ enum {
   PROP_ENV_MAP_INTENSITY,
   PROP_REFRACTION_RATIO,
 
+  PROP_FLAT_SHADING,
   N_PROPS
 };
 
@@ -191,6 +194,7 @@ gthree_mesh_standard_material_real_set_params (GthreeMaterial *material,
     params->alpha_map_channel = gthree_texture_get_channel (priv->alpha_map);
 
   GTHREE_MATERIAL_CLASS (gthree_mesh_standard_material_parent_class)->set_params (material, params);
+  params->flat_shading = priv->flat_shading;
 }
 
 static void
@@ -386,6 +390,10 @@ gthree_mesh_standard_material_set_property (GObject *obj,
       gthree_mesh_standard_material_set_refraction_ratio (standard, g_value_get_float (value));
       break;
 
+    case PROP_FLAT_SHADING:
+      gthree_mesh_standard_material_set_flat_shading (GTHREE_MESH_STANDARD_MATERIAL (obj),
+                                                      g_value_get_boolean (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -503,6 +511,10 @@ gthree_mesh_standard_material_get_property (GObject *obj,
       g_value_set_float (value, priv->refraction_ratio);
       break;
 
+    case PROP_FLAT_SHADING:
+      g_value_set_boolean (value, gthree_mesh_standard_material_get_flat_shading (
+                                      GTHREE_MESH_STANDARD_MATERIAL (obj)));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -598,6 +610,10 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
   obj_props[PROP_REFRACTION_RATIO] =
       g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio", 0.f, 1.f,
                           0.98f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  obj_props[PROP_FLAT_SHADING] =
+      g_param_spec_boolean ("flat-shading", "Flat shading", "Flat shading", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -1241,3 +1257,10 @@ gthree_mesh_standard_material_set_env_map_intensity (GthreeMeshStandardMaterial 
 
   g_object_notify_by_pspec (G_OBJECT (standard), obj_props[PROP_ENV_MAP_INTENSITY]);
 }
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeMeshStandardMaterial,
+                                  gthree_mesh_standard_material,
+                                  gboolean,
+                                  flat_shading,
+                                  flat_shading,
+                                  PROP_FLAT_SHADING)
