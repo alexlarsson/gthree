@@ -653,6 +653,10 @@ static const char *physical_uniform_libs[] = {
   NULL
 };
 static GthreeUniformsDefinition physical_uniforms[] = {
+  { "diffuseRoughness", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
+  { "diffuseRoughnessMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "diffuseRoughnessMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
+  { "retroreflectivity", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },
   { "emissive", GTHREE_UNIFORM_TYPE_VECTOR3, &black },
   { "roughness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },
   { "metalness", GTHREE_UNIFORM_TYPE_FLOAT, &fp5 },

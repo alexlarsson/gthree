@@ -51,31 +51,52 @@ void gthree_mesh_distance_material_set_far_distance (GthreeMeshDistanceMaterial 
 
 /**
  * gthree_mesh_distance_material_get_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_distance_material_get_map (GthreeMeshDistanceMaterial *material);
+/**
+ * gthree_mesh_distance_material_set_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_distance_material_set_map (GthreeMeshDistanceMaterial *material,
                                             GthreeTexture *value);
 
 /**
  * gthree_mesh_distance_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_distance_material_get_alpha_map (GthreeMeshDistanceMaterial *material);
+/**
+ * gthree_mesh_distance_material_set_alpha_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_distance_material_set_alpha_map (GthreeMeshDistanceMaterial *material,
                                                   GthreeTexture *value);
 
 /**
  * gthree_mesh_distance_material_get_displacement_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *
 gthree_mesh_distance_material_get_displacement_map (GthreeMeshDistanceMaterial *material);
+/**
+ * gthree_mesh_distance_material_set_displacement_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_distance_material_set_displacement_map (GthreeMeshDistanceMaterial *material,
                                                          GthreeTexture *value);

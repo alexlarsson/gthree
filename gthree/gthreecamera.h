@@ -44,6 +44,10 @@ const graphene_matrix_t *gthree_camera_get_world_inverse_matrix (GthreeCamera *c
 GTHREE_API
 const graphene_matrix_t *gthree_camera_get_projection_matrix (GthreeCamera *camera);
 GTHREE_API
+float gthree_camera_get_zoom (GthreeCamera *camera);
+GTHREE_API
+void gthree_camera_set_zoom (GthreeCamera *camera, float zoom);
+GTHREE_API
 float gthree_camera_get_near (GthreeCamera *camera);
 GTHREE_API
 void gthree_camera_set_near (GthreeCamera *camera, float near);

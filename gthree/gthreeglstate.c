@@ -3,6 +3,7 @@
 
 #include "gthreeglstateprivate.h"
 #include "gthreecolor.h"
+#include "gthreematerial.h"
 #include "gthreeprogramprivate.h"
 
 void
@@ -31,6 +32,14 @@ gthree_gl_state_init (GthreeGLState *state, int texture_units)
   glPolygonOffset (0, 0);
   glLineWidth (1);
   state->line_width = 1;
+  state->color_write = TRUE;
+  state->depth_func = GTHREE_COMPARE_LEQUAL;
+  state->stencil_write_mask = state->stencil_func_mask = G_MAXUINT;
+  state->stencil_func = GTHREE_COMPARE_ALWAYS;
+  state->stencil_fail = state->stencil_z_fail = state->stencil_z_pass = GTHREE_STENCIL_KEEP;
+  glStencilMask (G_MAXUINT);
+  glStencilFunc (GL_ALWAYS, 0, G_MAXUINT);
+  glStencilOp (GL_KEEP, GL_KEEP, GL_KEEP);
   glDisable (GL_STENCIL_TEST);
   glDisable (GL_RASTERIZER_DISCARD);
   glDisable (GL_SAMPLE_ALPHA_TO_COVERAGE);
@@ -79,15 +88,16 @@ gthree_gl_state_init (GthreeGLState *state, int texture_units)
   glEnable (GL_CULL_FACE);
 
   glEnable (GL_BLEND);
+  glBlendColor (0, 0, 0, 0);
   glBlendEquation (GL_FUNC_ADD);
   glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 
 void
-gthree_gl_state_set_side (GthreeGLState *state, GthreeSide side)
+gthree_gl_state_set_side (GthreeGLState *state, GthreeSide side, gboolean mirrored)
 {
   gboolean double_sided = side == GTHREE_SIDE_DOUBLE;
-  gboolean flip_sided = side == GTHREE_SIDE_BACK;
+  gboolean flip_sided = (side == GTHREE_SIDE_BACK) != mirrored;
 
   if (state->double_sided != double_sided)
     {
@@ -134,6 +144,73 @@ gthree_gl_state_set_scissor_test (GthreeGLState *state, gboolean scissor_test)
         glDisable (GL_SCISSOR_TEST);
 
       state->scissor_test = scissor_test;
+    }
+}
+
+void
+gthree_gl_state_set_color_write (GthreeGLState *state, gboolean enabled)
+{
+  if (state->color_write != enabled)
+    {
+      glColorMask (enabled, enabled, enabled, enabled);
+      state->color_write = enabled;
+    }
+}
+
+void
+gthree_gl_state_set_stencil_mask (GthreeGLState *state, guint mask)
+{
+  if (state->stencil_write_mask != mask)
+    {
+      glStencilMask (mask);
+      state->stencil_write_mask = mask;
+    }
+}
+
+void
+gthree_gl_state_set_fragment_tests (GthreeGLState *state, GthreeMaterial *material)
+{
+  GthreeCompareFunc depth_func = gthree_material_get_depth_func (material);
+  if (state->depth_func != depth_func)
+    {
+      glDepthFunc (depth_func);
+      state->depth_func = depth_func;
+    }
+
+  gthree_gl_state_set_color_write (state, gthree_material_get_color_write (material));
+  gboolean enabled = gthree_material_get_stencil_write (material);
+  if (state->stencil_write != enabled)
+    {
+      if (enabled)
+        glEnable (GL_STENCIL_TEST);
+      else
+        glDisable (GL_STENCIL_TEST);
+      state->stencil_write = enabled;
+    }
+  if (!enabled)
+    return;
+
+  gthree_gl_state_set_stencil_mask (state, gthree_material_get_stencil_write_mask (material));
+  GthreeCompareFunc func = gthree_material_get_stencil_func (material);
+  int ref = gthree_material_get_stencil_ref (material);
+  guint mask = gthree_material_get_stencil_func_mask (material);
+  if (func != state->stencil_func || ref != state->stencil_ref || mask != state->stencil_func_mask)
+    {
+      glStencilFunc (func, ref, mask);
+      state->stencil_func = func;
+      state->stencil_ref = ref;
+      state->stencil_func_mask = mask;
+    }
+  GthreeStencilOp fail = gthree_material_get_stencil_fail (material);
+  GthreeStencilOp z_fail = gthree_material_get_stencil_z_fail (material);
+  GthreeStencilOp z_pass = gthree_material_get_stencil_z_pass (material);
+  if (fail != state->stencil_fail || z_fail != state->stencil_z_fail ||
+      z_pass != state->stencil_z_pass)
+    {
+      glStencilOp (fail, z_fail, z_pass);
+      state->stencil_fail = fail;
+      state->stencil_z_fail = z_fail;
+      state->stencil_z_pass = z_pass;
     }
 }
 
@@ -234,14 +311,16 @@ gthree_gl_state_set_clear_color (GthreeGLState *state,
 }
 
 void
-gthree_gl_state_set_blending (GthreeGLState *state,
-                              GthreeBlendMode blending,
-                              guint blend_equation,
-                              guint blend_src,
-                              guint blend_dst)
+gthree_gl_state_set_blending (GthreeGLState *state, GthreeMaterial *material)
 {
 
-  if (blending != state->blending)
+  guint blend_equation, blend_src, blend_dst;
+  GthreeBlendMode blending =
+      gthree_material_get_blend_mode (material, &blend_equation, &blend_src, &blend_dst);
+  gboolean premultiplied_alpha = gthree_material_get_premultiplied_alpha (material);
+  if (blending == GTHREE_BLEND_NORMAL && !gthree_material_get_is_transparent (material))
+    blending = GTHREE_BLEND_NO;
+  if (blending != state->blending || premultiplied_alpha != state->premultiplied_alpha)
     {
       switch (blending)
         {
@@ -253,28 +332,32 @@ gthree_gl_state_set_blending (GthreeGLState *state,
         case GTHREE_BLEND_NORMAL:
           glEnable (GL_BLEND);
           glBlendEquationSeparate (GL_FUNC_ADD, GL_FUNC_ADD);
-          glBlendFuncSeparate (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
-                               GL_ONE_MINUS_SRC_ALPHA);
+          glBlendFuncSeparate (premultiplied_alpha ? GL_ONE : GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                               GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
           break;
 
         case GTHREE_BLEND_ADDITIVE:
           glEnable (GL_BLEND);
           glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_SRC_ALPHA, GL_ONE);
+          glBlendFuncSeparate (premultiplied_alpha ? GL_ONE : GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE);
           break;
 
         case GTHREE_BLEND_SUBTRACTIVE:
-          // TODO: Find blendFuncSeparate() combination
           glEnable (GL_BLEND);
           glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
+          if (premultiplied_alpha)
+            glBlendFuncSeparate (GL_ZERO, GL_ONE_MINUS_SRC_COLOR, GL_ZERO, GL_ONE);
+          else
+            glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
           break;
 
         case GTHREE_BLEND_MULTIPLY:
-          // TODO: Find blendFuncSeparate() combination
           glEnable (GL_BLEND);
           glBlendEquation (GL_FUNC_ADD);
-          glBlendFunc (GL_ZERO, GL_SRC_COLOR);
+          if (premultiplied_alpha)
+            glBlendFuncSeparate (GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+          else
+            glBlendFunc (GL_ZERO, GL_SRC_COLOR);
           break;
 
         case GTHREE_BLEND_CUSTOM:
@@ -282,19 +365,39 @@ gthree_gl_state_set_blending (GthreeGLState *state,
           break;
         }
       state->blending = blending;
+      state->premultiplied_alpha = premultiplied_alpha;
     }
 
   if (blending == GTHREE_BLEND_CUSTOM)
     {
-      if (blend_equation != state->blend_equation)
+      GthreeBlendEquation alpha_eq = gthree_material_get_blend_equation_alpha (material);
+      GthreeBlendFactor alpha_src = gthree_material_get_blend_src_alpha (material);
+      GthreeBlendFactor alpha_dst = gthree_material_get_blend_dst_alpha (material);
+      guint eq = alpha_eq == GTHREE_BLEND_EQUATION_INHERIT ? blend_equation : (guint) alpha_eq;
+      guint src = alpha_src == GTHREE_BLEND_FACTOR_INHERIT ? blend_src : (guint) alpha_src;
+      guint dst = alpha_dst == GTHREE_BLEND_FACTOR_INHERIT ? blend_dst : (guint) alpha_dst;
+      const graphene_vec3_t *color = gthree_material_get_blend_color (material);
+      float alpha = gthree_material_get_blend_alpha (material);
+      if (!graphene_vec3_equal (color, &state->blend_color) || alpha != state->blend_alpha)
         {
-          glBlendEquation (blend_equation);
+          glBlendColor (graphene_vec3_get_x (color), graphene_vec3_get_y (color),
+                        graphene_vec3_get_z (color), alpha);
+          state->blend_color = *color;
+          state->blend_alpha = alpha;
+        }
+      if (blend_equation != state->blend_equation || eq != state->blend_equation_alpha)
+        {
+          glBlendEquationSeparate (blend_equation, eq);
+          state->blend_equation_alpha = eq;
           state->blend_equation = blend_equation;
         }
 
-      if (blend_src != state->blend_src || blend_dst != state->blend_dst)
+      if (blend_src != state->blend_src || blend_dst != state->blend_dst ||
+          src != state->blend_src_alpha || dst != state->blend_dst_alpha)
         {
-          glBlendFunc (blend_src, blend_dst);
+          glBlendFuncSeparate (blend_src, blend_dst, src, dst);
+          state->blend_src_alpha = src;
+          state->blend_dst_alpha = dst;
 
           state->blend_src = blend_src;
           state->blend_dst = blend_dst;

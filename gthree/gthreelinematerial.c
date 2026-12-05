@@ -22,6 +22,7 @@ typedef struct {
 enum {
   PROP_0,
   PROP_COLOR,
+  PROP_RESOLUTION,
   PROP_LINE_WIDTH,
   PROP_WORLD_UNITS,
   PROP_DASHED,
@@ -55,8 +56,10 @@ set_uniforms (GthreeMaterial *material,
   GthreeRenderTarget *target = gthree_renderer_get_render_target (renderer);
   const graphene_rect_t *viewport = gthree_renderer_get_current_viewport (renderer);
   int ratio = target ? 1 : gthree_renderer_get_pixel_ratio (renderer);
-  graphene_vec2_init (&priv->resolution, MAX (1, graphene_rect_get_width (viewport) / ratio),
+  graphene_vec2_t resolution;
+  graphene_vec2_init (&resolution, MAX (1, graphene_rect_get_width (viewport) / ratio),
                       MAX (1, graphene_rect_get_height (viewport) / ratio));
+  gthree_line_material_set_resolution (GTHREE_LINE_MATERIAL (material), &resolution);
   gthree_uniforms_setq_vec2 (uniforms, GTHREE_QUARK (resolution), &priv->resolution);
   gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (linewidth), priv->line_width);
@@ -93,6 +96,9 @@ set_property (GObject *object, guint prop_id, const GValue *value, GParamSpec *p
   GthreeLineMaterial *self = GTHREE_LINE_MATERIAL (object);
   switch (prop_id)
     {
+    case PROP_RESOLUTION:
+      gthree_line_material_set_resolution (self, g_value_get_boxed (value));
+      break;
     case PROP_COLOR:
       gthree_line_material_set_color (self, g_value_get_boxed (value));
       break;
@@ -129,6 +135,9 @@ get_property (GObject *object, guint prop_id, GValue *value, GParamSpec *pspec)
       gthree_line_material_get_instance_private (GTHREE_LINE_MATERIAL (object));
   switch (prop_id)
     {
+    case PROP_RESOLUTION:
+      g_value_set_boxed (value, &priv->resolution);
+      break;
     case PROP_COLOR:
       g_value_set_boxed (value, &priv->color);
       break;
@@ -169,6 +178,9 @@ gthree_line_material_class_init (GthreeLineMaterialClass *klass)
   material_class->get_shader = get_shader;
   material_class->set_uniforms = set_uniforms;
   material_class->load_default_attribute = load_default_attribute;
+  obj_props[PROP_RESOLUTION] =
+      g_param_spec_boxed ("resolution", "Resolution", "Viewport dimensions", GRAPHENE_TYPE_VEC2,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_COLOR] =
       g_param_spec_boxed ("color", "Color", "Linear RGB color", GRAPHENE_TYPE_VEC3,
                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
@@ -200,6 +212,7 @@ static void
 gthree_line_material_init (GthreeLineMaterial *self)
 {
   GthreeLineMaterialPrivate *priv = gthree_line_material_get_instance_private (self);
+  gthree_material_set_force_single_pass (GTHREE_MATERIAL (self), TRUE);
   priv->shader = gthree_clone_shader_from_library ("wideline");
   graphene_vec3_init (&priv->color, 1, 1, 1);
   graphene_vec2_init (&priv->resolution, 0, 0);
@@ -392,4 +405,15 @@ gthree_line_material_set_dash_offset (GthreeLineMaterial *self, float value)
   priv->dash_offset = value;
   gthree_material_set_needs_update (GTHREE_MATERIAL (self));
   g_object_notify_by_pspec (G_OBJECT (self), obj_props[PROP_DASH_OFFSET]);
+}
+
+void
+gthree_line_material_set_resolution (GthreeLineMaterial *self, const graphene_vec2_t *resolution)
+{
+  GthreeLineMaterialPrivate *priv = gthree_line_material_get_instance_private (self);
+  g_return_if_fail (resolution != NULL);
+  if (graphene_vec2_equal (&priv->resolution, resolution))
+    return;
+  priv->resolution = *resolution;
+  g_object_notify_by_pspec (G_OBJECT (self), obj_props[PROP_RESOLUTION]);
 }

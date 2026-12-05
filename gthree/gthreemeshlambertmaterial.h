@@ -72,10 +72,17 @@ GthreeOperation gthree_mesh_lambert_material_get_combine (GthreeMeshLambertMater
 
 /**
  * gthree_mesh_lambert_material_get_light_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_lambert_material_get_light_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_light_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_light_map (GthreeMeshLambertMaterial *material,
                                                  GthreeTexture *value);
@@ -88,10 +95,17 @@ void gthree_mesh_lambert_material_set_light_map_intensity (GthreeMeshLambertMate
 
 /**
  * gthree_mesh_lambert_material_get_ao_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_lambert_material_get_ao_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_ao_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_ao_map (GthreeMeshLambertMaterial *material,
                                               GthreeTexture *value);
@@ -110,20 +124,34 @@ void gthree_mesh_lambert_material_set_emissive_intensity (GthreeMeshLambertMater
 
 /**
  * gthree_mesh_lambert_material_get_emissive_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_lambert_material_get_emissive_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_emissive_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_emissive_map (GthreeMeshLambertMaterial *material,
                                                     GthreeTexture *value);
 
 /**
  * gthree_mesh_lambert_material_get_bump_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_lambert_material_get_bump_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_bump_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_bump_map (GthreeMeshLambertMaterial *material,
                                                 GthreeTexture *value);
@@ -135,10 +163,17 @@ void gthree_mesh_lambert_material_set_bump_scale (GthreeMeshLambertMaterial *mat
 
 /**
  * gthree_mesh_lambert_material_get_normal_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_lambert_material_get_normal_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_normal_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_normal_map (GthreeMeshLambertMaterial *material,
                                                   GthreeTexture *value);
@@ -159,11 +194,18 @@ void gthree_mesh_lambert_material_set_normal_scale (GthreeMeshLambertMaterial *m
 
 /**
  * gthree_mesh_lambert_material_get_displacement_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *
 gthree_mesh_lambert_material_get_displacement_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_displacement_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_displacement_map (GthreeMeshLambertMaterial *material,
                                                         GthreeTexture *value);
@@ -182,20 +224,34 @@ void gthree_mesh_lambert_material_set_displacement_bias (GthreeMeshLambertMateri
 
 /**
  * gthree_mesh_lambert_material_get_specular_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_lambert_material_get_specular_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_specular_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_specular_map (GthreeMeshLambertMaterial *material,
                                                     GthreeTexture *value);
 
 /**
  * gthree_mesh_lambert_material_get_alpha_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_lambert_material_get_alpha_map (GthreeMeshLambertMaterial *material);
+/**
+ * gthree_mesh_lambert_material_set_alpha_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_lambert_material_set_alpha_map (GthreeMeshLambertMaterial *material,
                                                  GthreeTexture *value);

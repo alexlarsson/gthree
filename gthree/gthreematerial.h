@@ -87,6 +87,13 @@ GTHREE_API
 float gthree_material_get_opacity (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_opacity (GthreeMaterial *material, float opacity);
+/**
+ * gthree_material_get_blend_mode:
+ * @material: the material
+ * @equation: (out) (optional): RGB blend equation
+ * @src_factor: (out) (optional): source RGB blend factor
+ * @dst_factor: (out) (optional): destination RGB blend factor
+ */
 GTHREE_API
 GthreeBlendMode gthree_material_get_blend_mode (GthreeMaterial *material,
                                                 guint *equation,
@@ -98,6 +105,12 @@ void gthree_material_set_blend_mode (GthreeMaterial *material,
                                      guint equation,
                                      guint src_factor,
                                      guint dst_factor);
+/**
+ * gthree_material_get_polygon_offset:
+ * @material: the material
+ * @factor: (out) (optional): polygon offset factor
+ * @units: (out) (optional): polygon offset units
+ */
 GTHREE_API
 gboolean gthree_material_get_polygon_offset (GthreeMaterial *material, float *factor, float *units);
 GTHREE_API
@@ -161,6 +174,116 @@ GTHREE_API
 gboolean gthree_material_get_alpha_to_coverage (GthreeMaterial *material);
 GTHREE_API
 void gthree_material_set_alpha_to_coverage (GthreeMaterial *material, gboolean enabled);
+
+GTHREE_API
+gboolean gthree_material_get_dithering (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_dithering (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+GthreePrecision gthree_material_get_precision (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_precision (GthreeMaterial *material, GthreePrecision value);
+
+GTHREE_API
+gboolean gthree_material_get_premultiplied_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_premultiplied_alpha (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+gboolean gthree_material_get_color_write (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_color_write (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+GthreeCompareFunc gthree_material_get_depth_func (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_depth_func (GthreeMaterial *material, GthreeCompareFunc value);
+
+GTHREE_API
+gboolean gthree_material_get_stencil_write (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_write (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+guint gthree_material_get_stencil_write_mask (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_write_mask (GthreeMaterial *material, guint value);
+
+GTHREE_API
+GthreeCompareFunc gthree_material_get_stencil_func (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_func (GthreeMaterial *material, GthreeCompareFunc value);
+
+GTHREE_API
+int gthree_material_get_stencil_ref (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_ref (GthreeMaterial *material, int value);
+
+GTHREE_API
+guint gthree_material_get_stencil_func_mask (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_func_mask (GthreeMaterial *material, guint value);
+
+GTHREE_API
+GthreeStencilOp gthree_material_get_stencil_fail (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_fail (GthreeMaterial *material, GthreeStencilOp value);
+
+GTHREE_API
+GthreeStencilOp gthree_material_get_stencil_z_fail (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_z_fail (GthreeMaterial *material, GthreeStencilOp value);
+
+GTHREE_API
+GthreeStencilOp gthree_material_get_stencil_z_pass (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_stencil_z_pass (GthreeMaterial *material, GthreeStencilOp value);
+
+GTHREE_API
+GthreeBlendEquation gthree_material_get_blend_equation_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_equation_alpha (GthreeMaterial *material, GthreeBlendEquation value);
+
+GTHREE_API
+GthreeBlendFactor gthree_material_get_blend_src_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_src_alpha (GthreeMaterial *material, GthreeBlendFactor value);
+
+GTHREE_API
+GthreeBlendFactor gthree_material_get_blend_dst_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_dst_alpha (GthreeMaterial *material, GthreeBlendFactor value);
+
+GTHREE_API
+const graphene_vec3_t *gthree_material_get_blend_color (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_color (GthreeMaterial *material, const graphene_vec3_t *value);
+
+GTHREE_API
+float gthree_material_get_blend_alpha (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_blend_alpha (GthreeMaterial *material, float value);
+
+GTHREE_API
+gboolean gthree_material_get_force_single_pass (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_force_single_pass (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+gboolean gthree_material_get_allow_override (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_allow_override (GthreeMaterial *material, gboolean value);
+
+GTHREE_API
+GthreeShadowSide gthree_material_get_shadow_side (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_shadow_side (GthreeMaterial *material, GthreeShadowSide value);
+
+GTHREE_API
+gboolean gthree_material_get_clip_shadows (GthreeMaterial *material);
+GTHREE_API
+void gthree_material_set_clip_shadows (GthreeMaterial *material, gboolean value);
 
 G_END_DECLS
 

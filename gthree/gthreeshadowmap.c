@@ -138,33 +138,6 @@ get_depth_material (GthreeShadowMap *shadows,
       result = customMaterial;
     }
 
-#ifdef TODO
-  if (_renderer.localClippingEnabled &&material.clipShadows ==
-      = true &&material.clippingPlanes.length != = 0)
-    {
-      // in this case we need a unique material instance reflecting the
-      // appropriate state
-
-      var keyA = result.uuid, keyB = material.uuid;
-      var materialsForVariant = _materialCache[keyA];
-
-      if (materialsForVariant == = undefined)
-        {
-          materialsForVariant = {};
-          _materialCache[keyA] = materialsForVariant;
-        }
-
-      var cachedMaterial = materialsForVariant[keyB];
-      if (cachedMaterial == = undefined)
-        {
-          cachedMaterial = result.clone ();
-          materialsForVariant[keyB] = cachedMaterial;
-        }
-
-      result = cachedMaterial;
-    }
-#endif
-
   gthree_material_set_is_visible (result, gthree_material_get_is_visible (material));
   float alpha_test = gthree_material_get_alpha_to_coverage (material)
                          ? 0.5f
@@ -190,25 +163,34 @@ get_depth_material (GthreeShadowMap *shadows,
   if (alpha_test != gthree_material_get_alpha_test (result))
     gthree_material_set_alpha_test (result, alpha_test);
 
-  if (GTHREE_IS_MESH_MATERIAL (material))
-    gthree_mesh_material_set_is_wireframe (
+  gboolean wireframe = GTHREE_IS_MESH_MATERIAL (material) &&
+                       gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material));
+  gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (result), wireframe);
+  if (wireframe)
+    gthree_mesh_material_set_wireframe_line_width (
         GTHREE_MESH_MATERIAL (result),
-        gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)));
+        gthree_mesh_material_get_wireframe_line_width (GTHREE_MESH_MATERIAL (material)));
 
-#ifdef TODO
-  result.side = (material.shadowSide != null) ? material.shadowSide : shadowSide[material.side];
-#endif
+  GthreeShadowSide shadow_side = gthree_material_get_shadow_side (material);
+  GthreeSide side = gthree_material_get_side (material);
+  if (shadow_side != GTHREE_SHADOW_SIDE_AUTO)
+    side = (GthreeSide) shadow_side;
+  else if (side != GTHREE_SIDE_DOUBLE)
+    side = side == GTHREE_SIDE_FRONT ? GTHREE_SIDE_BACK : GTHREE_SIDE_FRONT;
+  if (gthree_material_get_side (result) != side)
+    gthree_material_set_side (result, side);
 
-#ifdef TODO
-  result.clipShadows = material.clipShadows;
-  result.clippingPlanes = material.clippingPlanes;
-  result.clipIntersection = material.clipIntersection;
-#endif
-
-#ifdef TODO
-  result.wireframeLinewidth = material.wireframeLinewidth;
-  result.linewidth = material.linewidth;
-#endif
+  gboolean clip = gthree_material_get_clip_shadows (material);
+  gthree_material_set_clip_shadows (result, clip);
+  GArray *planes = gthree_material_get_clipping_planes (result);
+  g_array_set_size (planes, 0);
+  if (clip)
+    {
+      GArray *source = gthree_material_get_clipping_planes (material);
+      g_array_append_vals (planes, source->data, source->len);
+      gthree_material_set_clip_intersection (result,
+                                             gthree_material_get_clip_intersection (material));
+    }
 
   if (isPointLight && GTHREE_IS_MESH_DISTANCE_MATERIAL (result))
     {
@@ -275,7 +257,7 @@ shadow_map_render_object (GthreeShadowMap *shadows,
                       gthree_camera_get_near (shadow_camera),
                       gthree_camera_get_far (shadow_camera));
                   GthreeRenderListItem item = { object, geometry, depth_material, group };
-                  shadows->draw_item (renderer, shadow_camera, NULL, depth_material, &item, FALSE);
+                  shadows->draw_item (renderer, shadow_camera, NULL, depth_material, &item);
                 }
             }
           else
@@ -318,7 +300,6 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
   g_set_object (&current_render_target, saved_target);
 
   // Set GL state for depth map.
-  gthree_gl_state_set_blending (shadows->state, GTHREE_BLEND_NO, 0, 0, 0);
   gthree_gl_state_set_depth_test (shadows->state, TRUE);
 
   gthree_gl_state_set_clear_color (shadows->state, graphene_vec3_init (&c, 1, 1, 1), 1,

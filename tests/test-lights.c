@@ -55,7 +55,7 @@ test_hemisphere_light (GthreeScene **scene, GthreeCamera **camera)
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
 }
 
-static void
+static GthreeMesh *
 setup_shadow_scene (GthreeScene **scene, GthreeCamera **camera)
 {
   *scene = gthree_scene_new ();
@@ -98,6 +98,7 @@ setup_shadow_scene (GthreeScene **scene, GthreeCamera **camera)
   gthree_object_set_rotation (GTHREE_OBJECT (floor_mesh), graphene_euler_init (&euler, -90, 0, 0));
   gthree_object_set_receive_shadow (GTHREE_OBJECT (floor_mesh), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (floor_mesh));
+  return floor_mesh;
 }
 
 static void
@@ -114,6 +115,43 @@ test_shadow (GthreeScene **scene, GthreeCamera **camera)
   gthree_object_set_position_xyz (GTHREE_OBJECT (sphere), 0, 1.2, 0);
   gthree_object_set_cast_shadow (GTHREE_OBJECT (sphere), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (sphere));
+}
+
+static void
+test_matcap_shadow (GthreeScene **scene, GthreeCamera **camera)
+{
+  GthreeMesh *floor = setup_shadow_scene (scene, camera);
+  g_autoptr(GthreeShadowMaterial) receiver = gthree_shadow_material_new ();
+  gthree_material_set_opacity (GTHREE_MATERIAL (receiver), 0.65);
+  gthree_mesh_set_material (floor, 0, GTHREE_MATERIAL (receiver));
+  graphene_vec3_t background;
+  gthree_scene_set_background_color (*scene, graphene_vec3_init (&background, 0.48, 0.56, 0.66));
+
+  static const guint8 colors[] = { 18, 30,  65,  255, 40,  100, 160, 255,
+                                   48, 155, 175, 255, 255, 225, 175, 255 };
+  g_autoptr(GBytes) bytes = g_bytes_new_static (colors, sizeof colors);
+  g_autoptr(GthreeTexture) texture =
+                gthree_texture_new_from_bytes (bytes, 2, 2, 8, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0);
+  g_autoptr(GthreeMeshMatcapMaterial) matcap = gthree_mesh_matcap_material_new ();
+  gthree_mesh_matcap_material_set_matcap (matcap, texture);
+  g_autoptr(GthreeGeometry) geometry = test_geometry_torus_knot ();
+  g_autoptr(GthreeMesh) knot = gthree_mesh_new (geometry, GTHREE_MATERIAL (matcap));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (knot), 0, 0.9, 0);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (knot), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (knot));
+
+  const float vertices[] = { -1.6,  0.01, 1.15, 1.6,   0.01, 1.15, 1.6, 0.01,
+                             -1.15, -1.6, 0.01, -1.15, -1.6, 0.01, 1.15 };
+  g_autoptr(GthreeGeometry) outline = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_from_float ("position", vertices, 5, 3);
+  gthree_geometry_add_attribute (outline, "position", position);
+  g_autoptr(GthreeLineDashedMaterial) dashed = gthree_line_dashed_material_new ();
+  gthree_line_dashed_material_set_dash_size (dashed, 0.18);
+  gthree_line_dashed_material_set_gap_size (dashed, 0.09);
+  g_autoptr(GthreeLine) line = gthree_line_new (outline, GTHREE_MATERIAL (dashed));
+  gthree_line_compute_line_distances (line);
+  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (line));
 }
 
 static void
@@ -137,6 +175,7 @@ test_shadow_groups (GthreeScene **scene, GthreeCamera **camera)
       gthree_mesh_basic_material_set_color (material,
                                             graphene_vec3_init (&color, i == 0, 0.25, i == 2));
       gthree_material_set_is_visible (GTHREE_MATERIAL (material), i != 1);
+      gthree_material_set_side (GTHREE_MATERIAL (material), GTHREE_SIDE_DOUBLE);
       gthree_geometry_add_group (geometry, 3 * i, 3, i);
       gthree_mesh_set_material (caster, i, GTHREE_MATERIAL (material));
     }
@@ -197,6 +236,7 @@ register_light_tests (void)
   register_test ("point-light", test_point_light);
   register_test ("hemisphere-light", test_hemisphere_light);
   register_test ("rect-area-lights", test_rect_area_lights);
+  register_test_full ("matcap-shadow", test_matcap_shadow, shadow_renderer_setup);
   register_test_full ("shadow-groups", test_shadow_groups, shadow_renderer_setup);
   register_test_full ("shadow", test_shadow, shadow_renderer_setup);
 }

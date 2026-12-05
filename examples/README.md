@@ -14,6 +14,7 @@ starting points after the [application guide](https://alexlarsson.github.io/gthr
 | Procedural tracks, skinning and morph targets | [testanimation.c](testanimation.c), [skinning.c](skinning.c), [morphtargets.c](morphtargets.c) |
 | Pointer picking | [interactive.c](interactive.c) |
 | Many copies of a mesh | [instancing.c](instancing.c), [instancing-morph.c](instancing-morph.c) |
+| Animated dashed box, matcap shading and a shadow receiver | [dashed-lines.c](dashed-lines.c), adapted from [three.js dashed lines](https://threejs.org/examples/webgl_lines_dashed.html) |
 | Thick lines, points and sprites | [wide-lines.c](wide-lines.c), [points.c](points.c), [sprites.c](sprites.c) |
 | Shadows and clipping | [shadow.c](shadow.c), [clipping.c](clipping.c) |
 | Several views or a rendered texture | [multi.c](multi.c), [rendertarget.c](rendertarget.c) |

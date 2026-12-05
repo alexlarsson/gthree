@@ -53,16 +53,20 @@ void gthree_bump_map_set_params (const GthreeBumpMap *map,
                                  GthreeMeshMaterial *material,
                                  GthreeProgramParameters *params);
 void gthree_bump_map_set_uniforms (const GthreeBumpMap *map,
-                                   GthreeMaterial *material,
+                                   GthreeRenderer *renderer,
                                    GthreeUniforms *uniforms);
 void gthree_normal_map_set_params (const GthreeNormalMap *map,
                                    GthreeNormalMapType type,
                                    GthreeProgramParameters *params);
 void gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
-                                     GthreeMaterial *material,
+                                     GthreeRenderer *renderer,
                                      GthreeUniforms *uniforms,
                                      GQuark texture_name,
                                      GQuark scale_name);
+
+GthreeSide gthree_renderer_get_draw_side (GthreeRenderer *renderer);
+
+#define GTHREE_PARAM_ALIAS ((GParamFlags) (1 << G_PARAM_USER_SHIFT))
 
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
 void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
@@ -126,6 +130,7 @@ struct _GthreeLightSetup {
 struct _GthreeProgramParameters {
   guint precision : 2;          /* GthreePrecision */
   guint output_color_space : 3; /* GthreeColorSpace */
+  guint raw_shader : 1;
   guint map : 1;
   guint matcap : 1;
   guint env_map : 1;
@@ -179,6 +184,9 @@ struct _GthreeProgramParameters {
   guint opaque : 1;
 
   /* Advanced PBR material features */
+  guint diffuse_roughness : 1;
+  guint diffuse_roughness_map : 1;
+  guint retroreflectivity : 1;
   guint anisotropy : 1;
   guint anisotropy_map : 1;
   guint clearcoat : 1;
@@ -196,7 +204,7 @@ struct _GthreeProgramParameters {
   guint transmission_map : 1;
   guint thickness_map : 1;
 
-  guint8 alpha_test;
+  guint alpha_test : 1;
 
   guint8 map_channel;
   guint8 alpha_map_channel;
@@ -212,6 +220,7 @@ struct _GthreeProgramParameters {
   guint8 roughness_map_channel;
   guint8 metalness_map_channel;
   guint8 gradient_map_channel;
+  guint8 diffuse_roughness_map_channel;
   guint8 anisotropy_map_channel;
   guint8 clearcoat_map_channel;
   guint8 clearcoat_roughness_map_channel;
@@ -250,6 +259,7 @@ struct _GthreeMaterialProperties {
   GthreeProgram *program;   /* Owned by the renderer's program cache */
   GthreeUniforms *uniforms; /* Borrowed from program_uniforms */
   GHashTable *program_uniforms;
+  gboolean use_clipping;
   GthreeShader *source_shader;
   GthreeUniforms *source_uniforms; /* Owned by the material's shader */
   guint64 uniforms_version;

@@ -9,8 +9,7 @@ typedef void (*GthreeShadowDrawFunc) (GthreeRenderer *renderer,
                                       GthreeCamera *camera,
                                       GthreeFog *fog,
                                       GthreeMaterial *material,
-                                      GthreeRenderListItem *item,
-                                      gboolean use_blending);
+                                      GthreeRenderListItem *item);
 
 typedef struct {
   GthreeRenderer *renderer;

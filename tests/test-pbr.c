@@ -339,12 +339,43 @@ test_scene_env_roughness (GthreeScene **scene, GthreeCamera **camera)
     }
 }
 
+static void
+test_physical_surface (GthreeScene **scene, GthreeCamera **camera)
+{
+  *scene = gthree_scene_new ();
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 4.0 / 3.0, 0.1, 100));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 3.5);
+  add_envmap_lights (*scene);
+  g_autoptr(GthreeCubeTexture) env = test_cube_texture_colored ();
+  g_autoptr(GthreeTexture) checker = test_load_texture ("checkerboard.png");
+  gthree_texture_set_encoding (checker, GTHREE_ENCODING_FORMAT_LINEAR);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_sphere (0.53, 64, 32);
+  for (int i = 0; i < 3; i++)
+    {
+      graphene_vec3_t color;
+      g_autoptr(GthreeMeshPhysicalMaterial) material = gthree_mesh_physical_material_new ();
+      g_object_set (material, "color", graphene_vec3_init (&color, 0.75, 0.17, 0.05), "roughness",
+                    0.27f, "metalness", 0.2f, "env-map", env, NULL);
+      if (i == 1)
+        {
+          gthree_mesh_physical_material_set_diffuse_roughness (material, 1);
+          gthree_mesh_physical_material_set_diffuse_roughness_map (material, checker);
+        }
+      if (i == 2)
+        gthree_mesh_physical_material_set_retroreflectivity (material, 1);
+      g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+      gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), (i - 1) * 1.2, 0, 0);
+      gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (mesh));
+    }
+}
+
 void
 register_pbr_tests (void)
 {
   register_test ("envmap-standard", test_envmap_standard);
   register_test ("standard-roughness", test_standard_roughness);
   register_test ("standard-metalness", test_standard_metalness);
+  register_test ("physical-surface", test_physical_surface);
   register_test ("physical-clearcoat", test_physical_clearcoat);
   register_test ("physical-sheen", test_physical_sheen);
   register_test ("physical-transmission", test_physical_transmission);

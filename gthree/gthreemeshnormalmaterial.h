@@ -40,10 +40,17 @@ void gthree_mesh_normal_material_set_shading_type (GthreeMeshNormalMaterial *nor
 
 /**
  * gthree_mesh_normal_material_get_bump_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_normal_material_get_bump_map (GthreeMeshNormalMaterial *material);
+/**
+ * gthree_mesh_normal_material_set_bump_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_normal_material_set_bump_map (GthreeMeshNormalMaterial *material,
                                                GthreeTexture *value);
@@ -55,10 +62,17 @@ void gthree_mesh_normal_material_set_bump_scale (GthreeMeshNormalMaterial *mater
 
 /**
  * gthree_mesh_normal_material_get_normal_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *gthree_mesh_normal_material_get_normal_map (GthreeMeshNormalMaterial *material);
+/**
+ * gthree_mesh_normal_material_set_normal_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_normal_material_set_normal_map (GthreeMeshNormalMaterial *material,
                                                  GthreeTexture *value);
@@ -79,11 +93,18 @@ void gthree_mesh_normal_material_set_normal_scale (GthreeMeshNormalMaterial *mat
 
 /**
  * gthree_mesh_normal_material_get_displacement_map:
+ * @material: the material
+ *
  * Returns: (transfer none) (nullable): the texture
  */
 GTHREE_API
 GthreeTexture *
 gthree_mesh_normal_material_get_displacement_map (GthreeMeshNormalMaterial *material);
+/**
+ * gthree_mesh_normal_material_set_displacement_map:
+ * @material: the material
+ * @value: (nullable): the texture, or %NULL to clear it
+ */
 GTHREE_API
 void gthree_mesh_normal_material_set_displacement_map (GthreeMeshNormalMaterial *material,
                                                        GthreeTexture *value);

@@ -1,4 +1,5 @@
 private_headers = [
+  'gthreematerialaccessorsprivate.h',
   'gthreepostprocessingprivate.h',
   'gthreeoutputprivate.h',
   'gthreepmremgeneratorprivate.h',

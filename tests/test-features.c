@@ -493,9 +493,37 @@ test_standard_box (GthreeScene **scene, GthreeCamera **camera)
   gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (box));
 }
 
+static void
+test_lod (GthreeScene **scene, GthreeCamera **camera)
+{
+  *scene = gthree_scene_new ();
+  *camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 1.5, -1.5, 0.1, 25));
+  gthree_camera_set_zoom (*camera, 1.25);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 5);
+  g_autoptr(GthreeMeshNormalMaterial) material = gthree_mesh_normal_material_new ();
+  g_autoptr(GthreeGeometry) sphere = gthree_geometry_new_sphere (0.45, 40, 24);
+  g_autoptr(GthreeGeometry) polyhedron = gthree_geometry_new_icosahedron (0.45, 0);
+  g_autoptr(GthreeGeometry) box = gthree_geometry_new_box (0.78, 0.78, 0.78, 1, 1, 1);
+  GthreeGeometry *geometry[] = { sphere, polyhedron, box };
+  const float distances[] = { 0, 3.5, 7 };
+  for (int i = 0; i < 3; i++)
+    {
+      g_autoptr(GthreeLOD) lod = gthree_lod_new ();
+      for (int j = 2; j >= 0; j--)
+        {
+          g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry[j], GTHREE_MATERIAL (material));
+          gthree_lod_add_level (lod, GTHREE_OBJECT (mesh), distances[j], 0.05);
+        }
+      gthree_object_set_position_xyz (GTHREE_OBJECT (lod), (i - 1) * 1.05, 0, 2 - 4 * i);
+      gthree_object_set_rotation_xyz (GTHREE_OBJECT (lod), 15, 25, 0);
+      gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (lod));
+    }
+}
+
 void
 register_feature_tests (void)
 {
+  register_test ("lod", test_lod);
   register_test ("fog", test_fog);
   register_test ("transparency", test_transparency);
   register_test ("multi-material", test_multi_material);

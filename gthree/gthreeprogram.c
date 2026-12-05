@@ -345,6 +345,42 @@ append_uv_channel_define (GString *str,
     active_channels[channel - 1] = TRUE;
 }
 
+static void
+append_raw_prefix (GString *out, const char **source, const char *shader_name, GPtrArray *defines)
+{
+  const char *p = *source;
+  while (*p)
+    {
+      if (g_ascii_isspace (*p))
+        p++;
+      else if (g_str_has_prefix (p, "//"))
+        p += strcspn (p, "\n");
+      else if (g_str_has_prefix (p, "/*") && strstr (p + 2, "*/"))
+        p = strstr (p + 2, "*/") + 2;
+      else
+        break;
+    }
+  if (*p == '#')
+    {
+      p++;
+      while (*p == ' ' || *p == '\t')
+        p++;
+      if (g_str_has_prefix (p, "version") && g_ascii_isspace (p[7]))
+        {
+          p += strcspn (p, "\n");
+          g_string_append_len (out, *source, p - *source);
+          g_string_append_c (out, '\n');
+          *source = p;
+        }
+    }
+
+  g_string_append (out, "#define SHADER_TYPE RawShaderMaterial\n");
+  if (shader_name)
+    g_string_append_printf (out, "#define SHADER_NAME %s\n", shader_name);
+  if (defines)
+    generate_defines (out, defines);
+}
+
 GthreeProgram *
 gthree_program_new (GthreeShader *shader,
                     GthreeProgramParameters *parameters,
@@ -445,7 +481,12 @@ gthree_program_new (GthreeShader *shader,
 
   shader_name = gthree_shader_get_name (shader);
 
-  if (TRUE /*! material instanceof THREE.RawShaderMaterial */)
+  if (parameters->raw_shader)
+    {
+      append_raw_prefix (vertex, &vertex_shader, shader_name, defines);
+      append_raw_prefix (fragment, &fragment_shader, shader_name, defines);
+    }
+  else
     {
       gboolean is_gles = !epoxy_is_desktop_gl ();
 
@@ -502,6 +543,8 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (vertex, "#define USE_SPECULAR_INTENSITYMAP\n");
       if (parameters->roughness_map)
         g_string_append (vertex, "#define USE_ROUGHNESSMAP\n");
+      if (parameters->diffuse_roughness_map)
+        g_string_append (vertex, "#define USE_DIFFUSE_ROUGHNESSMAP\n");
       if (parameters->metalness_map)
         g_string_append (vertex, "#define USE_METALNESSMAP\n");
       if (parameters->alpha_map)
@@ -534,6 +577,9 @@ gthree_program_new (GthreeShader *shader,
       if (parameters->metalness_map)
         append_uv_channel_define (vertex, "METALNESSMAP_UV", parameters->metalness_map_channel,
                                   active_channels);
+      if (parameters->diffuse_roughness_map)
+        append_uv_channel_define (vertex, "DIFFUSE_ROUGHNESSMAP_UV",
+                                  parameters->diffuse_roughness_map_channel, active_channels);
       if (parameters->roughness_map)
         append_uv_channel_define (vertex, "ROUGHNESSMAP_UV", parameters->roughness_map_channel,
                                   active_channels);
@@ -802,6 +848,12 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (fragment, "#define USE_SPECULAR_INTENSITYMAP\n");
       if (parameters->roughness_map)
         g_string_append (fragment, "#define USE_ROUGHNESSMAP\n");
+      if (parameters->diffuse_roughness_map)
+        g_string_append (fragment, "#define USE_DIFFUSE_ROUGHNESSMAP\n");
+      if (parameters->diffuse_roughness)
+        g_string_append (fragment, "#define USE_DIFFUSE_ROUGHNESS\n");
+      if (parameters->retroreflectivity)
+        g_string_append (fragment, "#define USE_RETROREFLECTION\n");
       if (parameters->metalness_map)
         g_string_append (fragment, "#define USE_METALNESSMAP\n");
       if (parameters->alpha_map)

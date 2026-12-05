@@ -8,7 +8,7 @@
 #include "prop-editor.h"
 
 #define N_OBJECT_TYPES 4
-#define N_MATERIALS 5
+#define N_MATERIALS 6
 
 GthreeObject *objects[N_OBJECT_TYPES];
 GthreeMaterial *materials[N_MATERIALS];
@@ -59,6 +59,8 @@ sample_material (int num)
     case 4:
       return GTHREE_MATERIAL (gthree_mesh_toon_material_new ());
       break;
+    case 5:
+      return GTHREE_MATERIAL (gthree_mesh_matcap_material_new ());
     default:
       g_assert_not_reached ();
     }

@@ -246,9 +246,9 @@ gthree_mesh_standard_material_real_set_uniforms (GthreeMaterial *material,
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (metalnessMap), priv->metalness_map);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (emissiveMap), priv->emissive_map);
 
-  gthree_bump_map_set_uniforms (&priv->bump, material, uniforms);
+  gthree_bump_map_set_uniforms (&priv->bump, renderer, uniforms);
 
-  gthree_normal_map_set_uniforms (&priv->normal, material, uniforms, GTHREE_QUARK (normalMap),
+  gthree_normal_map_set_uniforms (&priv->normal, renderer, uniforms, GTHREE_QUARK (normalMap),
                                   GTHREE_QUARK (normalScale));
 
   if (priv->displacement_map)

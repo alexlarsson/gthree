@@ -61,6 +61,10 @@ void gthree_line_material_set_dash_offset (GthreeLineMaterial *material, float v
 GTHREE_API
 const graphene_vec2_t *gthree_line_material_get_resolution (GthreeLineMaterial *self);
 
+GTHREE_API
+void gthree_line_material_set_resolution (GthreeLineMaterial *self,
+                                          const graphene_vec2_t *resolution);
+
 G_END_DECLS
 
 #endif

@@ -28,6 +28,7 @@
 #include <gthree/gthreeinstancedmesh.h>
 #include <gthree/gthreeobject.h>
 #include <gthree/gthreegroup.h>
+#include <gthree/gthreelod.h>
 #include <gthree/gthreerenderer.h>
 #include <gthree/gthreeresourcegroup.h>
 #include <gthree/gthreescene.h>
@@ -49,6 +50,7 @@
 #include <gthree/gthreemeshstandardmaterial.h>
 #include <gthree/gthreemeshphysicalmaterial.h>
 #include <gthree/gthreemeshnormalmaterial.h>
+#include <gthree/gthreerawshadermaterial.h>
 #include <gthree/gthreeshadowmaterial.h>
 #include <gthree/gthreemeshmatcapmaterial.h>
 #include <gthree/gthreelinedashedmaterial.h>

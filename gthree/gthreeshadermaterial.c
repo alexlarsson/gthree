@@ -2,15 +2,17 @@
 #include <epoxy/gl.h>
 
 #include "gthreeshadermaterial.h"
+#include "gthreematerialaccessorsprivate.h"
 #include "gthreetypebuiltins.h"
 #include "gthreeprivate.h"
 
 typedef struct {
+  gboolean clipping;
   GthreeShader *shader;
 
   GthreeShadingType shading_type;
-  gboolean vertex_colors;
 
+  float line_width;
   gboolean use_lights;
   gboolean skinning;
   gboolean morphTargets;
@@ -22,10 +24,11 @@ enum {
   PROP_0,
 
   PROP_SHADER,
-  PROP_VERTEX_COLORS,
   PROP_SHADING_TYPE,
+  PROP_LINE_WIDTH,
   PROP_USE_LIGHTS,
 
+  PROP_CLIPPING,
   N_PROPS
 };
 
@@ -63,8 +66,9 @@ gthree_shader_material_init (GthreeShaderMaterial *shader)
 {
   GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
 
-  priv->vertex_colors = FALSE;
+  gthree_material_set_force_single_pass (GTHREE_MATERIAL (shader), TRUE);
   priv->shading_type = GTHREE_SHADING_SMOOTH;
+  priv->line_width = 1;
   priv->use_lights = FALSE;
   gthree_material_set_fog (GTHREE_MATERIAL (shader), FALSE);
 }
@@ -88,7 +92,7 @@ gthree_shader_material_real_set_params (GthreeMaterial *material, GthreeProgramP
 
   GTHREE_MATERIAL_CLASS (gthree_shader_material_parent_class)->set_params (material, params);
 
-  params->vertex_colors = priv->vertex_colors;
+  params->flat_shading = priv->shading_type == GTHREE_SHADING_FLAT;
 }
 
 static void
@@ -159,6 +163,9 @@ gthree_shader_material_set_property (GObject *obj,
 
   switch (prop_id)
     {
+    case PROP_CLIPPING:
+      gthree_shader_material_set_clipping (shader, g_value_get_boolean (value));
+      break;
     case PROP_SHADER:
       g_set_object (&priv->shader, g_value_get_object (value));
       break;
@@ -167,10 +174,9 @@ gthree_shader_material_set_property (GObject *obj,
       gthree_shader_material_set_shading_type (shader, g_value_get_enum (value));
       break;
 
-    case PROP_VERTEX_COLORS:
-      gthree_shader_material_set_vertex_colors (shader, g_value_get_boolean (value));
+    case PROP_LINE_WIDTH:
+      gthree_shader_material_set_line_width (shader, g_value_get_float (value));
       break;
-
     case PROP_USE_LIGHTS:
       gthree_shader_material_set_use_lights (shader, g_value_get_boolean (value));
       break;
@@ -188,6 +194,9 @@ gthree_shader_material_get_property (GObject *obj, guint prop_id, GValue *value,
 
   switch (prop_id)
     {
+    case PROP_CLIPPING:
+      g_value_set_boolean (value, gthree_shader_material_get_clipping (shader));
+      break;
     case PROP_SHADER:
       g_value_set_object (value, priv->shader);
       break;
@@ -196,10 +205,9 @@ gthree_shader_material_get_property (GObject *obj, guint prop_id, GValue *value,
       g_value_set_enum (value, priv->shading_type);
       break;
 
-    case PROP_VERTEX_COLORS:
-      g_value_set_boolean (value, priv->vertex_colors);
+    case PROP_LINE_WIDTH:
+      g_value_set_float (value, priv->line_width);
       break;
-
     case PROP_USE_LIGHTS:
       g_value_set_boolean (value, priv->use_lights);
       break;
@@ -228,15 +236,18 @@ gthree_shader_material_class_init (GthreeShaderMaterialClass *klass)
   material_class->needs_view_matrix = gthree_shader_material_needs_view_matrix;
   material_class->needs_camera_pos = gthree_shader_material_needs_camera_pos;
 
+  obj_props[PROP_CLIPPING] =
+      g_param_spec_boolean ("clipping", "clipping", "clipping", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHADER] =
       g_param_spec_object ("shader", "Shader", "Shader", GTHREE_TYPE_SHADER,
                            G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHADING_TYPE] =
       g_param_spec_enum ("shading-type", "Shading Type", "Shading Type", GTHREE_TYPE_SHADING_TYPE,
                          GTHREE_SHADING_SMOOTH, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_VERTEX_COLORS] =
-      g_param_spec_boolean ("vertex-colors", "Vertex Colors", "Vertex Colors", FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_LINE_WIDTH] =
+      g_param_spec_float ("line-width", "Line width", "Width of line primitives", 0, G_MAXFLOAT, 1,
+                          G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_USE_LIGHTS] = g_param_spec_boolean (
       "use-lights", "Use Lights", "Use Lights", FALSE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
@@ -275,25 +286,13 @@ gthree_shader_material_set_shading_type (GthreeShaderMaterial *shader,
 void
 gthree_shader_material_set_vertex_colors (GthreeShaderMaterial *shader, gboolean vertex_colors)
 {
-  GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
-
-  vertex_colors = !!vertex_colors;
-  if (priv->vertex_colors == vertex_colors)
-    return;
-
-  priv->vertex_colors = vertex_colors;
-
-  gthree_material_set_needs_update (GTHREE_MATERIAL (shader));
-
-  g_object_notify_by_pspec (G_OBJECT (shader), obj_props[PROP_VERTEX_COLORS]);
+  gthree_material_set_vertex_colors (GTHREE_MATERIAL (shader), vertex_colors);
 }
 
 gboolean
 gthree_shader_material_get_vertex_colors (GthreeShaderMaterial *shader)
 {
-  GthreeShaderMaterialPrivate *priv = gthree_shader_material_get_instance_private (shader);
-
-  return priv->vertex_colors;
+  return gthree_material_get_vertex_colors (GTHREE_MATERIAL (shader));
 }
 
 void
@@ -320,3 +319,17 @@ gthree_shader_material_get_use_lights (GthreeShaderMaterial *shader)
 
   return priv->use_lights;
 }
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeShaderMaterial,
+                                  gthree_shader_material,
+                                  float,
+                                  line_width,
+                                  line_width,
+                                  PROP_LINE_WIDTH)
+
+GTHREE_MATERIAL_SCALAR_ACCESSORS (GthreeShaderMaterial,
+                                  gthree_shader_material,
+                                  gboolean,
+                                  clipping,
+                                  clipping,
+                                  PROP_CLIPPING)

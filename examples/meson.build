@@ -4,6 +4,8 @@ examples = [
   'dynamic-cubemap',
   'effects',
   'wide-lines',
+  'dashed-lines',
+  'lod',
   'envmap',
   'gtklogo',
   'interactive',

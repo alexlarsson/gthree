@@ -72,6 +72,7 @@ init_snow (GthreeScene *scene)
   GthreePointsMaterial *material = gthree_points_material_new ();
   gthree_points_material_set_size (material, 150);
   gthree_points_material_set_map (material, snowflake_texture);
+  gthree_material_set_is_transparent (GTHREE_MATERIAL (material), TRUE);
   graphene_vec3_t color;
   graphene_vec3_init (&color, 0.5, 0.5, 1.0);
   gthree_points_material_set_color (material, &color);

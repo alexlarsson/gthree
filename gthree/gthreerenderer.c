@@ -23,6 +23,7 @@
 #include "gthreelinebasicmaterial.h"
 #include "gthreeprimitives.h"
 #include "gthreegroup.h"
+#include "gthreelod.h"
 #include "gthreeattribute.h"
 #include "gthreesprite.h"
 #include "gthreepoints.h"
@@ -140,15 +141,14 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeRenderer, gthree_renderer, G_TYPE_OBJECT);
 G_DEFINE_QUARK (gthree - renderer - error, gthree_renderer_error)
 static G_DEFINE_QUARK (morphTargetInfluences[0], morph_target_influences)
 
-static void clear (gboolean color, gboolean depth, gboolean stencil);
+static void clear (GthreeGLState *state, gboolean color, gboolean depth, gboolean stencil);
 static void set_clear_color (GthreeRenderer *renderer, const graphene_vec3_t *color, float alpha);
 
 static void render_item (GthreeRenderer *renderer,
                          GthreeCamera *camera,
                          GthreeFog *fog,
                          GthreeMaterial *material,
-                         GthreeRenderListItem *item,
-                         gboolean use_blending);
+                         GthreeRenderListItem *item);
 
 /* Call this whenever we're sure that the renderer gl context is
    current, this is used by the resource system to track of whether
@@ -1437,10 +1437,7 @@ gthree_renderer_clear (GthreeRenderer *renderer, gboolean color, gboolean depth,
   if (color)
     set_clear_color (renderer, &priv->clear_color, priv->clear_alpha);
 
-  if (depth)
-    gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
-
-  clear (color, depth, stencil);
+  clear (&priv->gl_state, color, depth, stencil);
   mark_render_target_changed (renderer, color, depth || stencil);
 
   gthree_renderer_pop_current (renderer);
@@ -1454,9 +1451,7 @@ gthree_renderer_clear_depth (GthreeRenderer *renderer)
 
   gthree_renderer_push_current (renderer);
 
-  gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
-
-  clear (FALSE, TRUE, FALSE);
+  clear (&priv->gl_state, FALSE, TRUE, FALSE);
   mark_render_target_changed (renderer, FALSE, TRUE);
 
   gthree_renderer_pop_current (renderer);
@@ -1473,7 +1468,7 @@ gthree_renderer_clear_color (GthreeRenderer *renderer)
 
   set_clear_color (renderer, &priv->clear_color, priv->clear_alpha);
 
-  clear (TRUE, FALSE, FALSE);
+  clear (&priv->gl_state, TRUE, FALSE, FALSE);
   mark_render_target_changed (renderer, TRUE, FALSE);
 
   gthree_renderer_pop_current (renderer);
@@ -1537,6 +1532,11 @@ project_object (GthreeRenderer *renderer,
       if (GTHREE_IS_GROUP (object))
         {
           group_order = gthree_object_get_render_order (object);
+        }
+      else if (GTHREE_IS_LOD (object))
+        {
+          if (gthree_lod_get_auto_update (GTHREE_LOD (object)))
+            gthree_lod_update (GTHREE_LOD (object), camera);
         }
       else if (GTHREE_IS_LIGHT (object))
         {
@@ -1661,10 +1661,14 @@ init_material (GthreeRenderer *renderer,
   shader = gthree_material_get_shader (material);
   GthreeUniforms *source_uniforms = gthree_shader_get_uniforms (shader);
   guint64 uniforms_version = source_uniforms ? gthree_uniforms_get_version (source_uniforms) : 0;
-  if (material_properties->source_shader != shader || material_properties->uniforms == NULL ||
+  gboolean use_clipping = !GTHREE_IS_SHADER_MATERIAL (material) ||
+                          gthree_shader_material_get_clipping (GTHREE_SHADER_MATERIAL (material));
+  if (material_properties->use_clipping != use_clipping ||
+      material_properties->source_shader != shader || material_properties->uniforms == NULL ||
       material_properties->source_uniforms != source_uniforms ||
       material_properties->uniforms_version != uniforms_version)
     {
+      material_properties->use_clipping = use_clipping;
       g_set_object (&material_properties->source_shader, shader);
       g_hash_table_remove_all (material_properties->program_uniforms);
       material_properties->uniforms = NULL;
@@ -1673,10 +1677,11 @@ init_material (GthreeRenderer *renderer,
       material_properties->program = NULL;
     }
 
-  parameters.precision = GTHREE_PRECISION_HIGH;
   parameters.output_color_space = gthree_renderer_get_output_color_space (renderer);
 
   gthree_material_set_params (material, &parameters);
+  parameters.double_sided = priv->render_state->material_side == GTHREE_SIDE_DOUBLE;
+  parameters.flip_sided = priv->render_state->material_side == GTHREE_SIDE_BACK;
 
   parameters.opaque =
       !gthree_material_get_is_transparent (material) &&
@@ -1831,11 +1836,7 @@ init_material (GthreeRenderer *renderer,
   // store the light setup it was created for
   material_properties->light_hash = priv->render_state->lighting.setup.hash;
 
-  if (!GTHREE_IS_SHADER_MATERIAL (material)
-#ifdef TODO
-          || material.clipping == = true
-#endif
-  )
+  if (new_bindings && use_clipping)
     {
       GthreeUniform *uni = gthree_uniforms_lookup (m_uniforms, q_clippingPlanes);
       if (uni == NULL)
@@ -2097,7 +2098,7 @@ set_program (GthreeRenderer *renderer,
       refreshLights = TRUE;
     }
 
-  if (priv->render_state->clipping.enabled)
+  if (priv->render_state->clipping.enabled && material_properties->use_clipping)
     {
       // We always update the clipping planes because they changes outside of the material
       GthreeUniform *uni = gthree_uniforms_lookup (m_uniforms, q_clippingPlanes);
@@ -2318,13 +2319,30 @@ update_morphtargets (GthreeRenderer *renderer,
   }
 }
 
+GthreeSide
+gthree_renderer_get_draw_side (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  return priv->render_state->material_side;
+}
+
+static gboolean
+world_matrix_is_mirrored (GthreeObject *object)
+{
+  float m[16];
+  gthree_object_get_world_matrix_floats (object, m);
+  float determinant = m[0] * (m[5] * m[10] - m[6] * m[9]) + m[1] * (m[6] * m[8] - m[4] * m[10]) +
+                      m[2] * (m[4] * m[9] - m[5] * m[8]);
+  return determinant < 0;
+}
+
 static void
-render_item (GthreeRenderer *renderer,
-             GthreeCamera *camera,
-             GthreeFog *fog,
-             GthreeMaterial *material,
-             GthreeRenderListItem *item,
-             gboolean use_blending)
+render_item_side (GthreeRenderer *renderer,
+                  GthreeCamera *camera,
+                  GthreeFog *fog,
+                  GthreeMaterial *material,
+                  GthreeRenderListItem *item,
+                  GthreeSide side)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
   GthreeGeometry *geometry = item->geometry;
@@ -2345,6 +2363,7 @@ render_item (GthreeRenderer *renderer,
       gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
     wireframe = TRUE;
 
+  priv->render_state->material_side = side;
   program = set_program (renderer, camera, fog, material, object, geometry);
   if (program == NULL || priv->render_state->preparing)
     return;
@@ -2354,19 +2373,12 @@ render_item (GthreeRenderer *renderer,
      PMREM generation via nested render() calls, which leave the renderer's
      GL state cache in a different state. Matching three.js's renderBufferDirect
      where state.setMaterial() follows setProgram(). */
-  if (use_blending)
-    {
-      guint equation, src_factor, dst_factor;
-      GthreeBlendMode mode =
-          gthree_material_get_blend_mode (material, &equation, &src_factor, &dst_factor);
-      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor);
-    }
-  else
-    gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
+  gthree_gl_state_set_blending (&priv->gl_state, material);
   if (gthree_material_get_alpha_to_coverage (material))
     glEnable (GL_SAMPLE_ALPHA_TO_COVERAGE);
   else
     glDisable (GL_SAMPLE_ALPHA_TO_COVERAGE);
+  gthree_gl_state_set_fragment_tests (&priv->gl_state, material);
   gthree_gl_state_set_depth_test (&priv->gl_state, gthree_material_get_depth_test (material));
   gthree_gl_state_set_depth_write (&priv->gl_state, gthree_material_get_depth_write (material));
   {
@@ -2375,7 +2387,8 @@ render_item (GthreeRenderer *renderer,
     polygon_offset = gthree_material_get_polygon_offset (material, &factor, &units);
     gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
   }
-  gthree_gl_state_set_side (&priv->gl_state, gthree_material_get_side (material));
+  gboolean mirrored = GTHREE_IS_MESH (object) && world_matrix_is_mirrored (object);
+  gthree_gl_state_set_side (&priv->gl_state, side, mirrored);
 
   if (GTHREE_IS_MESH (object) && gthree_mesh_has_morph_targets (GTHREE_MESH (object)) &&
       GTHREE_IS_MESH_MATERIAL (material))
@@ -2459,6 +2472,8 @@ render_item (GthreeRenderer *renderer,
       float width = 1.0;
       if (GTHREE_IS_LINE_BASIC_MATERIAL (material))
         width = gthree_line_basic_material_get_line_width (GTHREE_LINE_BASIC_MATERIAL (material));
+      else if (GTHREE_IS_SHADER_MATERIAL (material))
+        width = gthree_shader_material_get_line_width (GTHREE_SHADER_MATERIAL (material));
       gthree_gl_state_set_line_width (&priv->gl_state, width);
       if (GTHREE_IS_LINE_SEGMENTS (object))
         draw_mode = GL_LINES;
@@ -2512,12 +2527,28 @@ render_item (GthreeRenderer *renderer,
     }
 }
 
+static void
+render_item (GthreeRenderer *renderer,
+             GthreeCamera *camera,
+             GthreeFog *fog,
+             GthreeMaterial *material,
+             GthreeRenderListItem *item)
+{
+  GthreeSide side = gthree_material_get_side (material);
+  if (side == GTHREE_SIDE_DOUBLE && gthree_material_get_is_transparent (material) &&
+      !gthree_material_get_force_single_pass (material))
+    {
+      render_item_side (renderer, camera, fog, material, item, GTHREE_SIDE_BACK);
+      side = GTHREE_SIDE_FRONT;
+    }
+  render_item_side (renderer, camera, fog, material, item, side);
+}
+
 static void render_objects (GthreeRenderer *renderer,
                             GthreeScene *scene,
                             GArray *render_list_indexes,
                             GthreeCamera *camera,
                             GthreeFog *fog,
-                            gboolean use_blending,
                             GthreeMaterial *override_material);
 
 static void
@@ -2560,17 +2591,15 @@ render_transmission_pass (GthreeRenderer *renderer,
     }
   gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
 
-  render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, FALSE,
-                  NULL);
-  render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, FALSE,
-                  NULL);
+  render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog, NULL);
+  render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, NULL);
 
   gthree_render_target_update_mipmap (priv->render_state->transmission_render_target, renderer);
 
   gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_mip, NULL);
   g_clear_object (&saved_target);
 
-  render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog, TRUE,
+  render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
                   NULL);
 }
 
@@ -2580,7 +2609,6 @@ render_objects (GthreeRenderer *renderer,
                 GArray *render_list_indexes,
                 GthreeCamera *camera,
                 GthreeFog *fog,
-                gboolean use_blending,
                 GthreeMaterial *override_material)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
@@ -2599,7 +2627,8 @@ render_objects (GthreeRenderer *renderer,
       gthree_object_update_matrix_view (item->object,
                                         gthree_camera_get_world_inverse_matrix (camera));
 
-      if (override_material)
+      if (override_material && item->material &&
+          gthree_material_get_allow_override (item->material))
         material = override_material;
       else
         material = item->material;
@@ -2607,20 +2636,29 @@ render_objects (GthreeRenderer *renderer,
       if (material == NULL)
         continue;
 
-      render_item (renderer, camera, fog, material, item, use_blending);
+      render_item (renderer, camera, fog, material, item);
     }
 }
 
 static void
-clear (gboolean color, gboolean depth, gboolean stencil)
+clear (GthreeGLState *state, gboolean color, gboolean depth, gboolean stencil)
 {
   guint bits = 0;
   if (color)
-    bits |= GL_COLOR_BUFFER_BIT;
+    {
+      gthree_gl_state_set_color_write (state, TRUE);
+      bits |= GL_COLOR_BUFFER_BIT;
+    }
   if (depth)
-    bits |= GL_DEPTH_BUFFER_BIT;
+    {
+      gthree_gl_state_set_depth_write (state, TRUE);
+      bits |= GL_DEPTH_BUFFER_BIT;
+    }
   if (stencil)
-    bits |= GL_STENCIL_BUFFER_BIT;
+    {
+      gthree_gl_state_set_stencil_mask (state, G_MAXUINT);
+      bits |= GL_STENCIL_BUFFER_BIT;
+    }
 
   glClear (bits);
 }
@@ -2635,9 +2673,8 @@ gthree_renderer_render_background (GthreeRenderer *renderer, GthreeScene *scene)
   if (!priv->render_state->preparing && (priv->auto_clear || background.force_clear))
     {
       set_clear_color (renderer, &background.color, background.alpha);
-      if (priv->auto_clear_depth)
-        gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
-      clear (priv->auto_clear_color, priv->auto_clear_depth, priv->auto_clear_stencil);
+      clear (&priv->gl_state, priv->auto_clear_color, priv->auto_clear_depth,
+             priv->auto_clear_stencil);
     }
   gthree_background_update (priv->render_state->background, scene, priv->render_state->render_list);
 }
@@ -2769,53 +2806,21 @@ render_scene (GthreeRenderer *renderer,
 
   fog = gthree_scene_get_fog (scene);
   override_material = gthree_scene_get_override_material (scene);
-  if (override_material)
-    {
-      gboolean polygon_offset;
-      float factor, units;
-      guint equation, src_factor, dst_factor;
-      GthreeBlendMode mode =
-          gthree_material_get_blend_mode (override_material, &equation, &src_factor, &dst_factor);
-
-      gthree_gl_state_set_blending (&priv->gl_state, mode, equation, src_factor, dst_factor);
-
-      gthree_gl_state_set_depth_test (&priv->gl_state,
-                                      gthree_material_get_depth_test (override_material));
-      gthree_gl_state_set_depth_write (&priv->gl_state,
-                                       gthree_material_get_depth_write (override_material));
-      polygon_offset = gthree_material_get_polygon_offset (override_material, &factor, &units);
-      gthree_gl_state_set_polygon_offset (&priv->gl_state, polygon_offset, factor, units);
-
-      render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog,
-                      TRUE, override_material);
-      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, TRUE,
-                      override_material);
-      render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
-                      TRUE, override_material);
-      render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog,
-                      TRUE, override_material);
-    }
+  GthreeRenderList *list = priv->render_state->render_list;
+  render_objects (renderer, scene, list->background, camera, fog, override_material);
+  render_objects (renderer, scene, list->opaque, camera, fog, override_material);
+  if (!preparing && !override_material && list->transmissive->len > 0)
+    render_transmission_pass (renderer, scene, camera, fog);
   else
+    render_objects (renderer, scene, list->transmissive, camera, fog, override_material);
+  render_objects (renderer, scene, list->transparent, camera, fog, override_material);
+
+  if (!preparing)
     {
-      gthree_gl_state_set_blending (&priv->gl_state, GTHREE_BLEND_NO, 0, 0, 0);
-
-      render_objects (renderer, scene, priv->render_state->render_list->background, camera, fog,
-                      FALSE, NULL);
-
-      // opaque pass (front-to-back order)
-      render_objects (renderer, scene, priv->render_state->render_list->opaque, camera, fog, FALSE,
-                      NULL);
-
-      // transmission pass
-      if (!preparing && priv->render_state->render_list->transmissive->len > 0)
-        render_transmission_pass (renderer, scene, camera, fog);
-      if (preparing)
-        render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
-                        FALSE, NULL);
-
-      // transparent pass (back-to-front order)
-      render_objects (renderer, scene, priv->render_state->render_list->transparent, camera, fog,
-                      TRUE, NULL);
+      gthree_gl_state_set_depth_test (&priv->gl_state, TRUE);
+      gthree_gl_state_set_depth_write (&priv->gl_state, TRUE);
+      gthree_gl_state_set_color_write (&priv->gl_state, TRUE);
+      gthree_gl_state_set_polygon_offset (&priv->gl_state, FALSE, 0, 0);
     }
 
   if (!preparing && priv->current_render_target != NULL)

@@ -85,6 +85,7 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           g_assert (shader != NULL);
 
           shader_material = gthree_shader_material_new (shader);
+          gthree_material_set_allow_override (GTHREE_MATERIAL (shader_material), FALSE);
           gthree_material_set_depth_test (GTHREE_MATERIAL (shader_material), FALSE);
           gthree_material_set_depth_write (GTHREE_MATERIAL (shader_material), FALSE);
           gthree_material_set_side (GTHREE_MATERIAL (shader_material), GTHREE_SIDE_BACK);
@@ -137,6 +138,7 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           g_assert (shader != NULL);
 
           shader_material = gthree_shader_material_new (shader);
+          gthree_material_set_allow_override (GTHREE_MATERIAL (shader_material), FALSE);
           gthree_material_set_depth_test (GTHREE_MATERIAL (shader_material), FALSE);
           gthree_material_set_depth_write (GTHREE_MATERIAL (shader_material), FALSE);
           gthree_material_set_side (GTHREE_MATERIAL (shader_material), GTHREE_SIDE_FRONT);
