@@ -402,6 +402,27 @@ tests['shadow'] = () => {
   return result;
 };
 
+tests['lod'] = () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-2, 2, 1.5, -1.5, 0.1, 25);
+  camera.zoom = 1.25;
+  camera.updateProjectionMatrix();
+  camera.position.z = 5;
+  const material = new THREE.MeshNormalMaterial();
+  const geometry = [new THREE.SphereGeometry(0.45, 40, 24),
+    new THREE.IcosahedronGeometry(0.45, 0), new THREE.BoxGeometry(0.78, 0.78, 0.78)];
+  const distances = [0, 3.5, 7];
+  for (let i = 0; i < 3; i++) {
+    const lod = new THREE.LOD();
+    for (let j = 2; j >= 0; j--)
+      lod.addLevel(new THREE.Mesh(geometry[j], material), distances[j], 0.05);
+    lod.position.set((i - 1) * 1.05, 0, 2 - 4 * i);
+    lod.rotation.set(THREE.MathUtils.degToRad(15), THREE.MathUtils.degToRad(25), 0);
+    scene.add(lod);
+  }
+  return { scene, camera };
+};
+
 tests['shadow-groups'] = () => {
   const result = makeShadowScene(new THREE.MeshPhongMaterial({ color: new THREE.Color(0.6, 0.6, 0.6) }));
   const geometry = new THREE.BufferGeometry();

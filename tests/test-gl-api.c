@@ -16,6 +16,73 @@ context_version (Fixture *fixture, gconstpointer data)
 }
 
 static void
+lod_selection (Fixture *fixture, gconstpointer unused)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (45, 1, 0.1, 30));
+  g_autoptr(GthreeLOD) lod = gthree_lod_new ();
+  g_autoptr(GthreeGroup) parent = gthree_group_new ();
+  gthree_object_set_position_xyz (GTHREE_OBJECT (parent), 0, 0, 2);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (parent));
+  gthree_object_add_child (GTHREE_OBJECT (parent), GTHREE_OBJECT (lod));
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (4, 4, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) red = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMeshBasicMaterial) green = gthree_mesh_basic_material_new ();
+  graphene_vec3_t color;
+  gthree_mesh_basic_material_set_color (red, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_mesh_basic_material_set_color (green, graphene_vec3_init (&color, 0, 1, 0));
+  g_autoptr(GthreeMesh) near_mesh = gthree_mesh_new (plane, GTHREE_MATERIAL (red));
+  g_autoptr(GthreeMesh) far_mesh = gthree_mesh_new (plane, GTHREE_MATERIAL (green));
+  g_assert_null (gthree_lod_get_object_for_distance (lod, 5));
+  gthree_object_add_child (GTHREE_OBJECT (parent), GTHREE_OBJECT (far_mesh));
+  gthree_lod_add_level (lod, GTHREE_OBJECT (far_mesh), -10, 0.2);
+  gthree_lod_add_level (lod, GTHREE_OBJECT (near_mesh), 0, 0);
+  float distance, hysteresis;
+  g_assert_true (gthree_lod_get_level (lod, 1, &distance, &hysteresis) == GTHREE_OBJECT (far_mesh));
+  g_assert_cmpfloat (distance, ==, 10);
+  g_assert_cmpfloat (hysteresis, ==, 0.2f);
+
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (16, 16);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  const struct {
+    float distance, zoom;
+    gboolean automatic;
+    guint expected;
+  } views[] = { { 5, 1, TRUE, 0 }, { 9, 1, TRUE, 0 },   { 10, 1, TRUE, 1 }, { 8, 1, TRUE, 1 },
+                { 7, 1, TRUE, 0 }, { 12, 1, FALSE, 0 }, { 12, 1, TRUE, 1 }, { 12, 2, TRUE, 0 } };
+  for (guint i = 0; i < G_N_ELEMENTS (views); i++)
+    {
+      gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, views[i].distance + 2);
+      gthree_camera_set_zoom (camera, views[i].zoom);
+      gthree_lod_set_auto_update (lod, views[i].automatic);
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      g_assert_cmpuint (gthree_lod_get_current_level (lod), ==, views[i].expected);
+      guint8 pixel[4];
+      glReadPixels (8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpuint (pixel[views[i].expected], ==, 255);
+      g_assert_cmpuint (pixel[1 - views[i].expected], ==, 0);
+    }
+
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  graphene_point3d_t origin = GRAPHENE_POINT3D_INIT (0.25, 0, 14);
+  graphene_ray_t ray;
+  graphene_ray_init (&ray, &origin, graphene_vec3_init (&color, 0, 0, -1));
+  gthree_raycaster_set_ray (raycaster, &ray);
+  g_autoptr(GPtrArray) hits =
+                gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (lod), FALSE, NULL);
+  g_assert_cmpuint (hits->len, ==, 1);
+  GthreeRayIntersection *hit = g_ptr_array_index (hits, 0);
+  g_assert_true (hit->object == GTHREE_OBJECT (far_mesh));
+  g_assert_true (gthree_lod_remove_level (lod, 10));
+  g_assert_null (gthree_object_get_parent (GTHREE_OBJECT (far_mesh)));
+  g_assert_false (gthree_lod_remove_level (lod, 10));
+  g_assert_cmpuint (gthree_lod_get_n_levels (lod), ==, 1);
+}
+
+static void
 material_passes (Fixture *fixture, gconstpointer unused)
 {
   if (!fixture->renderer)
@@ -1264,6 +1331,7 @@ main (int argc, char **argv)
   g_test_add ("/gl-api/readback-float", Fixture, NULL, setup, readback_float, teardown);
   g_test_add ("/gl-api/framebuffer-errors", Fixture, NULL, setup, framebuffer_errors, teardown);
   g_test_add ("/gl-api/shader-errors", Fixture, NULL, setup, shader_errors, teardown);
+  g_test_add ("/gl-api/lod", Fixture, NULL, setup, lod_selection, teardown);
   g_test_add ("/gl-api/material-passes", Fixture, NULL, setup, material_passes, teardown);
   g_test_add ("/gl-api/context-version", Fixture, NULL, setup, context_version, teardown);
   g_test_add ("/gl-api/mipmap-updates/2d", Fixture, GINT_TO_POINTER (FALSE), setup, mipmap_updates,
