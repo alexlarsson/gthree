@@ -876,6 +876,84 @@ named_material (GthreeLoader *loader, const char *name)
 }
 
 static void
+webp_texture (void)
+{
+  const char *materials =
+      "[{\"name\":\"webp\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]";
+  g_autoptr(JsonParser) parser = texture_fixture (materials);
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  JsonArray *used = json_array_new ();
+  json_array_add_string_element (used, "EXT_texture_webp");
+  json_object_set_array_member (root, "extensionsUsed", used);
+
+  JsonObject *webp_image = json_object_new ();
+  json_object_set_string_member (
+      webp_image, "uri", "data:image/webp;base64,UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAEAcQ/Y8CBiKi/wEA");
+  json_array_add_object_element (json_object_get_array_member (root, "images"), webp_image);
+
+  JsonObject *texture =
+      json_array_get_object_element (json_object_get_array_member (root, "textures"), 0);
+  JsonObject *extensions = json_object_new ();
+  JsonObject *webp = json_object_new ();
+  json_object_set_int_member (webp, "source", 1);
+  json_object_set_object_member (extensions, "EXT_texture_webp", webp);
+  json_object_set_object_member (texture, "extensions", extensions);
+
+  GdkPixbufFormat *format = NULL;
+  g_autoptr(GSList) formats = gdk_pixbuf_get_formats ();
+  for (GSList *l = formats; l; l = l->next)
+    {
+      g_auto (GStrv) types = gdk_pixbuf_format_get_mime_types (l->data);
+      if (!gdk_pixbuf_format_is_disabled (l->data) &&
+          g_strv_contains ((const char *const *) types, "image/webp"))
+        {
+          format = l->data;
+          break;
+        }
+    }
+
+  g_autoptr(GthreeLoaderOptions) core = gthree_loader_options_new ();
+  gthree_loader_options_set_ignore_optional_extensions (core, TRUE);
+  if (format)
+    {
+      g_autoptr(GthreeLoader) optional = parse_fixture (parser);
+      GthreeTexture *map =
+          gthree_mesh_standard_material_get_map (named_material (optional, "webp"));
+      g_assert_cmpint (gthree_texture_get_width (map), ==, 1);
+      g_assert_cmpint (gthree_texture_get_memory_format (map), ==, GTHREE_MEMORY_FORMAT_R8G8B8A8);
+
+      json_object_set_array_member (root, "extensionsRequired", json_array_ref (used));
+      json_object_remove_member (texture, "source");
+      g_autoptr(GthreeLoader) required = parse_fixture_with_options (parser, core);
+      map = gthree_mesh_standard_material_get_map (named_material (required, "webp"));
+      g_assert_cmpint (gthree_texture_get_width (map), ==, 1);
+      json_object_remove_member (root, "extensionsRequired");
+      json_object_set_int_member (texture, "source", 0);
+    }
+
+  json_object_set_string_member (webp_image, "uri", "unused-alternative.webp");
+  g_autoptr(GthreeLoader) ignored = parse_fixture_with_options (parser, core);
+  GthreeTexture *map = gthree_mesh_standard_material_get_map (named_material (ignored, "webp"));
+  g_assert_cmpint (gthree_texture_get_width (map), ==, 2);
+
+  if (format)
+    gdk_pixbuf_format_set_disabled (format, TRUE);
+  g_autoptr(GthreeLoader) fallback = parse_fixture (parser);
+  map = gthree_mesh_standard_material_get_map (named_material (fallback, "webp"));
+  g_assert_cmpint (gthree_texture_get_width (map), ==, 2);
+
+  json_object_set_array_member (root, "extensionsRequired", json_array_ref (used));
+  g_autofree char *json = json_to_string (json_parser_get_root (parser), FALSE);
+  g_autoptr(GBytes) bytes = g_bytes_new (json, strlen (json));
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLoader) unsupported = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  if (format)
+    gdk_pixbuf_format_set_disabled (format, FALSE);
+  g_assert_null (unsupported);
+  g_assert_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION);
+}
+
+static void
 texture_variants (void)
 {
   const char *materials =
@@ -1016,6 +1094,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);
   g_test_add_func ("/loader/texture-variants", texture_variants);
+  g_test_add_func ("/loader/webp-texture", webp_texture);
   g_test_add_func ("/loader/texture-transform", texture_transform);
   g_test_add_func ("/loader/hdr/decode", hdr_decode);
   g_test_add_func ("/loader/hdr/invalid", hdr_invalid);

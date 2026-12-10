@@ -103,7 +103,6 @@ typedef struct {
   NodeInfo *node_infos;
   GPtrArray *buffers;
   GPtrArray *buffer_views;
-  GPtrArray *images;
   GPtrArray *accessors;
   GPtrArray *nodes;
   GPtrArray *meshes;
@@ -121,6 +120,7 @@ typedef struct {
 
   GthreeMaterial *default_material;
   gboolean ignore_optional_extensions;
+  gboolean supports_webp;
   char *asset_version;
   char *asset_generator;
   char *asset_copyright;
@@ -564,7 +564,6 @@ gthree_loader_init (GthreeLoader *loader)
 
   priv->buffers = g_ptr_array_new_with_free_func ((GDestroyNotify) g_bytes_unref);
   priv->buffer_views = g_ptr_array_new_with_free_func ((GDestroyNotify) buffer_view_free);
-  priv->images = g_ptr_array_new_with_free_func ((GDestroyNotify) g_object_unref);
   priv->accessors = g_ptr_array_new_with_free_func ((GDestroyNotify) accessor_free);
   priv->nodes = g_ptr_array_new_with_free_func ((GDestroyNotify) g_object_unref);
   priv->meshes = g_ptr_array_new_with_free_func ((GDestroyNotify) mesh_free);
@@ -595,7 +594,6 @@ gthree_loader_finalize (GObject *obj)
 
   g_ptr_array_unref (priv->buffers);
   g_ptr_array_unref (priv->buffer_views);
-  g_ptr_array_unref (priv->images);
   g_ptr_array_unref (priv->accessors);
   g_ptr_array_unref (priv->nodes);
   g_ptr_array_unref (priv->meshes);
@@ -758,7 +756,25 @@ parse_quaternion (JsonArray *quat_j, graphene_quaternion_t *q)
 }
 
 static gboolean
-supports_extension (const char *extension)
+pixbuf_supports_webp (void)
+{
+  g_autoptr(GSList) formats = gdk_pixbuf_get_formats ();
+  for (GSList *l = formats; l; l = l->next)
+    {
+      GdkPixbufFormat *format = l->data;
+      if (gdk_pixbuf_format_is_disabled (format))
+        continue;
+
+      g_auto (GStrv) mime_types = gdk_pixbuf_format_get_mime_types (format);
+      if (g_strv_contains ((const char *const *) mime_types, "image/webp"))
+        return TRUE;
+    }
+
+  return FALSE;
+}
+
+static gboolean
+supports_extension (GthreeLoaderPrivate *priv, const char *extension)
 {
   const char *supported[] = {
     "KHR_materials_pbrSpecularGlossiness",
@@ -780,6 +796,9 @@ supports_extension (const char *extension)
     "KHR_draco_mesh_compression",
 #endif
   };
+
+  if (g_str_equal (extension, "EXT_texture_webp"))
+    return priv->supports_webp;
 
   for (gsize i = 0; i < G_N_ELEMENTS (supported); i++)
     {
@@ -875,9 +894,13 @@ parse_asset (GthreeLoader *loader, JsonObject *root, GError **error)
   if (!priv->extensions_required)
     return FALSE;
 
+  if (g_strv_contains ((const char *const *) priv->extensions_used, "EXT_texture_webp") ||
+      g_strv_contains ((const char *const *) priv->extensions_required, "EXT_texture_webp"))
+    priv->supports_webp = pixbuf_supports_webp ();
+
   for (char **name = priv->extensions_required; *name; name++)
     {
-      if (!supports_extension (*name))
+      if (!supports_extension (priv, *name))
         {
           g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION,
                        "Unsupported required glTF extension %s", *name);
@@ -1336,79 +1359,63 @@ parse_samplers (GthreeLoader *loader, JsonObject *root, GError **error)
   return TRUE;
 }
 
-static gboolean
-parse_images (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **error)
+static GdkPixbuf *
+load_image (GthreeLoaderPrivate *priv,
+            JsonObject *image_j,
+            guint i,
+            GFile *base_path,
+            GError **error)
 {
-  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
-  JsonArray *images_j = NULL;
-  guint len;
-  int i;
+  g_autoptr(GBytes) bytes = NULL;
 
-  if (!json_object_has_member (root, "images"))
-    return TRUE;
-
-  images_j = json_object_get_array_member (root, "images");
-  len = json_array_get_length (images_j);
-  for (i = 0; i < len; i++)
+  if (json_object_has_member (image_j, "uri"))
     {
-      JsonObject *image_j = json_array_get_object_element (images_j, i);
-      g_autoptr(GdkPixbuf) pixbuf = NULL;
-      g_autoptr(GBytes) bytes = NULL;
-      g_autoptr(GInputStream) in = NULL;
+      const char *uri = get_json_string (json_object_get_member (image_j, "uri"));
 
-      if (json_object_has_member (image_j, "uri"))
-        {
-          const char *uri = get_json_string (json_object_get_member (image_j, "uri"));
-
-          if (!uri || !*uri)
-            {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
-                           "Image %u has an invalid URI", i);
-              return FALSE;
-            }
-          bytes = load_uri (uri, base_path, error);
-          if (bytes == NULL)
-            return FALSE;
-        }
-      else if (json_object_has_member (image_j, "bufferView"))
-        {
-          BufferView *view;
-          gint64 v = get_uint_member (image_j, "bufferView", -1);
-
-          if (v < 0 || v >= priv->buffer_views->len)
-            {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
-                           "No buffer view %d in image %d", (int) v, (int) i);
-              return FALSE;
-            }
-          view = g_ptr_array_index (priv->buffer_views, v);
-          bytes = g_bytes_ref (view->bytes);
-        }
-      else
+      if (!uri || !*uri)
         {
           g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
-                       "Missing url or bufferView from image buffer %d", i);
-          return FALSE;
+                       "Image %u has an invalid URI", i);
+          return NULL;
         }
+      bytes = load_uri (uri, base_path, error);
+      if (bytes == NULL)
+        return NULL;
+    }
+  else if (json_object_has_member (image_j, "bufferView"))
+    {
+      BufferView *view;
+      gint64 v = get_uint_member (image_j, "bufferView", -1);
 
-      in = g_memory_input_stream_new_from_bytes (bytes);
-      g_autoptr(GError) cause = NULL;
-      pixbuf = gdk_pixbuf_new_from_stream (in, NULL, &cause);
-      if (!pixbuf)
+      if (v < 0 || v >= priv->buffer_views->len)
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_RESOURCE,
-                       "Could not decode glTF image %u: %s", i, cause->message);
-          return FALSE;
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "No buffer view %d in image %u", (int) v, i);
+          return NULL;
         }
-
-      g_ptr_array_add (priv->images, g_steal_pointer (&pixbuf));
+      view = g_ptr_array_index (priv->buffer_views, v);
+      bytes = g_bytes_ref (view->bytes);
+    }
+  else
+    {
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                   "Missing url or bufferView from image buffer %u", i);
+      return NULL;
     }
 
-  return TRUE;
+  g_autoptr(GInputStream) in = g_memory_input_stream_new_from_bytes (bytes);
+  g_autoptr(GError) cause = NULL;
+  GdkPixbuf *pixbuf = gdk_pixbuf_new_from_stream (in, NULL, &cause);
+  if (!pixbuf)
+    {
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_RESOURCE,
+                   "Could not decode glTF image %u: %s", i, cause->message);
+    }
+  return pixbuf;
 }
 
 static gboolean
-parse_textures (GthreeLoader *loader, JsonObject *root, GError **error)
+parse_textures (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
   JsonArray *textures_j = NULL;
@@ -1418,12 +1425,19 @@ parse_textures (GthreeLoader *loader, JsonObject *root, GError **error)
   if (!json_object_has_member (root, "textures"))
     return TRUE;
 
+  JsonArray *images = json_object_has_member (root, "images")
+                          ? json_object_get_array_member (root, "images")
+                          : NULL;
+  guint image_count = images ? json_array_get_length (images) : 0;
+  g_autoptr(GHashTable) decoded_images =
+                g_hash_table_new_full (g_direct_hash, g_direct_equal, NULL, g_object_unref);
+
   textures_j = json_object_get_array_member (root, "textures");
   len = json_array_get_length (textures_j);
   for (i = 0; i < len; i++)
     {
       JsonObject *texture_j = json_array_get_object_element (textures_j, i);
-      int sampler_idx, source_idx;
+      int sampler_idx;
       Sampler default_sampler = { GTHREE_FILTER_LINEAR, GTHREE_FILTER_LINEAR,
                                   GTHREE_WRAPPING_REPEAT, GTHREE_WRAPPING_REPEAT };
       Sampler *sampler;
@@ -1445,15 +1459,41 @@ parse_textures (GthreeLoader *loader, JsonObject *root, GError **error)
           sampler = &default_sampler;
         }
 
-      source_idx = json_object_get_int_member (texture_j, "source");
-      if (source_idx < 0 || source_idx >= priv->images->len)
+      gint64 source_idx = get_uint_member (texture_j, "source", -1);
+      if (priv->supports_webp)
+        {
+          g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, texture_j);
+          JsonNode *webp =
+              extensions ? json_object_get_member (extensions, "EXT_texture_webp") : NULL;
+          if (webp)
+            {
+              if (!JSON_NODE_HOLDS_OBJECT (webp))
+                {
+                  g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                       "Invalid EXT_texture_webp object");
+                  return FALSE;
+                }
+              source_idx = get_uint_member (json_node_get_object (webp), "source", -1);
+            }
+        }
+
+      if (source_idx < 0 || source_idx >= image_count)
         {
           g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
-                       "Texture refers to non-existing image %d", source_idx);
+                       "Texture refers to non-existing image %" G_GINT64_FORMAT, source_idx);
           return FALSE;
         }
 
-      image = g_ptr_array_index (priv->images, source_idx);
+      gpointer key = GUINT_TO_POINTER ((guint) source_idx);
+      image = g_hash_table_lookup (decoded_images, key);
+      if (!image)
+        {
+          image = load_image (priv, json_array_get_object_element (images, source_idx), source_idx,
+                              base_path, error);
+          if (!image)
+            return FALSE;
+          g_hash_table_insert (decoded_images, key, image);
+        }
 
       Texture *texture = g_new0 (Texture, 1);
       texture->image = g_object_ref (image);
@@ -3485,10 +3525,7 @@ gthree_loader_parse_gltf (GBytes *data,
   if (!parse_samplers (loader, root, error))
     return NULL;
 
-  if (!parse_images (loader, root, base_path, error))
-    return NULL;
-
-  if (!parse_textures (loader, root, error))
+  if (!parse_textures (loader, root, base_path, error))
     return NULL;
 
   if (!parse_materials (loader, root, error))
