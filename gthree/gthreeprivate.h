@@ -438,6 +438,10 @@ int gthree_attribute_get_gl_bytes_per_element (GthreeAttribute *attribute);
 GthreeInterpolant *gthree_interpolant_create (GType type,
                                               GthreeAttributeArray *parameter_positions,
                                               GthreeAttributeArray *sample_values);
+GthreeInterpolant *gthree_cubic_spline_interpolant_new (GthreeAttributeArray *times,
+                                                       GthreeAttributeArray *values,
+                                                       GthreeAttributeArray *tangents,
+                                                       gboolean normalize);
 
 void gthree_interpolant_copy_sample_value (GthreeInterpolant *interpolant, int index);
 
@@ -445,6 +449,8 @@ GthreeKeyframeTrack *gthree_keyframe_track_create (GType type,
                                                    const char *name,
                                                    GthreeAttributeArray *times,
                                                    GthreeAttributeArray *values);
+void gthree_keyframe_track_set_cubic_spline (GthreeKeyframeTrack *track,
+                                           GthreeAttributeArray *tangents);
 
 typedef struct {
   int cache_index;

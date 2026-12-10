@@ -2731,6 +2731,49 @@ parse_scenes (GthreeLoader *loader, JsonObject *root, GError **error)
   return TRUE;
 }
 
+static float
+animation_output_scale (Accessor *accessor)
+{
+  GthreeAttributeType type = gthree_attribute_array_get_attribute_type (accessor->array);
+  if (type == GTHREE_ATTRIBUTE_TYPE_FLOAT)
+    return 1;
+  if (!accessor->normalized)
+    return 0;
+
+  switch (type)
+    {
+    case GTHREE_ATTRIBUTE_TYPE_INT8:
+      return 1.f / 127;
+    case GTHREE_ATTRIBUTE_TYPE_UINT8:
+      return 1.f / 255;
+    case GTHREE_ATTRIBUTE_TYPE_INT16:
+      return 1.f / 32767;
+    case GTHREE_ATTRIBUTE_TYPE_UINT16:
+      return 1.f / 65535;
+    default:
+      return 0;
+    }
+}
+
+static void
+copy_animation_sample (Accessor *accessor, guint start, int count, float scale, float *dest)
+{
+  if (gthree_attribute_array_get_stride (accessor->array) == accessor->item_size)
+    gthree_attribute_array_get_elements_as_float (accessor->array, start, accessor->item_offset,
+                                                  dest, count * accessor->item_size);
+  else
+    {
+      for (int i = 0; i < count; i++)
+        gthree_attribute_array_get_elements_as_float (
+            accessor->array, start + i, accessor->item_offset, dest + i * accessor->item_size,
+            accessor->item_size);
+    }
+
+  if (scale != 1)
+    for (int i = 0; i < count * accessor->item_size; i++)
+      dest[i] = MAX (dest[i] * scale, -1.f);
+}
+
 static gboolean
 parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
 {
@@ -2772,6 +2815,7 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
           const char *gthree_target_path = NULL;
           const char *target_name;
           GthreeInterpolationMode interpolation_mode = GTHREE_INTERPOLATION_MODE_LINEAR;
+          gboolean cubic_spline = FALSE;
           GthreeValueType value_type;
           gint64 input_id, output_id;
           Accessor *input_accessor, *output_accessor;
@@ -2848,19 +2892,51 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
 
           if (json_object_has_member (sampler_j, "interpolation"))
             {
-              const char *s = json_object_get_string_member (sampler_j, "interpolation");
-              if (strcmp (s, "LINEAR") == 0)
+              const char *s = get_json_string (json_object_get_member (sampler_j, "interpolation"));
+              if (g_strcmp0 (s, "LINEAR") == 0)
                 interpolation_mode = GTHREE_INTERPOLATION_MODE_LINEAR;
-              else if (strcmp (s, "STEP") == 0)
+              else if (g_strcmp0 (s, "STEP") == 0)
                 interpolation_mode = GTHREE_INTERPOLATION_MODE_DISCRETE;
-              else if (strcmp (s, "CUBICSPLINE") == 0)
-                {
-                  g_warning ("Interpolation CUBICSPLINE not supported yet, see three.js hack");
-                  continue;
-                }
+              else if (g_strcmp0 (s, "CUBICSPLINE") == 0)
+                cubic_spline = TRUE;
               else
-                g_warning ("Unknown interpolation mode %s", s);
+                g_warning ("Unknown interpolation mode %s", s ? s : "(missing)");
             }
+
+          int frame_count = input_accessor->count;
+          gint64 sample_count = (gint64) frame_count * (cubic_spline ? 3 : 1);
+          int items_per_sample = output_accessor->count / sample_count;
+          int item_size = value_type == GTHREE_VALUE_TYPE_VECTOR       ? 3
+                          : value_type == GTHREE_VALUE_TYPE_QUATERNION ? 4
+                                                                       : 1;
+          float output_scale = animation_output_scale (output_accessor);
+          if (input_accessor->item_size != 1 ||
+              gthree_attribute_array_get_attribute_type (input_accessor->array) !=
+                  GTHREE_ATTRIBUTE_TYPE_FLOAT ||
+              (cubic_spline && frame_count < 2) || !items_per_sample ||
+              output_accessor->count % sample_count != 0 ||
+              output_accessor->item_size != item_size ||
+              (value_type != GTHREE_VALUE_TYPE_NUMBER && items_per_sample != 1) ||
+              output_scale == 0 || (value_type == GTHREE_VALUE_TYPE_VECTOR && output_scale != 1) ||
+              output_accessor->count > G_MAXINT / (item_size * (int) sizeof (float)))
+            {
+              g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                   "Invalid glTF animation sampler accessor type or size");
+              return FALSE;
+            }
+
+          g_autoptr(GthreeAttributeArray) times =
+                        gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, frame_count, 1);
+          float *time_data = gthree_attribute_array_peek_float (times);
+          copy_animation_sample (input_accessor, 0, frame_count, 1, time_data);
+          for (int frame = 0; frame < frame_count; frame++)
+            if (!isfinite (time_data[frame]) || time_data[frame] < 0 ||
+                (frame > 0 && time_data[frame] <= time_data[frame - 1]))
+              {
+                g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                     "glTF animation input times must increase strictly");
+                return FALSE;
+              }
 
           target_name = gthree_object_get_name (target_node);
           if (target_name == NULL)
@@ -2877,6 +2953,13 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
                   GthreeMesh *mesh = l->data;
                   if (gthree_mesh_has_morph_targets (mesh))
                     {
+                      if (gthree_mesh_get_morph_targets (mesh)->len != items_per_sample)
+                        {
+                          g_set_error_literal (
+                              error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                              "glTF animation output does not match the morph target count");
+                          return FALSE;
+                        }
                       const char *n = gthree_object_get_name (GTHREE_OBJECT (mesh));
                       if (n == NULL)
                         n = gthree_object_get_uuid (GTHREE_OBJECT (mesh));
@@ -2887,32 +2970,39 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
           else
             g_ptr_array_add (target_names, (char *) target_name);
 
-          if (output_accessor->count < input_accessor->count ||
-              output_accessor->count % input_accessor->count != 0)
-            {
-              g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
-                                   "Animation output size does not match the input");
-              return FALSE;
-            }
-          int output_per_input = output_accessor->count / input_accessor->count;
-
           for (k = 0; k < target_names->len; k++)
             {
               char *target_name = g_ptr_array_index (target_names, k);
               GthreeKeyframeTrack *track;
               g_autofree char *track_name =
                   g_strdup_printf ("%s.%s", target_name, gthree_target_path);
-              g_autoptr(GthreeAttributeArray) input_array = NULL;
-              g_autoptr(GthreeAttributeArray) output_array = NULL;
+              int value_size = item_size * items_per_sample;
+              g_autoptr(GthreeAttributeArray) input_array =
+                            gthree_attribute_array_reshape (times, 0, 0, frame_count, 1, FALSE);
+              g_autoptr(GthreeAttributeArray) output_array = gthree_attribute_array_new (
+                  GTHREE_ATTRIBUTE_TYPE_FLOAT, frame_count, value_size);
+              g_autoptr(GthreeAttributeArray) tangents = NULL;
+              if (cubic_spline)
+                tangents = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, frame_count,
+                                                       2 * value_size);
 
-              input_array = gthree_attribute_array_reshape (
-                  input_accessor->array, 0, input_accessor->item_offset, input_accessor->count,
-                  input_accessor->item_size, TRUE);
-
-              output_array = gthree_attribute_array_reshape (
-                  output_accessor->array, 0, output_accessor->item_offset,
-                  output_accessor->count / output_per_input,
-                  output_accessor->item_size * output_per_input, TRUE);
+              for (int frame = 0; frame < frame_count; frame++)
+                {
+                  int start = frame * items_per_sample * (cubic_spline ? 3 : 1);
+                  if (cubic_spline)
+                    {
+                      copy_animation_sample (
+                          output_accessor, start, items_per_sample, output_scale,
+                          gthree_attribute_array_peek_float_at (tangents, frame, 0));
+                      start += items_per_sample;
+                      copy_animation_sample (
+                          output_accessor, start + items_per_sample, items_per_sample, output_scale,
+                          gthree_attribute_array_peek_float_at (tangents, frame, value_size));
+                    }
+                  copy_animation_sample (
+                      output_accessor, start, items_per_sample, output_scale,
+                      gthree_attribute_array_peek_float_at (output_array, frame, 0));
+                }
 
               switch (value_type)
                 {
@@ -2930,6 +3020,8 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
                 }
 
               gthree_keyframe_track_set_interpolation (track, interpolation_mode);
+              if (tangents)
+                gthree_keyframe_track_set_cubic_spline (track, tangents);
 
               gthree_animation_clip_add_track (clip, track);
             }

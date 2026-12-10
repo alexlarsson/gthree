@@ -192,3 +192,91 @@ gthree_cubic_interpolant_class_init (GthreeCubicInterpolantClass *klass)
   GTHREE_INTERPOLANT_CLASS (klass)->interval_changed = gthree_cubic_interpolant_interval_changed;
   GTHREE_INTERPOLANT_CLASS (klass)->interpolate = gthree_cubic_interpolant_interpolate;
 }
+
+typedef struct {
+  GthreeInterpolant parent;
+  GthreeAttributeArray *tangents;
+  gboolean normalize;
+} GthreeCubicSplineInterpolant;
+
+typedef GthreeInterpolantClass GthreeCubicSplineInterpolantClass;
+
+G_DEFINE_TYPE (GthreeCubicSplineInterpolant,
+               gthree_cubic_spline_interpolant,
+               GTHREE_TYPE_INTERPOLANT)
+
+static void
+gthree_cubic_spline_interpolant_init (GthreeCubicSplineInterpolant *spline)
+{
+}
+
+static void
+gthree_cubic_spline_interpolant_finalize (GObject *object)
+{
+  GthreeCubicSplineInterpolant *spline = (GthreeCubicSplineInterpolant *) object;
+  gthree_attribute_array_unref (spline->tangents);
+  G_OBJECT_CLASS (gthree_cubic_spline_interpolant_parent_class)->finalize (object);
+}
+
+static void
+gthree_cubic_spline_interpolant_interpolate (GthreeInterpolant *interpolant,
+                                             int i1,
+                                             float t0,
+                                             float t,
+                                             float t1,
+                                             GthreeAttributeArray *dest)
+{
+  GthreeCubicSplineInterpolant *spline = (GthreeCubicSplineInterpolant *) interpolant;
+  int size = gthree_interpolant_get_sample_size (interpolant);
+  GthreeAttributeArray *values = gthree_interpolant_get_sample_values (interpolant);
+  const float *prev = gthree_attribute_array_peek_float_at (values, i1 - 1, 0);
+  const float *next = gthree_attribute_array_peek_float_at (values, i1, 0);
+  const float *out = gthree_attribute_array_peek_float_at (spline->tangents, i1 - 1, size);
+  const float *in = gthree_attribute_array_peek_float_at (spline->tangents, i1, 0);
+  float *result = gthree_attribute_array_peek_float (dest);
+
+  float duration = t1 - t0;
+  float u = (t - t0) / duration;
+  float u2 = u * u;
+  float u3 = u2 * u;
+  float h0 = 2 * u3 - 3 * u2 + 1;
+  float h1 = -2 * u3 + 3 * u2;
+  float h_out = duration * (u3 - 2 * u2 + u);
+  float h_in = duration * (u3 - u2);
+  for (int i = 0; i < size; i++)
+    result[i] = h0 * prev[i] + h_out * out[i] + h1 * next[i] + h_in * in[i];
+
+  if (spline->normalize)
+    {
+      graphene_vec4_t rotation;
+      graphene_vec4_init_from_float (&rotation, result);
+      if (graphene_vec4_dot (&rotation, &rotation) > 0)
+        {
+          graphene_vec4_normalize (&rotation, &rotation);
+          graphene_vec4_to_float (&rotation, result);
+        }
+      else
+        memcpy (result, prev, 4 * sizeof (float));
+    }
+}
+
+static void
+gthree_cubic_spline_interpolant_class_init (GthreeCubicSplineInterpolantClass *klass)
+{
+  G_OBJECT_CLASS (klass)->finalize = gthree_cubic_spline_interpolant_finalize;
+  klass->interpolate = gthree_cubic_spline_interpolant_interpolate;
+}
+
+GthreeInterpolant *
+gthree_cubic_spline_interpolant_new (GthreeAttributeArray *times,
+                                     GthreeAttributeArray *values,
+                                     GthreeAttributeArray *tangents,
+                                     gboolean normalize)
+{
+  GthreeInterpolant *interpolant =
+      gthree_interpolant_create (gthree_cubic_spline_interpolant_get_type (), times, values);
+  GthreeCubicSplineInterpolant *spline = (GthreeCubicSplineInterpolant *) interpolant;
+  spline->tangents = gthree_attribute_array_ref (tangents);
+  spline->normalize = normalize;
+  return interpolant;
+}

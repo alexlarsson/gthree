@@ -5,11 +5,13 @@
 #include "gthreediscreteinterpolant.h"
 #include "gthreelinearinterpolant.h"
 #include "gthreecubicinterpolant.h"
+#include "gthreeprivate.h"
 
 typedef struct {
   char *name;
   GthreeAttributeArray *times;
   GthreeAttributeArray *values;
+  GthreeAttributeArray *tangents;
   GthreeInterpolationMode interpolation;
 } GthreeKeyframeTrackPrivate;
 
@@ -29,6 +31,7 @@ gthree_keyframe_track_finalize (GObject *obj)
   g_free (priv->name);
   gthree_attribute_array_unref (priv->times);
   gthree_attribute_array_unref (priv->values);
+  g_clear_pointer (&priv->tangents, gthree_attribute_array_unref);
 
   G_OBJECT_CLASS (gthree_keyframe_track_parent_class)->finalize (obj);
 }
@@ -125,7 +128,16 @@ gthree_keyframe_track_set_interpolation (GthreeKeyframeTrack *track,
                                          GthreeInterpolationMode interpolation)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  g_clear_pointer (&priv->tangents, gthree_attribute_array_unref);
   priv->interpolation = interpolation;
+}
+
+void
+gthree_keyframe_track_set_cubic_spline (GthreeKeyframeTrack *track, GthreeAttributeArray *tangents)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  g_clear_pointer (&priv->tangents, gthree_attribute_array_unref);
+  priv->tangents = gthree_attribute_array_ref (tangents);
 }
 
 void
@@ -154,6 +166,14 @@ gthree_keyframe_track_scale (GthreeKeyframeTrack *track, float time_scale)
 
   for (i = 0; i < n_times; i++)
     times[i] *= time_scale;
+
+  if (priv->tangents && time_scale != 0)
+    {
+      float *tangents = gthree_attribute_array_peek_float (priv->tangents);
+      int n_tangents = n_times * gthree_attribute_array_get_stride (priv->tangents);
+      for (i = 0; i < n_tangents; i++)
+        tangents[i] /= time_scale;
+    }
 }
 
 void
@@ -199,6 +219,15 @@ gthree_keyframe_track_trim (GthreeKeyframeTrack *track, float start_time, float 
                                       gthree_attribute_array_get_stride (priv->values), to - from);
       gthree_attribute_array_unref (priv->values);
       priv->values = new_values;
+
+      if (priv->tangents)
+        {
+          GthreeAttributeArray *old_tangents = priv->tangents;
+          int stride = gthree_attribute_array_get_stride (old_tangents);
+          priv->tangents =
+              gthree_attribute_array_reshape (old_tangents, from, 0, to - from, stride, TRUE);
+          gthree_attribute_array_unref (old_tangents);
+        }
     }
 }
 
@@ -220,6 +249,10 @@ gthree_keyframe_track_create_interpolant (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   GthreeKeyframeTrackClass *class = GTHREE_KEYFRAME_TRACK_GET_CLASS (track);
+
+  if (priv->tangents)
+    return gthree_cubic_spline_interpolant_new (priv->times, priv->values, priv->tangents,
+                                                class->value_type == GTHREE_VALUE_TYPE_QUATERNION);
 
   switch (priv->interpolation)
     {

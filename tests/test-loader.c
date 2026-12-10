@@ -254,6 +254,95 @@ sparse_accessor (gconstpointer data)
 }
 
 static void
+gltf_cubic_spline (void)
+{
+  static const float samples[] = {
+    1,  3, 6, 0, 0, 0, 2, 0, 0, 4, 0, 0, 2, 0, 0, 6, 0, 0, 3, 0, 0,    1,    0, 0,
+    10, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0.5f, 0.5f, 0, 0,
+  };
+  static const gint8 rotations[] = {
+    0,   0, 0, 0, 0, 0, 0, 127, 0, 0, 0, 0, 0,   0, 0, 0, 0, 0,
+    127, 0, 0, 0, 0, 0, 0, 0,   0, 0, 0, 0, 127, 0, 0, 0, 0, 0,
+  };
+  guint8 payload[sizeof samples + sizeof rotations];
+  for (guint i = 0; i < G_N_ELEMENTS (samples); i++)
+    {
+      guint32 word;
+      memcpy (&word, &samples[i], sizeof word);
+      word = GUINT32_TO_LE (word);
+      memcpy (payload + i * sizeof word, &word, sizeof word);
+    }
+  memcpy (payload + sizeof samples, rotations, sizeof rotations);
+
+  g_autoptr(GString) json = g_string_new ("{");
+  append_asset_buffer (json, payload, sizeof payload);
+  g_string_append (
+      json,
+      "\"bufferViews\":[{\"buffer\":0,\"byteLength\":12},"
+      "{\"buffer\":0,\"byteOffset\":12,\"byteLength\":108},"
+      "{\"buffer\":0,\"byteOffset\":120,\"byteLength\":72},"
+      "{\"buffer\":0,\"byteOffset\":192,\"byteLength\":36}],"
+      "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"SCALAR\"},"
+      "{\"bufferView\":1,\"componentType\":5126,\"count\":9,\"type\":\"VEC3\"},"
+      "{\"bufferView\":2,\"componentType\":5126,\"count\":18,\"type\":\"SCALAR\"},"
+      "{\"bufferView\":3,\"componentType\":5120,\"normalized\":true,\"count\":9,\"type\":\"VEC4\"},"
+      "{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],"
+      "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":4},"
+      "\"targets\":[{\"POSITION\":4},{\"POSITION\":4}]}]}],"
+      "\"nodes\":[{\"mesh\":0,\"name\":\"animated\"}],\"scenes\":[{\"nodes\":[0]}],"
+      "\"animations\":[{\"samplers\":["
+      "{\"input\":0,\"output\":1,\"interpolation\":\"CUBICSPLINE\"},"
+      "{\"input\":0,\"output\":3,\"interpolation\":\"CUBICSPLINE\"},"
+      "{\"input\":0,\"output\":2,\"interpolation\":\"CUBICSPLINE\"}],"
+      "\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}},"
+      "{\"sampler\":1,\"target\":{\"node\":0,\"path\":\"rotation\"}},"
+      "{\"sampler\":2,\"target\":{\"node\":0,\"path\":\"weights\"}}]}]}");
+  g_autoptr(GBytes) bytes = g_bytes_new (json->str, json->len);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (loader);
+  GthreeScene *scene = gthree_loader_get_scene (loader, 0);
+  GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+  g_assert_cmpint (gthree_animation_clip_get_n_tracks (clip), ==, 3);
+
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (GTHREE_OBJECT (scene));
+  gthree_animation_action_play (gthree_animation_mixer_clip_action (mixer, clip, NULL));
+  gthree_animation_mixer_update (mixer, 2);
+  GthreeObject *node = gthree_object_find_first_by_name (GTHREE_OBJECT (scene), "animated");
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (gthree_object_get_position (node)), 4.5f,
+                                  0.0001f);
+  graphene_vec4_t rotation;
+  graphene_quaternion_to_vec4 (gthree_object_get_quaternion (node), &rotation);
+  g_assert_cmpfloat_with_epsilon (graphene_vec4_get_z (&rotation), 0.707107f, 0.0001f);
+  g_assert_cmpfloat_with_epsilon (graphene_vec4_get_w (&rotation), 0.707107f, 0.0001f);
+  g_autoptr(GList) meshes = gthree_object_find_by_type (GTHREE_OBJECT (scene), GTHREE_TYPE_MESH);
+  GArray *weights = gthree_mesh_get_morph_targets (meshes->data);
+  g_assert_cmpfloat_with_epsilon (g_array_index (weights, float, 0), 0.75f, 0.0001f);
+  g_assert_cmpfloat_with_epsilon (g_array_index (weights, float, 1), 0.25f, 0.0001f);
+
+  GthreeKeyframeTrack *track = gthree_animation_clip_get_track (clip, 0);
+  g_autoptr(GthreeInterpolant) spline = gthree_keyframe_track_create_interpolant (track);
+  g_assert_cmpfloat (
+      gthree_attribute_array_get_float_at (gthree_interpolant_evaluate (spline, 0), 0, 0), ==, 2);
+  g_assert_cmpfloat (
+      gthree_attribute_array_get_float_at (gthree_interpolant_evaluate (spline, 6), 0, 0), ==, 10);
+  g_assert_cmpfloat (
+      gthree_attribute_array_get_float_at (gthree_interpolant_evaluate (spline, 8), 0, 0), ==, 10);
+
+  gthree_keyframe_track_scale (track, 2);
+  g_autoptr(GthreeInterpolant) scaled = gthree_keyframe_track_create_interpolant (track);
+  g_assert_cmpfloat_with_epsilon (
+      gthree_attribute_array_get_float_at (gthree_interpolant_evaluate (scaled, 4), 0, 0), 4.5f,
+      0.0001f);
+  gthree_keyframe_track_trim (track, 5, 12);
+  g_autoptr(GthreeInterpolant) trimmed = gthree_keyframe_track_create_interpolant (track);
+  g_assert_cmpfloat_with_epsilon (
+      gthree_attribute_array_get_float_at (gthree_interpolant_evaluate (trimmed, 9), 0, 0), 8.75f,
+      0.0001f);
+}
+
+static void
 external_resource_uris (void)
 {
   static const char json[] = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":["
@@ -558,6 +647,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/loader/sparse/uint8", GINT_TO_POINTER (5121), sparse_accessor);
   g_test_add_data_func ("/loader/sparse/uint16", GINT_TO_POINTER (5123), sparse_accessor);
   g_test_add_data_func ("/loader/sparse/uint32", GINT_TO_POINTER (5125), sparse_accessor);
+  g_test_add_func ("/loader/cubic-spline", gltf_cubic_spline);
   g_test_add_func ("/loader/external-resource-uris", external_resource_uris);
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);
