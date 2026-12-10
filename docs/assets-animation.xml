@@ -30,6 +30,10 @@ load_model (GFile *file, GError **error)
   return gthree_loader_parse_gltf (bytes, directory, error);
 }]]></programlisting>
     <para>
+      After loading, use the loader's getters to read asset metadata, the
+      declared extension lists and the default scene index.
+    </para>
+    <para>
       Check the returned loader and gthree_loader_get_n_scenes() before selecting
       a scene. Getter results are borrowed from the loader. Retain the scene
       if it needs to outlive the loader, or pass it to an area which retains

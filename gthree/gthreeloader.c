@@ -56,6 +56,11 @@ typedef struct {
   GPtrArray *final_materials;
 
   GthreeMaterial *default_material;
+  char *asset_version;
+  char *asset_generator;
+  char *asset_copyright;
+  char **extensions_used;
+  char **extensions_required;
   int scene;
 } GthreeLoaderPrivate;
 
@@ -488,6 +493,11 @@ gthree_loader_finalize (GObject *obj)
   g_hash_table_unref (priv->final_materials_hash);
 
   g_object_unref (priv->default_material);
+  g_free (priv->asset_version);
+  g_free (priv->asset_generator);
+  g_free (priv->asset_copyright);
+  g_strfreev (priv->extensions_used);
+  g_strfreev (priv->extensions_required);
 
   G_OBJECT_CLASS (gthree_loader_parent_class)->finalize (obj);
 }
@@ -709,8 +719,9 @@ parse_extension_names (JsonObject *root, const char *member, GError **error)
 }
 
 static gboolean
-parse_asset (JsonObject *root, GError **error)
+parse_asset (GthreeLoader *loader, JsonObject *root, GError **error)
 {
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
   JsonNode *asset_node = json_object_get_member (root, "asset");
   JsonObject *asset =
       asset_node && JSON_NODE_HOLDS_OBJECT (asset_node) ? json_node_get_object (asset_node) : NULL;
@@ -728,11 +739,17 @@ parse_asset (JsonObject *root, GError **error)
       return FALSE;
     }
 
-  g_auto (GStrv) required = parse_extension_names (root, "extensionsRequired", error);
-  if (!required)
+  priv->asset_version = g_strdup (version);
+  priv->asset_generator = g_strdup (get_json_string (json_object_get_member (asset, "generator")));
+  priv->asset_copyright = g_strdup (get_json_string (json_object_get_member (asset, "copyright")));
+  priv->extensions_used = parse_extension_names (root, "extensionsUsed", error);
+  if (!priv->extensions_used)
+    return FALSE;
+  priv->extensions_required = parse_extension_names (root, "extensionsRequired", error);
+  if (!priv->extensions_required)
     return FALSE;
 
-  for (char **name = required; *name; name++)
+  for (char **name = priv->extensions_required; *name; name++)
     {
       if (!supports_extension (*name))
         {
@@ -2448,6 +2465,21 @@ parse_scenes (GthreeLoader *loader, JsonObject *root, GError **error)
   guint len;
   int i;
 
+  priv->scene = -1;
+  JsonNode *default_scene = json_object_get_member (root, "scene");
+  if (default_scene)
+    {
+      JsonNode *scenes = json_object_get_member (root, "scenes");
+      gint64 index = get_json_int (default_scene, -1);
+      if (index < 0 || !scenes || index >= json_array_get_length (json_node_get_array (scenes)))
+        {
+          g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                               "Default glTF scene refers to a non-existing scene");
+          return FALSE;
+        }
+      priv->scene = index;
+    }
+
   if (!json_object_has_member (root, "scenes"))
     return TRUE;
 
@@ -2759,7 +2791,7 @@ gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error)
     }
   JsonObject *root = json_node_get_object (root_node);
   loader = g_object_new (gthree_loader_get_type (), NULL);
-  if (!parse_asset (root, error) || !validate_root_arrays (root, error))
+  if (!parse_asset (loader, root, error) || !validate_root_arrays (root, error))
     return NULL;
 
   init_node_info (loader, root);
@@ -2804,6 +2836,86 @@ gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error)
     return NULL;
 
   return g_steal_pointer (&loader);
+}
+
+/**
+ * gthree_loader_get_asset_version:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: (transfer none): the declared glTF version
+ */
+const char *
+gthree_loader_get_asset_version (GthreeLoader *loader)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  return priv->asset_version;
+}
+
+/**
+ * gthree_loader_get_asset_generator:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: (transfer none) (nullable): the generator name, if declared
+ */
+const char *
+gthree_loader_get_asset_generator (GthreeLoader *loader)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  return priv->asset_generator;
+}
+
+/**
+ * gthree_loader_get_asset_copyright:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: (transfer none) (nullable): copyright information, if declared
+ */
+const char *
+gthree_loader_get_asset_copyright (GthreeLoader *loader)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  return priv->asset_copyright;
+}
+
+/**
+ * gthree_loader_get_extensions_used:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: (array zero-terminated=1) (transfer none): the declared
+ *   `extensionsUsed` list, including any extensions the loader ignored
+ */
+const char *const *
+gthree_loader_get_extensions_used (GthreeLoader *loader)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  return (const char *const *) priv->extensions_used;
+}
+
+/**
+ * gthree_loader_get_extensions_required:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: (array zero-terminated=1) (transfer none): the declared
+ *   `extensionsRequired` list
+ */
+const char *const *
+gthree_loader_get_extensions_required (GthreeLoader *loader)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  return (const char *const *) priv->extensions_required;
+}
+
+/**
+ * gthree_loader_get_default_scene_index:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: the declared default scene index, or -1 if unspecified
+ */
+int
+gthree_loader_get_default_scene_index (GthreeLoader *loader)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  return priv->scene;
 }
 
 int

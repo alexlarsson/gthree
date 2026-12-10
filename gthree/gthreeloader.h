@@ -57,6 +57,19 @@ GTHREE_API
 GType gthree_loader_get_type (void) G_GNUC_CONST;
 
 GTHREE_API
+const char *gthree_loader_get_asset_version (GthreeLoader *loader);
+GTHREE_API
+const char *gthree_loader_get_asset_generator (GthreeLoader *loader);
+GTHREE_API
+const char *gthree_loader_get_asset_copyright (GthreeLoader *loader);
+GTHREE_API
+const char *const *gthree_loader_get_extensions_used (GthreeLoader *loader);
+GTHREE_API
+const char *const *gthree_loader_get_extensions_required (GthreeLoader *loader);
+GTHREE_API
+int gthree_loader_get_default_scene_index (GthreeLoader *loader);
+
+GTHREE_API
 int gthree_loader_get_n_scenes (GthreeLoader *loader);
 GTHREE_API
 GthreeScene *gthree_loader_get_scene (GthreeLoader *loader, int index);

@@ -55,10 +55,10 @@ morph_hierarchy (gconstpointer data)
     }
 }
 
-static void
-zero_ior (void)
+static JsonParser *
+ior_fixture (void)
 {
-  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonParser *parser = load_fixture ();
   JsonObject *root = json_node_get_object (json_parser_get_root (parser));
   JsonArray *materials = json_array_new ();
   JsonObject *material = json_object_new ();
@@ -77,11 +77,51 @@ zero_ior (void)
           json_object_get_array_member (json_array_get_object_element (meshes, i), "primitives");
       json_object_set_int_member (json_array_get_object_element (primitives, 0), "material", 0);
     }
+  return parser;
+}
+
+static void
+zero_ior (void)
+{
+  g_autoptr(JsonParser) parser = ior_fixture ();
   g_autoptr(GthreeLoader) loader = parse_fixture (parser);
   GthreeMaterial *loaded = gthree_loader_get_material (loader, 0);
   g_assert_true (GTHREE_IS_MESH_PHYSICAL_MATERIAL (loaded));
   g_assert_cmpfloat (gthree_mesh_physical_material_get_ior (GTHREE_MESH_PHYSICAL_MATERIAL (loaded)),
                      ==, 1000);
+}
+
+static void
+asset_metadata (void)
+{
+  g_autoptr(JsonParser) parser = ior_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  JsonObject *asset = json_object_get_object_member (root, "asset");
+  json_object_set_string_member (asset, "generator", "Gthree loader test");
+  json_object_set_string_member (asset, "copyright", "Test fixture");
+  json_object_set_int_member (root, "scene", 0);
+
+  JsonArray *used = json_array_new ();
+  json_array_add_string_element (used, "KHR_materials_ior");
+  json_array_add_string_element (used, "VENDOR_optional");
+  json_object_set_array_member (root, "extensionsUsed", used);
+
+  g_autoptr(GthreeLoader) core = parse_fixture (parser);
+  g_assert_cmpstr (gthree_loader_get_asset_version (core), ==, "2.0");
+  g_assert_cmpstr (gthree_loader_get_asset_generator (core), ==, "Gthree loader test");
+  g_assert_cmpstr (gthree_loader_get_asset_copyright (core), ==, "Test fixture");
+  g_assert_cmpint (gthree_loader_get_default_scene_index (core), ==, 0);
+  g_assert_cmpstr (gthree_loader_get_extensions_used (core)[0], ==, "KHR_materials_ior");
+  g_assert_cmpstr (gthree_loader_get_extensions_used (core)[1], ==, "VENDOR_optional");
+  g_assert_null (gthree_loader_get_extensions_used (core)[2]);
+  g_assert_null (gthree_loader_get_extensions_required (core)[0]);
+
+  JsonArray *required = json_array_new ();
+  json_array_add_string_element (required, "KHR_materials_ior");
+  json_object_set_array_member (root, "extensionsRequired", required);
+  g_autoptr(GthreeLoader) extended = parse_fixture (parser);
+  g_assert_cmpstr (gthree_loader_get_extensions_required (extended)[0], ==, "KHR_materials_ior");
+  g_assert_null (gthree_loader_get_extensions_required (extended)[1]);
 }
 
 static void
@@ -186,6 +226,7 @@ glb_chunks (void)
         {
           g_assert_no_error (error);
           g_assert_nonnull (loader);
+          g_assert_cmpint (gthree_loader_get_default_scene_index (loader), ==, -1);
         }
       else
         {
@@ -376,6 +417,7 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/zero-ior", zero_ior);
+  g_test_add_func ("/loader/asset-metadata", asset_metadata);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);
