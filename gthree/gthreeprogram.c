@@ -692,6 +692,8 @@ gthree_program_new (GthreeShader *shader,
         }
       if (parameters->morph_normals && !parameters->flat_shading)
         g_string_append (vertex, "#define USE_MORPHNORMALS\n");
+      if (parameters->morph_tangents)
+        g_string_append (vertex, "#define USE_MORPHTANGENTS\n");
       if (parameters->morph_colors)
         g_string_append (vertex, "#define USE_MORPHCOLORS\n");
 

@@ -338,8 +338,6 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh, int index, Gthree
     morph_influences_sum += g_array_index (influences, float, i);
 
   float base_influence = 1.0f - morph_influences_sum;
-  if (base_influence < 0.0f)
-    base_influence = 0.0f;
 
   float *row = gthree_raw_texture_get_data (priv->morph_texture) + (gsize) len * index;
   row[0] = base_influence;

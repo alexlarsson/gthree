@@ -347,6 +347,60 @@ sparse_accessor (gconstpointer data)
 }
 
 static void
+gltf_morph_tangents_and_weights (void)
+{
+  static const float values[] = {
+    0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, -1, 1, 0, -1, 1, 0, -1, 1, 0,
+  };
+  guint32 payload[G_N_ELEMENTS (values)];
+  for (guint i = 0; i < G_N_ELEMENTS (values); i++)
+    {
+      guint32 word;
+      memcpy (&word, &values[i], sizeof word);
+      payload[i] = GUINT32_TO_LE (word);
+    }
+
+  g_autoptr(GString) json = g_string_new ("{");
+  append_asset_buffer (json, payload, sizeof payload);
+  g_string_append (json, "\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},"
+                         "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":48},"
+                         "{\"buffer\":0,\"byteOffset\":84,\"byteLength\":36}],"
+                         "\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+                         "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+                         "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"},"
+                         "{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],"
+                         "\"meshes\":[{\"weights\":[0.25,0],\"primitives\":["
+                         "{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TANGENT\":2},"
+                         "\"targets\":[{\"TANGENT\":3},{\"NORMAL\":0}]}]}],"
+                         "\"nodes\":[{\"mesh\":0,\"name\":\"override\",\"weights\":[1.25,0.5]},"
+                         "{\"mesh\":0,\"name\":\"default\"}],\"scenes\":[{\"nodes\":[0,1]}]}");
+  g_autoptr(GBytes) bytes = g_bytes_new (json->str, json->len);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  g_assert_no_error (error);
+
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  GthreeMesh *override = GTHREE_MESH (
+      gthree_object_get_first_child (gthree_object_find_first_by_name (scene, "override")));
+  GthreeMesh *defaults = GTHREE_MESH (
+      gthree_object_get_first_child (gthree_object_find_first_by_name (scene, "default")));
+  GArray *weights = gthree_mesh_get_morph_targets (override);
+  g_assert_cmpfloat (g_array_index (weights, float, 0), ==, 1.25);
+  g_assert_cmpfloat (g_array_index (weights, float, 1), ==, 0.5);
+  weights = gthree_mesh_get_morph_targets (defaults);
+  g_assert_cmpfloat (g_array_index (weights, float, 0), ==, 0.25);
+  g_assert_cmpfloat (g_array_index (weights, float, 1), ==, 0);
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (override);
+  GPtrArray *tangents = gthree_geometry_get_morph_attributes (geometry, "tangent");
+  g_assert_cmpuint (tangents->len, ==, 2);
+  const float changed[] = { 0, 1, 0, -1 }, unchanged[] = { 1, 0, 0, -1 };
+  g_assert_cmpmem (gthree_attribute_peek_float_at (tangents->pdata[0], 0), sizeof changed, changed,
+                   sizeof changed);
+  g_assert_cmpmem (gthree_attribute_peek_float_at (tangents->pdata[1], 0), sizeof unchanged,
+                   unchanged, sizeof unchanged);
+}
+
+static void
 gltf_cubic_spline (void)
 {
   static const float samples[] = {
@@ -744,6 +798,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/loader/sparse/uint16", GINT_TO_POINTER (5123), sparse_accessor);
   g_test_add_data_func ("/loader/sparse/uint32", GINT_TO_POINTER (5125), sparse_accessor);
   g_test_add_func ("/loader/cubic-spline", gltf_cubic_spline);
+  g_test_add_func ("/loader/morph-tangents-and-weights", gltf_morph_tangents_and_weights);
   g_test_add_func ("/loader/external-resource-uris", external_resource_uris);
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);

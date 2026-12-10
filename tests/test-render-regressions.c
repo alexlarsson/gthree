@@ -49,7 +49,7 @@ morph_alpha (Fixture *f, gconstpointer data)
   GArray *influences = gthree_mesh_get_morph_targets (mesh);
   for (int i = 0; i < 3; i++)
     {
-      float influence = i * 0.5;
+      float influence = i * 0.75;
       g_array_index (influences, float, 0) = influence;
       g_autoptr(GError) error = NULL;
       if (!gthree_renderer_render (f->renderer, scene, camera, &error))
@@ -136,6 +136,55 @@ infinite_perspective (Fixture *f, gconstpointer data)
       g_assert_cmpuint (pixel[0], ==, infinite ? 255 : 0);
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
     }
+}
+
+static void
+morph_tangents (Fixture *f, gconstpointer data)
+{
+  if (!f->renderer)
+    return;
+
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  const float tangents[] = { 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1 };
+  const float turned[] = { 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1 };
+  g_autoptr(GthreeAttribute) tangent = gthree_attribute_new_from_float ("tangent", tangents, 4, 4);
+  g_autoptr(GthreeAttribute) morph_tangent =
+                gthree_attribute_new_from_float ("target", turned, 4, 4);
+  gthree_geometry_add_attribute (geometry, "tangent", tangent);
+  gthree_geometry_add_morph_attribute (geometry, "position",
+                                       gthree_geometry_get_position (geometry));
+  gthree_geometry_add_morph_attribute (geometry, "tangent", morph_tangent);
+
+  const guint8 normal[] = { 255, 128, 160, 255 };
+  g_autoptr(GthreeTexture) normal_map = gthree_texture_new_from_memory (
+      normal, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
+  gthree_mesh_standard_material_set_normal_map (material, normal_map);
+  gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), TRUE);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  graphene_vec3_t white;
+  g_autoptr(GthreeDirectionalLight) light =
+                gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), 2);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 2, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_assert_true (gthree_renderer_set_render_target (f->renderer, target, 0, 0, NULL));
+
+  GArray *influences = gthree_mesh_get_morph_targets (mesh);
+  guint8 pixels[2][4];
+  for (int i = 0; i < 2; i++)
+    {
+      g_array_index (influences, float, 0) = i;
+      g_assert_true (gthree_renderer_render (f->renderer, scene, camera, NULL));
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixels[i]);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+  g_assert_cmpint ((int) pixels[0][0] - pixels[1][0], >, 40);
 }
 
 static void
@@ -376,6 +425,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
+  g_test_add ("/render-regressions/morph-tangents", Fixture, NULL, setup, morph_tangents, teardown);
   g_test_add ("/render-regressions/mesh-primitive-modes", Fixture, NULL, setup,
               mesh_primitive_modes, teardown);
   g_test_add ("/render-regressions/infinite-perspective", Fixture, NULL, setup,

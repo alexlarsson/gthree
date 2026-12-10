@@ -1770,9 +1770,9 @@ init_material (GthreeRenderer *renderer,
                 GTHREE_IS_MESH_STANDARD_MATERIAL (material)))
         parameters.flat_shading = TRUE;
     }
-  parameters.vertex_tangents = !parameters.flat_shading &&
-                               gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
-                               (parameters.normal_map || parameters.anisotropy);
+  parameters.vertex_tangents =
+      !parameters.flat_shading && gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
+      (parameters.normal_map || parameters.clearcoat_normal_map || parameters.anisotropy);
   parameters.points_uvs = GTHREE_IS_POINTS (object) &&
                           gthree_geometry_get_attribute (geometry, "uv") != NULL &&
                           (parameters.map || parameters.alpha_map);
@@ -1780,16 +1780,23 @@ init_material (GthreeRenderer *renderer,
   GPtrArray *morph_pos = gthree_geometry_get_morph_attributes (geometry, "position");
   GPtrArray *morph_norm = gthree_geometry_get_morph_attributes (geometry, "normal");
   GPtrArray *morph_col = gthree_geometry_get_morph_attributes (geometry, "color");
+  GPtrArray *morph_tan = gthree_geometry_get_morph_attributes (geometry, "tangent");
   parameters.morph_targets = parameters.morph_targets && morph_pos && morph_pos->len > 0;
   parameters.morph_normals =
       parameters.morph_targets && parameters.morph_normals && morph_norm && morph_norm->len > 0;
   parameters.morph_colors = parameters.morph_targets && morph_col && morph_col->len > 0;
+  parameters.morph_tangents =
+      parameters.morph_targets && parameters.vertex_tangents && morph_tan && morph_tan->len > 0;
   parameters.instancing_morph = parameters.instancing_morph && parameters.morph_targets;
   if (parameters.morph_targets)
     {
       parameters.morph_targets_count = morph_pos->len;
-      parameters.morph_texture_stride =
-          parameters.morph_colors ? 3 : ((morph_norm && morph_norm->len > 0) ? 2 : 1);
+      if (morph_tan && morph_tan->len > 0)
+        parameters.morph_texture_stride = 4;
+      else if (parameters.morph_colors)
+        parameters.morph_texture_stride = 3;
+      else
+        parameters.morph_texture_stride = (morph_norm && morph_norm->len > 0) ? 2 : 1;
     }
 
   parameters.num_clipping_planes = priv->render_state->clipping.num_planes;
@@ -2308,8 +2315,6 @@ update_morphtargets (GthreeRenderer *renderer,
           influences_array[i] = v;
           base_influence -= v;
         }
-      if (base_influence < 0.0f)
-        base_influence = 0.0f;
 
       loc =
           gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetBaseInfluence));

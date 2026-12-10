@@ -173,6 +173,7 @@ struct _GthreeProgramParameters {
   guint instancing_morph : 1;
   guint morph_targets : 1;
   guint morph_normals : 1;
+  guint morph_tangents : 1;
   guint morph_colors : 1;
   guint premultiplied_alpha : 1;
   guint shadow_map_enabled : 1;

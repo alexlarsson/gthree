@@ -1940,105 +1940,110 @@ gltl_attribute_name_to_gthree (const char *attr_name)
     return attr_name;
 }
 
-static void
-add_morph_targets (GthreeLoader *loader, JsonObject *primitive_j, GthreeGeometry *geometry)
+static gboolean
+add_morph_targets (GthreeLoader *loader,
+                   JsonNode *targets_node,
+                   GthreeGeometry *geometry,
+                   GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
-  JsonArray *targets = json_object_get_array_member (primitive_j, "targets");
-  int targets_len;
-  gboolean has_morph_positions = FALSE;
-  gboolean has_morph_normals = FALSE;
-  int i;
+  const char *semantics[] = { "POSITION", "NORMAL", "TANGENT" };
+  const char *attributes[] = { "position", "normal", "tangent" };
 
-  targets_len = json_array_get_length (targets);
-  for (i = 0; i < targets_len; i++)
+  if (!validate_object_array (targets_node))
     {
-      JsonObject *target = json_array_get_object_element (targets, i);
-
-      if (json_object_has_member (target, "POSITION"))
-        has_morph_positions = TRUE;
-
-      if (json_object_has_member (target, "NORMAL"))
-        has_morph_normals = TRUE;
-
-      if (has_morph_positions && has_morph_normals)
-        break;
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Invalid glTF morph targets");
+      return FALSE;
     }
 
-  if (!has_morph_positions && !has_morph_normals)
-    return;
-
-  targets_len = json_array_get_length (targets);
-  for (i = 0; i < targets_len; i++)
+  JsonArray *targets = json_node_get_array (targets_node);
+  for (int k = 0; k < G_N_ELEMENTS (attributes); k++)
     {
-      JsonObject *target = json_array_get_object_element (targets, i);
-      g_autofree char *attribute_name = g_strdup_printf ("morphTarget%d", i);
+      GthreeAttribute *base = gthree_geometry_get_attribute (geometry, attributes[k]);
+      if (!base || (k == 2 && !gthree_geometry_get_normal (geometry)))
+        continue;
 
-      if (has_morph_positions)
+      gboolean used = k == 0;
+      for (guint i = 0; !used && i < json_array_get_length (targets); i++)
+        used = json_object_has_member (json_array_get_object_element (targets, i), semantics[k]);
+      if (!used)
+        continue;
+
+      for (guint i = 0; i < json_array_get_length (targets); i++)
         {
-          gint64 accessor_index = json_object_get_int_member (target, "POSITION");
-          if (accessor_index < 0 || accessor_index >= priv->accessors->len)
+          JsonObject *target = json_array_get_object_element (targets, i);
+          g_autofree char *name = g_strdup_printf ("morphTarget%u", i);
+          g_autoptr(GthreeAttribute) morph = gthree_attribute_copy (name, base);
+
+          if (json_object_has_member (target, semantics[k]))
             {
-              g_warning ("Morph target POSITION refers to non-existing accessor");
-              return;
-            }
-          Accessor *accessor = g_ptr_array_index (priv->accessors, accessor_index);
-          GthreeAttribute *position = gthree_geometry_get_position (geometry);
-          GthreeAttribute *morph_position = gthree_attribute_copy (attribute_name, position);
-          float x1, y1, z1;
-          float x2, y2, z2;
-          int j;
+              gint64 index = get_uint_member (target, semantics[k], -1);
+              Accessor *delta = index >= 0 && index < priv->accessors->len
+                                    ? g_ptr_array_index (priv->accessors, index)
+                                    : NULL;
 
-          // Three.js morph position is absolute value. The formula is
-          //   basePosition
-          //     + weight0 * ( morphPosition0 - basePosition )
-          //     + weight1 * ( morphPosition1 - basePosition )
-          //     ...
-          // while the glTF one is relative
-          //   basePosition
-          //     + weight0 * glTFmorphPosition0
-          //     + weight1 * glTFmorphPosition1
-          //     ...
-          // then we need to convert from relative to absolute here.
-          for (j = 0; j < accessor->count; j++)
-            {
-              gthree_attribute_array_get_xyz (accessor->array, j, accessor->item_offset, &x1, &y1,
-                                              &z1);
-              gthree_attribute_get_xyz (morph_position, j, &x2, &y2, &z2);
-              gthree_attribute_set_xyz (morph_position, j, x1 + x2, y1 + y2, z1 + z2);
-            }
+              if (!delta || delta->item_size != 3 ||
+                  gthree_attribute_get_item_size (base) != (k == 2 ? 4 : 3) ||
+                  delta->count != gthree_attribute_get_count (base) ||
+                  gthree_attribute_array_get_attribute_type (delta->array) !=
+                      GTHREE_ATTRIBUTE_TYPE_FLOAT ||
+                  gthree_attribute_array_get_attribute_type (gthree_attribute_get_array (base)) !=
+                      GTHREE_ATTRIBUTE_TYPE_FLOAT)
+                {
+                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                               "Invalid glTF morph target %u %s accessor", i, semantics[k]);
+                  return FALSE;
+                }
 
-          gthree_geometry_add_morph_attribute (geometry, "position", morph_position);
-        }
-
-      if (has_morph_normals)
-        {
-          gint64 accessor_index = json_object_get_int_member (target, "NORMAL");
-          if (accessor_index < 0 || accessor_index >= priv->accessors->len)
-            {
-              g_warning ("Morph target NORMAL refers to non-existing accessor");
-              return;
-            }
-          Accessor *accessor = g_ptr_array_index (priv->accessors, accessor_index);
-          GthreeAttribute *normal = gthree_geometry_get_normal (geometry);
-          GthreeAttribute *morph_normal = gthree_attribute_copy (attribute_name, normal);
-          float x1, y1, z1;
-          float x2, y2, z2;
-          int j;
-
-          // Same here...
-
-          for (j = 0; j < accessor->count; j++)
-            {
-              gthree_attribute_array_get_xyz (accessor->array, j, accessor->item_offset, &x1, &y1,
-                                              &z1);
-              gthree_attribute_get_xyz (morph_normal, j, &x2, &y2, &z2);
-              gthree_attribute_set_xyz (morph_normal, j, x1 + x2, y1 + y2, z1 + z2);
+              // glTF stores deltas, while Gthree stores absolute morph attributes.
+              for (int j = 0; j < delta->count; j++)
+                {
+                  float x, y, z, dx, dy, dz;
+                  gthree_attribute_get_xyz (base, j, &x, &y, &z);
+                  gthree_attribute_array_get_xyz (delta->array, j, delta->item_offset, &dx, &dy,
+                                                  &dz);
+                  gthree_attribute_set_xyz (morph, j, x + dx, y + dy, z + dz);
+                }
             }
 
-          gthree_geometry_add_morph_attribute (geometry, "normal", morph_normal);
+          gthree_geometry_add_morph_attribute (geometry, attributes[k], morph);
         }
     }
+
+  return TRUE;
+}
+
+static GArray *
+parse_morph_weights (JsonNode *node, GError **error)
+{
+  if (JSON_NODE_HOLDS_ARRAY (node))
+    {
+      JsonArray *array = json_node_get_array (node);
+      g_autoptr(GArray) weights = g_array_new (FALSE, FALSE, sizeof (float));
+      for (guint i = 0; i < json_array_get_length (array); i++)
+        {
+          JsonNode *element = json_array_get_element (array, i);
+          if (!JSON_NODE_HOLDS_VALUE (element))
+            break;
+          GType type = json_node_get_value_type (element);
+          if (type != G_TYPE_INT64 && type != G_TYPE_DOUBLE)
+            break;
+
+          float weight = json_node_get_double (element);
+          if (!isfinite (weight))
+            break;
+
+          g_array_append_val (weights, weight);
+        }
+
+      if (weights->len == json_array_get_length (array) && weights->len > 0)
+        return g_steal_pointer (&weights);
+    }
+
+  g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Invalid glTF morph weights");
+  return NULL;
 }
 
 static gboolean
@@ -2176,8 +2181,9 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
           if (json_object_has_member (primitive_j, "material"))
             material = get_uint_member (primitive_j, "material", -1);
 
-          if (json_object_has_member (primitive_j, "targets"))
-            add_morph_targets (loader, primitive_j, primitive->geometry);
+          JsonNode *targets = json_object_get_member (primitive_j, "targets");
+          if (targets && !add_morph_targets (loader, targets, primitive->geometry, error))
+            return FALSE;
 
           if (material != -1)
             {
@@ -2198,16 +2204,12 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
           g_ptr_array_add (mesh->primitives, g_steal_pointer (&primitive));
         }
 
-      if (json_object_has_member (mesh_j, "weights"))
+      JsonNode *weights = json_object_get_member (mesh_j, "weights");
+      if (weights)
         {
-          JsonArray *weights_j = json_object_get_array_member (mesh_j, "weights");
-          int weights_len = json_array_get_length (weights_j);
-          mesh->weights = g_array_new (FALSE, FALSE, sizeof (float));
-          for (j = 0; j < weights_len; j++)
-            {
-              float w = (float) json_array_get_double_element (weights_j, j);
-              g_array_append_val (mesh->weights, w);
-            }
+          mesh->weights = parse_morph_weights (weights, error);
+          if (!mesh->weights)
+            return FALSE;
         }
 
       g_ptr_array_add (priv->meshes, g_steal_pointer (&mesh));
@@ -2510,6 +2512,16 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
           GthreeObject *parent = node;
           int j;
 
+          g_autoptr(GArray) node_weights = NULL;
+          JsonNode *weights_j = json_object_get_member (node_j, "weights");
+          if (weights_j)
+            {
+              node_weights = parse_morph_weights (weights_j, error);
+              if (!node_weights)
+                return FALSE;
+            }
+          GArray *weights = node_weights ? node_weights : mesh_info->weights;
+
           if (json_object_has_member (node_j, "skin"))
             {
               gint64 skin_id = json_object_get_int_member (node_j, "skin");
@@ -2537,7 +2549,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
               GthreeMaterial *base_material = primitive->material;
               GthreeMaterial *material;
               MaterialCacheKey cache_key = { base_material };
-              GthreeMesh *mesh;
+              g_autoptr(GthreeMesh) mesh = NULL;
 
               cache_key.use_skinning = skin != NULL;
 
@@ -2593,8 +2605,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                       graphene_matrix_init_identity (&bone_inverses[b]);
                     }
 
-                  mesh = (GthreeMesh *) gthree_skinned_mesh_new (primitive->geometry,
-                                                                 g_object_ref (material));
+                  mesh = GTHREE_MESH (gthree_skinned_mesh_new (primitive->geometry, material));
 
                   if (skin->inverse_bind_matrices >= 0)
                     {
@@ -2619,16 +2630,21 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                                             gthree_object_get_world_matrix (GTHREE_OBJECT (mesh)));
                 }
               else
-                mesh = gthree_mesh_new (primitive->geometry, g_object_ref (material));
+                mesh = gthree_mesh_new (primitive->geometry, material);
 
               gthree_mesh_set_draw_mode (mesh, primitive->mode);
 
-              if (mesh_info->weights)
+              if (weights)
                 {
                   GArray *morph_targets = gthree_mesh_get_morph_targets (mesh);
-                  for (int j = 0; j < mesh_info->weights->len; j++)
-                    g_array_index (morph_targets, float, j) =
-                        g_array_index (mesh_info->weights, float, j);
+                  if (!morph_targets || morph_targets->len != weights->len)
+                    {
+                      g_set_error_literal (error, GTHREE_LOADER_ERROR,
+                                           GTHREE_LOADER_ERROR_INVALID_DATA,
+                                           "glTF morph weights do not match the target count");
+                      return FALSE;
+                    }
+                  memcpy (morph_targets->data, weights->data, weights->len * sizeof (float));
                 }
 
               gthree_object_add_child (parent, GTHREE_OBJECT (mesh));
