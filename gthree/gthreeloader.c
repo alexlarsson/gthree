@@ -477,6 +477,26 @@ get_uint_member (JsonObject *object, const char *name, gint64 fallback)
   return node ? get_json_int (node, -1) : fallback;
 }
 
+static double
+get_json_number (JsonNode *node)
+{
+  if (node && JSON_NODE_HOLDS_VALUE (node))
+    {
+      GType type = json_node_get_value_type (node);
+      if (type == G_TYPE_DOUBLE || type == G_TYPE_INT64)
+        return json_node_get_double (node);
+    }
+
+  return NAN;
+}
+
+static double
+get_number_member (JsonObject *object, const char *name, double fallback)
+{
+  JsonNode *node = json_object_get_member (object, name);
+  return node ? get_json_number (node) : fallback;
+}
+
 static BufferView *
 buffer_view_new (GthreeLoader *loader, JsonObject *json, GError **error)
 {
@@ -713,6 +733,7 @@ supports_extension (const char *extension)
   const char *supported[] = {
     "KHR_materials_pbrSpecularGlossiness",
     "KHR_materials_unlit",
+    "KHR_materials_emissive_strength",
     "KHR_texture_transform",
     "KHR_materials_clearcoat",
     "KHR_materials_sheen",
@@ -1900,6 +1921,25 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
               g_autoptr(GthreeTexture) texture =
                             parse_texture_ref (loader, texture_j, GTHREE_ENCODING_FORMAT_SRGB);
               g_object_set (material, "emissive-map", texture, NULL);
+            }
+
+          JsonNode *emissive =
+              extensions ? json_object_get_member (extensions, "KHR_materials_emissive_strength")
+                         : NULL;
+          if (emissive)
+            {
+              double strength =
+                  JSON_NODE_HOLDS_OBJECT (emissive)
+                      ? get_number_member (json_node_get_object (emissive), "emissiveStrength", 1)
+                      : NAN;
+              if (!isfinite (strength) || strength < 0 || strength > G_MAXFLOAT)
+                {
+                  g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                       "Invalid glTF emissive strength");
+                  return FALSE;
+                }
+              gthree_mesh_standard_material_set_emissive_intensity (
+                  GTHREE_MESH_STANDARD_MATERIAL (material), strength);
             }
         }
 

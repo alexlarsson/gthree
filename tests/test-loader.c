@@ -165,6 +165,32 @@ unlit_material (void)
 }
 
 static void
+emissive_strength (void)
+{
+  const char json[] =
+      "{\"asset\":{\"version\":\"2.0\"},"
+      "\"extensionsUsed\":[\"KHR_materials_emissive_strength\"],"
+      "\"extensionsRequired\":[\"KHR_materials_emissive_strength\"],"
+      "\"materials\":[{\"extensions\":{\"KHR_materials_emissive_strength\":{\"emissiveStrength\":16}},"
+      "\"emissiveFactor\":[0.25,0.5,1]}],"
+      "\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],"
+      "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"material\":0}]}],"
+      "\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}]}";
+  g_autoptr(JsonParser) parser = json_parser_new ();
+  g_assert_true (json_parser_load_from_data (parser, json, -1, NULL));
+
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
+  g_autoptr(GthreeLoader) loader = parse_fixture_with_options (parser, options);
+  GthreeMeshStandardMaterial *material =
+      GTHREE_MESH_STANDARD_MATERIAL (gthree_loader_get_material (loader, 0));
+  g_assert_cmpfloat (gthree_mesh_standard_material_get_emissive_intensity (material), ==, 16);
+  graphene_vec3_t color;
+  g_assert_true (graphene_vec3_equal (gthree_mesh_standard_material_get_emissive_color (material),
+                                      graphene_vec3_init (&color, 0.25, 0.5, 1)));
+}
+
+static void
 primitive_modes (void)
 {
   static const char json[] =
@@ -861,6 +887,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/shared-scene-roots", shared_scene_roots);
   g_test_add_func ("/loader/default-materials", default_materials);
   g_test_add_func ("/loader/unlit-material", unlit_material);
+  g_test_add_func ("/loader/emissive-strength", emissive_strength);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/camera-projections", camera_projections);
   g_test_add_func ("/loader/zero-ior", zero_ior);

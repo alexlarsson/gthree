@@ -547,7 +547,7 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_INTENSITY] =
       g_param_spec_float ("emissive-intensity", "Emissive intensity", "Emissive intensity", 0.f,
-                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+                          G_MAXFLOAT, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_MAP] =
       g_param_spec_object ("emissive-map", "Emissive map", "Emissive map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
