@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include <gthree/gthree.h>
 #include <json-glib/json-glib.h>
 
@@ -123,6 +125,33 @@ primitive_modes (void)
     }
 
   g_assert_cmpuint (seen, ==, (1U << G_N_ELEMENTS (modes)) - 1);
+}
+
+static void
+camera_projections (void)
+{
+  static const char json[] =
+      "{\"asset\":{\"version\":\"2.0\"},"
+      "\"cameras\":[{\"type\":\"orthographic\",\"orthographic\":"
+      "{\"xmag\":2,\"ymag\":3,\"znear\":0.1,\"zfar\":100}},"
+      "{\"type\":\"perspective\",\"perspective\":{\"yfov\":1,\"znear\":0.1}}],"
+      "\"nodes\":[{\"camera\":0},{\"camera\":1}],\"scenes\":[{\"nodes\":[0,1]}]}";
+  g_autoptr(GBytes) bytes = g_bytes_new_static (json, sizeof json - 1);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  g_assert_no_error (error);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  g_autoptr(GList) ortho = gthree_object_find_by_type (scene, GTHREE_TYPE_ORTHOGRAPHIC_CAMERA);
+  const graphene_matrix_t *projection =
+      gthree_camera_get_projection_matrix (GTHREE_CAMERA (ortho->data));
+  g_assert_cmpfloat_with_epsilon (graphene_matrix_get_value (projection, 0, 0), 0.5, 0.00001);
+  g_assert_cmpfloat_with_epsilon (graphene_matrix_get_value (projection, 1, 1), 1.0 / 3, 0.00001);
+  g_autoptr(GList) perspective = gthree_object_find_by_type (scene, GTHREE_TYPE_PERSPECTIVE_CAMERA);
+  GthreeCamera *camera = GTHREE_CAMERA (perspective->data);
+  g_assert_cmpfloat (gthree_camera_get_far (camera), ==, INFINITY);
+  projection = gthree_camera_get_projection_matrix (camera);
+  g_assert_cmpfloat (graphene_matrix_get_value (projection, 2, 2), ==, -1);
+  g_assert_cmpfloat_with_epsilon (graphene_matrix_get_value (projection, 3, 2), -0.2, 0.00001);
 }
 
 static JsonParser *
@@ -707,6 +736,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/default-materials", default_materials);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
+  g_test_add_func ("/loader/camera-projections", camera_projections);
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);

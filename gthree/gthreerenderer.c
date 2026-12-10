@@ -2808,6 +2808,21 @@ render_scene (GthreeRenderer *renderer,
   gthree_camera_get_proj_screen_matrix (camera, &priv->render_state->proj_screen_matrix);
   graphene_frustum_init_from_matrix (&priv->render_state->frustum,
                                      &priv->render_state->proj_screen_matrix);
+  if (gthree_camera_get_far (camera) == INFINITY)
+    {
+      // The infinite projection has no far plane for Graphene to normalize.
+      graphene_plane_t planes[6];
+      graphene_frustum_get_planes (&priv->render_state->frustum, planes);
+      for (int i = 0; i < G_N_ELEMENTS (planes); i++)
+        {
+          graphene_vec3_t normal;
+          graphene_plane_get_normal (&planes[i], &normal);
+          if (!(graphene_vec3_length (&normal) > 0))
+            graphene_plane_init (&planes[i], graphene_vec3_zero (), 1);
+        }
+      graphene_frustum_init (&priv->render_state->frustum, &planes[0], &planes[1], &planes[2],
+                             &planes[3], &planes[4], &planes[5]);
+    }
 
   gthree_clipping_begin (&priv->render_state->clipping, priv->clipping_planes,
                          priv->local_clipping_enabled, camera);

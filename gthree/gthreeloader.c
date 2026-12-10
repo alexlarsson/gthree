@@ -2252,7 +2252,7 @@ parse_cameras (GthreeLoader *loader, JsonObject *root, GError **error)
           if (json_object_has_member (perspective, "aspectRatio"))
             camera->aspect_ratio = json_object_get_double_member (perspective, "aspectRatio");
 
-          camera->zfar = 2e6;
+          camera->zfar = INFINITY;
           if (json_object_has_member (perspective, "zfar"))
             camera->zfar = json_object_get_double_member (perspective, "zfar");
         }
@@ -2658,8 +2658,8 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                 rad_to_deg (camera->yfov), camera->aspect_ratio, camera->znear, camera->zfar);
           else
             camera_node = (GthreeCamera *) gthree_orthographic_camera_new (
-                camera->xmag / -2.0, camera->xmag / 2.0, camera->ymag / 2.0, camera->ymag / -2.0,
-                camera->znear, camera->zfar);
+                -camera->xmag, camera->xmag, camera->ymag, -camera->ymag, camera->znear,
+                camera->zfar);
 
           if (camera_node)
             {

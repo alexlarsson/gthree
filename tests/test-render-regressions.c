@@ -111,6 +111,34 @@ mesh_primitive_modes (Fixture *f, gconstpointer data)
 }
 
 static void
+infinite_perspective (Fixture *f, gconstpointer data)
+{
+  if (!f->renderer)
+    return;
+
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (100000, 100000, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 0, 0, -100000);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 1, 10000));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_assert_true (gthree_renderer_set_render_target (f->renderer, target, 0, 0, NULL));
+
+  for (int infinite = 0; infinite < 2; infinite++)
+    {
+      if (infinite)
+        gthree_camera_set_far (camera, INFINITY);
+      g_assert_true (gthree_renderer_render (f->renderer, scene, camera, NULL));
+      guint8 pixel[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpuint (pixel[0], ==, infinite ? 255 : 0);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+}
+
+static void
 target_pixel_ratio (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -350,6 +378,8 @@ main (int argc, char **argv)
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
   g_test_add ("/render-regressions/mesh-primitive-modes", Fixture, NULL, setup,
               mesh_primitive_modes, teardown);
+  g_test_add ("/render-regressions/infinite-perspective", Fixture, NULL, setup,
+              infinite_perspective, teardown);
   g_test_add ("/render-regressions/target-pixel-ratio", Fixture, NULL, setup, target_pixel_ratio,
               teardown);
   g_test_add ("/render-regressions/texture-transform", Fixture, NULL, setup, texture_transform,
