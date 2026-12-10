@@ -24,6 +24,67 @@
 #include "gthreedraco.h"
 #endif
 
+struct _GthreeLoaderOptions {
+  gboolean ignore_optional_extensions;
+};
+
+G_DEFINE_BOXED_TYPE (GthreeLoaderOptions,
+                     gthree_loader_options,
+                     gthree_loader_options_copy,
+                     gthree_loader_options_free)
+
+/**
+ * gthree_loader_options_new:
+ *
+ * Returns: (transfer full): new options with defaults for glTF loading
+ */
+GthreeLoaderOptions *
+gthree_loader_options_new (void)
+{
+  return g_new0 (GthreeLoaderOptions, 1);
+}
+
+/**
+ * gthree_loader_options_copy:
+ * @options: the options to copy
+ *
+ * Returns: (transfer full): a copy of @options
+ */
+GthreeLoaderOptions *
+gthree_loader_options_copy (const GthreeLoaderOptions *options)
+{
+  GthreeLoaderOptions *copy = gthree_loader_options_new ();
+  *copy = *options;
+  return copy;
+}
+
+void
+gthree_loader_options_free (GthreeLoaderOptions *options)
+{
+  g_free (options);
+}
+
+gboolean
+gthree_loader_options_get_ignore_optional_extensions (const GthreeLoaderOptions *options)
+{
+  return options->ignore_optional_extensions;
+}
+
+/**
+ * gthree_loader_options_set_ignore_optional_extensions:
+ * @options: the loader options
+ * @ignore: whether to ignore optional extensions
+ *
+ * When enabled, glTF loading uses core data in place of extensions absent
+ * from `extensionsRequired`. Required extensions still need to be supported.
+ * By default the loader uses supported optional extensions as well.
+ */
+void
+gthree_loader_options_set_ignore_optional_extensions (GthreeLoaderOptions *options, gboolean ignore)
+{
+  options->ignore_optional_extensions = !!ignore;
+}
+
 /* TODO:
  * object.set_matrix need to decompose position, etc. or we can't expect e.g. get_position to work.
  * Try grouping primitives into geometry groups if possible
@@ -56,6 +117,7 @@ typedef struct {
   GPtrArray *final_materials;
 
   GthreeMaterial *default_material;
+  gboolean ignore_optional_extensions;
   char *asset_version;
   char *asset_generator;
   char *asset_copyright;
@@ -762,6 +824,30 @@ parse_asset (GthreeLoader *loader, JsonObject *root, GError **error)
   return TRUE;
 }
 
+static JsonObject *
+get_enabled_extensions (GthreeLoader *loader, JsonObject *object)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  JsonNode *node = json_object_get_member (object, "extensions");
+  if (!node || !JSON_NODE_HOLDS_OBJECT (node))
+    return NULL;
+
+  JsonObject *extensions = json_node_get_object (node);
+  if (!priv->ignore_optional_extensions)
+    return json_object_ref (extensions);
+  if (!priv->extensions_required[0])
+    return NULL;
+
+  JsonObject *enabled = json_object_new ();
+  for (char **name = priv->extensions_required; *name; name++)
+    {
+      JsonNode *extension = json_object_get_member (extensions, *name);
+      if (extension)
+        json_object_set_member (enabled, *name, json_node_ref (extension));
+    }
+  return enabled;
+}
+
 static gboolean
 parse_buffers (GthreeLoader *loader,
                JsonObject *root,
@@ -1213,9 +1299,9 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
   if (json_object_has_member (texture_def, "texCoord"))
     gthree_texture_set_channel (texture, json_object_get_int_member (texture_def, "texCoord"));
 
-  if (json_object_has_member (texture_def, "extensions"))
+  g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, texture_def);
+  if (extensions)
     {
-      JsonObject *extensions = json_object_get_object_member (texture_def, "extensions");
       if (json_object_has_member (extensions, "KHR_texture_transform"))
         {
           JsonObject *transform =
@@ -1278,7 +1364,7 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
     {
       JsonObject *material_j = json_array_get_object_element (materials_j, i);
       g_autoptr(GthreeMeshMaterial) material = NULL;
-      JsonObject *extensions = NULL;
+      g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, material_j);
       graphene_vec3_t color;
       float color_alpha = 1.0;
       const char *alpha_mode = "OPAQUE";
@@ -1290,9 +1376,6 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
         name = g_strdup_printf ("material_%d", i);
 
       graphene_vec3_init (&color, 1.0, 1.0, 1.0);
-
-      if (json_object_has_member (material_j, "extensions"))
-        extensions = json_object_get_object_member (material_j, "extensions");
 
       if (extensions && json_object_has_member (extensions, "KHR_materials_pbrSpecularGlossiness"))
         {
@@ -1870,11 +1953,9 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
           primitive->geometry = gthree_geometry_new ();
 
 #ifdef HAVE_DRACO
-          if (json_object_has_member (primitive_j, "extensions") &&
-              json_object_has_member (json_object_get_object_member (primitive_j, "extensions"),
-                                      "KHR_draco_mesh_compression"))
+          g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, primitive_j);
+          if (extensions && json_object_has_member (extensions, "KHR_draco_mesh_compression"))
             {
-              JsonObject *extensions = json_object_get_object_member (primitive_j, "extensions");
               JsonObject *draco_ext =
                   json_object_get_object_member (extensions, "KHR_draco_mesh_compression");
               int bv_index = json_object_get_int_member (draco_ext, "bufferView");
@@ -2742,12 +2823,16 @@ validate_root_arrays (JsonObject *root, GError **error)
  * gthree_loader_parse_gltf:
  * @data: the glTF JSON or GLB contents
  * @base_path: (nullable): base directory for referenced resources
+ * @options: (nullable): loader options, or %NULL for defaults
  * @error: return location for a #GError
  *
  * Returns: (transfer full) (nullable): the loaded glTF asset
  */
 GthreeLoader *
-gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error)
+gthree_loader_parse_gltf (GBytes *data,
+                          GFile *base_path,
+                          const GthreeLoaderOptions *options,
+                          GError **error)
 {
   g_return_val_if_fail (data != NULL, NULL);
 
@@ -2791,6 +2876,9 @@ gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error)
     }
   JsonObject *root = json_node_get_object (root_node);
   loader = g_object_new (gthree_loader_get_type (), NULL);
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  priv->ignore_optional_extensions = options && options->ignore_optional_extensions;
+
   if (!parse_asset (loader, root, error) || !validate_root_arrays (root, error))
     return NULL;
 

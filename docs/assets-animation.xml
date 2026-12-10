@@ -27,11 +27,15 @@ load_model (GFile *file, GError **error)
     return NULL;
 
   g_autoptr(GFile) directory = g_file_get_parent (file);
-  return gthree_loader_parse_gltf (bytes, directory, error);
+  return gthree_loader_parse_gltf (bytes, directory, NULL, error);
 }]]></programlisting>
     <para>
-      After loading, use the loader's getters to read asset metadata, the
-      declared extension lists and the default scene index.
+      Pass <literal>NULL</literal> for default options, or create a
+      #GthreeLoaderOptions with gthree_loader_options_new().
+      gthree_loader_options_set_ignore_optional_extensions() selects the core
+      glTF fallback for optional extensions. Unsupported required extensions
+      still produce an error. After loading, use the loader's getters to read
+      asset metadata, the declared extension lists and the default scene index.
     </para>
     <para>
       Check the returned loader and gthree_loader_get_n_scenes() before selecting

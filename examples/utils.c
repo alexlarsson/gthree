@@ -238,7 +238,7 @@ examples_load_gltl (const char *name)
   if (bytes == NULL)
     g_error ("can't load model: %s", error->message);
 
-  loader = gthree_loader_parse_gltf (bytes, NULL, &error);
+  loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
   if (loader == NULL)
     g_error ("can't parse model: %s", error->message);
 

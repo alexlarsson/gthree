@@ -120,7 +120,7 @@ load_scene (void)
       if (bytes == NULL)
         g_error ("Failed to load %s: %s\n", path, error->message);
 
-      loader = gthree_loader_parse_gltf (bytes, parent, &error);
+      loader = gthree_loader_parse_gltf (bytes, parent, NULL, &error);
       if (loader == NULL)
         g_error ("Failed to parse %s: %s\n", path, error->message);
     }

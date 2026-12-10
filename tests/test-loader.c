@@ -12,15 +12,21 @@ load_fixture (void)
 }
 
 static GthreeLoader *
-parse_fixture (JsonParser *parser)
+parse_fixture_with_options (JsonParser *parser, const GthreeLoaderOptions *options)
 {
   g_autofree char *json = json_to_string (json_parser_get_root (parser), FALSE);
   g_autoptr(GBytes) bytes = g_bytes_new (json, strlen (json));
   g_autoptr(GError) error = NULL;
-  GthreeLoader *loader = gthree_loader_parse_gltf (bytes, NULL, &error);
+  GthreeLoader *loader = gthree_loader_parse_gltf (bytes, NULL, options, &error);
   g_assert_no_error (error);
   g_assert_nonnull (loader);
   return loader;
+}
+
+static GthreeLoader *
+parse_fixture (JsonParser *parser)
+{
+  return parse_fixture_with_options (parser, NULL);
 }
 
 static void
@@ -92,7 +98,7 @@ zero_ior (void)
 }
 
 static void
-asset_metadata (void)
+extension_options (void)
 {
   g_autoptr(JsonParser) parser = ior_fixture ();
   JsonObject *root = json_node_get_object (json_parser_get_root (parser));
@@ -106,7 +112,17 @@ asset_metadata (void)
   json_array_add_string_element (used, "VENDOR_optional");
   json_object_set_array_member (root, "extensionsUsed", used);
 
-  g_autoptr(GthreeLoader) core = parse_fixture (parser);
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  g_assert_false (gthree_loader_options_get_ignore_optional_extensions (options));
+  g_autoptr(GthreeLoader) defaults = parse_fixture_with_options (parser, options);
+  g_assert_true (GTHREE_IS_MESH_PHYSICAL_MATERIAL (gthree_loader_get_material (defaults, 0)));
+
+  gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
+  g_autoptr(GthreeLoaderOptions) copy = gthree_loader_options_copy (options);
+  g_assert_true (gthree_loader_options_get_ignore_optional_extensions (copy));
+  g_autoptr(GthreeLoader) core = parse_fixture_with_options (parser, copy);
+  g_assert_true (GTHREE_IS_MESH_STANDARD_MATERIAL (gthree_loader_get_material (core, 0)));
+  g_assert_false (GTHREE_IS_MESH_PHYSICAL_MATERIAL (gthree_loader_get_material (core, 0)));
   g_assert_cmpstr (gthree_loader_get_asset_version (core), ==, "2.0");
   g_assert_cmpstr (gthree_loader_get_asset_generator (core), ==, "Gthree loader test");
   g_assert_cmpstr (gthree_loader_get_asset_copyright (core), ==, "Test fixture");
@@ -119,7 +135,8 @@ asset_metadata (void)
   JsonArray *required = json_array_new ();
   json_array_add_string_element (required, "KHR_materials_ior");
   json_object_set_array_member (root, "extensionsRequired", required);
-  g_autoptr(GthreeLoader) extended = parse_fixture (parser);
+  g_autoptr(GthreeLoader) extended = parse_fixture_with_options (parser, options);
+  g_assert_true (GTHREE_IS_MESH_PHYSICAL_MATERIAL (gthree_loader_get_material (extended, 0)));
   g_assert_cmpstr (gthree_loader_get_extensions_required (extended)[0], ==, "KHR_materials_ior");
   g_assert_null (gthree_loader_get_extensions_required (extended)[1]);
 }
@@ -190,11 +207,13 @@ gltf_errors (void)
       GTHREE_LOADER_ERROR_RESOURCE },
   };
   g_autoptr(GFile) base = g_file_new_for_path (SRCDIR "/gltf");
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
   for (guint i = 0; i < G_N_ELEMENTS (cases); i++)
     {
       g_autoptr(GBytes) bytes = g_bytes_new_static (cases[i].json, strlen (cases[i].json));
       g_autoptr(GError) error = NULL;
-      g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, base, &error);
+      g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, base, options, &error);
       g_assert_null (loader);
       g_assert_error (error, GTHREE_LOADER_ERROR, (int) cases[i].code);
     }
@@ -221,7 +240,7 @@ glb_chunks (void)
         image->data[4] = 1;
       g_autoptr(GBytes) bytes = g_bytes_new (image->data, i == 1 ? 4 : image->len);
       g_autoptr(GError) error = NULL;
-      g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, &error);
+      g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
       if (i == 0)
         {
           g_assert_no_error (error);
@@ -417,7 +436,7 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/zero-ior", zero_ior);
-  g_test_add_func ("/loader/asset-metadata", asset_metadata);
+  g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);

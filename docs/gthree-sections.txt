@@ -793,7 +793,13 @@ gthree_line_segments_get_type
 GthreeLoader
 GthreeLoaderClass
 GthreeLoaderError
+GthreeLoaderOptions
 <SUBSECTION>
+gthree_loader_options_new
+gthree_loader_options_copy
+gthree_loader_options_free
+gthree_loader_options_get_ignore_optional_extensions
+gthree_loader_options_set_ignore_optional_extensions
 gthree_loader_parse_gltf
 gthree_loader_parse_hdr
 gthree_loader_get_asset_version
@@ -815,9 +821,11 @@ GTHREE_LOADER_ERROR
 GTHREE_IS_LOADER
 GTHREE_TYPE_LOADER
 GTHREE_TYPE_LOADER_ERROR
+GTHREE_TYPE_LOADER_OPTIONS
 gthree_loader_get_type
 gthree_loader_error_get_type
 gthree_loader_error_quark
+gthree_loader_options_get_type
 </SECTION>
 
 <SECTION>

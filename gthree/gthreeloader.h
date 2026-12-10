@@ -27,6 +27,26 @@ typedef struct {
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeLoader, g_object_unref)
 
+typedef struct _GthreeLoaderOptions GthreeLoaderOptions;
+
+#define GTHREE_TYPE_LOADER_OPTIONS (gthree_loader_options_get_type ())
+
+GTHREE_API
+GType gthree_loader_options_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreeLoaderOptions *gthree_loader_options_new (void);
+GTHREE_API
+GthreeLoaderOptions *gthree_loader_options_copy (const GthreeLoaderOptions *options);
+GTHREE_API
+void gthree_loader_options_free (GthreeLoaderOptions *options);
+GTHREE_API
+gboolean gthree_loader_options_get_ignore_optional_extensions (const GthreeLoaderOptions *options);
+GTHREE_API
+void gthree_loader_options_set_ignore_optional_extensions (GthreeLoaderOptions *options,
+                                                           gboolean ignore);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeLoaderOptions, gthree_loader_options_free)
+
 /**
  * GthreeLoaderError:
  * @GTHREE_LOADER_ERROR_FAIL: A generic loader failure.
@@ -83,7 +103,10 @@ GTHREE_API
 GthreeAnimationClip *gthree_loader_get_animation (GthreeLoader *loader, int index);
 
 GTHREE_API
-GthreeLoader *gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error);
+GthreeLoader *gthree_loader_parse_gltf (GBytes *data,
+                                        GFile *base_path,
+                                        const GthreeLoaderOptions *options,
+                                        GError **error);
 GTHREE_API
 GthreeTexture *gthree_loader_parse_hdr (GBytes *data, GError **error);
 

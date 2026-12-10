@@ -16,7 +16,7 @@ load_gltf_model (const char *name)
     }
 
   g_autoptr(GBytes) bytes = g_bytes_new_take (data, size);
-  GthreeLoader *loader = gthree_loader_parse_gltf (bytes, NULL, &error);
+  GthreeLoader *loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
   if (!loader)
     g_warning ("Failed to parse %s: %s", name, error->message);
 
