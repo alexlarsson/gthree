@@ -191,6 +191,59 @@ emissive_strength (void)
 }
 
 static void
+punctual_lights (void)
+{
+  const char json[] =
+      "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_lights_punctual\"],"
+      "\"extensions\":{\"KHR_lights_punctual\":{\"lights\":["
+      "{\"type\":\"directional\"},{\"type\":\"point\",\"intensity\":16},"
+      "{\"type\":\"spot\",\"color\":[0.25,0.5,1],\"range\":12,"
+      "\"spot\":{\"innerConeAngle\":0.25,\"outerConeAngle\":0.5}}]}},"
+      "\"nodes\":["
+      "{\"rotation\":[0,1,0,0],\"extensions\":{\"KHR_lights_punctual\":{\"light\":0}}},"
+      "{\"translation\":[2,0,0],\"extensions\":{\"KHR_lights_punctual\":{\"light\":1}}},"
+      "{\"extensions\":{\"KHR_lights_punctual\":{\"light\":1}}},"
+      "{\"extensions\":{\"KHR_lights_punctual\":{\"light\":2}}}],"
+      "\"scenes\":[{\"nodes\":[0,1,2,3]}]}";
+  g_autoptr(JsonParser) parser = json_parser_new ();
+  g_assert_true (json_parser_load_from_data (parser, json, -1, NULL));
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  gthree_object_update_matrix_world (scene, TRUE);
+
+  g_autoptr(GList) directionals = gthree_object_find_by_type (scene, GTHREE_TYPE_DIRECTIONAL_LIGHT);
+  g_assert_cmpuint (g_list_length (directionals), ==, 1);
+  GthreeObject *target = gthree_directional_light_get_target (directionals->data);
+  g_assert_cmpfloat (graphene_matrix_get_value (gthree_object_get_world_matrix (target), 3, 2), ==,
+                     1);
+  g_assert_cmpfloat (gthree_light_get_intensity (directionals->data), ==, 1);
+
+  g_autoptr(GList) points = gthree_object_find_by_type (scene, GTHREE_TYPE_POINT_LIGHT);
+  g_assert_cmpuint (g_list_length (points), ==, 2);
+  g_assert_true (points->data != points->next->data);
+  g_assert_cmpfloat (gthree_light_get_intensity (points->data), ==, 16);
+  g_assert_cmpfloat (gthree_point_light_get_distance (points->data), ==, 0);
+  float x1 = graphene_matrix_get_value (gthree_object_get_world_matrix (points->data), 3, 0);
+  float x2 = graphene_matrix_get_value (gthree_object_get_world_matrix (points->next->data), 3, 0);
+  g_assert_cmpfloat (fabsf (x1 - x2), ==, 2);
+
+  g_autoptr(GList) spots = gthree_object_find_by_type (scene, GTHREE_TYPE_SPOT_LIGHT);
+  g_assert_cmpuint (g_list_length (spots), ==, 1);
+  g_assert_cmpfloat (gthree_spot_light_get_distance (spots->data), ==, 12);
+  g_assert_cmpfloat (gthree_spot_light_get_angle (spots->data), ==, 0.5);
+  g_assert_cmpfloat (gthree_spot_light_get_penumbra (spots->data), ==, 0.5);
+  graphene_vec3_t color;
+  g_assert_true (graphene_vec3_equal (gthree_light_get_color (spots->data),
+                                      graphene_vec3_init (&color, 0.25, 0.5, 1)));
+
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
+  g_autoptr(GthreeLoader) fallback = parse_fixture_with_options (parser, options);
+  g_assert_null (gthree_object_find_by_type (GTHREE_OBJECT (gthree_loader_get_scene (fallback, 0)),
+                                             GTHREE_TYPE_LIGHT));
+}
+
+static void
 primitive_modes (void)
 {
   static const char json[] =
@@ -888,6 +941,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/default-materials", default_materials);
   g_test_add_func ("/loader/unlit-material", unlit_material);
   g_test_add_func ("/loader/emissive-strength", emissive_strength);
+  g_test_add_func ("/loader/punctual-lights", punctual_lights);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/camera-projections", camera_projections);
   g_test_add_func ("/loader/zero-ior", zero_ior);

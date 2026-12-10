@@ -6,6 +6,9 @@
 #include "gthreemeshphysicalmaterial.h"
 #include "gthreeperspectivecamera.h"
 #include "gthreeorthographiccamera.h"
+#include "gthreedirectionallight.h"
+#include "gthreepointlight.h"
+#include "gthreespotlight.h"
 #include "gthreemeshbasicmaterial.h"
 #include "gthreemesh.h"
 #include "gthreeskinnedmesh.h"
@@ -109,6 +112,7 @@ typedef struct {
   GPtrArray *textures;
   GPtrArray *materials;
   GPtrArray *cameras;
+  GPtrArray *lights;
   GPtrArray *skins;
   GPtrArray *animations;
 
@@ -166,6 +170,22 @@ typedef struct {
   float znear;
 
 } Camera;
+
+typedef enum {
+  LIGHT_DIRECTIONAL,
+  LIGHT_POINT,
+  LIGHT_SPOT,
+} LightType;
+
+typedef struct {
+  char *name;
+  LightType type;
+  graphene_vec3_t color;
+  float intensity;
+  float range;
+  float angle;
+  float penumbra;
+} Light;
 
 typedef struct {
   int inverse_bind_matrices;
@@ -391,6 +411,13 @@ camera_free (Camera *camera)
 }
 
 static void
+light_free (Light *light)
+{
+  g_free (light->name);
+  g_free (light);
+}
+
+static void
 skin_free (Skin *skin)
 {
   if (skin->joints)
@@ -434,6 +461,7 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (Mesh, mesh_free);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (Accessor, accessor_free);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (Sampler, sampler_free);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (Camera, camera_free);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (Light, light_free);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (Skin, skin_free);
 
 static gboolean
@@ -545,6 +573,7 @@ gthree_loader_init (GthreeLoader *loader)
   priv->textures = g_ptr_array_new_with_free_func ((GDestroyNotify) texture_free);
   priv->materials = g_ptr_array_new_with_free_func ((GDestroyNotify) g_object_unref);
   priv->cameras = g_ptr_array_new_with_free_func ((GDestroyNotify) camera_free);
+  priv->lights = g_ptr_array_new_with_free_func ((GDestroyNotify) light_free);
   priv->skins = g_ptr_array_new_with_free_func ((GDestroyNotify) skin_free);
   priv->animations = g_ptr_array_new_with_free_func ((GDestroyNotify) g_object_unref);
 
@@ -575,6 +604,7 @@ gthree_loader_finalize (GObject *obj)
   g_ptr_array_unref (priv->textures);
   g_ptr_array_unref (priv->materials);
   g_ptr_array_unref (priv->cameras);
+  g_ptr_array_unref (priv->lights);
   g_ptr_array_unref (priv->skins);
   g_ptr_array_unref (priv->animations);
 
@@ -734,6 +764,7 @@ supports_extension (const char *extension)
     "KHR_materials_pbrSpecularGlossiness",
     "KHR_materials_unlit",
     "KHR_materials_emissive_strength",
+    "KHR_lights_punctual",
     "KHR_texture_transform",
     "KHR_materials_clearcoat",
     "KHR_materials_sheen",
@@ -2342,6 +2373,150 @@ parse_cameras (GthreeLoader *loader, JsonObject *root, GError **error)
 }
 
 static gboolean
+parse_lights (GthreeLoader *loader, JsonObject *root, GError **error)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, root);
+  JsonNode *extension =
+      extensions ? json_object_get_member (extensions, "KHR_lights_punctual") : NULL;
+  if (!extension)
+    return TRUE;
+
+  JsonNode *lights_node = JSON_NODE_HOLDS_OBJECT (extension)
+                              ? json_object_get_member (json_node_get_object (extension), "lights")
+                              : NULL;
+  if (!validate_object_array (lights_node))
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Invalid glTF punctual lights array");
+      return FALSE;
+    }
+
+  JsonArray *lights = json_node_get_array (lights_node);
+  for (guint i = 0; i < json_array_get_length (lights); i++)
+    {
+      JsonObject *def = json_array_get_object_element (lights, i);
+      g_autoptr(Light) light = g_new0 (Light, 1);
+      const char *type = get_json_string (json_object_get_member (def, "type"));
+      if (g_strcmp0 (type, "directional") == 0)
+        light->type = LIGHT_DIRECTIONAL;
+      else if (g_strcmp0 (type, "point") == 0)
+        light->type = LIGHT_POINT;
+      else if (g_strcmp0 (type, "spot") == 0)
+        light->type = LIGHT_SPOT;
+      else
+        goto invalid_light;
+
+      double intensity = get_number_member (def, "intensity", 1);
+      if (!(intensity >= 0 && intensity <= G_MAXFLOAT))
+        goto invalid_light;
+      light->intensity = intensity;
+
+      float rgb[] = { 1, 1, 1 };
+      JsonNode *color = json_object_get_member (def, "color");
+      if (color)
+        {
+          if (!JSON_NODE_HOLDS_ARRAY (color))
+            goto invalid_light;
+          JsonArray *array = json_node_get_array (color);
+          if (json_array_get_length (array) != G_N_ELEMENTS (rgb))
+            goto invalid_light;
+          for (guint c = 0; c < G_N_ELEMENTS (rgb); c++)
+            {
+              double component = get_json_number (json_array_get_element (array, c));
+              if (!(component >= 0 && component <= 1))
+                goto invalid_light;
+              rgb[c] = component;
+            }
+        }
+      graphene_vec3_init (&light->color, rgb[0], rgb[1], rgb[2]);
+
+      if (light->type != LIGHT_DIRECTIONAL && json_object_has_member (def, "range"))
+        {
+          double range = get_number_member (def, "range", 0);
+          if (!(range > 0 && range <= G_MAXFLOAT) || (float) range == 0)
+            goto invalid_light;
+          light->range = range;
+        }
+
+      if (light->type == LIGHT_SPOT)
+        {
+          double inner = 0, outer = G_PI_4;
+          JsonNode *spot = json_object_get_member (def, "spot");
+          if (spot)
+            {
+              if (!JSON_NODE_HOLDS_OBJECT (spot))
+                goto invalid_light;
+              JsonObject *angles = json_node_get_object (spot);
+              inner = get_number_member (angles, "innerConeAngle", inner);
+              outer = get_number_member (angles, "outerConeAngle", outer);
+            }
+          if (!(inner >= 0 && inner < outer && outer <= G_PI_2) || (float) outer == 0)
+            goto invalid_light;
+          light->angle = outer;
+          light->penumbra = 1 - inner / outer;
+        }
+
+      const char *name = get_json_string (json_object_get_member (def, "name"));
+      if (name)
+        light->name = ghtree_property_sanitize_name (name);
+      g_ptr_array_add (priv->lights, g_steal_pointer (&light));
+      continue;
+
+    invalid_light:
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                   "Invalid glTF punctual light %u", i);
+      return FALSE;
+    }
+
+  return TRUE;
+}
+
+static gboolean
+add_node_light (GthreeLoader *loader, GthreeObject *node, JsonNode *definition, GError **error)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  gint64 index = JSON_NODE_HOLDS_OBJECT (definition)
+                     ? get_uint_member (json_node_get_object (definition), "light", -1)
+                     : -1;
+  if (index < 0 || index >= priv->lights->len)
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Node refers to a non-existing punctual light");
+      return FALSE;
+    }
+
+  Light *def = g_ptr_array_index (priv->lights, index);
+  g_autoptr(GthreeLight) light = NULL;
+  GthreeObject *target = NULL;
+  switch (def->type)
+    {
+    case LIGHT_DIRECTIONAL:
+      light = GTHREE_LIGHT (gthree_directional_light_new (&def->color, def->intensity));
+      target = gthree_directional_light_get_target (GTHREE_DIRECTIONAL_LIGHT (light));
+      break;
+    case LIGHT_POINT:
+      light = GTHREE_LIGHT (gthree_point_light_new (&def->color, def->intensity, def->range));
+      break;
+    case LIGHT_SPOT:
+      light = GTHREE_LIGHT (gthree_spot_light_new (&def->color, def->intensity, def->range,
+                                                   def->angle, def->penumbra));
+      target = gthree_spot_light_get_target (GTHREE_SPOT_LIGHT (light));
+      break;
+    }
+
+  if (target)
+    {
+      gthree_object_set_position_xyz (target, 0, 0, -1);
+      gthree_object_add_child (GTHREE_OBJECT (light), target);
+    }
+  if (def->name)
+    gthree_object_set_name (GTHREE_OBJECT (light), def->name);
+  gthree_object_add_child (node, GTHREE_OBJECT (light));
+  return TRUE;
+}
+
+static gboolean
 parse_skins (GthreeLoader *loader, JsonObject *root, GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
@@ -2750,6 +2925,12 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GPtrArray *nodes, GError **
               gthree_object_add_child (node, GTHREE_OBJECT (camera_node));
             }
         }
+
+      g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, node_j);
+      JsonNode *light =
+          extensions ? json_object_get_member (extensions, "KHR_lights_punctual") : NULL;
+      if (light && !add_node_light (loader, node, light, error))
+        return FALSE;
     }
 
   return TRUE;
@@ -3243,6 +3424,9 @@ gthree_loader_parse_gltf (GBytes *data,
     return NULL;
 
   if (!parse_cameras (loader, root, error))
+    return NULL;
+
+  if (!parse_lights (loader, root, error))
     return NULL;
 
   if (!parse_skins (loader, root, error))
