@@ -1,4 +1,5 @@
 uniform sampler2D tEquirect;
+uniform mat3 backgroundRotation;
 
 varying vec3 vWorldDirection;
 
@@ -6,7 +7,7 @@ varying vec3 vWorldDirection;
 
 void main() {
 
-	vec3 direction = normalize( vWorldDirection );
+	vec3 direction = normalize( backgroundRotation * vWorldDirection );
 
 	vec2 sampleUV = equirectUv( direction );
 

@@ -11,6 +11,7 @@ struct _GthreeBackground {
   GthreeRenderer *renderer;
   GthreeBindingStates *bindings;
   GthreeMesh *box;
+  GthreeMesh *equirect_box;
   GthreeMesh *plane;
   GthreeTexture *texture;
 };
@@ -28,6 +29,7 @@ void
 gthree_background_free (GthreeBackground *background)
 {
   g_clear_object (&background->box);
+  g_clear_object (&background->equirect_box);
   g_clear_object (&background->plane);
   g_clear_object (&background->texture);
   g_free (background);
@@ -72,16 +74,19 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
   GthreeTexture *bg_texture = gthree_scene_get_background_texture (scene);
   GthreeMesh *bg_mesh = NULL;
 
-  if (bg_texture && gthree_texture_is_cube_mapping (bg_texture))
+  gboolean equirect = bg_texture && gthree_texture_get_mapping (bg_texture) ==
+                                        GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION;
+  if (bg_texture && (equirect || gthree_texture_is_cube_mapping (bg_texture)))
     {
-      if (background->box == NULL)
+      GthreeMesh **box = equirect ? &background->equirect_box : &background->box;
+      if (*box == NULL)
         {
           g_autoptr(GthreeGeometry) geometry = NULL;
           g_autoptr(GthreeShaderMaterial) shader_material = NULL;
           g_autoptr(GthreeShader) shader = NULL;
           GthreeMesh *box_mesh;
 
-          shader = gthree_clone_shader_from_library ("cube");
+          shader = gthree_clone_shader_from_library (equirect ? "equirect" : "cube");
           g_assert (shader != NULL);
 
           shader_material = gthree_shader_material_new (shader);
@@ -99,31 +104,18 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           gthree_object_set_before_render_callback (GTHREE_OBJECT (box_mesh), before_render_bg_cube,
                                                     NULL, NULL);
 
-          background->box = box_mesh;
+          *box = box_mesh;
         }
 
-      if (background->texture != bg_texture)
-        {
-          GthreeMaterial *material = gthree_mesh_get_material (background->box, 0);
-          GthreeShader *shader = gthree_material_get_shader (material);
-          GthreeUniforms *uniforms = gthree_shader_get_uniforms (shader);
-          GthreeUniform *uni = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (tCube));
-          g_assert (uni != NULL);
-
-          gthree_uniform_set_texture (uni, bg_texture);
-          g_clear_object (&background->texture);
-          background->texture = g_object_ref (bg_texture);
-
-          gthree_material_set_needs_update (material);
-        }
-
-      GthreeMaterial *material = gthree_mesh_get_material (background->box, 0);
+      GthreeMaterial *material = gthree_mesh_get_material (*box, 0);
       GthreeUniforms *uniforms = gthree_shader_get_uniforms (gthree_material_get_shader (material));
+      gthree_uniforms_setq_texture (
+          uniforms, equirect ? GTHREE_QUARK (tEquirect) : GTHREE_QUARK (tCube), bg_texture);
       graphene_matrix_t rotation;
       gthree_environment_rotation_matrix (gthree_scene_get_background_rotation (scene), bg_texture,
                                           &rotation);
       gthree_uniforms_setq_matrix3 (uniforms, GTHREE_QUARK (backgroundRotation), &rotation);
-      bg_mesh = background->box;
+      bg_mesh = *box;
     }
   else if (bg_texture && GTHREE_IS_TEXTURE (bg_texture))
     {

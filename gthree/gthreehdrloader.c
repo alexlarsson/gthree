@@ -206,7 +206,8 @@ to_half (float value)
  *
  * The texture uses UV mapping by default. For a panoramic environment map,
  * set its mapping to %GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION before
- * passing it to gthree_scene_set_environment().
+ * passing it to gthree_scene_set_environment() or
+ * gthree_scene_set_background_texture().
  *
  * Returns: (transfer full) (nullable): the decoded texture
  */
