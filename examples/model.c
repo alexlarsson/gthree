@@ -117,11 +117,12 @@ add_camera (GthreeArea *area)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), scene_center.x, scene_center.y,
-                                  scene_radius * 3);
+                                  scene_center.z + scene_radius * 3);
 
   orbit = gthree_orbit_controls_new (GTHREE_OBJECT (camera), GTK_WIDGET (area));
   graphene_vec3_init (&target, scene_center.x, scene_center.y, scene_center.z);
   gthree_orbit_controls_set_target (orbit, &target);
+  gthree_orbit_controls_update (orbit);
   gthree_orbit_controls_set_auto_rotate (orbit, auto_rotate);
 }
 
@@ -330,7 +331,7 @@ tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 static void
 resize_area (GthreeArea *area, gint width, gint height)
 {
-  aspect = (float) width / (float) (height);
+  aspect = (float) MAX (1, width) / MAX (1, height);
   gthree_perspective_camera_set_aspect (GTHREE_PERSPECTIVE_CAMERA (camera), aspect);
 }
 
