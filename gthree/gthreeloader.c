@@ -1831,8 +1831,11 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
                     gthree_mesh_physical_material_set_thickness (
                         phys, json_object_get_double_member (ext, "thicknessFactor"));
                   if (json_object_has_member (ext, "attenuationDistance"))
-                    gthree_mesh_physical_material_set_attenuation_distance (
-                        phys, json_object_get_double_member (ext, "attenuationDistance"));
+                    {
+                      float distance = json_object_get_double_member (ext, "attenuationDistance");
+                      if (distance > 0)
+                        gthree_mesh_physical_material_set_attenuation_distance (phys, distance);
+                    }
                   if (json_object_has_member (ext, "attenuationColor"))
                     {
                       graphene_vec3_t att_color;

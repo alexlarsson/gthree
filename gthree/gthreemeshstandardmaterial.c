@@ -545,9 +545,9 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
   obj_props[PROP_EMISSIVE_COLOR] =
       g_param_spec_boxed ("emissive-color", "Emissive Color", "Emissive", GRAPHENE_TYPE_VEC3,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_EMISSIVE_INTENSITY] =
-      g_param_spec_float ("emissive-intensity", "Emissive intensity", "Emissive intensity", 0.f,
-                          G_MAXFLOAT, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_EMISSIVE_INTENSITY] = g_param_spec_float (
+      "emissive-intensity", "Emissive intensity", "Emissive intensity", -G_MAXFLOAT, G_MAXFLOAT,
+      1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_EMISSIVE_MAP] =
       g_param_spec_object ("emissive-map", "Emissive map", "Emissive map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -560,19 +560,19 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
   obj_props[PROP_LIGHT_MAP] =
       g_param_spec_object ("light-map", "Light map", "Light map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_LIGHT_MAP_INTENSITY] =
-      g_param_spec_float ("light-map-intensity", "Light map intensity", "Light map intensity", 0.f,
-                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_LIGHT_MAP_INTENSITY] = g_param_spec_float (
+      "light-map-intensity", "Light map intensity", "Light map intensity", -G_MAXFLOAT, G_MAXFLOAT,
+      1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_AO_MAP] = g_param_spec_object ("ao-map", "Ao map", "Ao map", GTHREE_TYPE_TEXTURE,
                                                 G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_AO_MAP_INTENSITY] =
-      g_param_spec_float ("ao-map-intensity", "Ao map intensity", "Ao map intensity", 0.f, 10.f,
-                          1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("ao-map-intensity", "Ao map intensity", "Ao map intensity", -G_MAXFLOAT,
+                          G_MAXFLOAT, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_BUMP_MAP] =
       g_param_spec_object ("bump-map", "Bump map", "Bump map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_BUMP_SCALE] =
-      g_param_spec_float ("bump-scale", "Bump scale", "Bump scale", 0.f, 10.f, 1.0f,
+      g_param_spec_float ("bump-scale", "Bump scale", "Bump scale", -G_MAXFLOAT, G_MAXFLOAT, 1.0f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_NORMAL_MAP] =
       g_param_spec_object ("normal-map", "Normal map", "Normal map", GTHREE_TYPE_TEXTURE,
@@ -586,12 +586,12 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
   obj_props[PROP_DISPLACEMENT_MAP] =
       g_param_spec_object ("displacement-map", "Displacement map", "Displacement map",
                            GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_DISPLACEMENT_SCALE] =
-      g_param_spec_float ("displacement-scale", "Displacement scale", "Displacement scale", 0.f,
-                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_DISPLACEMENT_BIAS] =
-      g_param_spec_float ("displacement-bias", "Displacement bias", "Displacement bias", -100.f,
-                          100.f, 0.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DISPLACEMENT_SCALE] = g_param_spec_float (
+      "displacement-scale", "Displacement scale", "Displacement scale", -G_MAXFLOAT, G_MAXFLOAT,
+      1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DISPLACEMENT_BIAS] = g_param_spec_float (
+      "displacement-bias", "Displacement bias", "Displacement bias", -G_MAXFLOAT, G_MAXFLOAT, 0.0f,
+      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ROUGHNESS_MAP] =
       g_param_spec_object ("roughness-map", "Roughness map", "Roughness map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -604,9 +604,9 @@ gthree_mesh_standard_material_class_init (GthreeMeshStandardMaterialClass *klass
   obj_props[PROP_ENV_MAP] =
       g_param_spec_object ("env-map", "Env Map", "Env Map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_ENV_MAP_INTENSITY] =
-      g_param_spec_float ("env-map-intensity", "Env map intensity", "Env map intensity", 0.f, 10.f,
-                          1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ENV_MAP_INTENSITY] = g_param_spec_float (
+      "env-map-intensity", "Env map intensity", "Env map intensity", -G_MAXFLOAT, G_MAXFLOAT, 1.0f,
+      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_REFRACTION_RATIO] =
       g_param_spec_float ("refraction-ratio", "Refraction Ratio", "Refraction Ratio", 0.f, 1.f,
                           0.98f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);

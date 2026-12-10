@@ -425,6 +425,33 @@ material_cloning (void)
   g_assert_cmpstr (gthree_shader_get_define (shader, "TEST"), ==, "1");
 }
 
+static void
+material_extended_property_ranges (void)
+{
+  g_autoptr(GthreeMeshStandardMaterial) standard = gthree_mesh_standard_material_new ();
+  g_autoptr(GthreeMeshPhysicalMaterial) physical = gthree_mesh_physical_material_new ();
+
+  gthree_mesh_standard_material_set_env_map_intensity (standard, 16);
+  g_object_set (standard, "bump-scale", -2.0, "displacement-scale", -3.0, NULL);
+  g_autoptr(GthreeMaterial) standard_copy = gthree_material_clone (GTHREE_MATERIAL (standard));
+  float intensity, bump_scale, displacement_scale;
+  g_object_get (standard_copy, "env-map-intensity", &intensity, "bump-scale", &bump_scale,
+                "displacement-scale", &displacement_scale, NULL);
+  g_assert_cmpfloat (intensity, ==, 16);
+  g_assert_cmpfloat (bump_scale, ==, -2);
+  g_assert_cmpfloat (displacement_scale, ==, -3);
+
+  g_object_set (physical, "ior", 2000.0, "iridescence-ior", 12.0, "iridescence-thickness-max",
+                15000.0, NULL);
+  g_autoptr(GthreeMaterial) physical_copy = gthree_material_clone (GTHREE_MATERIAL (physical));
+  float ior, iridescence_ior, thickness;
+  g_object_get (physical_copy, "ior", &ior, "iridescence-ior", &iridescence_ior,
+                "iridescence-thickness-max", &thickness, NULL);
+  g_assert_cmpfloat (ior, ==, 2000);
+  g_assert_cmpfloat (iridescence_ior, ==, 12);
+  g_assert_cmpfloat (thickness, ==, 15000);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -443,5 +470,6 @@ main (int argc, char **argv)
   g_test_add_func ("/object/look-at-preserves-pending-updates", look_at_preserves_pending_updates);
   g_test_add_func ("/camera/look-at-recovers-invalid-rotation", look_at_recovers_invalid_rotation);
   g_test_add_func ("/material/cloning", material_cloning);
+  g_test_add_func ("/material/extended-property-ranges", material_extended_property_ranges);
   return g_test_run ();
 }

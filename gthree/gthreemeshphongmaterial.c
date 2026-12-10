@@ -537,7 +537,7 @@ gthree_mesh_phong_material_class_init (GthreeMeshPhongMaterialClass *klass)
       g_param_spec_float ("reflectivity", "Reflectivity", "Reflectivity", 0.f, 1.f, 1.0f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SHININESS] =
-      g_param_spec_float ("shininess", "Shininess", "Shininess", 0.f, 1000.f, 30.0f,
+      g_param_spec_float ("shininess", "Shininess", "Shininess", -G_MAXFLOAT, G_MAXFLOAT, 30.0f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MAP] = g_param_spec_object ("map", "Map", "Map", GTHREE_TYPE_TEXTURE,
                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);

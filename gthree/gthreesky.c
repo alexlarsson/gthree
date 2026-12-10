@@ -248,25 +248,27 @@ gthree_sky_class_init (GthreeSkyClass *klass)
   gobject_class->get_property = gthree_sky_get_property;
   object_class->set_direct_uniforms = gthree_sky_set_direct_uniforms;
 
-  obj_props[PROP_TURBIDITY] = g_param_spec_float ("turbidity", "Turbidity", "Turbidity", 0.f, 100.f,
-                                                  2.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_RAYLEIGH] = g_param_spec_float ("rayleigh", "Rayleigh", "Rayleigh", 0.f, 100.f,
-                                                 1.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_MIE_COEFFICIENT] =
-      g_param_spec_float ("mie-coefficient", "Mie Coefficient", "Mie Coefficient", 0.f, 1.f, 0.005f,
+  obj_props[PROP_TURBIDITY] =
+      g_param_spec_float ("turbidity", "Turbidity", "Turbidity", 0.f, G_MAXFLOAT, 2.f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_RAYLEIGH] =
+      g_param_spec_float ("rayleigh", "Rayleigh", "Rayleigh", 0.f, G_MAXFLOAT, 1.f,
+                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_MIE_COEFFICIENT] =
+      g_param_spec_float ("mie-coefficient", "Mie Coefficient", "Mie Coefficient", 0.f, G_MAXFLOAT,
+                          0.005f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MIE_DIRECTIONAL_G] =
-      g_param_spec_float ("mie-directional-g", "Mie Directional G", "Mie Directional G", 0.f, 1.f,
+      g_param_spec_float ("mie-directional-g", "Mie Directional G", "Mie Directional G", -1.f, 1.f,
                           0.8f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SUN_POSITION] =
       g_param_spec_boxed ("sun-position", "Sun Position", "Sun Position", GRAPHENE_TYPE_VEC3,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_SCALE] =
-      g_param_spec_float ("cloud-scale", "Cloud Scale", "Cloud Scale", 0.f, 1.f, 0.0002f,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("cloud-scale", "Cloud Scale", "Cloud Scale", -G_MAXFLOAT, G_MAXFLOAT,
+                          0.0002f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_SPEED] =
-      g_param_spec_float ("cloud-speed", "Cloud Speed", "Cloud Speed", 0.f, 1.f, 0.0001f,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("cloud-speed", "Cloud Speed", "Cloud Speed", -G_MAXFLOAT, G_MAXFLOAT,
+                          0.0001f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_COVERAGE] =
       g_param_spec_float ("cloud-coverage", "Cloud Coverage", "Cloud Coverage", 0.f, 1.f, 0.4f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);

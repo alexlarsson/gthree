@@ -225,8 +225,8 @@ gthree_spot_light_class_init (GthreeSpotLightClass *klass)
       g_param_spec_float ("distance", "Distance", "Distance", 0.0f, G_MAXFLOAT, 0.f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_DECAY] = g_param_spec_float ("decay", "Decay", "Decay", 0.0f, 10.0f, 2.0f,
-                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DECAY] = g_param_spec_float ("decay", "Decay", "Decay", -G_MAXFLOAT, G_MAXFLOAT,
+                                              2.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_ANGLE] = g_param_spec_float ("angle", "Angle", "Angle", 0.0f, G_PI / 2, G_PI / 3,
                                               G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);

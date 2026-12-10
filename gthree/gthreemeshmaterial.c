@@ -193,7 +193,7 @@ gthree_mesh_material_class_init (GthreeMeshMaterialClass *klass)
                                                     G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_WIREFRAME_LINE_WIDTH] =
       g_param_spec_float ("wireframe-line-width", "Wireframe line width", "Wireframe line width",
-                          0.f, 100.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+                          0.f, G_MAXFLOAT, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SKINNING] = g_param_spec_boolean ("skinning", "Skinning", "Skinning", FALSE,
                                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_MORPH_TARGETS] =

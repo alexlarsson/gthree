@@ -194,7 +194,7 @@ gthree_line_material_class_init (GthreeLineMaterialClass *klass)
       g_param_spec_boolean ("dashed", "dashed", "dashed", FALSE,
                             G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_DASH_SCALE] =
-      g_param_spec_float ("dash-scale", "dash-scale", "dash-scale", 0, G_MAXFLOAT, 1,
+      g_param_spec_float ("dash-scale", "dash-scale", "dash-scale", -G_MAXFLOAT, G_MAXFLOAT, 1,
                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_DASH_SIZE] =
       g_param_spec_float ("dash-size", "dash-size", "dash-size", 0, G_MAXFLOAT, 1,
@@ -342,7 +342,7 @@ void
 gthree_line_material_set_dash_scale (GthreeLineMaterial *self, float value)
 {
   GthreeLineMaterialPrivate *priv = gthree_line_material_get_instance_private (self);
-  g_return_if_fail (isfinite (value) && value >= 0);
+  g_return_if_fail (isfinite (value));
   if (priv->dash_scale == value)
     return;
   priv->dash_scale = value;

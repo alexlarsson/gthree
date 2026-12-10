@@ -732,7 +732,7 @@ gthree_material_class_init (GthreeMaterialClass *klass)
       g_param_spec_enum ("side", "Side", "Side", GTHREE_TYPE_SIDE, GTHREE_SIDE_FRONT,
                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ALPHA_TEST] =
-      g_param_spec_float ("alpha-test", "Alpha test", "Alpha test", 0.f, 1.f, 0.0f,
+      g_param_spec_float ("alpha-test", "Alpha test", "Alpha test", -G_MAXFLOAT, G_MAXFLOAT, 0.0f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLIP_INTERSECTION] =
       g_param_spec_boolean ("clip-intersection", "Clip Intersection", "Clip Intersection", FALSE,

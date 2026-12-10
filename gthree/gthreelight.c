@@ -114,7 +114,7 @@ gthree_light_class_init (GthreeLightClass *klass)
                                               G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_INTENSITY] =
-      g_param_spec_float ("intensity", "Intensity", "Intensity", 0.0, G_MAXFLOAT, 1.f,
+      g_param_spec_float ("intensity", "Intensity", "Intensity", -G_MAXFLOAT, G_MAXFLOAT, 1.f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, LAST_PROP, obj_props);
