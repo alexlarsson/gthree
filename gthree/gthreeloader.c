@@ -3323,14 +3323,21 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
                         gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, frame_count, 1);
           float *time_data = gthree_attribute_array_peek_float (times);
           copy_animation_sample (input_accessor, 0, frame_count, 1, time_data);
+          int key_count = frame_count;
           for (int frame = 0; frame < frame_count; frame++)
-            if (!isfinite (time_data[frame]) || time_data[frame] < 0 ||
-                (frame > 0 && time_data[frame] <= time_data[frame - 1]))
-              {
-                g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
-                                     "glTF animation input times must increase strictly");
-                return FALSE;
-              }
+            {
+              float time = time_data[frame];
+              gboolean duplicate = frame > 0 && time == time_data[frame - 1];
+              if (!isfinite (time) || time < 0 || (frame > 0 && time < time_data[frame - 1]) ||
+                  (cubic_spline && duplicate))
+                {
+                  g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                       "Invalid glTF animation input times");
+                  return FALSE;
+                }
+              if (duplicate)
+                key_count--;
+            }
 
           target_name = gthree_object_get_name (target_node);
           if (target_name == NULL)
@@ -3372,30 +3379,37 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
                   g_strdup_printf ("%s.%s", target_name, gthree_target_path);
               int value_size = item_size * items_per_sample;
               g_autoptr(GthreeAttributeArray) input_array =
-                            gthree_attribute_array_reshape (times, 0, 0, frame_count, 1, FALSE);
+                            gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, key_count, 1);
+              float *input_data = gthree_attribute_array_peek_float (input_array);
               g_autoptr(GthreeAttributeArray) output_array = gthree_attribute_array_new (
-                  GTHREE_ATTRIBUTE_TYPE_FLOAT, frame_count, value_size);
+                  GTHREE_ATTRIBUTE_TYPE_FLOAT, key_count, value_size);
               g_autoptr(GthreeAttributeArray) tangents = NULL;
               if (cubic_spline)
-                tangents = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, frame_count,
+                tangents = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, key_count,
                                                        2 * value_size);
 
-              for (int frame = 0; frame < frame_count; frame++)
+              for (int frame = 0, key = 0; frame < frame_count; frame++)
                 {
+                  // Keep the last sample for legacy exporters that repeat timestamps.
+                  if (frame + 1 < frame_count && time_data[frame] == time_data[frame + 1])
+                    continue;
+
+                  input_data[key] = time_data[frame];
                   int start = frame * items_per_sample * (cubic_spline ? 3 : 1);
                   if (cubic_spline)
                     {
                       copy_animation_sample (
                           output_accessor, start, items_per_sample, output_scale,
-                          gthree_attribute_array_peek_float_at (tangents, frame, 0));
+                          gthree_attribute_array_peek_float_at (tangents, key, 0));
                       start += items_per_sample;
                       copy_animation_sample (
                           output_accessor, start + items_per_sample, items_per_sample, output_scale,
-                          gthree_attribute_array_peek_float_at (tangents, frame, value_size));
+                          gthree_attribute_array_peek_float_at (tangents, key, value_size));
                     }
                   copy_animation_sample (
                       output_accessor, start, items_per_sample, output_scale,
-                      gthree_attribute_array_peek_float_at (output_array, frame, 0));
+                      gthree_attribute_array_peek_float_at (output_array, key, 0));
+                  key++;
                 }
 
               switch (value_type)

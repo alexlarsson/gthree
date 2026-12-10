@@ -609,6 +609,51 @@ gltf_morph_tangents_and_weights (void)
 }
 
 static void
+gltf_repeated_animation_times (void)
+{
+  const float samples[] = {
+    0, 0, 1, 1, 2, 2, 1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, 0, 0, 6, 0, 0,
+  };
+  guint32 payload[G_N_ELEMENTS (samples)];
+  for (guint i = 0; i < G_N_ELEMENTS (samples); i++)
+    {
+      guint32 word;
+      memcpy (&word, &samples[i], sizeof word);
+      payload[i] = GUINT32_TO_LE (word);
+    }
+
+  g_autoptr(GString) json = g_string_new ("{");
+  append_asset_buffer (json, payload, sizeof payload);
+  g_string_append (
+      json,
+      "\"bufferViews\":[{\"buffer\":0,\"byteLength\":24},"
+      "{\"buffer\":0,\"byteOffset\":24,\"byteLength\":72}],"
+      "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":6,\"type\":\"SCALAR\"},"
+      "{\"bufferView\":1,\"componentType\":5126,\"count\":6,\"type\":\"VEC3\"}],"
+      "\"nodes\":[{}],\"scenes\":[{\"nodes\":[0]}],"
+      "\"animations\":[{\"samplers\":[{\"input\":0,\"output\":1}],"
+      "\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}]}]}");
+  g_autoptr(GBytes) bytes = g_bytes_new (json->str, json->len);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  g_assert_no_error (error);
+  GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+  GthreeKeyframeTrack *track = gthree_animation_clip_get_track (clip, 0);
+  GthreeAttributeArray *times = gthree_keyframe_track_get_times (track);
+  g_assert_cmpint (gthree_attribute_array_get_count (times), ==, 3);
+  for (int i = 0; i < 3; i++)
+    g_assert_cmpfloat (gthree_attribute_array_get_float_at (times, i, 0), ==, i);
+
+  g_autoptr(GthreeInterpolant) interpolant = gthree_keyframe_track_create_interpolant (track);
+  const float test_times[] = { 0, 0.5, 1, 2 };
+  const float expected[] = { 2, 3, 4, 6 };
+  for (guint i = 0; i < G_N_ELEMENTS (test_times); i++)
+    g_assert_cmpfloat (gthree_attribute_array_get_float_at (
+                           gthree_interpolant_evaluate (interpolant, test_times[i]), 0, 0),
+                       ==, expected[i]);
+}
+
+static void
 gltf_cubic_spline (void)
 {
   static const float samples[] = {
@@ -1089,6 +1134,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/loader/sparse/uint16", GINT_TO_POINTER (5123), sparse_accessor);
   g_test_add_data_func ("/loader/sparse/uint32", GINT_TO_POINTER (5125), sparse_accessor);
   g_test_add_func ("/loader/cubic-spline", gltf_cubic_spline);
+  g_test_add_func ("/loader/repeated-animation-times", gltf_repeated_animation_times);
   g_test_add_func ("/loader/morph-tangents-and-weights", gltf_morph_tangents_and_weights);
   g_test_add_func ("/loader/external-resource-uris", external_resource_uris);
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
