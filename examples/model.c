@@ -17,6 +17,7 @@ static GtkWidget *morph_scale;
 static int current_env_map;
 static int current_model;
 static float aspect = 1.0;
+static GthreeToneMapping tone_mapping = GTHREE_TONE_MAPPING_ACES_FILMIC;
 
 static GthreeOrbitControls *orbit;
 static gboolean auto_rotate;
@@ -449,6 +450,17 @@ resize_area (GthreeArea *area, gint width, gint height)
 }
 
 static void
+renderer_changed (GthreeArea *area)
+{
+  GthreeRenderer *renderer = gthree_area_get_renderer (area);
+  if (!renderer)
+    return;
+
+  gthree_renderer_set_output_buffer_type (renderer, GTHREE_OUTPUT_BUFFER_TYPE_HALF_FLOAT);
+  gthree_renderer_set_tone_mapping (renderer, tone_mapping);
+}
+
+static void
 update_scene (GthreeArea *area)
 {
   int i;
@@ -558,8 +570,9 @@ static void
 tone_mapping_combo_changed (GtkComboBox *combo, GthreeArea *area)
 {
   GthreeRenderer *renderer = gthree_area_get_renderer (area);
-  int index = gtk_combo_box_get_active (combo);
-  gthree_renderer_set_tone_mapping (renderer, (GthreeToneMapping) index);
+  tone_mapping = (GthreeToneMapping) gtk_combo_box_get_active (combo);
+  if (renderer)
+    gthree_renderer_set_tone_mapping (renderer, tone_mapping);
 }
 
 static void
@@ -681,6 +694,7 @@ main (int argc, char *argv[])
     g_error ("%s", error->message);
   gthree_texture_set_mapping (hdr, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
   gthree_texture_set_wrap_s (hdr, GTHREE_WRAPPING_REPEAT);
+  current_env_map = env_maps->len;
   g_ptr_array_add (env_maps, hdr);
 
   window = examples_init ("Models", &box, &done);
@@ -722,6 +736,7 @@ main (int argc, char *argv[])
 
     area = gthree_area_new (NULL, NULL);
     g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
+    g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_changed), NULL);
 
 #ifdef USE_GTK4
     gtk_paned_set_start_child (GTK_PANED (paned), area);
@@ -779,7 +794,7 @@ main (int argc, char *argv[])
   for (i = 0; i < G_N_ELEMENTS (cubes); i++)
     gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), cubes[i].name);
   gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), "Venice Sunset (HDR)");
-  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), current_env_map);
   g_signal_connect (combo, "changed", G_CALLBACK (env_map_combo_changed), NULL);
 
   gtk_box_append (GTK_BOX (hbox), combo);
@@ -791,7 +806,7 @@ main (int argc, char *argv[])
     for (i = 0; i < G_N_ELEMENTS (tone_mappings); i++)
       gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), tone_mappings[i]);
   }
-  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), tone_mapping);
   g_signal_connect (combo, "changed", G_CALLBACK (tone_mapping_combo_changed), area);
   gtk_box_append (GTK_BOX (hbox), combo);
 
@@ -826,9 +841,8 @@ main (int argc, char *argv[])
   gtk_box_append (GTK_BOX (hbox), scale);
   g_signal_connect (morph_scale, "value-changed", G_CALLBACK (morph_scale_changed), NULL);
 
-  gtk_window_present (GTK_WINDOW (window));
-
   update_scene (GTHREE_AREA (area));
+  gtk_window_present (GTK_WINDOW (window));
 
   while (!done)
     g_main_context_iteration (NULL, TRUE);
