@@ -168,6 +168,7 @@ populate_tree (void)
   if (scene)
     populate_tree_recursive (GTHREE_OBJECT (scene), NULL);
   gtk_tree_view_expand_all (GTK_TREE_VIEW (tree_view));
+  gtk_tree_selection_unselect_all (gtk_tree_view_get_selection (GTK_TREE_VIEW (tree_view)));
 }
 
 static void
@@ -630,11 +631,13 @@ main (int argc, char *argv[])
     g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_changed), NULL);
 
 #ifdef USE_GTK4
+    gtk_widget_set_focusable (area, TRUE);
     gtk_paned_set_start_child (GTK_PANED (paned), area);
     gtk_paned_set_end_child (GTK_PANED (paned), scrolled);
     gtk_paned_set_resize_end_child (GTK_PANED (paned), FALSE);
     gtk_paned_set_shrink_end_child (GTK_PANED (paned), FALSE);
 #else
+    gtk_widget_set_can_focus (area, TRUE);
     gtk_paned_pack1 (GTK_PANED (paned), area, TRUE, FALSE);
     gtk_paned_pack2 (GTK_PANED (paned), scrolled, FALSE, FALSE);
 #endif
@@ -733,6 +736,7 @@ main (int argc, char *argv[])
   g_signal_connect (morph_scale, "value-changed", G_CALLBACK (morph_scale_changed), NULL);
 
   update_scene (GTHREE_AREA (area));
+  gtk_window_set_focus (GTK_WINDOW (window), area);
   gtk_window_present (GTK_WINDOW (window));
 
   while (!done)
