@@ -27,8 +27,26 @@ typedef struct {
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeLoader, g_object_unref)
 
+/**
+ * GthreeLoaderError:
+ * @GTHREE_LOADER_ERROR_FAIL: A generic loader failure.
+ * @GTHREE_LOADER_ERROR_INVALID_JSON: The input cannot be parsed as JSON.
+ * @GTHREE_LOADER_ERROR_INVALID_GLB: The binary container is malformed or truncated.
+ * @GTHREE_LOADER_ERROR_INVALID_DATA: Asset data or a reference is invalid.
+ * @GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION: The asset or container version is unsupported.
+ * @GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION: A required extension is unsupported.
+ * @GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE: A feature of the asset is unsupported.
+ * @GTHREE_LOADER_ERROR_RESOURCE: A referenced resource could not be read or decoded.
+ */
 typedef enum {
   GTHREE_LOADER_ERROR_FAIL,
+  GTHREE_LOADER_ERROR_INVALID_JSON,
+  GTHREE_LOADER_ERROR_INVALID_GLB,
+  GTHREE_LOADER_ERROR_INVALID_DATA,
+  GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION,
+  GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION,
+  GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE,
+  GTHREE_LOADER_ERROR_RESOURCE,
 } GthreeLoaderError;
 
 #define GTHREE_LOADER_ERROR (gthree_loader_error_quark ())

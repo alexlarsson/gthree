@@ -63,12 +63,9 @@ G_DEFINE_QUARK (gthree - loader - error - quark, gthree_loader_error)
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeLoader, gthree_loader, G_TYPE_OBJECT)
 
 typedef struct {
-  guint buffer;
-  guint byte_offset;
   GBytes *bytes; /* combines buffer + byte offset/length +  the actual buffer GBytes */
   guint byte_length;
   guint byte_stride;
-  guint target;
   // name
   // extensions
   // extras
@@ -125,7 +122,7 @@ data_url_parse (const char *url, char **out_mimetype, GError **error)
    */
   if (g_ascii_strncasecmp ("data:", url, 5) != 0)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL, "Not a data: URL");
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA, "Not a data: URL");
       return NULL;
     }
 
@@ -135,11 +132,12 @@ data_url_parse (const char *url, char **out_mimetype, GError **error)
   data_start = strchr (url, ',');
   if (data_start == NULL)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL, "Malformed data: URL");
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                   "Malformed data: URL");
       return NULL;
     }
 
-  if (parameters_start > data_start)
+  if (parameters_start && parameters_start > data_start)
     parameters_start = NULL;
 
   if (data_start != url && parameters_start != url)
@@ -184,9 +182,8 @@ data_url_parse (const char *url, char **out_mimetype, GError **error)
       bdata = g_uri_unescape_string (data_start, NULL);
       if (bdata == NULL)
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                        "Could not unescape string");
-          g_free (mimetype);
           return NULL;
         }
       bsize = strlen (bdata);
@@ -199,31 +196,19 @@ data_url_parse (const char *url, char **out_mimetype, GError **error)
 }
 
 static GBytes *
-load_uri (const char *uri, gint64 byte_length, GFile *base_path, GError **error)
+load_uri (const char *uri, GFile *base_path, GError **error)
 {
   if (g_ascii_strncasecmp ("data:", uri, 5) == 0)
-    {
-      return data_url_parse (uri, NULL, error);
-    }
-  else
-    {
-      g_autoptr(GFile) file = NULL;
-      g_autoptr(GBytes) file_bytes = NULL;
+    return data_url_parse (uri, NULL, error);
 
-      if (base_path)
-        file = g_file_resolve_relative_path (base_path, uri);
-      else
-        file = g_file_new_for_commandline_arg (uri);
-
-      file_bytes = g_file_load_bytes (file, NULL, NULL, error);
-      if (file_bytes == NULL)
-        return NULL;
-
-      if (byte_length > 0)
-        return g_bytes_new_from_bytes (file_bytes, 0, byte_length);
-      else
-        return g_bytes_ref (file_bytes);
-    }
+  g_autoptr(GFile) file = base_path ? g_file_resolve_relative_path (base_path, uri)
+                                    : g_file_new_for_commandline_arg (uri);
+  g_autoptr(GError) cause = NULL;
+  GBytes *bytes = g_file_load_bytes (file, NULL, NULL, &cause);
+  if (!bytes)
+    g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_RESOURCE,
+                 "Could not read glTF resource %s: %s", uri, cause->message);
+  return bytes;
 }
 
 typedef struct {
@@ -372,48 +357,77 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (Sampler, sampler_free);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (Camera, camera_free);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (Skin, skin_free);
 
+static gboolean
+validate_object_array (JsonNode *node)
+{
+  if (!node || !JSON_NODE_HOLDS_ARRAY (node))
+    return FALSE;
+
+  JsonArray *array = json_node_get_array (node);
+  for (guint i = 0; i < json_array_get_length (array); i++)
+    {
+      if (!JSON_NODE_HOLDS_OBJECT (json_array_get_element (array, i)))
+        return FALSE;
+    }
+  return TRUE;
+}
+
+static gint64
+get_json_int (JsonNode *node, gint64 fallback)
+{
+  if (!node || !JSON_NODE_HOLDS_VALUE (node))
+    return fallback;
+
+  GType type = json_node_get_value_type (node);
+  if (type == G_TYPE_INT64)
+    return json_node_get_int (node);
+  if (type == G_TYPE_DOUBLE)
+    {
+      double value = json_node_get_double (node);
+      if (value >= -0x1p63 && value < 0x1p63 && trunc (value) == value)
+        return (gint64) value;
+    }
+
+  return fallback;
+}
+
+static gint64
+get_uint_member (JsonObject *object, const char *name, gint64 fallback)
+{
+  JsonNode *node = json_object_get_member (object, name);
+  return node ? get_json_int (node, -1) : fallback;
+}
+
 static BufferView *
 buffer_view_new (GthreeLoader *loader, JsonObject *json, GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
-  g_autoptr(BufferView) view = g_new0 (BufferView, 1);
-
-  if (!json_object_has_member (json, "buffer"))
+  gint64 buffer = get_uint_member (json, "buffer", -1);
+  if (buffer < 0 || buffer >= priv->buffers->len)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL, "BufferView lacks buffer");
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Buffer view refers to a non-existing buffer");
       return NULL;
     }
-  view->buffer = json_object_get_int_member (json, "buffer");
-  if (view->buffer >= priv->buffers->len)
+
+  GBytes *bytes = g_ptr_array_index (priv->buffers, buffer);
+  gsize size = g_bytes_get_size (bytes);
+  gint64 offset = get_uint_member (json, "byteOffset", 0);
+  gint64 length = get_uint_member (json, "byteLength", -1);
+  gint64 stride = get_uint_member (json, "byteStride", 0);
+  if (offset < 0 || offset > G_MAXUINT || (guint64) offset > size || length <= 0 ||
+      length > G_MAXUINT || (guint64) length > size - offset || stride < 0 || stride > 252)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "BufferView refers to non-existing buffer");
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Buffer view has an invalid byte range or stride");
       return NULL;
     }
-  view->byte_offset = 0;
-  if (json_object_has_member (json, "byteOffset"))
-    view->byte_offset = json_object_get_int_member (json, "byteOffset");
 
-  if (!json_object_has_member (json, "byteLength"))
-    {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "BufferView lacks byteLength");
-      return NULL;
-    }
-  view->byte_length = json_object_get_int_member (json, "byteLength");
-
-  view->byte_stride = 0;
-  if (json_object_has_member (json, "byteStride"))
-    view->byte_stride = json_object_get_int_member (json, "byteStride");
-
-  view->target = 0;
-  if (json_object_has_member (json, "target"))
-    view->target = json_object_get_int_member (json, "target");
-
-  view->bytes = g_bytes_new_from_bytes (g_ptr_array_index (priv->buffers, view->buffer),
-                                        view->byte_offset, view->byte_length);
-
-  return g_steal_pointer (&view);
+  BufferView *view = g_new0 (BufferView, 1);
+  view->byte_length = length;
+  view->byte_stride = stride;
+  view->bytes = g_bytes_new_from_bytes (bytes, offset, length);
+  return view;
 }
 
 static void
@@ -484,86 +498,80 @@ gthree_loader_class_init (GthreeLoaderClass *klass)
   G_OBJECT_CLASS (klass)->finalize = gthree_loader_finalize;
 }
 
-static gboolean
-decode_is_glb_header (GBytes *data, guint32 *version, guint32 *length)
+static guint32
+read_uint32_le (const guint8 *data)
 {
-  gsize data_len;
-  const guint8 *data_ptr = g_bytes_get_data (data, &data_len);
-  const guint32 *data_ptr32 = (guint32 *) data_ptr;
-
-  if (data_len < 12)
-    return FALSE;
-
-  if (data_ptr[0] != 'g' || data_ptr[1] != 'l' || data_ptr[2] != 'T' || data_ptr[3] != 'F')
-    return FALSE;
-
-  *version = GUINT32_FROM_LE (data_ptr32[1]);
-  *length = GUINT32_FROM_LE (data_ptr32[2]);
-
-  return TRUE;
+  guint32 value;
+  memcpy (&value, data, sizeof value);
+  return GUINT32_FROM_LE (value);
 }
 
 static gboolean
 get_glb_chunks (GBytes *data, GBytes **json_out, GBytes **bin_out, GError **error)
 {
-  gsize data_len;
-  const guint8 *data_ptr = g_bytes_get_data (data, &data_len);
-  const guint32 *data_ptr32;
-  guint32 chunk_length, chunk_type, json_chunk_offset, bin_chunk_offset;
+  gsize size;
+  const guint8 *bytes = g_bytes_get_data (data, &size);
   g_autoptr(GBytes) json = NULL;
   g_autoptr(GBytes) bin = NULL;
 
-  if (data_len < 12 + 8)
+  if (size < 12)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "Short file read finding json chunk");
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_GLB,
+                           "Truncated GLB header");
       return FALSE;
     }
 
-  json_chunk_offset = 12;
-  data_ptr32 = (guint32 *) (data_ptr + json_chunk_offset);
-  chunk_length = GUINT32_FROM_LE (data_ptr32[0]);
-  chunk_type = GUINT32_FROM_LE (data_ptr32[1]);
-
-  if (chunk_type != 0x4E4F534A)
+  guint32 version = read_uint32_le (bytes + 4);
+  if (version != 2)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "First GLB chunk is not json");
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION,
+                   "Unsupported GLB version %u", version);
+      return FALSE;
+    }
+  if (read_uint32_le (bytes + 8) != size)
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_GLB,
+                           "GLB length does not match the input size");
       return FALSE;
     }
 
-  if (data_len < json_chunk_offset + 8 + chunk_length)
+  for (gsize offset = 12; offset < size;)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "Short file read in json chunk");
-      return FALSE;
-    }
-
-  json = g_bytes_new_from_bytes (data, json_chunk_offset + 8, chunk_length);
-
-  bin_chunk_offset = json_chunk_offset + 8 + chunk_length;
-
-  if (data_len > bin_chunk_offset)
-    {
-      if (data_len < bin_chunk_offset + 8)
+      if (size - offset < 8)
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                       "Short file read finding binary chunk");
+          g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_GLB,
+                               "Truncated GLB chunk header");
+          return FALSE;
+        }
+      guint32 length = read_uint32_le (bytes + offset);
+      guint32 type = read_uint32_le (bytes + offset + 4);
+      offset += 8;
+      if (length % 4 != 0 || length > size - offset)
+        {
+          g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_GLB,
+                               "Invalid GLB chunk length");
           return FALSE;
         }
 
-      data_ptr32 = (guint32 *) (data_ptr + bin_chunk_offset);
-      chunk_length = GUINT32_FROM_LE (data_ptr32[0]);
-      chunk_type = GUINT32_FROM_LE (data_ptr32[1]);
-
-      if (data_len < bin_chunk_offset + 8 + chunk_length)
+      if (!json && type == 0x4e4f534a)
+        json = g_bytes_new_from_bytes (data, offset, length);
+      else if (!json || type == 0x4e4f534a || (type == 0x004e4942 && bin))
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                       "Short file read in bin chunk");
+          g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_GLB,
+                               "Unexpected GLB JSON or BIN chunk");
           return FALSE;
         }
+      else if (type == 0x004e4942)
+        bin = g_bytes_new_from_bytes (data, offset, length);
 
-      bin = g_bytes_new_from_bytes (data, bin_chunk_offset + 8, chunk_length);
+      offset += length;
+    }
+
+  if (!json)
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_GLB,
+                           "Missing GLB JSON chunk");
+      return FALSE;
     }
 
   *json_out = g_steal_pointer (&json);
@@ -661,51 +669,79 @@ init_node_info (GthreeLoader *loader, JsonObject *root)
   priv->node_infos = g_new0 (NodeInfo, len);
 }
 
-static gboolean
-parse_asset (GthreeLoader *loader, JsonObject *root, GError **error)
+static const char *
+get_json_string (JsonNode *node)
 {
-  JsonObject *asset = NULL;
-  const char *version;
+  if (node && JSON_NODE_HOLDS_VALUE (node) && json_node_get_value_type (node) == G_TYPE_STRING)
+    return json_node_get_string (node);
 
-  if (!json_object_has_member (root, "asset"))
+  return NULL;
+}
+
+static char **
+parse_extension_names (JsonObject *root, const char *member, GError **error)
+{
+  JsonNode *node = json_object_get_member (root, member);
+  if (!node)
+    return g_new0 (char *, 1);
+
+  if (JSON_NODE_HOLDS_ARRAY (node))
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "No asset field, is this really a GLTF file?");
-      return FALSE;
-    }
-
-  asset = json_object_get_object_member (root, "asset");
-
-  if (!json_object_has_member (asset, "version"))
-    {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "No GLTF version specified");
-      return FALSE;
-    }
-
-  version = json_object_get_string_member (asset, "version");
-  if (strcmp (version, "2.0") != 0)
-    {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "Unsupported GLTF version %s", version);
-      return FALSE;
-    }
-
-  if (json_object_has_member (root, "extensionsRequired"))
-    {
-      JsonArray *required_extensions = json_object_get_array_member (root, "extensionsRequired");
-      int i, len = json_array_get_length (required_extensions);
-      for (i = 0; i < len; i++)
+      JsonArray *array = json_node_get_array (node);
+      g_autoptr(GPtrArray) names = g_ptr_array_new_with_free_func (g_free);
+      for (guint i = 0; i < json_array_get_length (array); i++)
         {
-          const char *required_extension = json_array_get_string_element (required_extensions, i);
-          if (!supports_extension (required_extension))
-            {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                           "Unsupported required GLTF extension %s", required_extension);
-              return FALSE;
-            }
+          const char *name = get_json_string (json_array_get_element (array, i));
+          if (!name || !*name)
+            break;
+          g_ptr_array_add (names, g_strdup (name));
+        }
+      if (names->len == json_array_get_length (array))
+        {
+          g_ptr_array_add (names, NULL);
+          return (char **) g_ptr_array_free (g_steal_pointer (&names), FALSE);
         }
     }
+
+  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+               "glTF %s must be an array of extension names", member);
+  return NULL;
+}
+
+static gboolean
+parse_asset (JsonObject *root, GError **error)
+{
+  JsonNode *asset_node = json_object_get_member (root, "asset");
+  JsonObject *asset =
+      asset_node && JSON_NODE_HOLDS_OBJECT (asset_node) ? json_node_get_object (asset_node) : NULL;
+  const char *version = asset ? get_json_string (json_object_get_member (asset, "version")) : NULL;
+  if (!version)
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Missing or invalid glTF asset.version");
+      return FALSE;
+    }
+  if (strcmp (version, "2.0") != 0)
+    {
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION,
+                   "Unsupported glTF version %s", version);
+      return FALSE;
+    }
+
+  g_auto (GStrv) required = parse_extension_names (root, "extensionsRequired", error);
+  if (!required)
+    return FALSE;
+
+  for (char **name = required; *name; name++)
+    {
+      if (!supports_extension (*name))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION,
+                       "Unsupported required glTF extension %s", *name);
+          return FALSE;
+        }
+    }
+
   return TRUE;
 }
 
@@ -717,64 +753,46 @@ parse_buffers (GthreeLoader *loader,
                GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
-  JsonArray *buffers_j = NULL;
-  guint len;
-  int i;
-
   if (!json_object_has_member (root, "buffers"))
+    return TRUE;
+
+  JsonArray *buffers = json_object_get_array_member (root, "buffers");
+  for (guint i = 0; i < json_array_get_length (buffers); i++)
     {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL, "No buffers specified");
-      return FALSE;
-    }
-  buffers_j = json_object_get_array_member (root, "buffers");
-  len = json_array_get_length (buffers_j);
-
-  for (i = 0; i < len; i++)
-    {
-      JsonObject *buffer_j = json_array_get_object_element (buffers_j, i);
-      gint64 byte_length = -1;
-      const char *uri = NULL;
-      g_autoptr(GBytes) bytes = NULL;
-
-      if (json_object_has_member (buffer_j, "byteLength"))
-        byte_length = json_object_get_int_member (buffer_j, "byteLength");
-
-      if (json_object_has_member (buffer_j, "uri"))
-        uri = json_object_get_string_member (buffer_j, "uri");
-
-      if (uri == NULL)
+      JsonObject *buffer = json_array_get_object_element (buffers, i);
+      gint64 length = get_uint_member (buffer, "byteLength", -1);
+      if (length <= 0)
         {
-          if (i == 0 && bin_chunk != NULL)
-            {
-              if (byte_length == -1)
-                {
-                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                               "Binary chunk size missing");
-                  return FALSE;
-                }
-              if (g_bytes_get_size (bin_chunk) < byte_length)
-                {
-                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                               "Binary chunk to short");
-                  return FALSE;
-                }
-              bytes = g_bytes_new_from_bytes (bin_chunk, 0, byte_length);
-            }
-          else
-            {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                           "Missing url from buffer %d", i);
-              return FALSE;
-            }
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Buffer %u has an invalid byteLength", i);
+          return FALSE;
         }
-      else
+
+      JsonNode *uri_node = json_object_get_member (buffer, "uri");
+      const char *uri = get_json_string (uri_node);
+      g_autoptr(GBytes) bytes = NULL;
+      if (uri && *uri)
         {
-          bytes = load_uri (uri, byte_length, base_path, error);
-          if (bytes == NULL)
+          bytes = load_uri (uri, base_path, error);
+          if (!bytes)
             return FALSE;
         }
+      else if (!uri_node && i == 0 && bin_chunk)
+        bytes = g_bytes_ref (bin_chunk);
+      else
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Buffer %u has no valid URI or GLB binary chunk", i);
+          return FALSE;
+        }
 
-      g_ptr_array_add (priv->buffers, g_steal_pointer (&bytes));
+      if ((guint64) length > g_bytes_get_size (bytes))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Buffer %u is shorter than its byteLength", i);
+          return FALSE;
+        }
+      g_ptr_array_add (priv->buffers, g_bytes_new_from_bytes (bytes, 0, length));
     }
 
   return TRUE;
@@ -789,11 +807,7 @@ parse_buffer_views (GthreeLoader *loader, JsonObject *root, GError **error)
   int i;
 
   if (!json_object_has_member (root, "bufferViews"))
-    {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                   "No bufferViews specified");
-      return FALSE;
-    }
+    return TRUE;
   buffer_views_j = json_object_get_array_member (root, "bufferViews");
   len = json_array_get_length (buffer_views_j);
 
@@ -821,39 +835,38 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
   int i;
 
   if (!json_object_has_member (root, "accessors"))
-    {
-      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL, "No accessors specified");
-      return FALSE;
-    }
+    return TRUE;
   accessors_j = json_object_get_array_member (root, "accessors");
   len = json_array_get_length (accessors_j);
 
   for (i = 0; i < len; i++)
     {
       JsonObject *accessor_j = json_array_get_object_element (accessors_j, i);
-      gint64 buffer_view = -1;
-      gint64 byte_offset = 0;
-      gint64 component_type, item_size, count;
+      JsonNode *view_node = json_object_get_member (accessor_j, "bufferView");
+      gint64 buffer_view = get_json_int (view_node, -1);
+      gint64 byte_offset = get_uint_member (accessor_j, "byteOffset", 0);
+      gint64 component_type = get_uint_member (accessor_j, "componentType", -1);
+      gint64 count = get_uint_member (accessor_j, "count", -1);
+      const char *type = get_json_string (json_object_get_member (accessor_j, "type"));
       GthreeAttributeType attribute_type;
+      int item_size;
       int attribute_type_size;
-      const char *type = NULL;
-      gboolean normalized = FALSE;
       g_autoptr(Accessor) accessor = g_new0 (Accessor, 1);
 
-      if (json_object_has_member (accessor_j, "bufferView"))
-        buffer_view = json_object_get_int_member (accessor_j, "bufferView");
-      if (json_object_has_member (accessor_j, "byteOffset"))
-        byte_offset = json_object_get_int_member (accessor_j, "byteOffset");
-      component_type = json_object_get_int_member (accessor_j, "componentType");
-      if (json_object_has_member (accessor_j, "normalized"))
-        normalized = json_object_get_boolean_member (accessor_j, "normalized");
-      count = json_object_get_int_member (accessor_j, "count");
-      type = json_object_get_string_member (accessor_j, "type");
+      if (!type || component_type < 0 || count <= 0 || count > G_MAXINT || byte_offset < 0 ||
+          byte_offset > G_MAXUINT ||
+          (view_node && (buffer_view < 0 || buffer_view >= priv->buffer_views->len)))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Invalid glTF accessor %d", i);
+          return FALSE;
+        }
 
       if (json_object_has_member (accessor_j, "sparse"))
         g_warning ("Ignoring sparse accessor");
 
-      accessor->normalized = normalized;
+      if (json_object_has_member (accessor_j, "normalized"))
+        accessor->normalized = json_object_get_boolean_member (accessor_j, "normalized");
 
       switch (component_type)
         {
@@ -876,7 +889,7 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
           attribute_type = GTHREE_ATTRIBUTE_TYPE_FLOAT;
           break;
           default: {
-            g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+            g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE,
                          "Unsupported accessor component type %d", (int) component_type);
             return FALSE;
           }
@@ -899,68 +912,50 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
         item_size = 16;
       else
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL, "Unsupported type %s",
-                       type);
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE,
+                       "Unsupported type %s", type);
           return FALSE;
         }
 
-      if (buffer_view < 0)
+      accessor->item_size = item_size;
+      accessor->count = count;
+      int item_bytes = item_size * attribute_type_size;
+      if (count > G_MAXINT / item_bytes)
         {
-          /* Empty array with the right type */
-          accessor->array = gthree_attribute_array_new (attribute_type, count, item_size);
-          accessor->item_size = item_size;
-          accessor->item_offset = 0;
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Accessor %d is too large", i);
+          return FALSE;
         }
+      if (!view_node)
+        accessor->array = gthree_attribute_array_new (attribute_type, count, item_size);
       else
         {
-          BufferView *view;
-
-          if (buffer_view >= priv->buffer_views->len)
+          BufferView *view = g_ptr_array_index (priv->buffer_views, buffer_view);
+          int stride = view->byte_stride ? view->byte_stride : item_bytes;
+          guint64 end = byte_offset + (guint64) (count - 1) * stride + item_bytes;
+          guint64 array_count = ((guint64) view->byte_length + stride - 1) / stride;
+          if (stride < item_bytes || stride % attribute_type_size != 0 ||
+              byte_offset % attribute_type_size != 0 || end > view->byte_length ||
+              array_count * stride > G_MAXINT)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                           "No such buffer view %d", (int) buffer_view);
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Accessor %d exceeds its buffer view or has invalid alignment", i);
               return FALSE;
             }
 
-          view = g_ptr_array_index (priv->buffer_views, buffer_view);
-
+          int array_stride = stride / attribute_type_size;
+          accessor->item_offset = byte_offset / attribute_type_size;
           if (view->array &&
-              gthree_attribute_array_get_attribute_type (view->array) == attribute_type)
-            {
-              /* We already have an array for this buffer view, and it matches the type, its either
-                 a pure re-use, or an interleaved array we can reuse. */
-              accessor->array = gthree_attribute_array_ref (view->array);
-              accessor->item_size = item_size;
-              accessor->item_offset = byte_offset / attribute_type_size;
-              accessor->count = count;
-            }
+              gthree_attribute_array_get_attribute_type (view->array) == attribute_type &&
+              gthree_attribute_array_get_stride (view->array) == array_stride)
+            accessor->array = gthree_attribute_array_ref (view->array);
           else
             {
-              int item_size_in_shared_array;
-              int count_shared_array;
-
-              if (view->byte_stride == 0) // 0 == densely packed
-                item_size_in_shared_array = item_size;
-              else
-                item_size_in_shared_array = view->byte_stride / attribute_type_size;
-
-              count_shared_array =
-                  view->byte_length / (attribute_type_size * item_size_in_shared_array);
-
-              /* Create an array for the entire bufferview now that we know the type, then store
-                 that for later use and use a subset of it here. */
-              accessor->array = gthree_attribute_array_new (attribute_type, count_shared_array,
-                                                            item_size_in_shared_array);
-              accessor->item_size = item_size;
-              accessor->item_offset = byte_offset / attribute_type_size;
-              accessor->count = count;
-
+              accessor->array =
+                  gthree_attribute_array_new (attribute_type, array_count, array_stride);
               memcpy (gthree_attribute_array_peek_uint8 (accessor->array),
-                      (char *) g_bytes_get_data (view->bytes, NULL),
-                      item_size_in_shared_array * count_shared_array *
-                          gthree_attribute_type_length (attribute_type));
-
-              if (view->array == NULL)
+                      g_bytes_get_data (view->bytes, NULL), view->byte_length);
+              if (!view->array)
                 view->array = gthree_attribute_array_ref (accessor->array);
             }
         }
@@ -1065,23 +1060,26 @@ parse_images (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError *
 
       if (json_object_has_member (image_j, "uri"))
         {
-          g_autoptr(GFile) file = NULL;
-          const char *uri;
+          const char *uri = get_json_string (json_object_get_member (image_j, "uri"));
 
-          uri = json_object_get_string_member (image_j, "uri");
-
-          bytes = load_uri (uri, -1, base_path, error);
+          if (!uri || !*uri)
+            {
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Image %u has an invalid URI", i);
+              return FALSE;
+            }
+          bytes = load_uri (uri, base_path, error);
           if (bytes == NULL)
             return FALSE;
         }
       else if (json_object_has_member (image_j, "bufferView"))
         {
           BufferView *view;
-          gint64 v = json_object_get_int_member (image_j, "bufferView");
+          gint64 v = get_uint_member (image_j, "bufferView", -1);
 
-          if (v >= priv->buffer_views->len)
+          if (v < 0 || v >= priv->buffer_views->len)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                            "No buffer view %d in image %d", (int) v, (int) i);
               return FALSE;
             }
@@ -1090,15 +1088,20 @@ parse_images (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError *
         }
       else
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                        "Missing url or bufferView from image buffer %d", i);
           return FALSE;
         }
 
       in = g_memory_input_stream_new_from_bytes (bytes);
-      pixbuf = gdk_pixbuf_new_from_stream (in, NULL, error);
-      if (pixbuf == NULL)
-        return FALSE;
+      g_autoptr(GError) cause = NULL;
+      pixbuf = gdk_pixbuf_new_from_stream (in, NULL, &cause);
+      if (!pixbuf)
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_RESOURCE,
+                       "Could not decode glTF image %u: %s", i, cause->message);
+          return FALSE;
+        }
 
       g_ptr_array_add (priv->images, g_steal_pointer (&pixbuf));
     }
@@ -1133,7 +1136,7 @@ parse_textures (GthreeLoader *loader, JsonObject *root, GError **error)
           sampler_idx = json_object_get_int_member (texture_j, "sampler");
           if (sampler_idx < 0 || sampler_idx >= priv->samplers->len)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                            "Texture refers to non-existing sampler %d", sampler_idx);
               return FALSE;
             }
@@ -1147,7 +1150,7 @@ parse_textures (GthreeLoader *loader, JsonObject *root, GError **error)
       source_idx = json_object_get_int_member (texture_j, "source");
       if (source_idx < 0 || source_idx >= priv->images->len)
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                        "Texture refers to non-existing image %d", source_idx);
           return FALSE;
         }
@@ -1821,15 +1824,29 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
       if (json_object_has_member (mesh_j, "name"))
         mesh->name = ghtree_property_sanitize_name (json_object_get_string_member (mesh_j, "name"));
 
-      primitives = json_object_get_array_member (mesh_j, "primitives");
+      JsonNode *primitives_node = json_object_get_member (mesh_j, "primitives");
+      if (!validate_object_array (primitives_node))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Mesh %d has invalid primitives", i);
+          return FALSE;
+        }
+      primitives = json_node_get_array (primitives_node);
       primitives_len = json_array_get_length (primitives);
       for (j = 0; j < primitives_len; j++)
         {
           JsonObject *primitive_j = json_array_get_object_element (primitives, j);
-          JsonObject *attributes = json_object_get_object_member (primitive_j, "attributes");
+          JsonNode *attributes_node = json_object_get_member (primitive_j, "attributes");
+          if (!attributes_node || !JSON_NODE_HOLDS_OBJECT (attributes_node))
+            {
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Primitive %d of mesh %d has no valid attributes object", j, i);
+              return FALSE;
+            }
+          JsonObject *attributes = json_node_get_object (attributes_node);
           g_autoptr(Primitive) primitive = g_new0 (Primitive, 1);
           int mode = 4;
-          int material = -1;
+          gint64 material = -1;
           g_autoptr(GList) members = json_object_get_members (attributes);
           GList *l;
 
@@ -1846,7 +1863,7 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
               int bv_index = json_object_get_int_member (draco_ext, "bufferView");
               if (bv_index < 0 || bv_index >= priv->buffer_views->len)
                 {
-                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                                "DRACO extension refers to non-existing bufferView %d", bv_index);
                   return FALSE;
                 }
@@ -1854,9 +1871,14 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
               gsize bv_len;
               const guint8 *bv_data = g_bytes_get_data (bv->bytes, &bv_len);
 
+              g_autoptr(GError) cause = NULL;
               if (!gthree_draco_decode (bv_data, bv_len, primitive->geometry, draco_ext, attributes,
-                                        error))
-                return FALSE;
+                                        &cause))
+                {
+                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                               "Could not decode Draco primitive: %s", cause->message);
+                  return FALSE;
+                }
             }
           else
 #endif
@@ -1864,11 +1886,11 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
               for (l = members; l != NULL; l = l->next)
                 {
                   const char *attr_name = l->data;
-                  gint64 accessor_index = json_object_get_int_member (attributes, attr_name);
+                  gint64 accessor_index = get_uint_member (attributes, attr_name, -1);
                   const char *gthree_name = gltl_attribute_name_to_gthree (attr_name);
                   if (accessor_index < 0 || accessor_index >= priv->accessors->len)
                     {
-                      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+                      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                                    "Mesh attribute refers to non-existing accessor");
                       return FALSE;
                     }
@@ -1883,11 +1905,11 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
 
               if (json_object_has_member (primitive_j, "indices"))
                 {
-                  int index_index = json_object_get_int_member (primitive_j, "indices");
+                  gint64 index_index = get_uint_member (primitive_j, "indices", -1);
                   g_autoptr(GthreeAttribute) attribute = NULL;
                   if (index_index < 0 || index_index >= priv->accessors->len)
                     {
-                      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+                      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                                    "Mesh indices refers to non-existing accessor");
                       return FALSE;
                     }
@@ -1904,7 +1926,7 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
             mode = json_object_get_int_member (primitive_j, "mode");
 
           if (json_object_has_member (primitive_j, "material"))
-            material = json_object_get_int_member (primitive_j, "material");
+            material = get_uint_member (primitive_j, "material", -1);
 
           if (json_object_has_member (primitive_j, "targets"))
             add_morph_targets (loader, primitive_j, primitive->geometry);
@@ -1913,8 +1935,9 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
             {
               if (material < 0 || material >= priv->materials->len)
                 {
-                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                               "Primitive refers to non-existing material %d", material);
+                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                               "Primitive refers to non-existing material %" G_GINT64_FORMAT,
+                               material);
                   return FALSE;
                 }
               primitive->material = g_object_ref (g_ptr_array_index (priv->materials, material));
@@ -1998,7 +2021,7 @@ parse_cameras (GthreeLoader *loader, JsonObject *root, GError **error)
         }
       else
         {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE,
                        "Unsupported camera type %s", type);
           return FALSE;
         }
@@ -2022,6 +2045,8 @@ parse_skins (GthreeLoader *loader, JsonObject *root, GError **error)
 
   skins_j = json_object_get_array_member (root, "skins");
   len = json_array_get_length (skins_j);
+  JsonNode *nodes = json_object_get_member (root, "nodes");
+  guint node_count = nodes ? json_array_get_length (json_node_get_array (nodes)) : 0;
   for (i = 0; i < len; i++)
     {
       JsonObject *skin_j = json_array_get_object_element (skins_j, i);
@@ -2037,7 +2062,14 @@ parse_skins (GthreeLoader *loader, JsonObject *root, GError **error)
 
           for (int j = 0; j < joints_len; j++)
             {
-              int joint_index = json_array_get_int_element (joints, j);
+              gint64 index = get_json_int (json_array_get_element (joints, j), -1);
+              if (index < 0 || index >= node_count)
+                {
+                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                               "Skin %d refers to a non-existing joint", i);
+                  return FALSE;
+                }
+              int joint_index = index;
               NodeInfo *node_info = &priv->node_infos[joint_index];
 
               g_array_append_val (skin->joints, joint_index);
@@ -2047,7 +2079,23 @@ parse_skins (GthreeLoader *loader, JsonObject *root, GError **error)
         }
 
       if (json_object_has_member (skin_j, "inverseBindMatrices"))
-        skin->inverse_bind_matrices = json_object_get_int_member (skin_j, "inverseBindMatrices");
+        {
+          gint64 index = get_uint_member (skin_j, "inverseBindMatrices", -1);
+          if (index < 0 || index >= priv->accessors->len)
+            {
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Skin %d refers to a non-existing inverse bind matrices accessor", i);
+              return FALSE;
+            }
+          Accessor *accessor = g_ptr_array_index (priv->accessors, index);
+          if (accessor->item_size != 16)
+            {
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Skin %d has invalid inverse bind matrices", i);
+              return FALSE;
+            }
+          skin->inverse_bind_matrices = index;
+        }
 
       if (json_object_has_member (skin_j, "skeleton"))
         skin->skeleton = json_object_get_int_member (skin_j, "skeleton");
@@ -2062,6 +2110,51 @@ static float
 rad_to_deg (float rad)
 {
   return rad * 180.0 / G_PI;
+}
+
+static gboolean
+add_node_children (GthreeLoader *loader, GthreeObject *parent, JsonNode *node, GError **error)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  if (!JSON_NODE_HOLDS_ARRAY (node))
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Node references must be an array");
+      return FALSE;
+    }
+
+  JsonArray *children = json_node_get_array (node);
+  for (guint i = 0; i < json_array_get_length (children); i++)
+    {
+      gint64 index = get_json_int (json_array_get_element (children, i), -1);
+      if (index < 0 || index >= priv->nodes->len)
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Invalid glTF node reference %" G_GINT64_FORMAT, index);
+          return FALSE;
+        }
+
+      GthreeObject *child = g_ptr_array_index (priv->nodes, index);
+      for (GthreeObject *ancestor = parent; ancestor;
+           ancestor = gthree_object_get_parent (ancestor))
+        {
+          if (ancestor == child)
+            {
+              g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                   "Cycle in glTF node hierarchy");
+              return FALSE;
+            }
+        }
+      if (!GTHREE_IS_SCENE (parent) && gthree_object_get_parent (child))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "glTF node %" G_GINT64_FORMAT " has more than one parent", index);
+          return FALSE;
+        }
+
+      gthree_object_add_child (parent, child);
+    }
+  return TRUE;
 }
 
 static gboolean
@@ -2142,19 +2235,9 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
       JsonObject *node_j = json_array_get_object_element (nodes_j, i);
       GthreeObject *parent = g_ptr_array_index (priv->nodes, i);
 
-      if (json_object_has_member (node_j, "children"))
-        {
-          JsonArray *children = json_object_get_array_member (node_j, "children");
-          int children_len = json_array_get_length (children);
-          int j;
-          for (j = 0; j < children_len; j++)
-            {
-              gint64 index = json_array_get_int_element (children, j);
-              GthreeObject *child = g_ptr_array_index (priv->nodes, index);
-
-              gthree_object_add_child (parent, child);
-            }
-        }
+      JsonNode *children = json_object_get_member (node_j, "children");
+      if (children && !add_node_children (loader, parent, children, error))
+        return FALSE;
     }
 
   /* Then create extra objects like meshes and cameras */
@@ -2168,7 +2251,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
           gint64 mesh_id = json_object_get_int_member (node_j, "mesh");
           if (mesh_id < 0 || mesh_id >= priv->meshes->len)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                            "Node refers to non-existing mesh");
               return FALSE;
             }
@@ -2184,7 +2267,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
               gint64 skin_id = json_object_get_int_member (node_j, "skin");
               if (skin_id < 0 || skin_id >= priv->skins->len)
                 {
-                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                                "Node refers to non-existing skin");
                   return FALSE;
                 }
@@ -2275,8 +2358,8 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                       else
                         {
                           for (b = 0; b < skin->joints->len; b++)
-                            gthree_attribute_array_get_matrix (accessor->array, b, 0,
-                                                               &bone_inverses[b]);
+                            gthree_attribute_array_get_matrix (
+                                accessor->array, b, accessor->item_offset, &bone_inverses[b]);
                         }
                     }
 
@@ -2329,7 +2412,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
           gint64 camera_id = json_object_get_int_member (node_j, "camera");
           if (camera_id < 0 || camera_id >= priv->cameras->len)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                            "Node refers to non-existing camera");
               return FALSE;
             }
@@ -2382,19 +2465,9 @@ parse_scenes (GthreeLoader *loader, JsonObject *root, GError **error)
           gthree_object_set_name (GTHREE_OBJECT (scene), name);
         }
 
-      if (json_object_has_member (scene_j, "nodes"))
-        {
-          JsonArray *children = json_object_get_array_member (scene_j, "nodes");
-          int children_len = json_array_get_length (children);
-          int j;
-          for (j = 0; j < children_len; j++)
-            {
-              gint64 index = json_array_get_int_element (children, j);
-              GthreeObject *child = g_ptr_array_index (priv->nodes, index);
-
-              gthree_object_add_child (GTHREE_OBJECT (scene), child);
-            }
-        }
+      JsonNode *children = json_object_get_member (scene_j, "nodes");
+      if (children && !add_node_children (loader, GTHREE_OBJECT (scene), children, error))
+        return FALSE;
 
       g_ptr_array_add (priv->scenes, g_steal_pointer (&scene));
     }
@@ -2435,33 +2508,35 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
         {
           JsonObject *channel_j = json_array_get_object_element (channels_j, j);
           JsonObject *target_j = json_object_get_object_member (channel_j, "target");
-          int sampler_index = json_object_get_int_member (channel_j, "sampler");
-          ;
+          gint64 sampler_index = get_uint_member (channel_j, "sampler", -1);
           JsonObject *sampler_j;
-          int target_node_index;
+          gint64 target_node_index;
           const char *target_path = NULL;
           GthreeObject *target_node = NULL;
           const char *gthree_target_path = NULL;
           const char *target_name;
           GthreeInterpolationMode interpolation_mode = GTHREE_INTERPOLATION_MODE_LINEAR;
           GthreeValueType value_type;
-          int input_id, output_id;
+          gint64 input_id, output_id;
           Accessor *input_accessor, *output_accessor;
           int k;
           g_autoptr(GPtrArray) target_names = g_ptr_array_new ();
 
-          sampler_j = json_array_get_object_element (samplers_j, sampler_index);
-
-          target_path = json_object_get_string_member (target_j, "path");
-          target_node_index = json_object_get_int_member (target_j, "node");
-          if (target_node_index < 0 || target_node_index >= priv->nodes->len)
+          if (sampler_index < 0 || sampler_index >= json_array_get_length (samplers_j) || !target_j)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                           "Animation target refers to non-existing node");
+              g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                   "Animation channel has an invalid sampler or target");
               return FALSE;
             }
-          target_node = g_ptr_array_index (priv->nodes, target_node_index);
+          sampler_j = json_array_get_object_element (samplers_j, sampler_index);
 
+          target_path = get_json_string (json_object_get_member (target_j, "path"));
+          if (!target_path)
+            {
+              g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                   "Animation target has an invalid path");
+              return FALSE;
+            }
           if (strcmp (target_path, "scale") == 0)
             {
               gthree_target_path = "scale";
@@ -2488,19 +2563,28 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
               continue;
             }
 
-          input_id = json_object_get_int_member (sampler_j, "input");
+          target_node_index = get_uint_member (target_j, "node", -1);
+          if (target_node_index < 0 || target_node_index >= priv->nodes->len)
+            {
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Animation target refers to non-existing node");
+              return FALSE;
+            }
+          target_node = g_ptr_array_index (priv->nodes, target_node_index);
+
+          input_id = get_uint_member (sampler_j, "input", -1);
           if (input_id < 0 || input_id >= priv->accessors->len)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                            "Animation sampler input refers to non-existing accessor");
               return FALSE;
             }
           input_accessor = g_ptr_array_index (priv->accessors, input_id);
 
-          output_id = json_object_get_int_member (sampler_j, "output");
+          output_id = get_uint_member (sampler_j, "output", -1);
           if (output_id < 0 || output_id >= priv->accessors->len)
             {
-              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                            "Animation sampler output refers to non-existing accessor");
               return FALSE;
             }
@@ -2547,6 +2631,15 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
           else
             g_ptr_array_add (target_names, (char *) target_name);
 
+          if (output_accessor->count < input_accessor->count ||
+              output_accessor->count % input_accessor->count != 0)
+            {
+              g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                                   "Animation output size does not match the input");
+              return FALSE;
+            }
+          int output_per_input = output_accessor->count / input_accessor->count;
+
           for (k = 0; k < target_names->len; k++)
             {
               char *target_name = g_ptr_array_index (target_names, k);
@@ -2555,7 +2648,6 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
                   g_strdup_printf ("%s.%s", target_name, gthree_target_path);
               g_autoptr(GthreeAttributeArray) input_array = NULL;
               g_autoptr(GthreeAttributeArray) output_array = NULL;
-              int output_per_input = output_accessor->count / input_accessor->count;
 
               input_array = gthree_attribute_array_reshape (
                   input_accessor->array, 0, input_accessor->item_offset, input_accessor->count,
@@ -2595,55 +2687,82 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
   return TRUE;
 }
 
+static gboolean
+validate_root_arrays (JsonObject *root, GError **error)
+{
+  const char *arrays[] = { "buffers",  "bufferViews", "accessors", "samplers", "images",
+                           "textures", "materials",   "meshes",    "cameras",  "skins",
+                           "nodes",    "scenes",      "animations" };
+  for (guint i = 0; i < G_N_ELEMENTS (arrays); i++)
+    {
+      JsonNode *node = json_object_get_member (root, arrays[i]);
+      if (node && !validate_object_array (node))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "glTF %s must be an array of objects", arrays[i]);
+          return FALSE;
+        }
+    }
+  return TRUE;
+}
+
 /**
  * gthree_loader_parse_gltf:
+ * @data: the glTF JSON or GLB contents
+ * @base_path: (nullable): base directory for referenced resources
+ * @error: return location for a #GError
  *
- * Returns: (transfer full):
+ * Returns: (transfer full) (nullable): the loaded glTF asset
  */
 GthreeLoader *
 gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error)
 {
-  g_autoptr(JsonParser) parser = NULL;
-  g_autoptr(JsonNode) root_node = NULL;
-  JsonObject *root;
+  g_return_val_if_fail (data != NULL, NULL);
+
+  g_autoptr(JsonParser) parser = json_parser_new ();
   g_autoptr(GthreeLoader) loader = NULL;
-  guint32 glb_version;
-  guint32 json_length;
   g_autoptr(GBytes) json = NULL;
   g_autoptr(GBytes) bin = NULL;
+  gsize size;
+  const guint8 *bytes = g_bytes_get_data (data, &size);
 
-  if (decode_is_glb_header (data, &glb_version, &json_length))
+  if (size >= 4 && memcmp (bytes, "glTF", 4) == 0)
     {
-      if (glb_version != 2)
-        {
-          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL,
-                       "Unsupported glTL GLB version %d", glb_version);
-          return NULL;
-        }
-
       if (!get_glb_chunks (data, &json, &bin, error))
         return NULL;
     }
-  else /* Assume json format */
+  else
+    json = g_bytes_ref (data);
+
+  gsize json_length;
+  const char *json_data = g_bytes_get_data (json, &json_length);
+  if (json_length == 0 || json_length > G_MAXSSIZE)
     {
-      json = g_bytes_ref (data);
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_JSON,
+                           "Invalid glTF JSON length");
+      return NULL;
     }
 
-  parser = json_parser_new ();
-
-  if (!json_parser_load_from_data (parser, g_bytes_get_data (json, NULL), g_bytes_get_size (json),
-                                   error))
-    return NULL;
-
-  root_node = json_parser_steal_root (parser);
-  root = json_node_get_object (root_node);
-
+  g_autoptr(GError) cause = NULL;
+  if (!json_parser_load_from_data (parser, json_data, json_length, &cause))
+    {
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_JSON,
+                   "Could not parse glTF JSON: %s", cause->message);
+      return NULL;
+    }
+  JsonNode *root_node = json_parser_get_root (parser);
+  if (!root_node || !JSON_NODE_HOLDS_OBJECT (root_node))
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "The glTF root must be an object");
+      return NULL;
+    }
+  JsonObject *root = json_node_get_object (root_node);
   loader = g_object_new (gthree_loader_get_type (), NULL);
+  if (!parse_asset (root, error) || !validate_root_arrays (root, error))
+    return NULL;
 
   init_node_info (loader, root);
-
-  if (!parse_asset (loader, root, error))
-    return NULL;
 
   if (!parse_buffers (loader, root, bin, base_path, error))
     return NULL;

@@ -84,6 +84,119 @@ zero_ior (void)
                      ==, 1000);
 }
 
+static void
+optional_animation_pointer (void)
+{
+  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  JsonArray *used = json_array_new ();
+  json_array_add_string_element (used, "KHR_animation_pointer");
+  json_object_set_array_member (root, "extensionsUsed", used);
+
+  JsonArray *animations = json_object_get_array_member (root, "animations");
+  JsonObject *animation = json_array_get_object_element (animations, 0);
+  JsonArray *channels = json_object_get_array_member (animation, "channels");
+  JsonObject *channel = json_object_new ();
+  JsonObject *target = json_object_new ();
+  JsonObject *extensions = json_object_new ();
+  JsonObject *pointer = json_object_new ();
+  json_object_set_string_member (pointer, "pointer", "/materials/0/emissiveFactor");
+  json_object_set_object_member (extensions, "KHR_animation_pointer", pointer);
+  json_object_set_object_member (target, "extensions", extensions);
+  json_object_set_string_member (target, "path", "pointer");
+  json_object_set_object_member (channel, "target", target);
+  json_object_set_int_member (channel, "sampler", 0);
+  json_array_add_object_element (channels, channel);
+
+  g_test_expect_message (NULL, G_LOG_LEVEL_WARNING, "*Unsupported animation target path pointer*");
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  g_test_assert_expected_messages ();
+  g_assert_cmpint (gthree_animation_clip_get_n_tracks (gthree_loader_get_animation (loader, 0)), ==,
+                   1);
+}
+
+static void
+gltf_errors (void)
+{
+  static const struct {
+    const char *json;
+    GthreeLoaderError code;
+  } cases[] = {
+    { "{", GTHREE_LOADER_ERROR_INVALID_JSON },
+    { "null", GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":2}}", GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"1.0\"}}", GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION },
+    { "{\"asset\":{\"version\":\"2.0\"},\"extensionsRequired\":[42]}",
+      GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"extensionsRequired\":[\"VENDOR_required\"]}",
+      GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION },
+    { "{\"asset\":{\"version\":\"2.0\"},\"nodes\":[false]}", GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[0]}]}",
+      GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"scenes\":[{\"nodes\":[-1]}]}",
+      GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":2,\"uri\":\"data:,a\"}]}",
+      GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":1,\"uri\":\"data:text/plain,%GG\"}]}",
+      GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":1,\"uri\":\"data:,a\"}],"
+      "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":2,\"byteLength\":1}]}",
+      GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":1,\"uri\":\"data:,a\"}],"
+      "\"bufferViews\":[{\"buffer\":0,\"byteLength\":1}],\"accessors\":[{\"bufferView\":0,"
+      "\"componentType\":5121,\"count\":2,\"type\":\"SCALAR\"}]}",
+      GTHREE_LOADER_ERROR_INVALID_DATA },
+    { "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":1,\"uri\":\"absent-buffer.bin\"}]}",
+      GTHREE_LOADER_ERROR_RESOURCE },
+  };
+  g_autoptr(GFile) base = g_file_new_for_path (SRCDIR "/gltf");
+  for (guint i = 0; i < G_N_ELEMENTS (cases); i++)
+    {
+      g_autoptr(GBytes) bytes = g_bytes_new_static (cases[i].json, strlen (cases[i].json));
+      g_autoptr(GError) error = NULL;
+      g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, base, &error);
+      g_assert_null (loader);
+      g_assert_error (error, GTHREE_LOADER_ERROR, (int) cases[i].code);
+    }
+}
+
+static void
+glb_chunks (void)
+{
+  static const char header[] = "glTF\002\0\0\0\064\0\0\0\034\0\0\0JSON";
+  static const char json[] = "{\"asset\":{\"version\":\"2.0\"}} ";
+  static const char unknown[] = "\0\0\0\0TEST";
+  g_autoptr(GByteArray) image = g_byte_array_new ();
+  g_byte_array_append (image, (const guint8 *) header, sizeof header - 1);
+  g_byte_array_append (image, (const guint8 *) json, sizeof json - 1);
+  g_byte_array_append (image, (const guint8 *) unknown, sizeof unknown - 1);
+  image->data[8] = image->len;
+  image->data[12] = sizeof json - 1;
+
+  for (guint i = 0; i < 4; i++)
+    {
+      if (i == 2)
+        memset (image->data + 12, 0xff, 4);
+      if (i == 3)
+        image->data[4] = 1;
+      g_autoptr(GBytes) bytes = g_bytes_new (image->data, i == 1 ? 4 : image->len);
+      g_autoptr(GError) error = NULL;
+      g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, &error);
+      if (i == 0)
+        {
+          g_assert_no_error (error);
+          g_assert_nonnull (loader);
+        }
+      else
+        {
+          g_assert_null (loader);
+          g_assert_error (error, GTHREE_LOADER_ERROR,
+                          (int) (i == 3 ? GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION
+                                        : GTHREE_LOADER_ERROR_INVALID_GLB));
+        }
+    }
+}
+
 static JsonParser *
 texture_fixture (const char *materials_json)
 {
@@ -263,6 +376,9 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/zero-ior", zero_ior);
+  g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
+  g_test_add_func ("/loader/gltf-errors", gltf_errors);
+  g_test_add_func ("/loader/glb-chunks", glb_chunks);
   g_test_add_func ("/loader/texture-variants", texture_variants);
   g_test_add_func ("/loader/texture-transform", texture_transform);
   g_test_add_func ("/loader/hdr/decode", hdr_decode);
