@@ -311,11 +311,11 @@ property_editor (GObject *object, GParamSpec *spec)
 
   if (type == G_TYPE_PARAM_FLOAT)
     {
-      adj = gtk_adjustment_new (
-          G_PARAM_SPEC_FLOAT (spec)->default_value, G_PARAM_SPEC_FLOAT (spec)->minimum,
-          G_PARAM_SPEC_FLOAT (spec)->maximum, 0.1,
-          MAX ((G_PARAM_SPEC_FLOAT (spec)->maximum - G_PARAM_SPEC_FLOAT (spec)->minimum) / 10, 0.1),
-          0.0);
+      GParamSpecFloat *range = G_PARAM_SPEC_FLOAT (spec);
+      double lower = range->minimum;
+      double upper = range->maximum;
+      adj = gtk_adjustment_new (range->default_value, lower, upper, 0.1,
+                                MAX ((upper - lower) / 10, 0.1), 0.0);
 
       prop_edit = gtk_spin_button_new (adj, 0.1, 2);
 
