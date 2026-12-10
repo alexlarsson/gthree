@@ -133,6 +133,38 @@ default_materials (void)
 }
 
 static void
+unlit_material (void)
+{
+  const char json[] =
+      "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_materials_unlit\"],"
+      "\"materials\":[{\"extensions\":{\"KHR_materials_unlit\":{}},"
+      "\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.25,0.5,1,0.75]},"
+      "\"emissiveFactor\":[1,1,1],\"alphaMode\":\"MASK\",\"alphaCutoff\":0.25,"
+      "\"doubleSided\":true}],"
+      "\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],"
+      "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"material\":0}]}],"
+      "\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}]}";
+  g_autoptr(JsonParser) parser = json_parser_new ();
+  g_assert_true (json_parser_load_from_data (parser, json, -1, NULL));
+
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeMaterial *material = gthree_loader_get_material (loader, 0);
+  g_assert_true (GTHREE_IS_MESH_BASIC_MATERIAL (material));
+  graphene_vec3_t color;
+  g_assert_true (graphene_vec3_equal (
+      gthree_mesh_basic_material_get_color (GTHREE_MESH_BASIC_MATERIAL (material)),
+      graphene_vec3_init (&color, 0.25, 0.5, 1)));
+  g_assert_cmpfloat (gthree_material_get_opacity (material), ==, 0.75);
+  g_assert_cmpfloat (gthree_material_get_alpha_test (material), ==, 0.25);
+  g_assert_cmpint (gthree_material_get_side (material), ==, GTHREE_SIDE_DOUBLE);
+
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
+  g_autoptr(GthreeLoader) fallback = parse_fixture_with_options (parser, options);
+  g_assert_true (GTHREE_IS_MESH_STANDARD_MATERIAL (gthree_loader_get_material (fallback, 0)));
+}
+
+static void
 primitive_modes (void)
 {
   static const char json[] =
@@ -828,6 +860,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/shared-scene-roots", shared_scene_roots);
   g_test_add_func ("/loader/default-materials", default_materials);
+  g_test_add_func ("/loader/unlit-material", unlit_material);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/camera-projections", camera_projections);
   g_test_add_func ("/loader/zero-ior", zero_ior);

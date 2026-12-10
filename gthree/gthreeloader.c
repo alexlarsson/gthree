@@ -712,6 +712,7 @@ supports_extension (const char *extension)
 {
   const char *supported[] = {
     "KHR_materials_pbrSpecularGlossiness",
+    "KHR_materials_unlit",
     "KHR_texture_transform",
     "KHR_materials_clearcoat",
     "KHR_materials_sheen",
@@ -1488,6 +1489,26 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
   return g_steal_pointer (&texture);
 }
 
+static void
+parse_base_color (GthreeLoader *loader, GthreeMeshMaterial *material, JsonObject *pbr)
+{
+  graphene_vec3_t color;
+  float opacity = 1;
+
+  graphene_vec3_init (&color, 1, 1, 1);
+  if (pbr && json_object_has_member (pbr, "baseColorFactor"))
+    parse_color (json_object_get_array_member (pbr, "baseColorFactor"), &color, &opacity);
+
+  g_object_set (material, "color", &color, "opacity", (double) opacity, NULL);
+  if (pbr && json_object_has_member (pbr, "baseColorTexture"))
+    {
+      g_autoptr(GthreeTexture) texture = parse_texture_ref (
+          loader, json_object_get_object_member (pbr, "baseColorTexture"),
+          GTHREE_ENCODING_FORMAT_SRGB);
+      g_object_set (material, "map", texture, NULL);
+    }
+}
+
 static gboolean
 parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
 {
@@ -1518,7 +1539,15 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
 
       graphene_vec3_init (&color, 1.0, 1.0, 1.0);
 
-      if (extensions && json_object_has_member (extensions, "KHR_materials_pbrSpecularGlossiness"))
+      gboolean unlit = extensions && json_object_has_member (extensions, "KHR_materials_unlit");
+      if (unlit)
+        {
+          JsonNode *pbr = json_object_get_member (material_j, "pbrMetallicRoughness");
+          material = GTHREE_MESH_MATERIAL (gthree_mesh_basic_material_new ());
+          parse_base_color (loader, material, pbr ? json_node_get_object (pbr) : NULL);
+        }
+      else if (extensions &&
+               json_object_has_member (extensions, "KHR_materials_pbrSpecularGlossiness"))
         {
           JsonObject *specglos =
               json_object_get_object_member (extensions, "KHR_materials_pbrSpecularGlossiness");
@@ -1584,13 +1613,7 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
           else
             material = GTHREE_MESH_MATERIAL (gthree_mesh_standard_material_new ());
 
-          if (json_object_has_member (pbr, "baseColorFactor"))
-            parse_color (json_object_get_array_member (pbr, "baseColorFactor"), &color,
-                         &color_alpha);
-
-          gthree_mesh_standard_material_set_color (GTHREE_MESH_STANDARD_MATERIAL (material),
-                                                   &color);
-          gthree_material_set_opacity (GTHREE_MATERIAL (material), color_alpha);
+          parse_base_color (loader, material, pbr);
 
           if (json_object_has_member (pbr, "metallicFactor"))
             metallic_factor = json_object_get_double_member (pbr, "metallicFactor");
@@ -1601,15 +1624,6 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
             roughness_factor = json_object_get_double_member (pbr, "roughnessFactor");
           gthree_mesh_standard_material_set_roughness (GTHREE_MESH_STANDARD_MATERIAL (material),
                                                        roughness_factor);
-
-          if (json_object_has_member (pbr, "baseColorTexture"))
-            {
-              g_autoptr(GthreeTexture) texture = parse_texture_ref (
-                  loader, json_object_get_object_member (pbr, "baseColorTexture"),
-                  GTHREE_ENCODING_FORMAT_SRGB);
-              gthree_mesh_standard_material_set_map (GTHREE_MESH_STANDARD_MATERIAL (material),
-                                                     texture);
-            }
 
           if (json_object_has_member (pbr, "metallicRoughnessTexture"))
             {
@@ -1836,52 +1850,57 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
         }
       gthree_material_set_name (GTHREE_MATERIAL (material), name);
 
-      if (json_object_has_member (material_j, "normalTexture"))
+      if (!unlit)
         {
-          JsonObject *texture_j = json_object_get_object_member (material_j, "normalTexture");
-          g_autoptr(GthreeTexture) texture =
-                        parse_texture_ref (loader, texture_j, GTHREE_ENCODING_FORMAT_LINEAR);
-          graphene_vec2_t normal_scale;
-          float scale = 1.0;
+          if (json_object_has_member (material_j, "normalTexture"))
+            {
+              JsonObject *texture_j = json_object_get_object_member (material_j, "normalTexture");
+              g_autoptr(GthreeTexture) texture =
+                            parse_texture_ref (loader, texture_j, GTHREE_ENCODING_FORMAT_LINEAR);
+              graphene_vec2_t normal_scale;
+              float scale = 1.0;
 
-          g_object_set (material, "normal-map", texture, NULL);
+              g_object_set (material, "normal-map", texture, NULL);
 
-          if (json_object_has_member (texture_j, "scale"))
-            scale = json_object_get_double_member (texture_j, "scale");
-          graphene_vec2_init (&normal_scale, scale, scale);
+              if (json_object_has_member (texture_j, "scale"))
+                scale = json_object_get_double_member (texture_j, "scale");
+              graphene_vec2_init (&normal_scale, scale, scale);
 
-          g_object_set (material, "normal-scale", &normal_scale, NULL);
-        }
+              g_object_set (material, "normal-scale", &normal_scale, NULL);
+            }
 
-      if (json_object_has_member (material_j, "occlusionTexture"))
-        {
-          JsonObject *texture_j = json_object_get_object_member (material_j, "occlusionTexture");
-          g_autoptr(GthreeTexture) texture =
-                        parse_texture_ref (loader, texture_j, GTHREE_ENCODING_FORMAT_LINEAR);
-          double intensity = 1.0;
+          if (json_object_has_member (material_j, "occlusionTexture"))
+            {
+              JsonObject *texture_j =
+                  json_object_get_object_member (material_j, "occlusionTexture");
+              g_autoptr(GthreeTexture) texture =
+                            parse_texture_ref (loader, texture_j, GTHREE_ENCODING_FORMAT_LINEAR);
+              double intensity = 1.0;
 
-          g_object_set (material, "ao-map", texture, NULL);
+              g_object_set (material, "ao-map", texture, NULL);
 
-          if (json_object_get_member (texture_j, "strength"))
-            intensity = json_object_get_double_member (texture_j, "strength");
+              if (json_object_get_member (texture_j, "strength"))
+                intensity = json_object_get_double_member (texture_j, "strength");
 
-          g_object_set (material, "ao-map-intensity", intensity, NULL);
-        }
+              g_object_set (material, "ao-map-intensity", intensity, NULL);
+            }
 
-      if (json_object_has_member (material_j, "emissiveFactor"))
-        {
-          graphene_vec3_t e_color;
+          if (json_object_has_member (material_j, "emissiveFactor"))
+            {
+              graphene_vec3_t e_color;
 
-          parse_color (json_object_get_array_member (material_j, "emissiveFactor"), &e_color, NULL);
-          g_object_set (material, "emissive-color", &e_color, NULL);
-        }
+              parse_color (json_object_get_array_member (material_j, "emissiveFactor"), &e_color,
+                           NULL);
+              g_object_set (material, "emissive-color", &e_color, NULL);
+            }
 
-      if (json_object_has_member (material_j, "emissiveTexture"))
-        {
-          JsonObject *texture_j = json_object_get_object_member (material_j, "emissiveTexture");
-          g_autoptr(GthreeTexture) texture =
-                        parse_texture_ref (loader, texture_j, GTHREE_ENCODING_FORMAT_SRGB);
-          g_object_set (material, "emissive-map", texture, NULL);
+          if (json_object_has_member (material_j, "emissiveTexture"))
+            {
+              JsonObject *texture_j = json_object_get_object_member (material_j, "emissiveTexture");
+              g_autoptr(GthreeTexture) texture =
+                            parse_texture_ref (loader, texture_j, GTHREE_ENCODING_FORMAT_SRGB);
+              g_object_set (material, "emissive-map", texture, NULL);
+            }
         }
 
       if (json_object_has_member (material_j, "doubleSided") &&
