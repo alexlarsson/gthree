@@ -173,6 +173,42 @@ optional_animation_pointer (void)
 }
 
 static void
+external_resource_uris (void)
+{
+  static const char json[] = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":["
+                             "{\"byteLength\":1,\"uri\":\"raw data.bin\"},"
+                             "{\"byteLength\":1,\"uri\":\"encoded%20data.bin\"},"
+                             "{\"byteLength\":1,\"uri\":\"literal%2520data.bin\"}]}";
+  static const char *names[] = { "raw data.bin", "encoded data.bin", "literal%20data.bin" };
+  g_autoptr(GError) error = NULL;
+  g_autofree char *path = g_dir_make_tmp ("gthree loader-XXXXXX", &error);
+  g_assert_no_error (error);
+  g_autoptr(GFile) directory = g_file_new_for_path (path);
+
+  for (guint i = 0; i < G_N_ELEMENTS (names); i++)
+    {
+      g_autoptr(GFile) file = g_file_get_child (directory, names[i]);
+      g_assert_true (g_file_replace_contents (file, "a", 1, NULL, FALSE, G_FILE_CREATE_NONE, NULL,
+                                              NULL, &error));
+      g_assert_no_error (error);
+    }
+
+  g_autoptr(GBytes) bytes = g_bytes_new_static (json, sizeof json - 1);
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, directory, NULL, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (loader);
+
+  for (guint i = 0; i < G_N_ELEMENTS (names); i++)
+    {
+      g_autoptr(GFile) file = g_file_get_child (directory, names[i]);
+      g_assert_true (g_file_delete (file, NULL, &error));
+      g_assert_no_error (error);
+    }
+  g_assert_true (g_file_delete (directory, NULL, &error));
+  g_assert_no_error (error);
+}
+
+static void
 gltf_errors (void)
 {
   static const struct {
@@ -438,6 +474,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
+  g_test_add_func ("/loader/external-resource-uris", external_resource_uris);
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);
   g_test_add_func ("/loader/texture-variants", texture_variants);

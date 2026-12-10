@@ -268,9 +268,22 @@ load_uri (const char *uri, GFile *base_path, GError **error)
   if (g_ascii_strncasecmp ("data:", uri, 5) == 0)
     return data_url_parse (uri, NULL, error);
 
-  g_autoptr(GFile) file = base_path ? g_file_resolve_relative_path (base_path, uri)
-                                    : g_file_new_for_commandline_arg (uri);
+  g_autoptr(GFile) cwd = base_path ? NULL : g_file_new_for_path (".");
+  g_autofree char *base_uri = g_file_get_uri (base_path ? base_path : cwd);
+  g_autofree char *directory_uri = g_str_has_suffix (base_uri, "/")
+                                       ? g_steal_pointer (&base_uri)
+                                       : g_strconcat (base_uri, "/", NULL);
   g_autoptr(GError) cause = NULL;
+  g_autofree char *resolved =
+      g_uri_resolve_relative (directory_uri, uri, G_URI_FLAGS_ENCODED, &cause);
+  if (!resolved)
+    {
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                   "Invalid glTF resource URI %s: %s", uri, cause->message);
+      return NULL;
+    }
+
+  g_autoptr(GFile) file = g_file_new_for_uri (resolved);
   GBytes *bytes = g_file_load_bytes (file, NULL, NULL, &cause);
   if (!bytes)
     g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_RESOURCE,
