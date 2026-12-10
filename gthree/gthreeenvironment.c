@@ -177,24 +177,24 @@ get_cube_texture_size (GthreeTexture *texture)
    need to invalidate materials). */
 GthreeTexture *
 gthree_environment_get_pmrem (GthreeEnvironment *environment,
-                              GthreeTexture *cube_tex,
+                              GthreeTexture *texture,
                               gboolean *was_regenerated)
 {
   GthreeRenderer *renderer = environment->renderer;
   if (was_regenerated)
     *was_regenerated = FALSE;
-  if (gthree_texture_get_is_pmrem (cube_tex))
-    return cube_tex;
-  if (!should_pmrem_convert (cube_tex, renderer))
+  if (gthree_texture_get_is_pmrem (texture))
+    return texture;
+  if (!should_pmrem_convert (texture, renderer))
     return NULL;
 
-  PmremCacheEntry *entry = g_hash_table_lookup (environment->cache, cube_tex);
-  if (gthree_texture_get_pmrem_update_in_progress (cube_tex, renderer))
+  PmremCacheEntry *entry = g_hash_table_lookup (environment->cache, texture);
+  if (gthree_texture_get_pmrem_update_in_progress (texture, renderer))
     return entry ? entry->pmrem_texture : NULL;
 
-  gthree_texture_load (cube_tex, renderer, 0);
-  guint64 current_version = gthree_texture_get_image_version (cube_tex, renderer);
-  guint64 allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (cube_tex), renderer);
+  gthree_texture_load (texture, renderer, 0);
+  guint64 current_version = gthree_texture_get_image_version (texture, renderer);
+  guint64 allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (texture), renderer);
 
   if (entry && entry->source_image_version == current_version &&
       entry->source_allocation == allocation)
@@ -207,13 +207,13 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
   if (!environment->generator)
     environment->generator = gthree_pmrem_generator_new (renderer);
 
-  /* PMREM generation samples the source as a cube map. */
-  gthree_texture_bind (cube_tex, renderer, 0, GL_TEXTURE_CUBE_MAP);
-  int cube_size = get_cube_texture_size (cube_tex);
-
   GthreeProgram *saved_program = environment->state->program;
-  GthreeTexture *pmrem =
-      gthree_pmrem_generator_from_cubemap (environment->generator, cube_tex, cube_size);
+  GthreeTexture *pmrem;
+  if (gthree_texture_get_mapping (texture) == GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION)
+    pmrem = gthree_pmrem_generator_from_equirectangular (environment->generator, texture);
+  else
+    pmrem = gthree_pmrem_generator_from_cubemap (environment->generator, texture,
+                                                 get_cube_texture_size (texture));
   gthree_gl_state_use_program (environment->state, saved_program);
   if (pmrem == NULL)
     return NULL;
@@ -231,7 +231,7 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
       entry->pmrem_texture = pmrem;
       entry->source_image_version = current_version;
       entry->source_allocation = allocation;
-      g_hash_table_insert (environment->cache, cube_tex, entry);
+      g_hash_table_insert (environment->cache, texture, entry);
     }
 
   if (was_regenerated)
@@ -243,6 +243,10 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
 static gboolean
 should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer)
 {
+  if (gthree_texture_get_mapping (texture) == GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION)
+    return !GTHREE_IS_CUBE_TEXTURE (texture) && gthree_texture_get_width (texture) > 0 &&
+           gthree_texture_get_height (texture) > 0;
+
   if (!gthree_texture_is_cube_mapping (texture))
     return FALSE;
 

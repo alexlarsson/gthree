@@ -204,7 +204,9 @@ to_half (float value)
  * opaque alpha. The stored RGB values are decoded without applying header
  * exposure or gamma metadata. Values above 65504 are clamped.
  *
- * The texture uses UV mapping by default.
+ * The texture uses UV mapping by default. For a panoramic environment map,
+ * set its mapping to %GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION before
+ * passing it to gthree_scene_set_environment().
  *
  * Returns: (transfer full) (nullable): the decoded texture
  */

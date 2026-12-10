@@ -1632,6 +1632,9 @@ resolve_environment (GthreeRenderer *renderer, GthreeMaterial *material)
       env.texture = filtered;
       env.pmrem = gthree_texture_get_is_pmrem (filtered);
     }
+  else if (env.texture &&
+           gthree_texture_get_mapping (env.texture) == GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION)
+    env.texture = NULL;
   return env;
 }
 

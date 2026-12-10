@@ -26,6 +26,7 @@ typedef struct {
   GthreeMesh *mesh;
   GthreeCamera *camera;
   GthreeShaderMaterial *cubemap_material;
+  GthreeShaderMaterial *equirect_material;
   GthreeShaderMaterial *ggx_material;
   GthreeShaderMaterial *integration_material;
   GthreeRenderTarget *source_target;
@@ -70,6 +71,7 @@ gthree_pmrem_generator_finalize (GObject *object)
       gthree_pmrem_generator_get_instance_private (GTHREE_PMREM_GENERATOR (object));
   g_clear_object (&priv->source_target);
   g_clear_object (&priv->cubemap_material);
+  g_clear_object (&priv->equirect_material);
   g_clear_object (&priv->ggx_material);
   g_clear_object (&priv->integration_material);
   g_clear_object (&priv->mesh);
@@ -101,6 +103,10 @@ gthree_pmrem_generator_new (GthreeRenderer *renderer)
     { "flipEnvMap", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
     { "faceIndex", GTHREE_UNIFORM_TYPE_INT, NULL },
   };
+  GthreeUniformsDefinition equirect_defs[] = {
+    { "envMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+    { "faceIndex", GTHREE_UNIFORM_TYPE_INT, NULL },
+  };
   GthreeUniformsDefinition ggx_defs[] = {
     { "envMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
     { "roughness", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
@@ -123,6 +129,8 @@ gthree_pmrem_generator_new (GthreeRenderer *renderer)
   gthree_object_add_child (GTHREE_OBJECT (priv->scene), GTHREE_OBJECT (priv->mesh));
   priv->cubemap_material = build_pmrem_material ("pmrem_cubemap", "pmrem_cubemap_frag.glsl",
                                                  cubemap_defs, G_N_ELEMENTS (cubemap_defs));
+  priv->equirect_material = build_pmrem_material ("pmrem_equirect", "pmrem_equirect_frag.glsl",
+                                                  equirect_defs, G_N_ELEMENTS (equirect_defs));
   priv->ggx_material =
       build_pmrem_material ("pmrem_ggx", "pmrem_ggx_frag.glsl", ggx_defs, G_N_ELEMENTS (ggx_defs));
   priv->integration_material =
@@ -166,15 +174,10 @@ render_cube (GthreePMREMGeneratorPrivate *priv,
   return TRUE;
 }
 
-/**
- * gthree_pmrem_generator_from_cubemap:
- *
- * Returns: (transfer full): a native cubemap with GGX-filtered mip levels
- */
-GthreeTexture *
-gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
-                                     GthreeTexture *cube_texture,
-                                     int cube_size)
+static GthreeTexture *
+generate_pmrem (GthreePMREMGenerator *generator,
+                GthreeShaderMaterial *source_material,
+                int cube_size)
 {
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
   GthreeRenderer *renderer = priv->renderer;
@@ -201,12 +204,7 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   gthree_renderer_set_autoclear (renderer, FALSE);
 
   gboolean success = FALSE;
-  GthreeUniforms *uniforms = gthree_shader_get_uniforms (
-      gthree_material_get_shader (GTHREE_MATERIAL (priv->cubemap_material)));
-  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), cube_texture);
-  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (flipEnvMap),
-                              GTHREE_IS_CUBE_TEXTURE (cube_texture) ? -1.f : 1.f);
-  if (!render_cube (priv, priv->source_target, 0, priv->cubemap_material))
+  if (!render_cube (priv, priv->source_target, 0, source_material))
     goto out;
   gthree_render_target_update_mipmap (priv->source_target, renderer);
 
@@ -249,4 +247,30 @@ out:
   gthree_renderer_set_render_target (renderer, old_target, old_face, old_mip, NULL);
   gthree_renderer_set_autoclear (renderer, old_autoclear);
   return success ? g_object_ref (result) : NULL;
+}
+
+GthreeTexture *
+gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
+                                     GthreeTexture *cube_texture,
+                                     int cube_size)
+{
+  GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
+  GthreeUniforms *uniforms = gthree_shader_get_uniforms (
+      gthree_material_get_shader (GTHREE_MATERIAL (priv->cubemap_material)));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), cube_texture);
+  gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (flipEnvMap),
+                              GTHREE_IS_CUBE_TEXTURE (cube_texture) ? -1.f : 1.f);
+  return generate_pmrem (generator, priv->cubemap_material, cube_size);
+}
+
+GthreeTexture *
+gthree_pmrem_generator_from_equirectangular (GthreePMREMGenerator *generator,
+                                             GthreeTexture *texture)
+{
+  GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
+  GthreeUniforms *uniforms = gthree_shader_get_uniforms (
+      gthree_material_get_shader (GTHREE_MATERIAL (priv->equirect_material)));
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), texture);
+  return generate_pmrem (generator, priv->equirect_material,
+                         MAX (1, gthree_texture_get_width (texture) / 4));
 }
