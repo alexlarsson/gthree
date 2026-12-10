@@ -350,7 +350,7 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
   GthreeAttribute *index, *position, *uv;
   GPtrArray *morph_position;
 
-  if (priv->materials->len == 0)
+  if (priv->materials->len == 0 || priv->draw_mode >= GTHREE_DRAW_MODE_POINTS)
     return;
 
   world_ray = gthree_raycaster_get_ray (raycaster);

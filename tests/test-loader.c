@@ -92,6 +92,39 @@ default_materials (void)
     }
 }
 
+static void
+primitive_modes (void)
+{
+  static const char json[] =
+      "{\"asset\":{\"version\":\"2.0\"},"
+      "\"accessors\":[{\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"}],"
+      "\"meshes\":[{\"primitives\":["
+      "{\"attributes\":{\"POSITION\":0},\"mode\":0},"
+      "{\"attributes\":{\"POSITION\":0},\"mode\":1},"
+      "{\"attributes\":{\"POSITION\":0},\"mode\":2},"
+      "{\"attributes\":{\"POSITION\":0},\"mode\":3}]}],"
+      "\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}]}";
+  g_autoptr(GBytes) bytes = g_bytes_new_static (json, sizeof json - 1);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  g_assert_no_error (error);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  g_autoptr(GList) meshes = gthree_object_find_by_type (scene, GTHREE_TYPE_MESH);
+  const GthreeDrawMode modes[] = { GTHREE_DRAW_MODE_POINTS, GTHREE_DRAW_MODE_LINES,
+                                   GTHREE_DRAW_MODE_LINE_LOOP, GTHREE_DRAW_MODE_LINE_STRIP };
+  g_assert_cmpuint (g_list_length (meshes), ==, G_N_ELEMENTS (modes));
+  guint seen = 0;
+  for (GList *l = meshes; l; l = l->next)
+    {
+      GthreeMesh *mesh = l->data;
+      for (guint i = 0; i < G_N_ELEMENTS (modes); i++)
+        if (gthree_mesh_get_draw_mode (mesh) == modes[i])
+          seen |= 1U << i;
+    }
+
+  g_assert_cmpuint (seen, ==, (1U << G_N_ELEMENTS (modes)) - 1);
+}
+
 static JsonParser *
 ior_fixture (void)
 {
@@ -673,6 +706,7 @@ main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/loader/default-materials", default_materials);
+  g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);

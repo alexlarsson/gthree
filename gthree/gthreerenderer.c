@@ -1743,6 +1743,23 @@ init_material (GthreeRenderer *renderer,
   GthreeAttribute *color = gthree_geometry_get_attribute (geometry, "color");
   parameters.vertex_alphas =
       parameters.vertex_colors && color && gthree_attribute_get_item_size (color) == 4;
+  if (GTHREE_IS_MESH (object))
+    {
+      GthreeDrawMode mode = gthree_mesh_get_draw_mode (GTHREE_MESH (object));
+      parameters.mesh_points = mode == GTHREE_DRAW_MODE_POINTS;
+      if (mode >= GTHREE_DRAW_MODE_POINTS)
+        {
+          parameters.mesh_unlit_primitive = !gthree_geometry_get_normal (geometry);
+          if (parameters.mesh_unlit_primitive)
+            parameters.transmission = parameters.transmission_map = FALSE;
+          if (parameters.mesh_unlit_primitive ||
+              !gthree_geometry_has_attribute (geometry, "tangent"))
+            {
+              parameters.normal_map = parameters.clearcoat_normal_map = FALSE;
+              parameters.normal_map_object_space = parameters.normal_map_tangent_space = FALSE;
+            }
+        }
+    }
   if (GTHREE_IS_MESH_MATERIAL (material))
     {
       if (gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
@@ -2362,7 +2379,10 @@ render_item_side (GthreeRenderer *renderer,
   if (!gthree_material_get_is_visible (material))
     return;
 
-  if (GTHREE_IS_MESH_MATERIAL (material) &&
+  GthreeDrawMode mesh_mode = GTHREE_IS_MESH (object)
+                                 ? gthree_mesh_get_draw_mode (GTHREE_MESH (object))
+                                 : GTHREE_DRAW_MODE_TRIANGLES;
+  if (mesh_mode < GTHREE_DRAW_MODE_POINTS && GTHREE_IS_MESH_MATERIAL (material) &&
       gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
     wireframe = TRUE;
 
@@ -2455,7 +2475,7 @@ render_item_side (GthreeRenderer *renderer,
         }
       else
         {
-          switch (gthree_mesh_get_draw_mode (GTHREE_MESH (object)))
+          switch (mesh_mode)
             {
             default:
             case GTHREE_DRAW_MODE_TRIANGLES:
@@ -2467,7 +2487,21 @@ render_item_side (GthreeRenderer *renderer,
             case GTHREE_DRAW_MODE_TRIANGLE_FAN:
               draw_mode = GL_TRIANGLE_FAN;
               break;
+            case GTHREE_DRAW_MODE_POINTS:
+              draw_mode = GL_POINTS;
+              break;
+            case GTHREE_DRAW_MODE_LINES:
+              draw_mode = GL_LINES;
+              break;
+            case GTHREE_DRAW_MODE_LINE_LOOP:
+              draw_mode = GL_LINE_LOOP;
+              break;
+            case GTHREE_DRAW_MODE_LINE_STRIP:
+              draw_mode = GL_LINE_STRIP;
+              break;
             }
+          if (draw_mode == GL_LINES || draw_mode == GL_LINE_LOOP || draw_mode == GL_LINE_STRIP)
+            gthree_gl_state_set_line_width (&priv->gl_state, 1);
         }
     }
   else if (GTHREE_IS_LINE (object))

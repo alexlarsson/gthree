@@ -159,6 +159,8 @@ struct _GthreeProgramParameters {
   guint vertex_uv2s : 1;
   guint vertex_uv3s : 1;
   guint points_uvs : 1;
+  guint mesh_points : 1;
+  guint mesh_unlit_primitive : 1;
   guint fog : 1;
   guint use_fog : 1;
   guint fog_exp : 1;

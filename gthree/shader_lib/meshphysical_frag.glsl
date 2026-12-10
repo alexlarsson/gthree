@@ -123,13 +123,20 @@ void main() {
 	#include <alphamap_fragment>
 	#include <alphatest_fragment>
 	#include <alphahash_fragment>
+	#include <emissivemap_fragment>
+
+	#ifdef MESH_UNLIT_PRIMITIVE
+
+		vec3 outgoingLight = diffuseColor.rgb + totalEmissiveRadiance;
+
+	#else
+
 	#include <roughnessmap_fragment>
 	#include <metalnessmap_fragment>
 	#include <normal_fragment_begin>
 	#include <normal_fragment_maps>
 	#include <clearcoat_normal_fragment_begin>
 	#include <clearcoat_normal_fragment_maps>
-	#include <emissivemap_fragment>
 
 	// accumulation
 	#include <lights_physical_fragment>
@@ -160,6 +167,8 @@ void main() {
 		vec3 Fcc = F_Schlick( material.clearcoatF0, material.clearcoatF90, dotNVcc );
 
 		outgoingLight = outgoingLight * ( 1.0 - material.clearcoat * Fcc ) + ( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat;
+
+	#endif
 
 	#endif
 

@@ -339,7 +339,7 @@ material_cache_key_hash (MaterialCacheKey *key)
 typedef struct {
   GthreeGeometry *geometry;
   GthreeMaterial *material;
-  int mode;
+  GthreeDrawMode mode;
 } Primitive;
 
 typedef struct {
@@ -2086,7 +2086,19 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
             }
           JsonObject *attributes = json_node_get_object (attributes_node);
           g_autoptr(Primitive) primitive = g_new0 (Primitive, 1);
-          int mode = 4;
+          static const GthreeDrawMode modes[] = {
+            GTHREE_DRAW_MODE_POINTS,       GTHREE_DRAW_MODE_LINES,
+            GTHREE_DRAW_MODE_LINE_LOOP,    GTHREE_DRAW_MODE_LINE_STRIP,
+            GTHREE_DRAW_MODE_TRIANGLES,    GTHREE_DRAW_MODE_TRIANGLE_STRIP,
+            GTHREE_DRAW_MODE_TRIANGLE_FAN,
+          };
+          gint64 mode = get_uint_member (primitive_j, "mode", 4);
+          if (mode < 0 || mode >= G_N_ELEMENTS (modes))
+            {
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Primitive %d of mesh %d has an invalid draw mode", j, i);
+              return FALSE;
+            }
           gint64 material = -1;
           g_autoptr(GList) members = json_object_get_members (attributes);
           GList *l;
@@ -2161,9 +2173,6 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
                 }
             }
 
-          if (json_object_has_member (primitive_j, "mode"))
-            mode = json_object_get_int_member (primitive_j, "mode");
-
           if (json_object_has_member (primitive_j, "material"))
             material = get_uint_member (primitive_j, "material", -1);
 
@@ -2184,7 +2193,7 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
           else
             primitive->material = g_object_ref (priv->default_material);
 
-          primitive->mode = mode;
+          primitive->mode = modes[mode];
 
           g_ptr_array_add (mesh->primitives, g_steal_pointer (&primitive));
         }
@@ -2612,21 +2621,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
               else
                 mesh = gthree_mesh_new (primitive->geometry, g_object_ref (material));
 
-              switch (primitive->mode)
-                {
-                case 4:
-                  gthree_mesh_set_draw_mode (mesh, GTHREE_DRAW_MODE_TRIANGLES);
-                  break;
-                case 5:
-                  gthree_mesh_set_draw_mode (mesh, GTHREE_DRAW_MODE_TRIANGLE_STRIP);
-                  break;
-                case 6:
-                  gthree_mesh_set_draw_mode (mesh, GTHREE_DRAW_MODE_TRIANGLE_FAN);
-                  break;
-                default:
-                  g_warning ("Unsupported primitive mode %d", primitive->mode);
-                  break;
-                }
+              gthree_mesh_set_draw_mode (mesh, primitive->mode);
 
               if (mesh_info->weights)
                 {
