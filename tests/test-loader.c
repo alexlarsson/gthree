@@ -214,6 +214,50 @@ texture_transform (void)
   g_assert_cmpfloat (gthree_texture_get_rotation (copy), ==, gthree_texture_get_rotation (rotated));
 }
 
+static void
+hdr_decode (void)
+{
+  static const char legacy[] = "#?RGBE\r\nFORMAT=32-bit_rle_rgbe\r\n\r\n-X 3 +Y 2\r\n"
+                               "\200\000\000\202\001\001\001\001"
+                               "\000\200\000\200\000\000\200\200"
+                               "\000\000\000\000\001\001\001\001";
+  g_autoptr(GBytes) bytes = g_bytes_new_static (legacy, sizeof legacy - 1);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeTexture) texture = gthree_loader_parse_hdr (bytes, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (texture);
+  g_assert_cmpint (gthree_texture_get_width (texture), ==, 3);
+  g_assert_cmpint (gthree_texture_get_height (texture), ==, 2);
+  g_assert_cmpint (gthree_texture_get_memory_format (texture), ==,
+                   GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  g_assert_cmpint (gthree_texture_get_encoding (texture), ==, GTHREE_ENCODING_FORMAT_LINEAR);
+  g_assert_cmpint (gthree_texture_get_mapping (texture), ==, GTHREE_MAPPING_UV);
+  g_assert_cmpint (gthree_texture_get_min_filter (texture), ==, GTHREE_FILTER_LINEAR);
+  g_assert_false (gthree_texture_get_generate_mipmaps (texture));
+}
+
+static void
+hdr_invalid (void)
+{
+  static const char header[] = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 8\n";
+  static const guint8 invalid[][8] = {
+    { 2, 2, 0, 7, 136, 128, 136, 0 }, { 2, 2, 0, 8, 137, 128, 136, 0 },
+    { 2, 2, 0, 8, 8, 128, 128, 128 }, { 2, 2, 0, 8, 136, 128, 136, 0 },
+    { 1, 1, 1, 8, 0, 0, 0, 0 },
+  };
+  for (guint i = 0; i < G_N_ELEMENTS (invalid); i++)
+    {
+      g_autoptr(GByteArray) image = g_byte_array_new ();
+      g_byte_array_append (image, (const guint8 *) header, sizeof header - 1);
+      g_byte_array_append (image, invalid[i], sizeof invalid[i]);
+      g_autoptr(GBytes) bytes = g_byte_array_free_to_bytes (g_steal_pointer (&image));
+      g_autoptr(GError) error = NULL;
+      g_autoptr(GthreeTexture) texture = gthree_loader_parse_hdr (bytes, &error);
+      g_assert_null (texture);
+      g_assert_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_FAIL);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -221,6 +265,8 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/texture-variants", texture_variants);
   g_test_add_func ("/loader/texture-transform", texture_transform);
+  g_test_add_func ("/loader/hdr/decode", hdr_decode);
+  g_test_add_func ("/loader/hdr/invalid", hdr_invalid);
   g_test_add_data_func ("/loader/morph-hierarchy", GINT_TO_POINTER (FALSE), morph_hierarchy);
   g_test_add_data_func ("/loader/morph-hierarchy-multiple-primitives", GINT_TO_POINTER (TRUE),
                         morph_hierarchy);

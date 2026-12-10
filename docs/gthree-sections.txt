@@ -795,6 +795,7 @@ GthreeLoaderClass
 GthreeLoaderError
 <SUBSECTION>
 gthree_loader_parse_gltf
+gthree_loader_parse_hdr
 gthree_loader_get_animation
 gthree_loader_get_material
 gthree_loader_get_n_animations

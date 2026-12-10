@@ -53,6 +53,8 @@ GthreeAnimationClip *gthree_loader_get_animation (GthreeLoader *loader, int inde
 
 GTHREE_API
 GthreeLoader *gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error);
+GTHREE_API
+GthreeTexture *gthree_loader_parse_hdr (GBytes *data, GError **error);
 
 GTHREE_API
 GthreeGeometry *gthree_load_geometry_from_json (const char *data, GError **error);
