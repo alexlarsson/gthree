@@ -953,15 +953,15 @@ copy_accessor_element (guint8 *dest, const guint8 *src, const AccessorLayout *la
 {
   for (int col = 0; col < layout->columns; col++)
     {
+      guint8 *dest_column = dest + col * layout->column_bytes;
+      const guint8 *src_column = src + col * layout->column_stride;
 #if G_BYTE_ORDER == G_BIG_ENDIAN
       for (int i = 0; i < layout->column_bytes; i += layout->component_bytes)
         for (int j = 0; j < layout->component_bytes; j++)
-          dest[i + j] = src[i + layout->component_bytes - 1 - j];
+          dest_column[i + j] = src_column[i + layout->component_bytes - 1 - j];
 #else
-      memcpy (dest, src, layout->column_bytes);
+      memcpy (dest_column, src_column, layout->column_bytes);
 #endif
-      dest += layout->column_bytes;
-      src += layout->column_stride;
     }
 }
 
