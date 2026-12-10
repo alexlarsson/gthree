@@ -2,6 +2,15 @@
 #include "gthreeperspectivecamera.h"
 #include "gthreeorthographiccamera.h"
 
+/**
+ * GthreeRaycaster:
+ *
+ * The raycaster asks individual scene objects for intersections. To pick an object under a
+ * pointer, create a ray from a camera and normalized device coordinates, then intersect a
+ * scene subtree or a list of candidate objects. Results are ordered with the closest hit
+ * first.
+ */
+
 typedef struct {
   graphene_ray_t ray;
   GthreeCamera *camera;
@@ -85,12 +94,27 @@ gthree_raycaster_class_init (GthreeRaycasterClass *klass)
   G_OBJECT_CLASS (klass)->finalize = gthree_raycaster_finalize;
 }
 
+/**
+ * gthree_raycaster_new:
+ *
+ * Creates a raycaster with a default near distance of zero and an unlimited far distance.
+ *
+ * Returns: (transfer full): a new #GthreeRaycaster
+ */
 GthreeRaycaster *
 gthree_raycaster_new (void)
 {
   return g_object_new (gthree_raycaster_get_type (), NULL);
 }
 
+/**
+ * gthree_raycaster_set_ray:
+ * @raycaster: a raycaster
+ * @ray: the world-space ray to copy
+ *
+ * Sets a ray directly. For objects that require a camera to determine their rendered shape,
+ * set the ray from a camera before testing for intersections.
+ */
 void
 gthree_raycaster_set_ray (GthreeRaycaster *raycaster, const graphene_ray_t *ray)
 {
@@ -99,6 +123,16 @@ gthree_raycaster_set_ray (GthreeRaycaster *raycaster, const graphene_ray_t *ray)
   priv->ray = *ray;
 }
 
+/**
+ * gthree_raycaster_set_from_camera:
+ * @raycaster: a raycaster
+ * @camera: the perspective or orthographic camera used for picking
+ * @x: the horizontal normalized device coordinate, from -1 at the left to 1 at the right
+ * @y: the vertical normalized device coordinate, from -1 at the bottom to 1 at the top
+ *
+ * Builds a world-space ray through the selected point in the camera view and retains
+ * @camera. Make sure the camera's world matrix is current before calling this function.
+ */
 void
 gthree_raycaster_set_from_camera (GthreeRaycaster *raycaster,
                                   GthreeCamera *camera,
@@ -138,6 +172,12 @@ gthree_raycaster_set_from_camera (GthreeRaycaster *raycaster,
   graphene_ray_init_from_vec3 (&priv->ray, &origin, &direction);
 }
 
+/**
+ * gthree_raycaster_get_ray:
+ * @raycaster: a raycaster
+ *
+ * Returns: (transfer none): the current ray in world coordinates
+ */
 const graphene_ray_t *
 gthree_raycaster_get_ray (GthreeRaycaster *raycaster)
 {
@@ -146,6 +186,14 @@ gthree_raycaster_get_ray (GthreeRaycaster *raycaster)
   return &priv->ray;
 }
 
+/**
+ * gthree_raycaster_set_near:
+ * @raycaster: a raycaster
+ * @near: the minimum distance from the ray origin
+ *
+ * Sets the near distance used by intersection tests that support distance filtering, such as
+ * mesh picking.
+ */
 void
 gthree_raycaster_set_near (GthreeRaycaster *raycaster, float near)
 {
@@ -162,6 +210,14 @@ gthree_raycaster_get_near (GthreeRaycaster *raycaster)
   return priv->near;
 }
 
+/**
+ * gthree_raycaster_set_far:
+ * @raycaster: a raycaster
+ * @far: the maximum distance from the ray origin
+ *
+ * Sets the far distance used by intersection tests that support distance filtering. Use
+ * `INFINITY` to have no distance cutoff.
+ */
 void
 gthree_raycaster_set_far (GthreeRaycaster *raycaster, float far)
 {
@@ -203,12 +259,18 @@ intersect_object (GthreeRaycaster *raycaster,
 /**
  * gthree_raycaster_intersect_objects:
  * @raycaster: a raycaster
- * @objects: (array length=n_objects): objects to intersect
- * @n_objects: number of objects
- * @recurse: whether to intersect descendants
- * @optional_target: (nullable) (element-type GthreeRayIntersection): destination, or %NULL
+ * @objects: (array length=n_objects): the objects to test
+ * @n_objects: how many objects are in @objects
+ * @recurse: whether to test descendants
+ * @optional_target: (nullable) (element-type GthreeRayIntersection): array to append to, or
+ *   `NULL` to allocate one
  *
- * Returns: (transfer container) (element-type GthreeRayIntersection):
+ * Tests for intersections and sorts the entire result array by distance from the ray origin,
+ * closest first. Invisible nodes and their subtrees are skipped. The caller must update
+ * world transforms before testing and clear a reused array if only new hits are wanted.
+ *
+ * Returns: (transfer container) (element-type GthreeRayIntersection): a new reference to the
+ *   result array. An array allocated here frees its hits when released
  */
 GPtrArray *
 gthree_raycaster_intersect_objects (GthreeRaycaster *raycaster,
@@ -236,11 +298,17 @@ gthree_raycaster_intersect_objects (GthreeRaycaster *raycaster,
 /**
  * gthree_raycaster_intersect_object:
  * @raycaster: a raycaster
- * @object: object to intersect
- * @recurse: whether to intersect descendants
- * @optional_target: (nullable) (element-type GthreeRayIntersection): destination, or %NULL
+ * @object: the object to test
+ * @recurse: whether to test descendants
+ * @optional_target: (nullable) (element-type GthreeRayIntersection): array to append to, or
+ *   `NULL` to allocate one
  *
- * Returns: (transfer container) (element-type GthreeRayIntersection):
+ * Tests for intersections and sorts the entire result array by distance from the ray origin,
+ * closest first. Invisible nodes and their subtrees are skipped. The caller must update
+ * world transforms before testing and clear a reused array if only new hits are wanted.
+ *
+ * Returns: (transfer container) (element-type GthreeRayIntersection): a new reference to the
+ *   result array. An array allocated here frees its hits when released
  */
 GPtrArray *
 gthree_raycaster_intersect_object (GthreeRaycaster *raycaster,

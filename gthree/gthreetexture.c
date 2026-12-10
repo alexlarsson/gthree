@@ -11,6 +11,15 @@
 #include "gthreeenums.h"
 #include "gthreetypebuiltins.h"
 
+/**
+ * GthreeTexture:
+ *
+ * A texture supplies pixel data and settings for interpreting or sampling it. A material can
+ * use a texture as color or as data such as normals or roughness. Set the encoding to match
+ * the data, and select the UV attribute with gthree_texture_set_channel() for maps that use
+ * geometry UVs.
+ */
+
 enum {
   LAST_SIGNAL
 };
@@ -277,6 +286,23 @@ gthree_texture_preprocess_data (GthreeTexturePrivate *priv)
   priv->data_destroy_data = tmp;
 }
 
+/**
+ * gthree_texture_new_from_memory:
+ * @data: the source pixels
+ * @width: the image width in pixels
+ * @height: the image height in pixels
+ * @stride: the number of bytes between successive rows
+ * @format: the layout and component type of each pixel
+ * @flags: options for preparing or retaining the source data
+ * @destroy: (nullable): callback used to release the source data
+ * @user_data: (nullable): data passed to @destroy
+ *
+ * Creates a texture from caller-provided memory. Keep the pixels available while the texture
+ * uses them. If @flags requires Gthree to copy the pixels, the release callback can run
+ * before this function returns.
+ *
+ * Returns: (transfer full): a new #GthreeTexture
+ */
 GthreeTexture *
 gthree_texture_new_from_memory (const guchar *data,
                                 int width,
@@ -297,6 +323,20 @@ gthree_texture_new_from_memory (const guchar *data,
   return texture;
 }
 
+/**
+ * gthree_texture_new_from_bytes:
+ * @bytes: the image bytes
+ * @width: the image width in pixels
+ * @height: the image height in pixels
+ * @stride: the number of bytes between successive rows
+ * @format: the layout and component type of each pixel
+ * @flags: options for preparing or retaining the source data
+ *
+ * Creates a texture from immutable pixel data. The texture retains @bytes while it uses the
+ * original memory.
+ *
+ * Returns: (transfer full): a new #GthreeTexture
+ */
 GthreeTexture *
 gthree_texture_new_from_bytes (GBytes *bytes,
                                int width,
@@ -327,6 +367,16 @@ cairo_surface_memory_format (void)
 #endif
 }
 
+/**
+ * gthree_texture_new_from_surface:
+ * @surface: a Cairo image surface
+ *
+ * Creates a texture backed by the surface's premultiplied pixel data and keeps a reference
+ * to @surface. After drawing into the surface, call gthree_texture_set_from_surface() to
+ * prepare it for upload again.
+ *
+ * Returns: (transfer full): a new #GthreeTexture
+ */
 GthreeTexture *
 gthree_texture_new_from_surface (cairo_surface_t *surface)
 {
@@ -351,6 +401,14 @@ gthree_texture_new_from_surface (cairo_surface_t *surface)
   return texture;
 }
 
+/**
+ * gthree_texture_set_from_surface:
+ * @texture: a texture
+ * @surface: a Cairo image surface
+ *
+ * Flushes @surface, sets it as the texture source and marks the texture for upload. Use this
+ * after drawing into an image surface that already backs the texture.
+ */
 void
 gthree_texture_set_from_surface (GthreeTexture *texture, cairo_surface_t *surface)
 {
@@ -386,6 +444,15 @@ pixbuf_memory_format (GdkPixbuf *pixbuf)
                                            : GTHREE_MEMORY_FORMAT_R8G8B8;
 }
 
+/**
+ * gthree_texture_new_from_pixbuf:
+ * @pixbuf: the source #GdkPixbuf
+ *
+ * Creates a texture from RGB or RGBA pixels and flips the rows for the default UV
+ * orientation. Set the encoding separately if the pixbuf contains sRGB color data.
+ *
+ * Returns: (transfer full): a new #GthreeTexture
+ */
 GthreeTexture *
 gthree_texture_new_from_pixbuf (GdkPixbuf *pixbuf)
 {
@@ -568,6 +635,18 @@ gthree_texture_class_init (GthreeTextureClass *klass)
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
+/**
+ * gthree_texture_set_from_bytes:
+ * @texture: a texture
+ * @bytes: (nullable): the new pixels, or `NULL` to clear the CPU image data
+ * @width: the image width in pixels
+ * @height: the image height in pixels
+ * @stride: the number of bytes between successive rows
+ * @format: the layout and component type of each pixel
+ *
+ * Replaces the image data and schedules an update while keeping the texture's mapping and
+ * sampling settings.
+ */
 void
 gthree_texture_set_from_bytes (GthreeTexture *texture,
                                GBytes *bytes,
@@ -621,6 +700,13 @@ gthree_texture_get_memory_format (GthreeTexture *texture)
   return priv->memory_format;
 }
 
+/**
+ * gthree_texture_set_needs_update:
+ * @texture: a texture
+ *
+ * Marks the source image for upload on subsequent use. Use this after modifying shared image
+ * memory in place. Mapping and sampler setters apply their changes without this call.
+ */
 void
 gthree_texture_set_needs_update (GthreeTexture *texture)
 {
@@ -717,6 +803,14 @@ gthree_texture_set_dimensions (GthreeTexture *texture, int width, int height)
   gthree_texture_notify_data_props (texture, old_width, old_height, priv->memory_format);
 }
 
+/**
+ * gthree_texture_set_mapping:
+ * @texture: a texture
+ * @mapping: the mapping used to sample the texture
+ *
+ * Selects how the texture is addressed. For a panoramic environment image, use
+ * %GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION.
+ */
 void
 gthree_texture_set_mapping (GthreeTexture *texture, GthreeMapping mapping)
 {
@@ -743,6 +837,14 @@ gthree_texture_get_mapping (GthreeTexture *texture)
   return priv->mapping;
 }
 
+/**
+ * gthree_texture_set_wrap_s:
+ * @texture: a texture
+ * @wrap_s: the wrap mode for U coordinates
+ *
+ * Controls sampling when the U coordinate falls outside the image's unit interval. The
+ * default is %GTHREE_WRAPPING_CLAMP.
+ */
 void
 gthree_texture_set_wrap_s (GthreeTexture *texture, GthreeWrapping wrap_s)
 {
@@ -763,6 +865,14 @@ gthree_texture_get_wrap_s (GthreeTexture *texture)
   return priv->wrap_s;
 }
 
+/**
+ * gthree_texture_set_wrap_t:
+ * @texture: a texture
+ * @wrap_t: the wrap mode for V coordinates
+ *
+ * Controls sampling when the V coordinate falls outside the image's unit interval. The
+ * default is %GTHREE_WRAPPING_CLAMP.
+ */
 void
 gthree_texture_set_wrap_t (GthreeTexture *texture, GthreeWrapping wrap_t)
 {
@@ -783,6 +893,15 @@ gthree_texture_get_wrap_t (GthreeTexture *texture)
   return priv->wrap_t;
 }
 
+/**
+ * gthree_texture_set_mag_filter:
+ * @texture: a texture
+ * @mag_filter: the filter for magnification
+ *
+ * Controls how the sampler interpolates texels when the image is drawn larger than its pixel
+ * size. Use %GTHREE_FILTER_NEAREST for sharp pixel edges or %GTHREE_FILTER_LINEAR for
+ * interpolation.
+ */
 void
 gthree_texture_set_mag_filter (GthreeTexture *texture, GthreeFilter mag_filter)
 {
@@ -803,6 +922,14 @@ gthree_texture_get_mag_filter (GthreeTexture *texture)
   return priv->mag_filter;
 }
 
+/**
+ * gthree_texture_set_min_filter:
+ * @texture: a texture
+ * @min_filter: the filter for minification
+ *
+ * Controls how the sampler combines texels when the image is drawn smaller than its pixel
+ * size. Filters that use mipmaps require available mip levels.
+ */
 void
 gthree_texture_set_min_filter (GthreeTexture *texture, GthreeFilter min_filter)
 {
@@ -880,6 +1007,14 @@ gthree_texture_set_mipmaps_auto_update (GthreeTexture *texture, gboolean auto_up
     }
 }
 
+/**
+ * gthree_texture_set_repeat:
+ * @texture: a texture
+ * @repeat: the scale along U and V
+ *
+ * Scales the UV coordinates around the texture origin. To tile an image outside its original
+ * UV range, use a repeating wrap mode for the corresponding axis.
+ */
 void
 gthree_texture_set_repeat (GthreeTexture *texture, const graphene_vec2_t *repeat)
 {
@@ -896,6 +1031,13 @@ gthree_texture_get_repeat (GthreeTexture *texture)
   return &priv->repeat;
 }
 
+/**
+ * gthree_texture_set_offset:
+ * @texture: a texture
+ * @offset: the translation along U and V
+ *
+ * Offsets the UV coordinates after the repeat and rotation have been applied.
+ */
 void
 gthree_texture_set_offset (GthreeTexture *texture, const graphene_vec2_t *offset)
 {
@@ -912,6 +1054,14 @@ gthree_texture_get_offset (GthreeTexture *texture)
   return &priv->offset;
 }
 
+/**
+ * gthree_texture_set_rotation:
+ * @texture: a texture
+ * @rotation: the UV rotation angle in radians
+ *
+ * Sets the texture rotation about the UV origin. See gthree_texture_get_uv_transform() for
+ * how rotation combines with repeat and offset.
+ */
 void
 gthree_texture_set_rotation (GthreeTexture *texture, float rotation)
 {
@@ -1477,6 +1627,15 @@ gthree_texture_get_max_mip_level (GthreeTexture *texture)
   return priv->max_mip_level;
 }
 
+/**
+ * gthree_texture_set_encoding:
+ * @texture: a texture
+ * @encoding: the encoding of the stored pixels
+ *
+ * Describes the encoding used when sampling the texture. Use %GTHREE_ENCODING_FORMAT_SRGB
+ * for sRGB color textures, and %GTHREE_ENCODING_FORMAT_LINEAR for linear color or numeric
+ * maps such as roughness and normals.
+ */
 void
 gthree_texture_set_encoding (GthreeTexture *texture, GthreeEncodingFormat encoding)
 {
@@ -1532,6 +1691,14 @@ gthree_texture_get_uuid (GthreeTexture *texture)
   return priv->uuid;
 }
 
+/**
+ * gthree_texture_set_anisotropy:
+ * @texture: a texture
+ * @anisotropy: the requested anisotropic sampling level
+ *
+ * Stores the requested anisotropic sampling level. The OpenGL renderer currently configures
+ * the minification and magnification filters independently of this setting.
+ */
 void
 gthree_texture_set_anisotropy (GthreeTexture *texture, int anisotropy)
 {
@@ -1552,6 +1719,14 @@ gthree_texture_get_anisotropy (GthreeTexture *texture)
   return priv->anisotropy;
 }
 
+/**
+ * gthree_texture_set_channel:
+ * @texture: a texture
+ * @channel: the UV attribute index from 0 to 3
+ *
+ * Chooses the UV attribute for maps that use mesh UVs. Channels 0, 1, 2 and 3 correspond to
+ * `uv`, `uv1`, `uv2` and `uv3`. Add the selected attribute to the geometry.
+ */
 void
 gthree_texture_set_channel (GthreeTexture *texture, int channel)
 {

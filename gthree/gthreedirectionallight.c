@@ -25,6 +25,16 @@ static GParamSpec *obj_props[N_PROPS] = {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeDirectionalLight, gthree_directional_light, GTHREE_TYPE_LIGHT)
 
+/**
+ * gthree_directional_light_new:
+ * @color: the light color in linear sRGB
+ * @intensity: the light intensity
+ *
+ * Creates a light with parallel rays. Its direction is determined by the world positions of
+ * the light and its target. Illumination does not fall off with distance.
+ *
+ * Returns: (transfer full): a new #GthreeDirectionalLight
+ */
 GthreeDirectionalLight *
 gthree_directional_light_new (const graphene_vec3_t *color, float intensity)
 {
@@ -65,6 +75,14 @@ gthree_directional_light_init (GthreeDirectionalLight *directional)
   gthree_light_set_shadow (GTHREE_LIGHT (directional), GTHREE_LIGHT_SHADOW (shadow));
 }
 
+/**
+ * gthree_directional_light_set_target:
+ * @directional: a directional light
+ * @target: (nullable): the new target, or `NULL` to aim at the world origin
+ *
+ * Aims the light from its world position toward the target's world position. Add a moving
+ * target to the scene graph so its world transform updates during rendering.
+ */
 void
 gthree_directional_light_set_target (GthreeDirectionalLight *directional, GthreeObject *object)
 {

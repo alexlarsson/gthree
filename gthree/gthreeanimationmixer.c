@@ -8,6 +8,15 @@
 #include "gthreeprivate.h"
 #include "gthreemarshalers.h"
 
+/**
+ * GthreeAnimationMixer:
+ *
+ * A mixer evaluates active actions, blends their contributions and writes the result to the
+ * animated objects. Call gthree_animation_mixer_update() with the elapsed time in seconds,
+ * usually once per frame. Use a separate mixer to give another hierarchy an independent
+ * clock.
+ */
+
 enum {
   LOOP,
   FINISHED,
@@ -128,6 +137,15 @@ gthree_animation_mixer_class_init (GthreeAnimationMixerClass *klass)
                                 GTHREE_TYPE_ANIMATION_ACTION, G_TYPE_INT);
 }
 
+/**
+ * gthree_animation_mixer_new:
+ * @root: the default animation target and root of its animated descendants
+ *
+ * Creates a mixer and retains @root. Tracks resolve their target properties relative to this
+ * object unless a different root is supplied when creating an action.
+ *
+ * Returns: (transfer full): a new #GthreeAnimationMixer
+ */
 GthreeAnimationMixer *
 gthree_animation_mixer_new (GthreeObject *root)
 {
@@ -612,8 +630,14 @@ _gthree_animation_mixer_deactivate_action (GthreeAnimationMixer *mixer,
 // previously unknown clip/root combination is specified)
 /**
  * gthree_animation_mixer_clip_action:
+ * @mixer: an animation mixer
+ * @clip: an animation clip
+ * @optional_root: (nullable): the target root, or `NULL` to use the mixer's root
  *
- * Returns: (transfer none):
+ * Gets the action for this clip and root, creating it on first use. Call
+ * gthree_animation_action_play() on the action to activate it.
+ *
+ * Returns: (transfer none): the action owned by @mixer
  */
 GthreeAnimationAction *
 gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
@@ -656,8 +680,13 @@ gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
 // get an existing action
 /**
  * gthree_animation_mixer_existing_action:
+ * @mixer: an animation mixer
+ * @clip: an animation clip
+ * @optional_root: (nullable): the target root, or `NULL` to use the mixer's root
  *
- * Returns: (transfer none):
+ * Looks up an action for this clip and root without creating one.
+ *
+ * Returns: (transfer none) (nullable): the existing action, or `NULL` if there is none
  */
 GthreeAnimationAction *
 gthree_animation_mixer_existing_action (GthreeAnimationMixer *mixer,
@@ -685,6 +714,13 @@ gthree_animation_mixer_existing_action (GthreeAnimationMixer *mixer,
 }
 
 // deactivates all previously scheduled actionsG
+/**
+ * gthree_animation_mixer_stop_all_action:
+ * @mixer: an animation mixer
+ *
+ * Stops and resets all active actions on this mixer. The actions remain available through
+ * gthree_animation_mixer_clip_action().
+ */
 void
 gthree_animation_mixer_stop_all_action (GthreeAnimationMixer *mixer)
 {
@@ -695,6 +731,14 @@ gthree_animation_mixer_stop_all_action (GthreeAnimationMixer *mixer)
 }
 
 // advance the time and update apply the animation
+/**
+ * gthree_animation_mixer_update:
+ * @mixer: an animation mixer
+ * @delta_time: elapsed time in seconds
+ *
+ * Advances the mixer clock by @delta_time multiplied by the mixer time scale, then evaluates
+ * the active actions and applies their results to the target properties.
+ */
 void
 gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
 {
@@ -740,6 +784,14 @@ gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
 }
 
 // free all resources specific to a particular clip
+/**
+ * gthree_animation_mixer_uncache_clip:
+ * @mixer: an animation mixer
+ * @clip: an animation clip
+ *
+ * Deactivates and removes the cached actions for @clip, across all roots on this mixer.
+ * Fetch a new action before playing the clip again.
+ */
 void
 gthree_animation_mixer_uncache_clip (GthreeAnimationMixer *mixer, GthreeAnimationClip *clip)
 {
@@ -756,6 +808,14 @@ gthree_animation_mixer_uncache_clip (GthreeAnimationMixer *mixer, GthreeAnimatio
 }
 
 // free all resources specific to a particular root target object
+/**
+ * gthree_animation_mixer_uncache_root:
+ * @mixer: an animation mixer
+ * @object: the target root to remove from the cache
+ *
+ * Deactivates and removes the actions associated with @object and releases its cached
+ * bindings.
+ */
 void
 gthree_animation_mixer_uncache_root (GthreeAnimationMixer *mixer, GthreeObject *object)
 {
@@ -773,6 +833,14 @@ gthree_animation_mixer_uncache_root (GthreeAnimationMixer *mixer, GthreeObject *
 }
 
 // remove a targeted clip from the cache
+/**
+ * gthree_animation_mixer_uncache_action:
+ * @mixer: an animation mixer
+ * @clip: an animation clip
+ * @optional_root: (nullable): the target root, or `NULL` to use the mixer's root
+ *
+ * Deactivates and removes the cached action for this clip and root.
+ */
 void
 gthree_animation_mixer_uncache_action (GthreeAnimationMixer *mixer,
                                        GthreeAnimationClip *clip,
@@ -788,6 +856,12 @@ gthree_animation_mixer_uncache_action (GthreeAnimationMixer *mixer,
     }
 }
 
+/**
+ * gthree_animation_mixer_get_time:
+ * @mixer: an animation mixer
+ *
+ * Returns: the mixer clock in seconds
+ */
 float
 gthree_animation_mixer_get_time (GthreeAnimationMixer *mixer)
 {
@@ -796,6 +870,14 @@ gthree_animation_mixer_get_time (GthreeAnimationMixer *mixer)
   return priv->time;
 }
 
+/**
+ * gthree_animation_mixer_set_time:
+ * @mixer: an animation mixer
+ * @time: the seek time in seconds, before applying the mixer time scale
+ *
+ * Resets the clock and the local time of each cached action to zero, then advances the mixer
+ * with @time. Use a mixer time scale of 1 to seek to an exact mixer time.
+ */
 void
 gthree_animation_mixer_set_time (GthreeAnimationMixer *mixer, float time)
 {
@@ -820,6 +902,14 @@ gthree_animation_mixer_get_time_scale (GthreeAnimationMixer *mixer)
   return priv->time_scale;
 }
 
+/**
+ * gthree_animation_mixer_set_time_scale:
+ * @mixer: an animation mixer
+ * @time_scale: the multiplier for elapsed time
+ *
+ * Changes the playback rate for all actions on this mixer. The default is 1. A value of zero
+ * freezes the mixer clock. Negative values advance the clock backwards.
+ */
 void
 gthree_animation_mixer_set_time_scale (GthreeAnimationMixer *mixer, float time_scale)
 {
@@ -831,8 +921,9 @@ gthree_animation_mixer_set_time_scale (GthreeAnimationMixer *mixer, float time_s
 // return this mixer's root target object
 /**
  * gthree_animation_mixer_get_root:
+ * @mixer: an animation mixer
  *
- * Returns: (transfer none):
+ * Returns: (transfer none): the mixer's default target root
  */
 GthreeObject *
 gthree_animation_mixer_get_root (GthreeAnimationMixer *mixer)

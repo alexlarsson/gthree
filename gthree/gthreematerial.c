@@ -7,6 +7,14 @@
 #include "gthreeprivate.h"
 #include "gthreetypebuiltins.h"
 
+/**
+ * GthreeMaterial:
+ *
+ * Base class for the properties shared by materials, including blending, depth testing, face
+ * selection and clipping. Share a material to apply changes to several objects, or use
+ * gthree_material_clone() for an independently configurable instance.
+ */
+
 typedef struct {
   gboolean clip_shadows;
   GthreeShadowSide shadow_side;
@@ -118,8 +126,13 @@ static GParamSpec *obj_props[N_PROPS] = {
 
 /**
  * gthree_material_clone:
+ * @material: a material
  *
- * Returns: (transfer full):
+ * Creates a material of the same type and copies its settings and local clipping planes.
+ * Resource-valued properties such as textures are shared. A #GthreeShader held in a property
+ * is cloned so its uniforms can be edited separately.
+ *
+ * Returns: (transfer full): an independent material that shares resources with @material
  */
 GthreeMaterial *
 gthree_material_clone (GthreeMaterial *material)
@@ -807,6 +820,15 @@ gthree_material_get_opacity (GthreeMaterial *material)
   return priv->opacity;
 }
 
+/**
+ * gthree_material_set_opacity:
+ * @material: a material
+ * @opacity: the overall alpha from zero to one
+ *
+ * Scales the material's alpha. To blend with objects behind the surface, enable transparency
+ * with gthree_material_set_is_transparent(). For cutout textures, set an alpha cutoff with
+ * gthree_material_set_alpha_test().
+ */
 void
 gthree_material_set_opacity (GthreeMaterial *material, float opacity)
 {
@@ -825,6 +847,15 @@ gthree_material_get_alpha_test (GthreeMaterial *material)
   return priv->alpha_test;
 }
 
+/**
+ * gthree_material_set_alpha_test:
+ * @material: a material
+ * @alpha_test: the alpha cutoff, with values at or below zero disabling the test
+ *
+ * Enables the alpha cutoff when it is positive. Fragments below the cutoff are discarded,
+ * which makes cutout textures such as foliage render with holes. Enable alpha-to-coverage on
+ * a multisampled target to smooth these edges.
+ */
 void
 gthree_material_set_alpha_test (GthreeMaterial *material, float alpha_test)
 {
@@ -842,6 +873,15 @@ gthree_material_get_is_transparent (GthreeMaterial *material)
   return priv->transparent;
 }
 
+/**
+ * gthree_material_set_is_transparent:
+ * @material: a material
+ * @is_transparent: whether to draw through the transparent render path
+ *
+ * Enables transparent sorting and, with the normal blend mode, alpha blending. Use this for
+ * translucent surfaces. For sharp holes in an otherwise opaque image, alpha testing can keep
+ * the material in the opaque pass.
+ */
 void
 gthree_material_set_is_transparent (GthreeMaterial *material, gboolean transparent)
 {
@@ -969,6 +1009,14 @@ gthree_material_get_depth_test (GthreeMaterial *material)
   return priv->depth_test;
 }
 
+/**
+ * gthree_material_set_depth_test:
+ * @material: a material
+ * @depth_test: whether to compare fragment depth against the depth buffer
+ *
+ * Controls depth testing. With the test disabled, fragments can draw over nearer geometry
+ * and the depth buffer is left alone.
+ */
 void
 gthree_material_set_depth_test (GthreeMaterial *material, gboolean depth_test)
 {
@@ -989,6 +1037,14 @@ gthree_material_get_depth_write (GthreeMaterial *material)
   return priv->depth_write;
 }
 
+/**
+ * gthree_material_set_depth_write:
+ * @material: a material
+ * @depth_write: whether to store the depth of fragments that pass testing
+ *
+ * Controls depth writes. Disabling writes can be useful for overlays and translucent
+ * surfaces that should still be tested against existing depth.
+ */
 void
 gthree_material_set_depth_write (GthreeMaterial *material, gboolean depth_write)
 {
@@ -1009,6 +1065,14 @@ gthree_material_get_side (GthreeMaterial *material)
   return priv->side;
 }
 
+/**
+ * gthree_material_set_side:
+ * @material: a material
+ * @side: the orientation of faces to draw
+ *
+ * Chooses front faces, back faces or both for a surface. This also affects which faces can
+ * be hit when raycasting against meshes.
+ */
 void
 gthree_material_set_side (GthreeMaterial *material, GthreeSide side)
 {
@@ -1156,6 +1220,15 @@ gthree_material_get_clip_intersection (GthreeMaterial *material)
   return priv->clip_intersection;
 }
 
+/**
+ * gthree_material_set_clip_intersection:
+ * @material: a material
+ * @clip_intersection: whether to combine local clipping planes by intersection
+ *
+ * By default a fragment is clipped when any local plane clips it. With intersection enabled,
+ * the local planes clip a fragment only when they all clip it. Renderer-wide clipping planes
+ * are handled separately.
+ */
 void
 gthree_material_set_clip_intersection (GthreeMaterial *material, gboolean clip_intersection)
 {
@@ -1172,6 +1245,15 @@ gthree_material_get_alpha_hash (GthreeMaterial *material)
   return priv->alpha_hash;
 }
 
+/**
+ * gthree_material_set_alpha_hash:
+ * @material: a material
+ * @alpha_hash: whether to use hashed alpha testing
+ *
+ * Uses a varying threshold to discard fragments based on alpha. This approximates
+ * transparency without requiring alpha blending or transparent sorting. The pattern can be
+ * visible as noise.
+ */
 void
 gthree_material_set_alpha_hash (GthreeMaterial *material, gboolean alpha_hash)
 {
@@ -1226,6 +1308,14 @@ gthree_material_get_alpha_to_coverage (GthreeMaterial *material)
   return priv->alpha_to_coverage;
 }
 
+/**
+ * gthree_material_set_alpha_to_coverage:
+ * @material: a material
+ * @enabled: whether to use alpha to control sample coverage
+ *
+ * Enables alpha-to-coverage when drawing to a multisampled framebuffer. Using alpha to
+ * determine how many samples are covered smooths the edges of cutout textures.
+ */
 void
 gthree_material_set_alpha_to_coverage (GthreeMaterial *material, gboolean enabled)
 {

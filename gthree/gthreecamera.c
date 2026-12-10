@@ -2,6 +2,15 @@
 
 #include "gthreecamera.h"
 
+/**
+ * GthreeCamera:
+ *
+ * Cameras use their world transform to determine the viewpoint and look along their local
+ * negative Z axis. A projection maps camera-space coordinates into clip space. Use
+ * #GthreePerspectiveCamera for distance-dependent perspective or #GthreeOrthographicCamera
+ * for parallel projection.
+ */
+
 typedef struct {
   graphene_matrix_t projection_matrix;
   graphene_matrix_t projection_matrix_inverse;
@@ -107,6 +116,13 @@ gthree_camera_init (GthreeCamera *camera)
   graphene_matrix_init_identity (&priv->projection_matrix);
 }
 
+/**
+ * gthree_camera_update_matrix:
+ * @camera: a #GthreeCamera
+ *
+ * Recomputes the view matrix from the current world matrix. Update the camera's scene
+ * hierarchy first if its transform has changed.
+ */
 void
 gthree_camera_update_matrix (GthreeCamera *camera)
 {
@@ -116,6 +132,17 @@ gthree_camera_update_matrix (GthreeCamera *camera)
                            &priv->world_matrix_inverse);
 }
 
+/**
+ * gthree_camera_unproject:
+ * @camera: a #GthreeCamera
+ * @screen_point: a point in normalized device coordinates
+ * @res: (out caller-allocates): storage for the world-space result
+ *
+ * Uses the inverse projection and the current camera world matrix to map @screen_point into
+ * world coordinates. Supply normalized coordinates, generally from -1 to 1 on each axis.
+ *
+ * Returns: (transfer none): @res
+ */
 graphene_vec3_t *
 gthree_camera_unproject (GthreeCamera *camera,
                          const graphene_vec3_t *screen_point,
@@ -136,6 +163,14 @@ gthree_camera_unproject (GthreeCamera *camera,
   return res;
 }
 
+/**
+ * gthree_camera_get_proj_screen_matrix:
+ * @camera: a #GthreeCamera
+ * @res: (out caller-allocates): storage for the result
+ *
+ * Combines the current view and projection matrices to map world coordinates into clip
+ * space.
+ */
 void
 gthree_camera_get_proj_screen_matrix (GthreeCamera *camera, graphene_matrix_t *res)
 {
@@ -148,9 +183,10 @@ gthree_camera_get_proj_screen_matrix (GthreeCamera *camera, graphene_matrix_t *r
  * gthree_camera_get_projection_matrix:
  * @camera: a #GthreeCamera
  *
- * ...
+ * Gets the matrix that maps camera-space coordinates into clip space. The standard camera
+ * setters refresh it automatically.
  *
- * Returns: (type Graphene.Matrix): ...
+ * Returns: (type Graphene.Matrix) (transfer none): the camera's projection matrix
  */
 const graphene_matrix_t *
 gthree_camera_get_projection_matrix (GthreeCamera *camera)
@@ -168,6 +204,15 @@ gthree_camera_get_projection_matrix_for_write (GthreeCamera *camera)
   return &priv->projection_matrix;
 }
 
+/**
+ * gthree_camera_get_world_inverse_matrix:
+ * @camera: a #GthreeCamera
+ *
+ * Gets the cached view matrix, which maps world coordinates into camera coordinates.
+ * Rendering updates it after updating the camera's world transform.
+ *
+ * Returns: (transfer none): the inverse of the camera's world matrix
+ */
 const graphene_matrix_t *
 gthree_camera_get_world_inverse_matrix (GthreeCamera *camera)
 {
@@ -183,6 +228,14 @@ gthree_camera_get_zoom (GthreeCamera *camera)
   return priv->zoom;
 }
 
+/**
+ * gthree_camera_set_zoom:
+ * @camera: a #GthreeCamera
+ * @zoom: a finite magnification greater than zero
+ *
+ * Changes the magnification and updates the projection. A value of 1 gives the original
+ * framing. Increasing zoom makes the same objects appear larger without moving the camera.
+ */
 void
 gthree_camera_set_zoom (GthreeCamera *camera, float zoom)
 {
@@ -203,6 +256,14 @@ gthree_camera_get_near (GthreeCamera *camera)
   return priv->near;
 }
 
+/**
+ * gthree_camera_set_near:
+ * @camera: a #GthreeCamera
+ * @near: the near clipping plane distance in scene units
+ *
+ * Sets the near clipping plane and updates the projection. For a perspective camera, @near
+ * must be positive and smaller than the far distance. An orthographic camera can use zero.
+ */
 void
 gthree_camera_set_near (GthreeCamera *camera, float near)
 {
@@ -221,6 +282,15 @@ gthree_camera_get_far (GthreeCamera *camera)
   return priv->far;
 }
 
+/**
+ * gthree_camera_set_far:
+ * @camera: a #GthreeCamera
+ * @far: the far clipping plane distance in scene units
+ *
+ * Sets the far clipping plane and updates the projection. Use a value greater than the near
+ * distance. A #GthreePerspectiveCamera also accepts `INFINITY` to omit the far clipping
+ * plane.
+ */
 void
 gthree_camera_set_far (GthreeCamera *camera, float far)
 {
@@ -231,6 +301,13 @@ gthree_camera_set_far (GthreeCamera *camera, float far)
   gthree_camera_update (camera);
 }
 
+/**
+ * gthree_camera_update:
+ * @camera: a #GthreeCamera
+ *
+ * Rebuilds the camera's projection and its inverse from the current settings. The projection
+ * setters call this automatically.
+ */
 void
 gthree_camera_update (GthreeCamera *camera)
 {
@@ -249,12 +326,13 @@ gthree_camera_update (GthreeCamera *camera)
 
 /**
  * gthree_camera_unproject_point3d:
- * @camera: ...
- * @screen_point: (type Graphene.Point3D): ...
- * @res: (out caller-allocates) (type Graphene.Point3D): ...
+ * @camera: a #GthreeCamera
+ * @screen_point: (type Graphene.Point3D): a point in normalized device coordinates
+ * @res: (out caller-allocates) (type Graphene.Point3D): storage for the world-space result
  *
- * ...
- * Returns: (type Graphene.Point3D): ...
+ * Like gthree_camera_unproject(), with a Graphene point as input and output.
+ *
+ * Returns: (type Graphene.Point3D) (transfer none): @res
  */
 graphene_point3d_t *
 gthree_camera_unproject_point3d (GthreeCamera *camera,

@@ -10,6 +10,18 @@
 
 #include <graphene.h>
 
+/**
+ * GthreeObject:
+ *
+ * Meshes, lights, cameras and groups are all scene graph nodes. Each node has a transform
+ * relative to its parent, and may have children of its own. Use a #GthreeGroup or a plain
+ * #GthreeObject to transform several nodes together.
+ *
+ * The local matrix comes from position, rotation and scale when automatic matrix updates are
+ * enabled. The world matrix combines the local matrix with the parent's world matrix. If you
+ * need a current world matrix before rendering, update the hierarchy from its root.
+ */
+
 enum {
   DESTROY,
   PARENT_SET,
@@ -116,6 +128,13 @@ static void gthree_object_real_set_direct_uniforms (GthreeObject *object,
                                                     GthreeProgram *program,
                                                     GthreeRenderer *renderer);
 
+/**
+ * gthree_object_new:
+ *
+ * Creates a node with an identity transform and no children.
+ *
+ * Returns: (transfer full): a new #GthreeObject
+ */
 GthreeObject *
 gthree_object_new (void)
 {
@@ -312,6 +331,16 @@ gthree_object_class_init (GthreeObjectClass *klass)
   g_object_class_install_properties (obj_class, N_PROPS, obj_props);
 }
 
+/**
+ * gthree_object_set_matrix_auto_update:
+ * @object: an object
+ * @auto_update: whether to rebuild the local matrix during a world update
+ *
+ * Controls automatic composition of the local matrix from position, rotation and scale.
+ * Automatic updates are enabled by default. When disabled, call
+ * gthree_object_update_matrix() after changing those components, or supply a local matrix
+ * with gthree_object_set_matrix().
+ */
 void
 gthree_object_set_matrix_auto_update (GthreeObject *object, gboolean auto_update)
 {
@@ -368,6 +397,14 @@ gthree_object_get_visible (GthreeObject *object)
   return priv->visible;
 }
 
+/**
+ * gthree_object_set_visible:
+ * @object: an object
+ * @visible: whether to show the object
+ *
+ * Controls whether the renderer visits this subtree. Hiding a parent also hides its
+ * descendants without changing their individual visibility flags.
+ */
 void
 gthree_object_set_visible (GthreeObject *object, gboolean visible)
 {
@@ -439,6 +476,14 @@ gthree_object_get_layer_mask (GthreeObject *object)
   return priv->layer_mask;
 }
 
+/**
+ * gthree_object_set_layer:
+ * @object: an object
+ * @layer: a layer index in the range 0 to 31
+ *
+ * Makes @layer the object's only layer. A renderable object must share a layer with the
+ * camera to be drawn. Layer membership is set independently for each node.
+ */
 void
 gthree_object_set_layer (GthreeObject *object, guint layer)
 {
@@ -697,6 +742,14 @@ gthree_object_look_at_xyz (GthreeObject *object, float x, float y, float z)
   gthree_object_look_at (object, &pos);
 }
 
+/**
+ * gthree_object_set_position:
+ * @object: an object
+ * @vec: the new position in parent coordinates
+ *
+ * Copies @vec into the local translation. For an object with no parent, the local
+ * translation is in world coordinates.
+ */
 void
 gthree_object_set_position (GthreeObject *object, const graphene_vec3_t *vec)
 {
@@ -767,6 +820,14 @@ gthree_object_get_position (GthreeObject *object)
   return &priv->position;
 }
 
+/**
+ * gthree_object_set_scale:
+ * @object: an object
+ * @scale: the scale along each local axis
+ *
+ * Copies @scale into the local transform. Scaling a parent also scales the positions and
+ * geometry of its descendants.
+ */
 void
 gthree_object_set_scale (GthreeObject *object, const graphene_vec3_t *scale)
 {
@@ -828,6 +889,15 @@ gthree_object_set_rotation (GthreeObject *object, const graphene_euler_t *rot)
   priv->matrix_need_update = TRUE;
 }
 
+/**
+ * gthree_object_set_rotation_xyz:
+ * @object: an object
+ * @x: the X Euler angle in degrees
+ * @y: the Y Euler angle in degrees
+ * @z: the Z Euler angle in degrees
+ *
+ * Sets the object's local orientation from Euler angles.
+ */
 void
 gthree_object_set_rotation_xyz (GthreeObject *object, float x, float y, float z)
 {
@@ -860,6 +930,15 @@ gthree_object_get_scale (GthreeObject *object)
 }
 
 /* Only valid if update_matrix () was run */
+/**
+ * gthree_object_get_matrix:
+ * @object: an object
+ *
+ * Gets the cached transform relative to the parent. Call gthree_object_update_matrix() after
+ * changing transform components if you need to read the result immediately.
+ *
+ * Returns: (transfer none): the object's local matrix
+ */
 const graphene_matrix_t *
 gthree_object_get_matrix (GthreeObject *object)
 {
@@ -886,6 +965,15 @@ gthree_object_decompose_matrix (GthreeObject *object)
 }
 
 /* Only useful if auto-update are off, otherwise its overwritten the next frame */
+/**
+ * gthree_object_set_matrix:
+ * @object: an object
+ * @matrix: the new local transform
+ *
+ * Copies @matrix and extracts its translation, rotation and scale. Turn off automatic matrix
+ * updates when supplying a matrix directly and relying on components such as shear that
+ * cannot be reconstructed from those three values.
+ */
 void
 gthree_object_set_matrix (GthreeObject *object, const graphene_matrix_t *matrix)
 {
@@ -915,6 +1003,13 @@ gthree_object_apply_matrix (GthreeObject *object, const graphene_matrix_t *matri
   priv->matrix_need_update = FALSE;
 }
 
+/**
+ * gthree_object_update_matrix:
+ * @object: an object
+ *
+ * Rebuilds the local matrix from position, rotation and scale when those values have
+ * changed. This works even when automatic updates are disabled.
+ */
 void
 gthree_object_update_matrix (GthreeObject *object)
 {
@@ -935,6 +1030,16 @@ gthree_object_update_matrix (GthreeObject *object)
     }
 }
 
+/**
+ * gthree_object_get_world_matrix:
+ * @object: an object
+ *
+ * Gets the cached transform from local to world coordinates. Call
+ * gthree_object_update_matrix_world() on the scene root to refresh the hierarchy outside a
+ * render.
+ *
+ * Returns: (transfer none): the object's world matrix
+ */
 const graphene_matrix_t *
 gthree_object_get_world_matrix (GthreeObject *object)
 {
@@ -981,6 +1086,14 @@ gthree_object_real_update_matrix_world (GthreeObject *object, gboolean force)
   return force;
 }
 
+/**
+ * gthree_object_update_matrix_world:
+ * @object: the root of the subtree to update
+ * @force: whether to recalculate even when the transform has no pending changes
+ *
+ * Updates the world matrix for @object and its descendants. When starting below the root,
+ * make sure the parent's world matrix is already current.
+ */
 void
 gthree_object_update_matrix_world (GthreeObject *object, gboolean force)
 {
@@ -1040,6 +1153,16 @@ gthree_object_get_world_matrix_floats (GthreeObject *object, float *dest)
   graphene_matrix_to_float (&priv->world_matrix, dest);
 }
 
+/**
+ * gthree_object_add_child:
+ * @object: the parent node
+ * @child: an unparented node
+ *
+ * Adds @child at the end of the parent's children and takes a reference to it. To move a
+ * child between parents, hold a reference while removing it from the old parent with
+ * gthree_object_remove_child(). Its local transform is kept, so its world transform may
+ * change.
+ */
 void
 gthree_object_add_child (GthreeObject *object, GthreeObject *child)
 {
@@ -1102,6 +1225,14 @@ gthree_object_add_child (GthreeObject *object, GthreeObject *child)
   g_object_thaw_notify (obj);
 }
 
+/**
+ * gthree_object_remove_child:
+ * @object: the parent node
+ * @child: a direct child of @object
+ *
+ * Detaches @child and releases the parent's reference. If you need @child after removing it,
+ * hold a reference of your own.
+ */
 void
 gthree_object_remove_child (GthreeObject *object, GthreeObject *child)
 {
@@ -1152,8 +1283,9 @@ gthree_object_remove_child (GthreeObject *object, GthreeObject *child)
 
 /**
  * gthree_object_get_parent:
+ * @object: an object
  *
- * Returns: (transfer none):
+ * Returns: (transfer none) (nullable): the parent node, or `NULL` if @object has no parent
  */
 GthreeObject *
 gthree_object_get_parent (GthreeObject *object)
@@ -1167,8 +1299,9 @@ gthree_object_get_parent (GthreeObject *object)
 
 /**
  * gthree_object_get_first_child:
+ * @object: an object
  *
- * Returns: (transfer none):
+ * Returns: (transfer none) (nullable): its first child, or `NULL` if there are no children
  */
 GthreeObject *
 gthree_object_get_first_child (GthreeObject *object)
@@ -1182,8 +1315,9 @@ gthree_object_get_first_child (GthreeObject *object)
 
 /**
  * gthree_object_get_last_child:
+ * @object: an object
  *
- * Returns: (transfer none):
+ * Returns: (transfer none) (nullable): its last child, or `NULL` if there are no children
  */
 GthreeObject *
 gthree_object_get_last_child (GthreeObject *object)
@@ -1598,8 +1732,13 @@ find_by_type_cb (GthreeObject *object, gpointer user_data)
 
 /**
  * gthree_object_find_by_type:
+ * @object: the root of the subtree to search
+ * @g_type: the GType to match
  *
- * Returns: (transfer container) (element-type GthreeObject):
+ * Searches @object and its descendants in depth-first order. A node matches if it is an
+ * instance of @g_type or a subtype.
+ *
+ * Returns: (transfer container) (element-type GthreeObject): the matching nodes
  */
 GList *
 gthree_object_find_by_type (GthreeObject *object, GType g_type)
@@ -1629,8 +1768,12 @@ find_by_name_cb (GthreeObject *object, gpointer user_data)
 
 /**
  * gthree_object_find_by_name:
+ * @object: the root of the subtree to search
+ * @name: the object name or UUID to match
  *
- * Returns: (transfer container) (element-type GthreeObject):
+ * Searches @object and its descendants in depth-first order. Several nodes can share a name.
+ *
+ * Returns: (transfer container) (element-type GthreeObject): the matching nodes
  */
 GList *
 gthree_object_find_by_name (GthreeObject *object, const char *name)

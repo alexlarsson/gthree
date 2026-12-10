@@ -6,6 +6,15 @@
 
 G_DEFINE_TYPE (GthreeAmbientLight, gthree_ambient_light, GTHREE_TYPE_LIGHT)
 
+/**
+ * gthree_ambient_light_new:
+ * @color: the light color in linear sRGB
+ *
+ * Creates a light that contributes diffuse illumination uniformly, with no position-
+ * dependent falloff or direction.
+ *
+ * Returns: (transfer full): a new #GthreeAmbientLight
+ */
 GthreeAmbientLight *
 gthree_ambient_light_new (const graphene_vec3_t *color)
 {

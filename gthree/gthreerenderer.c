@@ -41,6 +41,14 @@
 #include "gthreeresourcegroup.h"
 #include "gthreetypebuiltins.h"
 
+/**
+ * GthreeRenderer:
+ *
+ * Draws a scene through a camera into an OpenGL framebuffer. #GthreeArea manages the
+ * renderer and context for a GTK widget. When driving the renderer directly, make its OpenGL
+ * context current before realizing it, drawing, or releasing its OpenGL resources.
+ */
+
 /* We keep track of the current renderer, as a proxy for the per-renderer gl context being active */
 static GPrivate thread_current_renderer = G_PRIVATE_INIT (NULL);
 
@@ -772,6 +780,15 @@ gthree_renderer_reset_state (GthreeRenderer *renderer)
   gthree_gl_state_set_scissor_test (&priv->gl_state, scissor_test);
 }
 
+/**
+ * gthree_renderer_set_size:
+ * @renderer: an active renderer with its context current
+ * @width: the logical output width
+ * @height: the logical output height
+ *
+ * Sets the renderer's output size and resets the viewport to cover it. The pixel ratio
+ * converts the logical size to framebuffer pixels when drawing to the default framebuffer.
+ */
 void
 gthree_renderer_set_size (GthreeRenderer *renderer, int width, int height)
 {
@@ -785,6 +802,14 @@ gthree_renderer_set_size (GthreeRenderer *renderer, int width, int height)
   gthree_renderer_set_viewport (renderer, 0, 0, width, height);
 }
 
+/**
+ * gthree_renderer_set_pixel_ratio:
+ * @renderer: an active renderer with its context current
+ * @pixel_ratio: the number of framebuffer pixels per logical unit
+ *
+ * Sets the scale used to convert default-output rectangles to framebuffer pixels. Use the
+ * widget scale factor when a GTK renderer is managed directly.
+ */
 void
 gthree_renderer_set_pixel_ratio (GthreeRenderer *renderer, int pixel_ratio)
 {
@@ -1094,6 +1119,14 @@ gthree_renderer_get_shadow_map_enabled (GthreeRenderer *renderer)
   return priv->shadow_map.enabled;
 }
 
+/**
+ * gthree_renderer_set_shadow_map_enabled:
+ * @renderer: a renderer
+ * @enabled: whether to render shadow maps
+ *
+ * Enables shadow mapping for lights that cast shadows. Select a shadow-casting light, mark
+ * occluding objects to cast shadows, and mark the receiving surfaces to receive them.
+ */
 void
 gthree_renderer_set_shadow_map_enabled (GthreeRenderer *renderer, gboolean enabled)
 {

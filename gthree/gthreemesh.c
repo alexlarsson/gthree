@@ -8,6 +8,14 @@
 #include "gthreeprivate.h"
 #include "gthreeraycaster.h"
 
+/**
+ * GthreeMesh:
+ *
+ * A mesh places geometry in the scene graph and specifies the materials used to draw it.
+ * Geometry and materials can be shared across meshes. To use different materials for parts
+ * of the same mesh, define geometry groups with gthree_geometry_add_group().
+ */
+
 typedef struct {
   GthreeGeometry *geometry;
   GPtrArray *materials;
@@ -33,6 +41,16 @@ static GParamSpec *obj_props[N_PROPS] = {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeMesh, gthree_mesh, GTHREE_TYPE_OBJECT)
 
+/**
+ * gthree_mesh_new:
+ * @geometry: (nullable): geometry to draw
+ * @material: (nullable): the initial material
+ *
+ * Creates a mesh and retains the supplied geometry and material. A mesh can be assembled by
+ * setting these later.
+ *
+ * Returns: (transfer full): a new #GthreeMesh
+ */
 GthreeMesh *
 gthree_mesh_new (GthreeGeometry *geometry, GthreeMaterial *material)
 {
@@ -98,8 +116,12 @@ gthree_mesh_has_morph_targets (GthreeMesh *mesh)
 
 /**
  * gthree_mesh_get_morph_targets:
+ * @mesh: a mesh
  *
- * Returns: (transfer none) (element-type float):
+ * Gets the weights for the current geometry's morph targets in target order.
+ *
+ * Returns: (transfer none) (element-type float) (nullable): the influence array, or `NULL` if
+ *   unavailable
  */
 GArray *
 gthree_mesh_get_morph_targets (GthreeMesh *mesh)
@@ -111,7 +133,12 @@ gthree_mesh_get_morph_targets (GthreeMesh *mesh)
 
 /**
  * gthree_mesh_set_morph_targets:
- * @morph_targets: (element-type float):
+ * @mesh: a mesh
+ * @morph_targets: (element-type float): the new weights in morph target order
+ *
+ * Copies the supplied weights into the existing influence array, up to the number of morph
+ * targets on the mesh. Call gthree_mesh_update_morph_targets() first if the influence array
+ * needs to be initialized.
  */
 void
 gthree_mesh_set_morph_targets (GthreeMesh *mesh, GArray *morph_targets)
@@ -131,6 +158,14 @@ gthree_mesh_set_morph_targets (GthreeMesh *mesh, GArray *morph_targets)
     }
 }
 
+/**
+ * gthree_mesh_update_morph_targets:
+ * @mesh: a mesh
+ *
+ * Rebuilds the array of morph influences using the mesh's current geometry. Call this after
+ * adding or removing morph targets on shared geometry, then set the influences for the new
+ * target list.
+ */
 void
 gthree_mesh_update_morph_targets (GthreeMesh *mesh)
 {
@@ -465,8 +500,13 @@ gthree_mesh_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec
 
 /**
  * gthree_mesh_get_material:
+ * @mesh: a mesh
+ * @index: the zero-based material slot
  *
- * Returns: (transfer none):
+ * Gets one material from the mesh's material list.
+ *
+ * Returns: (transfer none) (nullable): the material at @index, or `NULL` if the slot is
+ *   absent
  */
 GthreeMaterial *
 gthree_mesh_get_material (GthreeMesh *mesh, int index)
@@ -489,7 +529,11 @@ gthree_mesh_get_n_materials (GthreeMesh *mesh)
 
 /**
  * gthree_mesh_set_materials:
- * @materials: (element-type GthreeMaterial):
+ * @mesh: a mesh
+ * @materials: (element-type GthreeMaterial): the new list of materials
+ *
+ * Replaces the mesh's material list and takes a reference to each material. Geometry groups
+ * select materials by their indices in this list.
  */
 void
 gthree_mesh_set_materials (GthreeMesh *mesh, GPtrArray *materials)
@@ -531,8 +575,9 @@ gthree_mesh_set_material (GthreeMesh *mesh, int index, GthreeMaterial *material)
 
 /**
  * gthree_mesh_get_geometry:
+ * @mesh: a mesh
  *
- * Returns: (transfer none):
+ * Returns: (transfer none) (nullable): the mesh's geometry, or `NULL` if none is set
  */
 GthreeGeometry *
 gthree_mesh_get_geometry (GthreeMesh *mesh)
@@ -542,6 +587,14 @@ gthree_mesh_get_geometry (GthreeMesh *mesh)
   return priv->geometry;
 }
 
+/**
+ * gthree_mesh_set_geometry:
+ * @mesh: a mesh
+ * @geometry: (nullable): the geometry to retain, or `NULL` to clear it
+ *
+ * Replaces the mesh's geometry and retains a reference to it. After replacing geometry with
+ * morph targets, initialize the mesh's influences with gthree_mesh_update_morph_targets().
+ */
 void
 gthree_mesh_set_geometry (GthreeMesh *mesh, GthreeGeometry *geometry)
 {

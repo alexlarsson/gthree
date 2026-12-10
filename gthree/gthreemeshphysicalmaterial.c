@@ -7,6 +7,14 @@
 #include "gthreeuniforms.h"
 #include "gthreeprivate.h"
 
+/**
+ * GthreeMeshPhysicalMaterial:
+ *
+ * Extends #GthreeMeshStandardMaterial with optical effects such as clearcoat, sheen,
+ * iridescence and transmission. Use the inherited material settings for the base layer, then
+ * enable the additional effects needed by the surface.
+ */
+
 typedef struct {
   float clearcoat;
   GthreeTexture *clearcoat_map;
@@ -102,6 +110,14 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshPhysicalMaterial,
                             gthree_mesh_physical_material,
                             GTHREE_TYPE_MESH_STANDARD_MATERIAL);
 
+/**
+ * gthree_mesh_physical_material_new:
+ *
+ * Creates a physical material with the additional layers and transmission initially
+ * disabled.
+ *
+ * Returns: (transfer full): a new #GthreeMeshPhysicalMaterial
+ */
 GthreeMeshPhysicalMaterial *
 gthree_mesh_physical_material_new (void)
 {
@@ -821,6 +837,15 @@ gthree_mesh_physical_material_get_clearcoat (GthreeMeshPhysicalMaterial *physica
   return priv->clearcoat;
 }
 
+/**
+ * gthree_mesh_physical_material_set_clearcoat:
+ * @physical: a physical mesh material
+ * @value: the strength of the coat from zero to one
+ *
+ * Sets the amount of an extra reflective layer above the base material. Use it for surfaces
+ * such as varnished wood or automotive paint. The clearcoat map and roughness affect this
+ * layer independently of the base layer.
+ */
 void
 gthree_mesh_physical_material_set_clearcoat (GthreeMeshPhysicalMaterial *physical, float value)
 {
@@ -976,6 +1001,14 @@ gthree_mesh_physical_material_get_ior (GthreeMeshPhysicalMaterial *physical)
   return priv->ior;
 }
 
+/**
+ * gthree_mesh_physical_material_set_ior:
+ * @physical: a physical mesh material
+ * @value: the dielectric index of refraction
+ *
+ * Sets the index of refraction used by dielectric reflections and transmission. A value of
+ * about 1.5 models common glass. This also changes the derived reflectivity.
+ */
 void
 gthree_mesh_physical_material_set_ior (GthreeMeshPhysicalMaterial *physical, float value)
 {
@@ -1001,6 +1034,14 @@ gthree_mesh_physical_material_get_iridescence (GthreeMeshPhysicalMaterial *physi
   return priv->iridescence;
 }
 
+/**
+ * gthree_mesh_physical_material_set_iridescence:
+ * @physical: a physical mesh material
+ * @value: the thin-film effect strength from zero to one
+ *
+ * Controls the strength of view-dependent color shifts from a thin film. The film thickness
+ * and refractive index determine the colors.
+ */
 void
 gthree_mesh_physical_material_set_iridescence (GthreeMeshPhysicalMaterial *physical, float value)
 {
@@ -1126,6 +1167,14 @@ gthree_mesh_physical_material_get_iridescence_thickness_map (GthreeMeshPhysicalM
   return priv->iridescence_thickness_map;
 }
 
+/**
+ * gthree_mesh_physical_material_set_iridescence_thickness_map:
+ * @physical: a physical mesh material
+ * @texture: (nullable): the thin-film thickness texture, or `NULL` to remove it
+ *
+ * Uses the green channel to interpolate between the minimum and maximum thickness in
+ * nanometers. The maximum thickness is used when the map is absent.
+ */
 void
 gthree_mesh_physical_material_set_iridescence_thickness_map (GthreeMeshPhysicalMaterial *physical,
                                                              GthreeTexture *texture)
@@ -1276,6 +1325,15 @@ gthree_mesh_physical_material_get_transmission (GthreeMeshPhysicalMaterial *phys
   return priv->transmission;
 }
 
+/**
+ * gthree_mesh_physical_material_set_transmission:
+ * @physical: a physical mesh material
+ * @value: the transmitted fraction from zero to one
+ *
+ * Controls how much light passes through the material. Transmission retains surface
+ * reflections and can refract the rendered scene behind the mesh. Keep opacity at one for
+ * surfaces such as glass.
+ */
 void
 gthree_mesh_physical_material_set_transmission (GthreeMeshPhysicalMaterial *physical, float value)
 {
@@ -1327,6 +1385,15 @@ gthree_mesh_physical_material_get_thickness (GthreeMeshPhysicalMaterial *physica
   return priv->thickness;
 }
 
+/**
+ * gthree_mesh_physical_material_set_thickness:
+ * @physical: a physical mesh material
+ * @value: the material thickness in the mesh's local units
+ *
+ * Sets the thickness used to approximate the light path through a transmissive object. A
+ * value of zero models a thin surface. The thickness map, if set, multiplies this value with
+ * its green channel.
+ */
 void
 gthree_mesh_physical_material_set_thickness (GthreeMeshPhysicalMaterial *physical, float value)
 {
@@ -1378,6 +1445,14 @@ gthree_mesh_physical_material_get_attenuation_distance (GthreeMeshPhysicalMateri
   return priv->attenuation_distance;
 }
 
+/**
+ * gthree_mesh_physical_material_set_attenuation_distance:
+ * @physical: a physical mesh material
+ * @value: a strictly positive distance in world units, or `INFINITY`
+ *
+ * Sets the distance at which transmitted light is reduced to the attenuation color. The
+ * default is infinite distance, which disables absorption.
+ */
 void
 gthree_mesh_physical_material_set_attenuation_distance (GthreeMeshPhysicalMaterial *physical,
                                                         float value)
@@ -1403,6 +1478,14 @@ gthree_mesh_physical_material_get_attenuation_color (GthreeMeshPhysicalMaterial 
   return &priv->attenuation_color;
 }
 
+/**
+ * gthree_mesh_physical_material_set_attenuation_color:
+ * @physical: a physical mesh material
+ * @color: the linear sRGB transmittance color at the attenuation distance
+ *
+ * Sets the color used to model absorption in a transmissive volume. A white component passes
+ * that channel through without absorption.
+ */
 void
 gthree_mesh_physical_material_set_attenuation_color (GthreeMeshPhysicalMaterial *physical,
                                                      const graphene_vec3_t *color)

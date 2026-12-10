@@ -8,6 +8,15 @@
 #include "gthreeattribute.h"
 #include "gthreerawtexture.h"
 
+/**
+ * GthreeGeometry:
+ *
+ * Geometry stores named #GthreeAttribute objects for vertex positions, normals, texture
+ * coordinates and other inputs. An optional index attribute reuses vertices across
+ * primitives. Several meshes can share geometry while using different materials or
+ * transforms.
+ */
+
 typedef struct {
   GthreeAttributeArray *array;
   guint64 version;
@@ -124,6 +133,13 @@ gthree_geometry_class_init (GthreeGeometryClass *klass)
   G_OBJECT_CLASS (klass)->finalize = gthree_geometry_finalize;
 }
 
+/**
+ * gthree_geometry_new:
+ *
+ * Creates geometry with no attributes or indices.
+ *
+ * Returns: (transfer full): a new #GthreeGeometry
+ */
 GthreeGeometry *
 gthree_geometry_new (void)
 {
@@ -136,8 +152,16 @@ gthree_geometry_new (void)
 
 /**
  * gthree_geometry_add_attribute:
+ * @geometry: a geometry
+ * @name: the attribute name used to look it up and bind it to a shader
+ * @attribute: the vertex or instance attribute
  *
- * Returns: (transfer none):
+ * Stores a reference to @attribute, replacing the attribute previously registered under
+ * @name. Built-in shaders use names such as `position`, `normal` and `uv`. If changing
+ * positions invalidates previously calculated bounds, call
+ * gthree_geometry_invalidate_bounds().
+ *
+ * Returns: (transfer none): @attribute
  */
 GthreeAttribute *
 gthree_geometry_add_attribute (GthreeGeometry *geometry,
@@ -153,6 +177,14 @@ gthree_geometry_add_attribute (GthreeGeometry *geometry,
   return attribute;
 }
 
+/**
+ * gthree_geometry_invalidate_bounds:
+ * @geometry: a geometry
+ *
+ * Clears the cached bounding box and sphere so they are recomputed when next requested. Call
+ * this after changing vertex positions or morph target bounds. Marking an attribute for GPU
+ * upload is separate from invalidating bounds.
+ */
 void
 gthree_geometry_invalidate_bounds (GthreeGeometry *geometry)
 {
@@ -172,8 +204,10 @@ gthree_geometry_remove_attribute (GthreeGeometry *geometry, const char *name)
 
 /**
  * gthree_geometry_get_attribute:
+ * @geometry: a geometry
+ * @name: the name used to register the attribute
  *
- * Returns: (transfer none):
+ * Returns: (transfer none) (nullable): the named attribute, or `NULL` if absent
  */
 GthreeAttribute *
 gthree_geometry_get_attribute (GthreeGeometry *geometry, const char *name)
@@ -193,8 +227,10 @@ gthree_geometry_has_attribute (GthreeGeometry *geometry, const char *name)
 
 /**
  * gthree_geometry_get_index:
+ * @geometry: a geometry
  *
- * Returns: (transfer none):
+ * Returns: (transfer none) (nullable): the index attribute, or `NULL` for non-indexed
+ *   geometry
  */
 GthreeAttribute *
 gthree_geometry_get_index (GthreeGeometry *geometry)
@@ -248,6 +284,14 @@ gthree_geometry_get_wireframe_index (GthreeGeometry *geometry)
   return priv->wireframe_index;
 }
 
+/**
+ * gthree_geometry_set_index:
+ * @geometry: a geometry
+ * @index: (nullable): a scalar index attribute, or `NULL` to draw vertices in order
+ *
+ * Sets the index buffer used for drawing. Each index selects a vertex from the vertex
+ * attributes. Geometry retains a reference to @index.
+ */
 void
 gthree_geometry_set_index (GthreeGeometry *geometry, GthreeAttribute *index)
 {
@@ -331,6 +375,16 @@ gthree_geometry_get_uv (GthreeGeometry *geometry)
   return gthree_geometry_get_attribute (geometry, "uv");
 }
 
+/**
+ * gthree_geometry_add_morph_attribute:
+ * @geometry: a geometry
+ * @name: the name of the base attribute, such as `position` or `normal`
+ * @attribute: the data for one morph target
+ *
+ * Appends a morph target for the named attribute and retains a reference to it. Keep the
+ * morph target order consistent across attributes. Call gthree_mesh_update_morph_targets()
+ * on existing meshes that use this geometry after changing the target lists.
+ */
 void
 gthree_geometry_add_morph_attribute (GthreeGeometry *geometry,
                                      const char *name,
@@ -366,8 +420,13 @@ gthree_geometry_remove_morph_attributes (GthreeGeometry *geometry, const char *n
 
 /**
  * gthree_geometry_get_morph_attributes:
+ * @geometry: a geometry
+ * @name: the base attribute name, such as `position` or `normal`
  *
- * Returns: (transfer none) (element-type GthreeAttribute):
+ * Gets the morph target attributes in the order they were added for @name.
+ *
+ * Returns: (transfer none) (element-type GthreeAttribute) (nullable): the morph targets, or
+ *   `NULL` if none are registered
  */
 GPtrArray *
 gthree_geometry_get_morph_attributes (GthreeGeometry *geometry, const char *name)
@@ -583,6 +642,17 @@ gthree_geometry_get_morph_texture_stride (GthreeGeometry *geometry)
   return priv->morph_texture_stride;
 }
 
+/**
+ * gthree_geometry_add_group:
+ * @geometry: a geometry
+ * @start: the first index, or the first vertex without an index buffer
+ * @count: the number of indices or vertices in the group
+ * @material_index: the zero-based slot in the mesh's material list
+ *
+ * Adds a draw group. A mesh with multiple materials uses the geometry's groups to choose a
+ * material for each part of the draw. The draw range restricts which portion of each group
+ * is drawn.
+ */
 void
 gthree_geometry_add_group (GthreeGeometry *geometry, int start, int count, int material_index)
 {
@@ -648,6 +718,15 @@ gthree_geometry_get_draw_range_count (GthreeGeometry *geometry)
 }
 
 /* count -1 means no max */
+/**
+ * gthree_geometry_set_draw_range:
+ * @geometry: a geometry
+ * @start: the first index, or the first vertex without an index buffer
+ * @count: the number of indices or vertices to draw
+ *
+ * Limits rendering to a contiguous portion of the geometry. The count is expressed in index
+ * or vertex entries, even for triangle meshes.
+ */
 void
 gthree_geometry_set_draw_range (GthreeGeometry *geometry, int start, int count)
 {
@@ -706,6 +785,15 @@ get_max_radius_sq_from_points (graphene_vec3_t *center, GthreeAttribute *positio
   return max_radius_sq;
 }
 
+/**
+ * gthree_geometry_get_bounding_sphere:
+ * @geometry: a geometry
+ *
+ * Gets the bounding sphere in geometry coordinates, computing it on first use. Culling and
+ * picking can use this sphere as an initial bounds test.
+ *
+ * Returns: (transfer none): the cached bounding sphere
+ */
 const graphene_sphere_t *
 gthree_geometry_get_bounding_sphere (GthreeGeometry *geometry)
 {
@@ -768,6 +856,16 @@ gthree_geometry_set_bounding_sphere (GthreeGeometry *geometry, const graphene_sp
   priv->bounding_sphere = *sphere;
 }
 
+/**
+ * gthree_geometry_get_bounding_box:
+ * @geometry: a geometry
+ *
+ * Gets the axis-aligned bounds in geometry coordinates, computing them on first use from the
+ * position data. Call gthree_geometry_invalidate_bounds() after editing positions if the
+ * cached bounds are stale.
+ *
+ * Returns: (transfer none): the cached bounding box
+ */
 const graphene_box_t *
 gthree_geometry_get_bounding_box (GthreeGeometry *geometry)
 {
@@ -835,6 +933,14 @@ gthree_geometry_normalize_normals (GthreeGeometry *geometry)
     }
 }
 
+/**
+ * gthree_geometry_compute_vertex_normals:
+ * @geometry: a geometry
+ *
+ * Recomputes the normal attribute from triangle positions. For indexed geometry, triangles
+ * that share an index contribute to the same vertex normal. For non-indexed geometry,
+ * consecutive triples of vertices receive face normals.
+ */
 void
 gthree_geometry_compute_vertex_normals (GthreeGeometry *geometry)
 {

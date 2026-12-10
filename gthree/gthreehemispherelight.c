@@ -25,6 +25,17 @@ static GParamSpec *obj_props[N_PROPS] = {
   NULL,
 };
 
+/**
+ * gthree_hemisphere_light_new:
+ * @sky_color: the color from above in linear sRGB
+ * @ground_color: the color from below in linear sRGB
+ * @intensity: the light intensity
+ *
+ * Creates a diffuse light that blends between sky and ground colors according to the surface
+ * normal and light direction.
+ *
+ * Returns: (transfer full): a new #GthreeHemisphereLight
+ */
 GthreeHemisphereLight *
 gthree_hemisphere_light_new (const graphene_vec3_t *sky_color,
                              const graphene_vec3_t *ground_color,

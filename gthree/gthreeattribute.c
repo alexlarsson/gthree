@@ -5,6 +5,14 @@
 #include "gthreeprivate.h"
 #include "gthreeenums.h"
 
+/**
+ * GthreeAttribute:
+ *
+ * Describes one vertex or instance input to a shader. Attributes can have their own storage
+ * or share a #GthreeAttributeArray for interleaved data. After editing shared backing
+ * storage, mark the changed data so the renderer can upload it.
+ */
+
 struct _GthreeAttributeArray {
   int ref_count;
   GthreeAttributeType type;
@@ -926,6 +934,19 @@ gthree_attribute_new_with_array (const char *name, GthreeAttributeArray *array, 
                                                       array->count);
 }
 
+/**
+ * gthree_attribute_new:
+ * @name: the attribute name
+ * @type: the scalar component type
+ * @count: the number of items
+ * @item_size: the number of scalar components per item
+ * @normalized: whether integer components are normalized when read as floats by a shader
+ *
+ * Allocates a packed attribute with its own backing array. For example, a position attribute
+ * has three components per item and one item per vertex.
+ *
+ * Returns: (transfer full): a new #GthreeAttribute
+ */
 GthreeAttribute *
 gthree_attribute_new (const char *name,
                       GthreeAttributeType type,
@@ -1069,6 +1090,14 @@ gthree_attribute_get_array (GthreeAttribute *attribute)
   return attribute->array;
 }
 
+/**
+ * gthree_attribute_set_needs_update:
+ * @attribute: a vertex or instance attribute
+ *
+ * Marks the entire backing array for upload on subsequent use. Use this after writing
+ * through a pointer into the array. For a smaller edit,
+ * gthree_attribute_array_set_needs_update_range() can mark just the affected scalar range.
+ */
 void
 gthree_attribute_set_needs_update (GthreeAttribute *attribute)
 {

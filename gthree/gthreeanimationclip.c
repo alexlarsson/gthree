@@ -6,6 +6,14 @@
 #include "gthreelinearinterpolant.h"
 #include "gthreecubicinterpolant.h"
 
+/**
+ * GthreeAnimationClip:
+ *
+ * A clip groups tracks that animate individual properties. The clip stores the keyframes and
+ * duration. A #GthreeAnimationAction adds playback state when a #GthreeAnimationMixer
+ * applies the clip to an object hierarchy.
+ */
+
 typedef struct {
   char *name;
   float duration;
@@ -40,6 +48,16 @@ gthree_animation_clip_class_init (GthreeAnimationClipClass *klass)
   G_OBJECT_CLASS (klass)->finalize = gthree_animation_clip_finalize;
 }
 
+/**
+ * gthree_animation_clip_new:
+ * @name: (nullable): the clip name
+ * @duration: the initial length in seconds
+ *
+ * Creates an empty clip. To calculate the duration from its tracks, add the tracks first and
+ * then call gthree_animation_clip_reset_duration().
+ *
+ * Returns: (transfer full): a new #GthreeAnimationClip
+ */
 GthreeAnimationClip *
 gthree_animation_clip_new (const char *name, float duration)
 {
@@ -52,6 +70,14 @@ gthree_animation_clip_new (const char *name, float duration)
   return clip;
 }
 
+/**
+ * gthree_animation_clip_add_track:
+ * @clip: an animation clip
+ * @track: the keyframe track to add
+ *
+ * Appends @track and takes a reference to it. Adding tracks leaves the clip duration
+ * unchanged.
+ */
 void
 gthree_animation_clip_add_track (GthreeAnimationClip *clip, GthreeKeyframeTrack *track)
 {
@@ -60,6 +86,13 @@ gthree_animation_clip_add_track (GthreeAnimationClip *clip, GthreeKeyframeTrack 
   g_ptr_array_add (priv->tracks, g_object_ref (track));
 }
 
+/**
+ * gthree_animation_clip_reset_duration:
+ * @clip: an animation clip
+ *
+ * Sets the duration to the latest keyframe time across all tracks, or zero when there are no
+ * tracks.
+ */
 void
 gthree_animation_clip_reset_duration (GthreeAnimationClip *clip)
 {
@@ -90,6 +123,12 @@ gthree_animation_clip_optimize (GthreeAnimationClip *clip)
     }
 }
 
+/**
+ * gthree_animation_clip_trim:
+ * @clip: an animation clip
+ *
+ * Trims every track to the current clip duration, starting at time zero.
+ */
 void
 gthree_animation_clip_trim (GthreeAnimationClip *clip)
 {
@@ -111,6 +150,12 @@ gthree_animation_clip_get_name (GthreeAnimationClip *clip)
   return priv->name;
 }
 
+/**
+ * gthree_animation_clip_get_duration:
+ * @clip: an animation clip
+ *
+ * Returns: the clip's duration in seconds
+ */
 float
 gthree_animation_clip_get_duration (GthreeAnimationClip *clip)
 {
@@ -129,8 +174,12 @@ gthree_animation_clip_get_n_tracks (GthreeAnimationClip *clip)
 
 /**
  * gthree_animation_clip_get_track:
+ * @clip: an animation clip
+ * @i: a zero-based track index less than the number of tracks
  *
- * Returns: (transfer none):
+ * Gets one track by index. Use gthree_animation_clip_get_n_tracks() to find the valid range.
+ *
+ * Returns: (transfer none): the requested keyframe track
  */
 GthreeKeyframeTrack *
 gthree_animation_clip_get_track (GthreeAnimationClip *clip, int i)

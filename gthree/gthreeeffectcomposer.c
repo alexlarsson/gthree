@@ -3,6 +3,15 @@
 #include "gthreeeffectcomposer.h"
 #include "gthreerenderer.h"
 
+/**
+ * GthreeEffectComposer:
+ *
+ * Runs an ordered sequence of rendering and post-processing passes. Start with a pass that
+ * draws the scene, then add passes that consume or modify its image. The composer supplies
+ * the intermediate render targets and can send the completed image to the default
+ * framebuffer.
+ */
+
 typedef struct {
   GthreeRenderTarget *render_target1;
   GthreeRenderTarget *render_target2;
@@ -65,6 +74,13 @@ gthree_effect_composer_class_init (GthreeEffectComposerClass *klass)
   G_OBJECT_CLASS (klass)->finalize = gthree_effect_composer_finalize;
 }
 
+/**
+ * gthree_effect_composer_new:
+ *
+ * Creates a composer with an empty list of passes and final onscreen output enabled.
+ *
+ * Returns: (transfer full): a new #GthreeEffectComposer
+ */
 GthreeEffectComposer *
 gthree_effect_composer_new (void)
 {
@@ -111,6 +127,14 @@ swap_buffers (GthreeEffectComposer *composer)
   priv->read_buffer = tmp;
 }
 
+/**
+ * gthree_effect_composer_add_pass:
+ * @composer: an effect composer
+ * @pass: a pass to append
+ *
+ * Adds @pass after the existing passes and takes a reference to it. Enabled passes run in
+ * the order they were added.
+ */
 void
 gthree_effect_composer_add_pass (GthreeEffectComposer *composer, GthreePass *pass)
 {
@@ -156,6 +180,16 @@ should_render_pass_to_screen (GthreeEffectComposer *composer, int index)
 }
 
 // deltaTime value is in seconds
+/**
+ * gthree_effect_composer_render:
+ * @composer: an effect composer
+ * @renderer: an active renderer with its OpenGL context current
+ * @delta_time: elapsed time since the preceding frame, in seconds
+ *
+ * Executes the enabled passes in order. Passes can use @delta_time for animation. The
+ * composer allocates intermediate targets on first use and restores the renderer's previous
+ * render target when finished.
+ */
 void
 gthree_effect_composer_render (GthreeEffectComposer *composer,
                                GthreeRenderer *renderer,
@@ -249,6 +283,16 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
   gthree_renderer_set_render_target (renderer, current_render_target, saved_face, saved_mip, NULL);
 }
 
+/**
+ * gthree_effect_composer_reset:
+ * @composer: an effect composer
+ * @renderer: the renderer that supplies the default size and pixel ratio
+ * @render_target: (nullable): an explicit target, or `NULL` to allocate default targets
+ *
+ * Replaces the intermediate targets and resizes the passes to match. With an explicit
+ * target, the composer retains it and clones its configuration for the second buffer. By
+ * default the intermediate textures store half-float RGBA color.
+ */
 void
 gthree_effect_composer_reset (GthreeEffectComposer *composer,
                               GthreeRenderer *renderer,

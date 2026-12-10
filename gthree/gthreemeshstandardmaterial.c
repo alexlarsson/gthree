@@ -7,6 +7,14 @@
 #include "gthreeprivate.h"
 #include "gthreetypebuiltins.h"
 
+/**
+ * GthreeMeshStandardMaterial:
+ *
+ * A physically based mesh material using base color, roughness and metalness. It responds to
+ * scene lights and can use a scene environment or a material-specific environment map for
+ * image-based lighting.
+ */
+
 typedef struct {
   graphene_vec3_t color;
 
@@ -87,6 +95,13 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeMeshStandardMaterial,
                             gthree_mesh_standard_material,
                             GTHREE_TYPE_MESH_MATERIAL);
 
+/**
+ * gthree_mesh_standard_material_new:
+ *
+ * Creates a material using the metallic-roughness shading model.
+ *
+ * Returns: (transfer full): a new #GthreeMeshStandardMaterial
+ */
 GthreeMeshStandardMaterial *
 gthree_mesh_standard_material_new (void)
 {
@@ -655,6 +670,14 @@ gthree_mesh_standard_material_get_emissive_map (GthreeMeshStandardMaterial *stan
   return priv->emissive_map;
 }
 
+/**
+ * gthree_mesh_standard_material_set_emissive_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the emissive color texture, or `NULL` to remove it
+ *
+ * Multiplies the material's emissive color and intensity by the sampled color. Use a nonzero
+ * emissive color to make the map visible.
+ */
 void
 gthree_mesh_standard_material_set_emissive_map (GthreeMeshStandardMaterial *standard,
                                                 GthreeTexture *texture)
@@ -679,6 +702,14 @@ gthree_mesh_standard_material_get_emissive_intensity (GthreeMeshStandardMaterial
   return priv->emissive_intensity;
 }
 
+/**
+ * gthree_mesh_standard_material_set_emissive_intensity:
+ * @standard: a standard mesh material
+ * @value: the multiplier for the emissive color
+ *
+ * Scales the light emitted by the surface in its shading, including the emissive map if
+ * present. Values above one can be used for high dynamic range emission.
+ */
 void
 gthree_mesh_standard_material_set_emissive_intensity (GthreeMeshStandardMaterial *standard,
                                                       float value)
@@ -725,6 +756,14 @@ gthree_mesh_standard_material_get_color (GthreeMeshStandardMaterial *standard)
   return &priv->color;
 }
 
+/**
+ * gthree_mesh_standard_material_set_color:
+ * @standard: a standard mesh material
+ * @color: the base color in linear sRGB
+ *
+ * Sets the base color. When a base color map is present, its sampled color multiplies
+ * @color.
+ */
 void
 gthree_mesh_standard_material_set_color (GthreeMeshStandardMaterial *standard,
                                          const graphene_vec3_t *color)
@@ -742,6 +781,14 @@ gthree_mesh_standard_material_set_color (GthreeMeshStandardMaterial *standard,
   g_object_notify_by_pspec (G_OBJECT (standard), obj_props[PROP_COLOR]);
 }
 
+/**
+ * gthree_mesh_standard_material_set_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the base color texture, or `NULL` to remove it
+ *
+ * Sets a texture that modulates the material's color and can supply alpha for blending or
+ * cutout rendering. Use the texture's color encoding, usually %GTHREE_ENCODING_FORMAT_SRGB.
+ */
 void
 gthree_mesh_standard_material_set_map (GthreeMeshStandardMaterial *standard, GthreeTexture *texture)
 {
@@ -770,6 +817,15 @@ gthree_mesh_standard_material_get_map (GthreeMeshStandardMaterial *standard)
   return priv->map;
 }
 
+/**
+ * gthree_mesh_standard_material_set_env_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the material's environment texture, or `NULL` to remove it
+ *
+ * Sets a material-specific environment for image-based lighting. With no override, the
+ * material can use the scene environment. Set the texture mapping to match its projection,
+ * such as equirectangular reflection for a panorama.
+ */
 void
 gthree_mesh_standard_material_set_env_map (GthreeMeshStandardMaterial *standard,
                                            GthreeTexture *texture)
@@ -808,6 +864,14 @@ gthree_mesh_standard_material_get_roughness (GthreeMeshStandardMaterial *standar
   return priv->roughness;
 }
 
+/**
+ * gthree_mesh_standard_material_set_roughness:
+ * @standard: a standard mesh material
+ * @ratio: roughness between zero and one
+ *
+ * Controls how broad specular reflections are. Lower values produce sharper reflections. The
+ * roughness map, if set, multiplies this value.
+ */
 void
 gthree_mesh_standard_material_set_roughness (GthreeMeshStandardMaterial *standard, float value)
 {
@@ -830,6 +894,14 @@ gthree_mesh_standard_material_get_metalness (GthreeMeshStandardMaterial *standar
   return priv->metalness;
 }
 
+/**
+ * gthree_mesh_standard_material_set_metalness:
+ * @standard: a standard mesh material
+ * @value: metalness between zero and one
+ *
+ * Blends between dielectric shading at zero and metallic shading at one. Use intermediate
+ * values for mixtures or transitions across a surface.
+ */
 void
 gthree_mesh_standard_material_set_metalness (GthreeMeshStandardMaterial *standard, float value)
 {
@@ -909,6 +981,14 @@ gthree_mesh_standard_material_get_ao_map (GthreeMeshStandardMaterial *standard)
   return priv->ao_map;
 }
 
+/**
+ * gthree_mesh_standard_material_set_ao_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the ambient occlusion texture, or `NULL` to remove it
+ *
+ * Uses the red channel to attenuate indirect lighting. Select the UV set used by the baked
+ * map with gthree_texture_set_channel().
+ */
 void
 gthree_mesh_standard_material_set_ao_map (GthreeMeshStandardMaterial *standard,
                                           GthreeTexture *texture)
@@ -961,6 +1041,14 @@ gthree_mesh_standard_material_get_bump_map (GthreeMeshStandardMaterial *standard
   return priv->bump.texture;
 }
 
+/**
+ * gthree_mesh_standard_material_set_bump_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the height texture, or `NULL` to remove it
+ *
+ * Uses differences in the sampled height to perturb the lighting normal. Use
+ * gthree_mesh_standard_material_set_bump_scale() to control the effect.
+ */
 void
 gthree_mesh_standard_material_set_bump_map (GthreeMeshStandardMaterial *standard,
                                             GthreeTexture *texture)
@@ -1012,6 +1100,14 @@ gthree_mesh_standard_material_get_normal_map (GthreeMeshStandardMaterial *standa
   return priv->normal.texture;
 }
 
+/**
+ * gthree_mesh_standard_material_set_normal_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the normal texture, or `NULL` to remove it
+ *
+ * Perturbs the shading normal using the map's RGB values. Use a linear texture. The normal
+ * map type determines whether the vectors are interpreted in tangent or object space.
+ */
 void
 gthree_mesh_standard_material_set_normal_map (GthreeMeshStandardMaterial *standard,
                                               GthreeTexture *texture)
@@ -1087,6 +1183,15 @@ gthree_mesh_standard_material_get_displacement_map (GthreeMeshStandardMaterial *
   return priv->displacement_map;
 }
 
+/**
+ * gthree_mesh_standard_material_set_displacement_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the displacement texture, or `NULL` to remove it
+ *
+ * Moves vertices along their normals using the map's red channel, the displacement scale and
+ * the displacement bias. The geometry needs enough vertices to represent the variation.
+ * Supply bounds that cover the displaced shape if needed for culling.
+ */
 void
 gthree_mesh_standard_material_set_displacement_map (GthreeMeshStandardMaterial *standard,
                                                     GthreeTexture *texture)
@@ -1162,6 +1267,14 @@ gthree_mesh_standard_material_get_roughness_map (GthreeMeshStandardMaterial *sta
   return priv->roughness_map;
 }
 
+/**
+ * gthree_mesh_standard_material_set_roughness_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the roughness texture, or `NULL` to remove it
+ *
+ * Multiplies the material roughness by the texture's green channel. Use a linear texture so
+ * the channel is read as numeric data.
+ */
 void
 gthree_mesh_standard_material_set_roughness_map (GthreeMeshStandardMaterial *standard,
                                                  GthreeTexture *texture)
@@ -1191,6 +1304,14 @@ gthree_mesh_standard_material_get_metalness_map (GthreeMeshStandardMaterial *sta
   return priv->metalness_map;
 }
 
+/**
+ * gthree_mesh_standard_material_set_metalness_map:
+ * @standard: a standard mesh material
+ * @texture: (nullable): the metalness texture, or `NULL` to remove it
+ *
+ * Multiplies the material metalness by the texture's blue channel. A single packed texture
+ * can provide both roughness and metalness.
+ */
 void
 gthree_mesh_standard_material_set_metalness_map (GthreeMeshStandardMaterial *standard,
                                                  GthreeTexture *texture)
@@ -1244,6 +1365,14 @@ gthree_mesh_standard_material_get_env_map_intensity (GthreeMeshStandardMaterial 
   return priv->env_map_intensity;
 }
 
+/**
+ * gthree_mesh_standard_material_set_env_map_intensity:
+ * @standard: a standard mesh material
+ * @value: the multiplier for the material's environment map
+ *
+ * Scales light from the material-specific environment. When the material uses the scene
+ * environment, gthree_scene_set_environment_intensity() controls its intensity.
+ */
 void
 gthree_mesh_standard_material_set_env_map_intensity (GthreeMeshStandardMaterial *standard,
                                                      float value)

@@ -4,6 +4,13 @@
 #include "gthreeperspectivecamera.h"
 #include "gthreeprivate.h"
 
+/**
+ * GthreePerspectiveCamera:
+ *
+ * A perspective projection makes distant objects appear smaller. Field of view measures the
+ * vertical angle, while the aspect ratio sets the horizontal framing for a given viewport.
+ */
+
 typedef struct {
   float fov;
   float aspect;
@@ -127,6 +134,17 @@ gthree_perspective_camera_init (GthreePerspectiveCamera *perspective)
   priv->aspect = 1;
 }
 
+/**
+ * gthree_perspective_camera_new:
+ * @fov: the vertical field of view in degrees
+ * @aspect: the viewport width divided by its height
+ * @near: a positive near clipping distance
+ * @far: a far clipping distance greater than @near, or `INFINITY`
+ *
+ * Creates a camera with perspective projection.
+ *
+ * Returns: (transfer full): a new #GthreePerspectiveCamera
+ */
 GthreePerspectiveCamera *
 gthree_perspective_camera_new (float fov, float aspect, float near, float far)
 {
@@ -134,6 +152,14 @@ gthree_perspective_camera_new (float fov, float aspect, float near, float far)
                        near, "far", far, NULL);
 }
 
+/**
+ * gthree_perspective_camera_set_fov:
+ * @perspective: a perspective camera
+ * @aspect: the vertical field of view in degrees
+ *
+ * Updates the field of view and immediately recalculates the projection. Larger fields of
+ * view show more of the scene.
+ */
 void
 gthree_perspective_camera_set_fov (GthreePerspectiveCamera *perspective, float fov)
 {
@@ -147,6 +173,12 @@ gthree_perspective_camera_set_fov (GthreePerspectiveCamera *perspective, float f
   g_object_notify_by_pspec (G_OBJECT (perspective), obj_props[PROP_FOV]);
 }
 
+/**
+ * gthree_perspective_camera_get_fov:
+ * @perspective: a perspective camera
+ *
+ * Returns: the vertical field of view in degrees
+ */
 float
 gthree_perspective_camera_get_fov (GthreePerspectiveCamera *perspective)
 {
@@ -156,6 +188,14 @@ gthree_perspective_camera_get_fov (GthreePerspectiveCamera *perspective)
   return priv->fov;
 }
 
+/**
+ * gthree_perspective_camera_set_aspect:
+ * @perspective: a perspective camera
+ * @aspect: the viewport width divided by its height
+ *
+ * Updates the aspect ratio and immediately recalculates the projection. Call this after
+ * resizing the viewport.
+ */
 void
 gthree_perspective_camera_set_aspect (GthreePerspectiveCamera *perspective, float aspect)
 {
@@ -169,6 +209,12 @@ gthree_perspective_camera_set_aspect (GthreePerspectiveCamera *perspective, floa
   g_object_notify_by_pspec (G_OBJECT (perspective), obj_props[PROP_ASPECT]);
 }
 
+/**
+ * gthree_perspective_camera_get_aspect:
+ * @perspective: a perspective camera
+ *
+ * Returns: the width-to-height aspect ratio
+ */
 float
 gthree_perspective_camera_get_aspect (GthreePerspectiveCamera *perspective)
 {

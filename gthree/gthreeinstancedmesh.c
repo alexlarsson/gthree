@@ -7,6 +7,14 @@
 #include "gthreerawtexture.h"
 #include "gthreeraycaster.h"
 
+/**
+ * GthreeInstancedMesh:
+ *
+ * Draws many copies of geometry and materials as a single scene node. Each instance has its
+ * own local transform and can have its own color and morph influences. Raycasting reports a
+ * hit's instance index in #GthreeRayIntersection.
+ */
+
 typedef struct {
   int count;
   int allocated_count;
@@ -23,6 +31,17 @@ typedef struct {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeInstancedMesh, gthree_instanced_mesh, GTHREE_TYPE_MESH)
 
+/**
+ * gthree_instanced_mesh_new:
+ * @geometry: the geometry shared by the instances
+ * @material: their initial material
+ * @count: the number of instance slots to allocate and initially draw
+ *
+ * Creates an instanced mesh. Each instance matrix starts as the identity. Use
+ * gthree_instanced_mesh_set_count() to draw fewer than the allocated number of instances.
+ *
+ * Returns: (transfer full): a new #GthreeInstancedMesh
+ */
 GthreeInstancedMesh *
 gthree_instanced_mesh_new (GthreeGeometry *geometry, GthreeMaterial *material, int count)
 {
@@ -194,6 +213,14 @@ gthree_instanced_mesh_get_count (GthreeInstancedMesh *mesh)
   return priv->count;
 }
 
+/**
+ * gthree_instanced_mesh_set_count:
+ * @mesh: an instanced mesh
+ * @count: how many instances to draw, between zero and the allocated capacity
+ *
+ * Changes the active prefix of the instance array. The allocated capacity and the contents
+ * of the instance slots stay the same.
+ */
 void
 gthree_instanced_mesh_set_count (GthreeInstancedMesh *mesh, int count)
 {
@@ -203,6 +230,15 @@ gthree_instanced_mesh_set_count (GthreeInstancedMesh *mesh, int count)
   priv->count = count;
 }
 
+/**
+ * gthree_instanced_mesh_set_matrix_at:
+ * @mesh: an instanced mesh
+ * @index: the zero-based instance slot within the allocated capacity
+ * @matrix: the transform relative to the instanced mesh
+ *
+ * Copies the matrix and marks the instance data for upload. The mesh's world transform
+ * applies on top of the instance transform.
+ */
 void
 gthree_instanced_mesh_set_matrix_at (GthreeInstancedMesh *mesh,
                                      int index,
@@ -220,6 +256,14 @@ gthree_instanced_mesh_set_matrix_at (GthreeInstancedMesh *mesh,
   gthree_attribute_set_needs_update (priv->instance_matrix);
 }
 
+/**
+ * gthree_instanced_mesh_get_matrix_at:
+ * @mesh: an instanced mesh
+ * @index: the zero-based instance slot within the allocated capacity
+ * @matrix: (out caller-allocates): storage for the instance transform
+ *
+ * Copies the instance's local transform into @matrix.
+ */
 void
 gthree_instanced_mesh_get_matrix_at (GthreeInstancedMesh *mesh,
                                      int index,
@@ -232,6 +276,15 @@ gthree_instanced_mesh_get_matrix_at (GthreeInstancedMesh *mesh,
   gthree_attribute_get_matrix (priv->instance_matrix, index, matrix);
 }
 
+/**
+ * gthree_instanced_mesh_set_color_at:
+ * @mesh: an instanced mesh
+ * @index: the zero-based instance slot within the allocated capacity
+ * @color: the instance color multiplier in linear sRGB
+ *
+ * Sets the color and marks the data for upload. The first call creates the color attribute
+ * with white as the default for other instances.
+ */
 void
 gthree_instanced_mesh_set_color_at (GthreeInstancedMesh *mesh,
                                     int index,
