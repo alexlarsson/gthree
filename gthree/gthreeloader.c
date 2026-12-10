@@ -2363,9 +2363,8 @@ rad_to_deg (float rad)
 }
 
 static gboolean
-add_node_children (GthreeLoader *loader, GthreeObject *parent, JsonNode *node, GError **error)
+add_node_children (GPtrArray *nodes, GthreeObject *parent, JsonNode *node, GError **error)
 {
-  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
   if (!JSON_NODE_HOLDS_ARRAY (node))
     {
       g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
@@ -2377,14 +2376,14 @@ add_node_children (GthreeLoader *loader, GthreeObject *parent, JsonNode *node, G
   for (guint i = 0; i < json_array_get_length (children); i++)
     {
       gint64 index = get_json_int (json_array_get_element (children, i), -1);
-      if (index < 0 || index >= priv->nodes->len)
+      if (index < 0 || index >= nodes->len)
         {
           g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                        "Invalid glTF node reference %" G_GINT64_FORMAT, index);
           return FALSE;
         }
 
-      GthreeObject *child = g_ptr_array_index (priv->nodes, index);
+      GthreeObject *child = g_ptr_array_index (nodes, index);
       for (GthreeObject *ancestor = parent; ancestor;
            ancestor = gthree_object_get_parent (ancestor))
         {
@@ -2395,7 +2394,7 @@ add_node_children (GthreeLoader *loader, GthreeObject *parent, JsonNode *node, G
               return FALSE;
             }
         }
-      if (!GTHREE_IS_SCENE (parent) && gthree_object_get_parent (child))
+      if (gthree_object_get_parent (child))
         {
           g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                        "glTF node %" G_GINT64_FORMAT " has more than one parent", index);
@@ -2408,9 +2407,10 @@ add_node_children (GthreeLoader *loader, GthreeObject *parent, JsonNode *node, G
 }
 
 static gboolean
-parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **error)
+parse_nodes (GthreeLoader *loader, JsonObject *root, GPtrArray *nodes, GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  gboolean clone = nodes != priv->nodes;
   JsonArray *nodes_j = NULL;
   guint len;
   int i;
@@ -2476,17 +2476,20 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
           gthree_object_set_name (node, name);
         }
 
-      g_ptr_array_add (priv->nodes, g_steal_pointer (&node));
+      if (clone)
+        gthree_object_set_uuid (node, gthree_object_get_uuid (g_ptr_array_index (priv->nodes, i)));
+
+      g_ptr_array_add (nodes, g_steal_pointer (&node));
     }
 
   /* Then apply the hierarchy */
   for (i = 0; i < len; i++)
     {
       JsonObject *node_j = json_array_get_object_element (nodes_j, i);
-      GthreeObject *parent = g_ptr_array_index (priv->nodes, i);
+      GthreeObject *parent = g_ptr_array_index (nodes, i);
 
       JsonNode *children = json_object_get_member (node_j, "children");
-      if (children && !add_node_children (loader, parent, children, error))
+      if (children && !add_node_children (nodes, parent, children, error))
         return FALSE;
     }
 
@@ -2494,7 +2497,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
   for (i = 0; i < len; i++)
     {
       JsonObject *node_j = json_array_get_object_element (nodes_j, i);
-      GthreeObject *node = g_ptr_array_index (priv->nodes, i);
+      GthreeObject *node = g_ptr_array_index (nodes, i);
 
       if (json_object_has_member (node_j, "mesh"))
         {
@@ -2507,11 +2510,9 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
             }
           Mesh *mesh_info = g_ptr_array_index (priv->meshes, mesh_id);
           Skin *skin = NULL;
-          GthreeGroup *group = NULL;
+          GthreeObject *original_mesh = clone ? priv->node_infos[i].mesh_object : NULL;
           GthreeObject *toplevel = NULL;
           GthreeObject *parent = node;
-          int j;
-
           g_autoptr(GArray) node_weights = NULL;
           JsonNode *weights_j = json_object_get_member (node_j, "weights");
           if (weights_j)
@@ -2538,12 +2539,14 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
 
           if (mesh_info->primitives->len > 1)
             {
-              group = gthree_group_new ();
+              g_autoptr(GthreeGroup) group = gthree_group_new ();
               gthree_object_add_child (node, GTHREE_OBJECT (group));
               parent = toplevel = GTHREE_OBJECT (group);
+              if (original_mesh)
+                original_mesh = gthree_object_get_first_child (original_mesh);
             }
 
-          for (j = 0; j < mesh_info->primitives->len; j++)
+          for (guint j = 0; j < mesh_info->primitives->len; j++)
             {
               Primitive *primitive = g_ptr_array_index (mesh_info->primitives, j);
               GthreeMaterial *base_material = primitive->material;
@@ -2575,8 +2578,6 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                   if (cache_key.use_skinning)
                     gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (material), TRUE);
 
-                  //TODO: if (cache_key.use_vertex_tangents)
-
                   if (cache_key.use_morph_targets)
                     gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), TRUE);
                   if (cache_key.use_morph_normals)
@@ -2586,13 +2587,9 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                   g_ptr_array_add (priv->final_materials, material);
                 }
 
-              /* TODO: more cache keys
-               * var useFlatShading = geometry.attributes.normal === undefined;
-               */
-
               if (skin != NULL)
                 {
-                  GthreeSkeleton *skeleton;
+                  g_autoptr(GthreeSkeleton) skeleton = NULL;
                   g_autofree GthreeBone **bones = g_new0 (GthreeBone *, skin->joints->len);
                   g_autofree graphene_matrix_t *bone_inverses =
                       g_new0 (graphene_matrix_t, skin->joints->len);
@@ -2600,8 +2597,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
 
                   for (b = 0; b < skin->joints->len; b++)
                     {
-                      bones[b] =
-                          g_ptr_array_index (priv->nodes, g_array_index (skin->joints, int, b));
+                      bones[b] = g_ptr_array_index (nodes, g_array_index (skin->joints, int, b));
                       graphene_matrix_init_identity (&bone_inverses[b]);
                     }
 
@@ -2623,7 +2619,8 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                     }
 
                   // From three.js, see #15319
-                  gthree_skinned_mesh_normalize_skin_weights (GTHREE_SKINNED_MESH (mesh));
+                  if (!clone)
+                    gthree_skinned_mesh_normalize_skin_weights (GTHREE_SKINNED_MESH (mesh));
 
                   skeleton = gthree_skeleton_new (bones, skin->joints->len, bone_inverses);
                   gthree_skinned_mesh_bind (GTHREE_SKINNED_MESH (mesh), skeleton,
@@ -2647,12 +2644,21 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
                   memcpy (morph_targets->data, weights->data, weights->len * sizeof (float));
                 }
 
+              // Animation track paths can target unnamed meshes by UUID.
+              if (original_mesh)
+                {
+                  gthree_object_set_uuid (GTHREE_OBJECT (mesh),
+                                          gthree_object_get_uuid (original_mesh));
+                  original_mesh = gthree_object_get_next_sibling (original_mesh);
+                }
+
               gthree_object_add_child (parent, GTHREE_OBJECT (mesh));
               if (toplevel == NULL)
                 toplevel = GTHREE_OBJECT (mesh);
             }
 
-          priv->node_infos[i].mesh_object = toplevel;
+          if (!clone)
+            priv->node_infos[i].mesh_object = toplevel;
           if (mesh_info->name && toplevel)
             gthree_object_set_name (GTHREE_OBJECT (toplevel), mesh_info->name);
         }
@@ -2667,7 +2673,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **
               return FALSE;
             }
           Camera *camera = g_ptr_array_index (priv->cameras, camera_id);
-          GthreeCamera *camera_node = NULL;
+          g_autoptr(GthreeCamera) camera_node = NULL;
 
           if (camera->perspective)
             camera_node = (GthreeCamera *) gthree_perspective_camera_new (
@@ -2731,7 +2737,32 @@ parse_scenes (GthreeLoader *loader, JsonObject *root, GError **error)
         }
 
       JsonNode *children = json_object_get_member (scene_j, "nodes");
-      if (children && !add_node_children (loader, GTHREE_OBJECT (scene), children, error))
+      GPtrArray *nodes = priv->nodes;
+      g_autoptr(GPtrArray) scene_nodes = NULL;
+      if (children && JSON_NODE_HOLDS_ARRAY (children))
+        {
+          JsonArray *roots = json_node_get_array (children);
+          for (guint j = 0; j < json_array_get_length (roots); j++)
+            {
+              gint64 index = get_json_int (json_array_get_element (roots, j), -1);
+              if (index < 0 || index >= nodes->len)
+                continue;
+
+              GthreeObject *node = g_ptr_array_index (nodes, index);
+              GthreeObject *parent = gthree_object_get_parent (node);
+              if (parent && GTHREE_IS_SCENE (parent))
+                {
+                  // Recreate the whole hierarchy so meshes and skin joints use the same nodes.
+                  scene_nodes = g_ptr_array_new_with_free_func (g_object_unref);
+                  if (!parse_nodes (loader, root, scene_nodes, error))
+                    return FALSE;
+                  nodes = scene_nodes;
+                  break;
+                }
+            }
+        }
+
+      if (children && !add_node_children (nodes, GTHREE_OBJECT (scene), children, error))
         return FALSE;
 
       g_ptr_array_add (priv->scenes, g_steal_pointer (&scene));
@@ -3158,7 +3189,7 @@ gthree_loader_parse_gltf (GBytes *data,
   if (!parse_skins (loader, root, error))
     return NULL;
 
-  if (!parse_nodes (loader, root, base_path, error))
+  if (!parse_nodes (loader, root, priv->nodes, error))
     return NULL;
 
   if (!parse_scenes (loader, root, error))

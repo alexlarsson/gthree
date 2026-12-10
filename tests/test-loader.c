@@ -64,6 +64,44 @@ morph_hierarchy (gconstpointer data)
 }
 
 static void
+shared_scene_roots (void)
+{
+  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  JsonArray *scenes = json_object_get_array_member (root, "scenes");
+  json_array_add_element (scenes, json_node_copy (json_array_get_element (scenes, 0)));
+  JsonObject *mesh =
+      json_array_get_object_element (json_object_get_array_member (root, "meshes"), 0);
+  json_object_remove_member (mesh, "name");
+  JsonArray *primitives = json_object_get_array_member (mesh, "primitives");
+  json_array_add_element (primitives, json_node_copy (json_array_get_element (primitives, 0)));
+
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+  GthreeObject *first = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  GthreeObject *second = GTHREE_OBJECT (gthree_loader_get_scene (loader, 1));
+  g_assert_true (gthree_object_get_first_child (first) != gthree_object_get_first_child (second));
+  g_autoptr(GList) first_meshes = gthree_object_find_by_type (first, GTHREE_TYPE_MESH);
+  g_autoptr(GList) second_meshes = gthree_object_find_by_type (second, GTHREE_TYPE_MESH);
+  g_assert_cmpuint (g_list_length (first_meshes), ==, 3);
+  g_assert_cmpuint (g_list_length (second_meshes), ==, 3);
+
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (second);
+  gthree_animation_action_play (gthree_animation_mixer_clip_action (mixer, clip, NULL));
+  gthree_animation_mixer_update (mixer, 0.5);
+  for (GList *a = first_meshes, *b = second_meshes; a; a = a->next, b = b->next)
+    {
+      g_assert_true (a->data != b->data);
+      g_assert_true (gthree_mesh_get_geometry (a->data) == gthree_mesh_get_geometry (b->data));
+      GArray *first_weights = gthree_mesh_get_morph_targets (a->data);
+      GArray *second_weights = gthree_mesh_get_morph_targets (b->data);
+      gboolean animated = gthree_object_get_name (b->data) == NULL;
+      g_assert_cmpfloat (g_array_index (first_weights, float, 0), ==, 0);
+      g_assert_cmpfloat (g_array_index (second_weights, float, 0), ==, animated ? 0.5 : 0);
+    }
+}
+
+static void
 default_materials (void)
 {
   g_autoptr(JsonParser) parser = load_fixture ();
@@ -788,6 +826,7 @@ int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/loader/shared-scene-roots", shared_scene_roots);
   g_test_add_func ("/loader/default-materials", default_materials);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/camera-projections", camera_projections);
