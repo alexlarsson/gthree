@@ -765,6 +765,7 @@ supports_extension (const char *extension)
     "KHR_materials_unlit",
     "KHR_materials_emissive_strength",
     "KHR_lights_punctual",
+    "KHR_mesh_quantization",
     "KHR_texture_transform",
     "KHR_materials_clearcoat",
     "KHR_materials_sheen",
@@ -2030,10 +2031,86 @@ gltl_attribute_name_to_gthree (const char *attr_name)
     return attr_name;
 }
 
+static float
+normalized_component_scale (GthreeAttributeType type)
+{
+  switch (type)
+    {
+    case GTHREE_ATTRIBUTE_TYPE_INT8:
+      return 1.f / 127;
+    case GTHREE_ATTRIBUTE_TYPE_UINT8:
+      return 1.f / 255;
+    case GTHREE_ATTRIBUTE_TYPE_INT16:
+      return 1.f / 32767;
+    case GTHREE_ATTRIBUTE_TYPE_UINT16:
+      return 1.f / 65535;
+    default:
+      return 0;
+    }
+}
+
+static gboolean
+expand_quantized_attributes (GthreeGeometry *geometry, GList *semantics, GError **error)
+{
+  for (GList *l = semantics; l; l = l->next)
+    {
+      const char *semantic = l->data;
+      if (!g_str_equal (semantic, "POSITION") && !g_str_equal (semantic, "NORMAL") &&
+          !g_str_equal (semantic, "TANGENT") && !g_str_has_prefix (semantic, "TEXCOORD_"))
+        continue;
+
+      const char *name = gltl_attribute_name_to_gthree (semantic);
+      GthreeAttribute *attribute = gthree_geometry_get_attribute (geometry, name);
+      if (!attribute ||
+          gthree_attribute_get_attribute_type (attribute) == GTHREE_ATTRIBUTE_TYPE_FLOAT)
+        continue;
+
+      float scale = normalized_component_scale (gthree_attribute_get_attribute_type (attribute));
+      int count = gthree_attribute_get_count (attribute);
+      int size = gthree_attribute_get_item_size (attribute);
+      if (scale == 0 || count > G_MAXINT / (size * sizeof (float)))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Invalid quantized glTF %s attribute", semantic);
+          return FALSE;
+        }
+
+      // TODO: Keep quantized vertex buffers once CPU bounds, picking and morphing support them.
+      g_autoptr(GthreeAttribute) expanded =
+                    gthree_attribute_new (name, GTHREE_ATTRIBUTE_TYPE_FLOAT, count, size, FALSE);
+      gboolean normalized = gthree_attribute_get_normalized (attribute);
+      for (int i = 0; i < count; i++)
+        {
+          float *values = gthree_attribute_peek_float_at (expanded, i);
+          gthree_attribute_array_get_elements_as_float (
+              gthree_attribute_get_array (attribute), i,
+              gthree_attribute_get_item_offset (attribute), values, size);
+          if (normalized)
+            for (int c = 0; c < size; c++)
+              values[c] = MAX (values[c] * scale, -1.f);
+        }
+      gthree_geometry_add_attribute (geometry, name, expanded);
+    }
+
+  return TRUE;
+}
+
+static float
+morph_delta_scale (Accessor *delta, gboolean quantized)
+{
+  GthreeAttributeType type = gthree_attribute_array_get_attribute_type (delta->array);
+  if (type == GTHREE_ATTRIBUTE_TYPE_FLOAT)
+    return 1;
+  if (quantized && (type == GTHREE_ATTRIBUTE_TYPE_INT8 || type == GTHREE_ATTRIBUTE_TYPE_INT16))
+    return delta->normalized ? normalized_component_scale (type) : 1;
+  return 0;
+}
+
 static gboolean
 add_morph_targets (GthreeLoader *loader,
                    JsonNode *targets_node,
                    GthreeGeometry *geometry,
+                   gboolean quantized,
                    GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
@@ -2073,11 +2150,10 @@ add_morph_targets (GthreeLoader *loader,
                                     ? g_ptr_array_index (priv->accessors, index)
                                     : NULL;
 
-              if (!delta || delta->item_size != 3 ||
+              float scale = delta ? morph_delta_scale (delta, quantized) : 0;
+              if (scale == 0 || delta->item_size != 3 ||
                   gthree_attribute_get_item_size (base) != (k == 2 ? 4 : 3) ||
                   delta->count != gthree_attribute_get_count (base) ||
-                  gthree_attribute_array_get_attribute_type (delta->array) !=
-                      GTHREE_ATTRIBUTE_TYPE_FLOAT ||
                   gthree_attribute_array_get_attribute_type (gthree_attribute_get_array (base)) !=
                       GTHREE_ATTRIBUTE_TYPE_FLOAT)
                 {
@@ -2089,11 +2165,16 @@ add_morph_targets (GthreeLoader *loader,
               // glTF stores deltas, while Gthree stores absolute morph attributes.
               for (int j = 0; j < delta->count; j++)
                 {
-                  float x, y, z, dx, dy, dz;
+                  float x, y, z, displacement[3];
                   gthree_attribute_get_xyz (base, j, &x, &y, &z);
-                  gthree_attribute_array_get_xyz (delta->array, j, delta->item_offset, &dx, &dy,
-                                                  &dz);
-                  gthree_attribute_set_xyz (morph, j, x + dx, y + dy, z + dz);
+                  gthree_attribute_array_get_elements_as_float (delta->array, j, delta->item_offset,
+                                                                displacement,
+                                                                G_N_ELEMENTS (displacement));
+                  if (scale != 1)
+                    for (guint c = 0; c < G_N_ELEMENTS (displacement); c++)
+                      displacement[c] = MAX (displacement[c] * scale, -1.f);
+                  gthree_attribute_set_xyz (morph, j, x + displacement[0], y + displacement[1],
+                                            z + displacement[2]);
                 }
             }
 
@@ -2140,6 +2221,8 @@ static gboolean
 parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  gboolean quantized =
+      g_strv_contains ((const char *const *) priv->extensions_required, "KHR_mesh_quantization");
   JsonArray *meshes_j = NULL;
   guint len;
   int i;
@@ -2241,11 +2324,10 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
                       return FALSE;
                     }
                   Accessor *accessor = g_ptr_array_index (priv->accessors, accessor_index);
-                  GthreeAttribute *attribute;
-
-                  attribute = gthree_attribute_new_with_array_interleaved (
-                      gthree_name, accessor->array, accessor->normalized, accessor->item_size,
-                      accessor->item_offset, accessor->count);
+                  g_autoptr(GthreeAttribute) attribute =
+                                gthree_attribute_new_with_array_interleaved (
+                                    gthree_name, accessor->array, accessor->normalized,
+                                    accessor->item_size, accessor->item_offset, accessor->count);
                   gthree_geometry_add_attribute (primitive->geometry, gthree_name, attribute);
                 }
 
@@ -2271,8 +2353,12 @@ parse_meshes (GthreeLoader *loader, JsonObject *root, GError **error)
           if (json_object_has_member (primitive_j, "material"))
             material = get_uint_member (primitive_j, "material", -1);
 
+          if (quantized && !expand_quantized_attributes (primitive->geometry, members, error))
+            return FALSE;
+
           JsonNode *targets = json_object_get_member (primitive_j, "targets");
-          if (targets && !add_morph_targets (loader, targets, primitive->geometry, error))
+          if (targets &&
+              !add_morph_targets (loader, targets, primitive->geometry, quantized, error))
             return FALSE;
 
           if (material != -1)
@@ -3020,19 +3106,7 @@ animation_output_scale (Accessor *accessor)
   if (!accessor->normalized)
     return 0;
 
-  switch (type)
-    {
-    case GTHREE_ATTRIBUTE_TYPE_INT8:
-      return 1.f / 127;
-    case GTHREE_ATTRIBUTE_TYPE_UINT8:
-      return 1.f / 255;
-    case GTHREE_ATTRIBUTE_TYPE_INT16:
-      return 1.f / 32767;
-    case GTHREE_ATTRIBUTE_TYPE_UINT16:
-      return 1.f / 65535;
-    default:
-      return 0;
-    }
+  return normalized_component_scale (type);
 }
 
 static void

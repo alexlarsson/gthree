@@ -496,6 +496,65 @@ sparse_accessor (gconstpointer data)
 }
 
 static void
+quantized_mesh (void)
+{
+  const guint8 payload[] = {
+    100, 0, 56,  255, 0, 0, 0,   0,   200, 0,   0, 0, 0, 0, 0,   0, 100, 0, 100,
+    0,   0, 0,   0,   0, 0, 0,   127, 0,   128, 0, 0, 0, 0, 127, 0, 0,   0, 255,
+    0,   0, 128, 0,   0, 0, 255, 255, 0,   0,   1, 0, 0, 0, 246, 2, 0,
+  };
+  g_autoptr(GString) json = g_string_new ("{");
+  append_asset_buffer (json, payload, sizeof payload);
+  g_string_append (
+      json,
+      "\"extensionsUsed\":[\"KHR_mesh_quantization\"],"
+      "\"extensionsRequired\":[\"KHR_mesh_quantization\"],"
+      "\"bufferViews\":[{\"buffer\":0,\"byteLength\":24,\"byteStride\":8},"
+      "{\"buffer\":0,\"byteOffset\":24,\"byteLength\":12,\"byteStride\":4},"
+      "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12,\"byteStride\":4},"
+      "{\"buffer\":0,\"byteOffset\":48,\"byteLength\":1},"
+      "{\"buffer\":0,\"byteOffset\":52,\"byteLength\":3}],"
+      "\"accessors\":[{\"bufferView\":0,\"componentType\":5122,\"count\":3,\"type\":\"VEC3\"},"
+      "{\"bufferView\":1,\"componentType\":5120,\"normalized\":true,\"count\":3,\"type\":\"VEC3\"},"
+      "{\"bufferView\":2,\"componentType\":5121,\"normalized\":true,\"count\":3,\"type\":\"VEC2\"},"
+      "{\"componentType\":5120,\"count\":3,\"type\":\"VEC3\",\"sparse\":{\"count\":1,"
+      "\"indices\":{\"bufferView\":3,\"componentType\":5121},\"values\":{\"bufferView\":4}}}],"
+      "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2},"
+      "\"targets\":[{\"POSITION\":3}]}]}],"
+      "\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}]}");
+
+  g_autoptr(JsonParser) parser = json_parser_new ();
+  g_assert_true (json_parser_load_from_data (parser, json->str, json->len, NULL));
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
+  g_autoptr(GthreeLoader) loader = parse_fixture_with_options (parser, options);
+  g_autoptr(GList) meshes = gthree_object_find_by_type (
+      GTHREE_OBJECT (gthree_loader_get_scene (loader, 0)), GTHREE_TYPE_MESH);
+  g_assert_nonnull (meshes);
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (meshes->data);
+  GthreeAttribute *position = gthree_geometry_get_position (geometry);
+  GthreeAttribute *normal = gthree_geometry_get_normal (geometry);
+  GthreeAttribute *uv = gthree_geometry_get_attribute (geometry, "uv");
+
+  g_assert_cmpint (gthree_attribute_get_attribute_type (position), ==, GTHREE_ATTRIBUTE_TYPE_FLOAT);
+  g_assert_cmpfloat (gthree_attribute_peek_float_at (position, 0)[1], ==, -200);
+  g_assert_cmpfloat (gthree_attribute_peek_float_at (normal, 1)[0], ==, -1);
+  g_assert_cmpfloat_with_epsilon (gthree_attribute_peek_float_at (uv, 1)[0], 128.f / 255, 0.000001);
+
+  GPtrArray *morphs = gthree_geometry_get_morph_attributes (geometry, "position");
+  const float expected[] = { 190, 2, 0 };
+  g_assert_cmpmem (gthree_attribute_peek_float_at (morphs->pdata[0], 1), sizeof expected, expected,
+                   sizeof expected);
+
+  const graphene_box_t *bounds = gthree_geometry_get_bounding_box (geometry);
+  graphene_point3d_t min, max;
+  graphene_box_get_min (bounds, &min);
+  graphene_box_get_max (bounds, &max);
+  g_assert_cmpfloat (min.y, ==, -200);
+  g_assert_cmpfloat (max.x, ==, 200);
+}
+
+static void
 gltf_morph_tangents_and_weights (void)
 {
   static const float values[] = {
@@ -942,6 +1001,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/unlit-material", unlit_material);
   g_test_add_func ("/loader/emissive-strength", emissive_strength);
   g_test_add_func ("/loader/punctual-lights", punctual_lights);
+  g_test_add_func ("/loader/quantized-mesh", quantized_mesh);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/camera-projections", camera_projections);
   g_test_add_func ("/loader/zero-ior", zero_ior);
