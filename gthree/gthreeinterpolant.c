@@ -286,7 +286,9 @@ gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
             break;
 
           t0 = t1;
-          t1 = pp[++i1]; // This is ok, because we checked pp_len above
+          if (++i1 == pp_len)
+            continue;
+          t1 = pp[i1];
           if (t < t1)
             {
               priv->cached_index = i1;
@@ -303,11 +305,10 @@ gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
       int give_up_at;
 
       // Did we loop back to 0? Quick check
-      float t1global = pp[1];
-      if (t < t1global)
+      if (pp_len > 1 && t < pp[1])
         {
           i1 = 2; // + 1, using the scan for the details
-          t0 = t1global;
+          t0 = pp[1];
         }
 
       give_up_at = i1 - 2;

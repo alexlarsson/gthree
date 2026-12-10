@@ -118,6 +118,71 @@ rotation (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+hdr_environment (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  static const char header[] = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 8\n";
+  static const guint8 north[] = { 2,   2,   0,   8, 132, 0, 4,   128, 128,
+                                  128, 128, 136, 0, 136, 0, 136, 131 };
+  static const guint8 south[] = { 2, 2, 0, 8, 136, 0, 136, 0, 136, 128, 136, 131 };
+  g_autoptr(GByteArray) image = g_byte_array_new ();
+  g_byte_array_append (image, (const guint8 *) header, sizeof header - 1);
+  for (int i = 0; i < 2; i++)
+    g_byte_array_append (image, north, sizeof north);
+  for (int i = 0; i < 2; i++)
+    g_byte_array_append (image, south, sizeof south);
+  g_autoptr(GBytes) bytes = g_byte_array_free_to_bytes (g_steal_pointer (&image));
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeTexture) texture = gthree_loader_parse_hdr (bytes, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (texture);
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (22, 1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (1, 1, 1, 1);
+  g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (plane, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (17, 17);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+
+  graphene_vec3_t white;
+  gthree_mesh_standard_material_set_emissive_color (material, graphene_vec3_init (&white, 1, 1, 1));
+  gthree_mesh_standard_material_set_emissive_map (material, texture);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  float pixel[4];
+  glReadPixels (12, 12, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 4.015625, 0.01);
+  g_assert_cmpfloat (pixel[2], <, 0.03);
+  glReadPixels (12, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat (pixel[0], <, 0.03);
+  g_assert_cmpfloat_with_epsilon (pixel[2], 4.015625, 0.01);
+
+  gthree_mesh_standard_material_set_emissive_map (material, NULL);
+  gthree_mesh_standard_material_set_emissive_color (material, graphene_vec3_init (&white, 0, 0, 0));
+  gthree_mesh_standard_material_set_metalness (material, 1);
+  gthree_mesh_standard_material_set_roughness (material, 0);
+  gthree_texture_set_mapping (texture, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
+  gthree_scene_set_environment (scene, texture);
+  gthree_scene_set_environment_rotation_xyz (scene, 45, 0, 0);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (8, 8, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat (pixel[0], >, 3);
+  g_assert_cmpfloat (pixel[2], <, 0.1);
+  gthree_scene_set_environment_rotation_xyz (scene, -45, 0, 0);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  glReadPixels (8, 8, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat (pixel[0], <, 0.1);
+  g_assert_cmpfloat (pixel[2], >, 3);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -126,5 +191,6 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/rotation/captured-cubemap", Fixture, GINT_TO_POINTER (TRUE), setup, rotation,
               teardown);
+  g_test_add ("/rotation/hdr-environment", Fixture, NULL, setup, hdr_environment, teardown);
   return g_test_run ();
 }

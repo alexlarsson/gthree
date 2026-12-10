@@ -2558,7 +2558,7 @@ load_glb_model (const char *filename, GthreeLoader **out_loader)
     }
 
   g_autoptr(GError) error = NULL;
-  GthreeLoader *loader = gthree_loader_parse_gltf (bytes, NULL, &error);
+  GthreeLoader *loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
   if (!loader)
     {
       g_warning ("Failed to parse %s: %s", filename, error->message);

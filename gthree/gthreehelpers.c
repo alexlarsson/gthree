@@ -155,7 +155,7 @@ gthree_plane_helper_class_init (GthreePlaneHelperClass *klass)
                                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   plane_props[PLANE_PROP_PLANE] = g_param_spec_boxed (
       "plane", "Plane", "Plane", GRAPHENE_TYPE_PLANE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  plane_props[PLANE_PROP_SIZE] = g_param_spec_float ("size", "Size", "Size", 0.f, 100000000.f, 1.0f,
+  plane_props[PLANE_PROP_SIZE] = g_param_spec_float ("size", "Size", "Size", 0.f, G_MAXFLOAT, 1.0f,
                                                      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, PLANE_N_PROPS, plane_props);

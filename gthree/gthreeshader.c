@@ -632,6 +632,7 @@ static GthreeUniformsDefinition cube_uniforms[] = {
 static const char *equirect_uniform_libs[] = { NULL };
 static GthreeUniformsDefinition equirect_uniforms[] = {
   { "tEquirect", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "backgroundRotation", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
 };
 
 static const char *distanceRGBA_uniform_libs[] = { "common", "displacementmap", NULL };

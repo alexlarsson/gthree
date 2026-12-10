@@ -665,6 +665,8 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (vertex, "#define USE_UV3\n");
       if (parameters->points_uvs)
         g_string_append (vertex, "#define USE_POINTS_UV\n");
+      if (parameters->mesh_points)
+        g_string_append (vertex, "#define MESH_POINTS\n");
 
       if (parameters->flat_shading)
         g_string_append (vertex, "#define FLAT_SHADED\n");
@@ -690,6 +692,8 @@ gthree_program_new (GthreeShader *shader,
         }
       if (parameters->morph_normals && !parameters->flat_shading)
         g_string_append (vertex, "#define USE_MORPHNORMALS\n");
+      if (parameters->morph_tangents)
+        g_string_append (vertex, "#define USE_MORPHTANGENTS\n");
       if (parameters->morph_colors)
         g_string_append (vertex, "#define USE_MORPHCOLORS\n");
 
@@ -881,6 +885,8 @@ gthree_program_new (GthreeShader *shader,
 
       if (parameters->flat_shading)
         g_string_append (fragment, "#define FLAT_SHADED\n");
+      if (parameters->mesh_unlit_primitive)
+        g_string_append (fragment, "#define MESH_UNLIT_PRIMITIVE\n");
 
       if (parameters->double_sided)
         g_string_append (fragment, "#define DOUBLE_SIDED\n");

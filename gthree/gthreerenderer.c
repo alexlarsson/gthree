@@ -1632,6 +1632,9 @@ resolve_environment (GthreeRenderer *renderer, GthreeMaterial *material)
       env.texture = filtered;
       env.pmrem = gthree_texture_get_is_pmrem (filtered);
     }
+  else if (env.texture &&
+           gthree_texture_get_mapping (env.texture) == GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION)
+    env.texture = NULL;
   return env;
 }
 
@@ -1740,6 +1743,23 @@ init_material (GthreeRenderer *renderer,
   GthreeAttribute *color = gthree_geometry_get_attribute (geometry, "color");
   parameters.vertex_alphas =
       parameters.vertex_colors && color && gthree_attribute_get_item_size (color) == 4;
+  if (GTHREE_IS_MESH (object))
+    {
+      GthreeDrawMode mode = gthree_mesh_get_draw_mode (GTHREE_MESH (object));
+      parameters.mesh_points = mode == GTHREE_DRAW_MODE_POINTS;
+      if (mode >= GTHREE_DRAW_MODE_POINTS)
+        {
+          parameters.mesh_unlit_primitive = !gthree_geometry_get_normal (geometry);
+          if (parameters.mesh_unlit_primitive)
+            parameters.transmission = parameters.transmission_map = FALSE;
+          if (parameters.mesh_unlit_primitive ||
+              !gthree_geometry_has_attribute (geometry, "tangent"))
+            {
+              parameters.normal_map = parameters.clearcoat_normal_map = FALSE;
+              parameters.normal_map_object_space = parameters.normal_map_tangent_space = FALSE;
+            }
+        }
+    }
   if (GTHREE_IS_MESH_MATERIAL (material))
     {
       if (gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
@@ -1750,9 +1770,9 @@ init_material (GthreeRenderer *renderer,
                 GTHREE_IS_MESH_STANDARD_MATERIAL (material)))
         parameters.flat_shading = TRUE;
     }
-  parameters.vertex_tangents = !parameters.flat_shading &&
-                               gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
-                               (parameters.normal_map || parameters.anisotropy);
+  parameters.vertex_tangents =
+      !parameters.flat_shading && gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
+      (parameters.normal_map || parameters.clearcoat_normal_map || parameters.anisotropy);
   parameters.points_uvs = GTHREE_IS_POINTS (object) &&
                           gthree_geometry_get_attribute (geometry, "uv") != NULL &&
                           (parameters.map || parameters.alpha_map);
@@ -1760,16 +1780,23 @@ init_material (GthreeRenderer *renderer,
   GPtrArray *morph_pos = gthree_geometry_get_morph_attributes (geometry, "position");
   GPtrArray *morph_norm = gthree_geometry_get_morph_attributes (geometry, "normal");
   GPtrArray *morph_col = gthree_geometry_get_morph_attributes (geometry, "color");
+  GPtrArray *morph_tan = gthree_geometry_get_morph_attributes (geometry, "tangent");
   parameters.morph_targets = parameters.morph_targets && morph_pos && morph_pos->len > 0;
   parameters.morph_normals =
       parameters.morph_targets && parameters.morph_normals && morph_norm && morph_norm->len > 0;
   parameters.morph_colors = parameters.morph_targets && morph_col && morph_col->len > 0;
+  parameters.morph_tangents =
+      parameters.morph_targets && parameters.vertex_tangents && morph_tan && morph_tan->len > 0;
   parameters.instancing_morph = parameters.instancing_morph && parameters.morph_targets;
   if (parameters.morph_targets)
     {
       parameters.morph_targets_count = morph_pos->len;
-      parameters.morph_texture_stride =
-          parameters.morph_colors ? 3 : ((morph_norm && morph_norm->len > 0) ? 2 : 1);
+      if (morph_tan && morph_tan->len > 0)
+        parameters.morph_texture_stride = 4;
+      else if (parameters.morph_colors)
+        parameters.morph_texture_stride = 3;
+      else
+        parameters.morph_texture_stride = (morph_norm && morph_norm->len > 0) ? 2 : 1;
     }
 
   parameters.num_clipping_planes = priv->render_state->clipping.num_planes;
@@ -2288,8 +2315,6 @@ update_morphtargets (GthreeRenderer *renderer,
           influences_array[i] = v;
           base_influence -= v;
         }
-      if (base_influence < 0.0f)
-        base_influence = 0.0f;
 
       loc =
           gthree_program_lookup_uniform_location (program, GTHREE_QUARK (morphTargetBaseInfluence));
@@ -2359,7 +2384,10 @@ render_item_side (GthreeRenderer *renderer,
   if (!gthree_material_get_is_visible (material))
     return;
 
-  if (GTHREE_IS_MESH_MATERIAL (material) &&
+  GthreeDrawMode mesh_mode = GTHREE_IS_MESH (object)
+                                 ? gthree_mesh_get_draw_mode (GTHREE_MESH (object))
+                                 : GTHREE_DRAW_MODE_TRIANGLES;
+  if (mesh_mode < GTHREE_DRAW_MODE_POINTS && GTHREE_IS_MESH_MATERIAL (material) &&
       gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material)))
     wireframe = TRUE;
 
@@ -2452,7 +2480,7 @@ render_item_side (GthreeRenderer *renderer,
         }
       else
         {
-          switch (gthree_mesh_get_draw_mode (GTHREE_MESH (object)))
+          switch (mesh_mode)
             {
             default:
             case GTHREE_DRAW_MODE_TRIANGLES:
@@ -2464,7 +2492,21 @@ render_item_side (GthreeRenderer *renderer,
             case GTHREE_DRAW_MODE_TRIANGLE_FAN:
               draw_mode = GL_TRIANGLE_FAN;
               break;
+            case GTHREE_DRAW_MODE_POINTS:
+              draw_mode = GL_POINTS;
+              break;
+            case GTHREE_DRAW_MODE_LINES:
+              draw_mode = GL_LINES;
+              break;
+            case GTHREE_DRAW_MODE_LINE_LOOP:
+              draw_mode = GL_LINE_LOOP;
+              break;
+            case GTHREE_DRAW_MODE_LINE_STRIP:
+              draw_mode = GL_LINE_STRIP;
+              break;
             }
+          if (draw_mode == GL_LINES || draw_mode == GL_LINE_LOOP || draw_mode == GL_LINE_STRIP)
+            gthree_gl_state_set_line_width (&priv->gl_state, 1);
         }
     }
   else if (GTHREE_IS_LINE (object))
@@ -2771,6 +2813,21 @@ render_scene (GthreeRenderer *renderer,
   gthree_camera_get_proj_screen_matrix (camera, &priv->render_state->proj_screen_matrix);
   graphene_frustum_init_from_matrix (&priv->render_state->frustum,
                                      &priv->render_state->proj_screen_matrix);
+  if (gthree_camera_get_far (camera) == INFINITY)
+    {
+      // The infinite projection has no far plane for Graphene to normalize.
+      graphene_plane_t planes[6];
+      graphene_frustum_get_planes (&priv->render_state->frustum, planes);
+      for (int i = 0; i < G_N_ELEMENTS (planes); i++)
+        {
+          graphene_vec3_t normal;
+          graphene_plane_get_normal (&planes[i], &normal);
+          if (!(graphene_vec3_length (&normal) > 0))
+            graphene_plane_init (&planes[i], graphene_vec3_zero (), 1);
+        }
+      graphene_frustum_init (&priv->render_state->frustum, &planes[0], &planes[1], &planes[2],
+                             &planes[3], &planes[4], &planes[5]);
+    }
 
   gthree_clipping_begin (&priv->render_state->clipping, priv->clipping_planes,
                          priv->local_clipping_enabled, camera);

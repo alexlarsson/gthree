@@ -33,8 +33,21 @@ gthree_perspective_camera_update (GthreeCamera *camera)
   graphene_matrix_t *m =
       gthree_camera_get_projection_matrix_for_write (GTHREE_CAMERA (perspective));
 
-  graphene_matrix_init_perspective (m, priv->fov, priv->aspect, gthree_camera_get_near (camera),
-                                    gthree_camera_get_far (camera));
+  float near = gthree_camera_get_near (camera);
+  float far = gthree_camera_get_far (camera);
+  if (far == INFINITY)
+    {
+      float scale = 1.f / tanf (priv->fov * (G_PI / 360.0));
+      const float matrix[] = {
+        scale / priv->aspect, 0, 0, 0,
+        0, scale, 0, 0,
+        0, 0, -1, -1,
+        0, 0, -2 * near, 0,
+      };
+      graphene_matrix_init_from_float (m, matrix);
+    }
+  else
+    graphene_matrix_init_perspective (m, priv->fov, priv->aspect, near, far);
 }
 
 static void

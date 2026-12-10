@@ -1,4 +1,6 @@
+#include <errno.h>
 #include <graphene-gobject.h>
+#include <math.h>
 #include "prop-editor.h"
 #include "utils.h"
 
@@ -145,6 +147,33 @@ float_changed (GObject *object, GParamSpec *pspec, gpointer data)
     }
 
   g_value_unset (&val);
+}
+
+static void
+float_entry_changed (GObject *object, GParamSpec *pspec, gpointer data)
+{
+  float value;
+  char text[G_ASCII_DTOSTR_BUF_SIZE];
+
+  g_object_get (object, pspec->name, &value, NULL);
+  g_object_set (data, "text", g_ascii_dtostr (text, sizeof text, value), NULL);
+}
+
+static void
+float_entry_activated (GtkEntry *entry, ObjectProperty *p)
+{
+  GParamSpecFloat *range = G_PARAM_SPEC_FLOAT (p->spec);
+  g_autofree char *text = NULL;
+  char *end;
+
+  g_object_get (entry, "text", &text, NULL);
+  errno = 0;
+  double value = g_ascii_strtod (text, &end);
+  if (end != text && *end == '\0' && errno != ERANGE && value >= range->minimum &&
+      value <= range->maximum && (isinf (value) || fabs (value) <= G_MAXFLOAT))
+    g_object_set (p->obj, p->spec->name, value, NULL);
+
+  float_entry_changed (p->obj, p->spec, entry);
 }
 
 static void
@@ -311,18 +340,33 @@ property_editor (GObject *object, GParamSpec *spec)
 
   if (type == G_TYPE_PARAM_FLOAT)
     {
-      adj = gtk_adjustment_new (
-          G_PARAM_SPEC_FLOAT (spec)->default_value, G_PARAM_SPEC_FLOAT (spec)->minimum,
-          G_PARAM_SPEC_FLOAT (spec)->maximum, 0.1,
-          MAX ((G_PARAM_SPEC_FLOAT (spec)->maximum - G_PARAM_SPEC_FLOAT (spec)->minimum) / 10, 0.1),
-          0.0);
+      GParamSpecFloat *range = G_PARAM_SPEC_FLOAT (spec);
+      double lower = range->minimum;
+      double upper = range->maximum;
 
-      prop_edit = gtk_spin_button_new (adj, 0.1, 2);
+      if (isinf (lower) || isinf (upper))
+        {
+          prop_edit = gtk_entry_new ();
+          g_object_set (prop_edit, "width-chars", 12, NULL);
+          g_object_connect_property (object, spec, G_CALLBACK (float_entry_changed), prop_edit,
+                                     G_OBJECT (prop_edit));
+          connect_controller (G_OBJECT (prop_edit), "activate", object, spec,
+                              G_CALLBACK (float_entry_activated));
+        }
+      else
+        {
+          gboolean open_range = lower == -G_MAXFLOAT || upper == G_MAXFLOAT;
+          double page_increment = open_range ? 1.0 : MAX ((upper - lower) / 10, 0.1);
 
-      g_object_connect_property (object, spec, G_CALLBACK (float_changed), adj, G_OBJECT (adj));
+          adj = gtk_adjustment_new (range->default_value, lower, upper, 0.1, page_increment, 0.0);
+          prop_edit = gtk_spin_button_new (adj, 0.1, 2);
+          if (open_range)
+            g_object_set (prop_edit, "width-chars", 12, NULL);
 
-      connect_controller (G_OBJECT (adj), "value_changed", object, spec,
-                          G_CALLBACK (float_modified));
+          g_object_connect_property (object, spec, G_CALLBACK (float_changed), adj, G_OBJECT (adj));
+          connect_controller (G_OBJECT (adj), "value_changed", object, spec,
+                              G_CALLBACK (float_modified));
+        }
     }
   else if (type == G_TYPE_PARAM_BOOLEAN)
     {

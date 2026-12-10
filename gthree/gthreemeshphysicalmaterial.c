@@ -722,7 +722,7 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
   obj_props[PROP_REFLECTIVITY] = g_param_spec_float (
       "reflectivity", "Reflectivity", "Dielectric reflectivity derived from IOR", 0, 1, 0.5,
       G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS | GTHREE_PARAM_ALIAS);
-  obj_props[PROP_IOR] = g_param_spec_float ("ior", "IOR", "IOR", 0.f, 1000.f, 1.5f,
+  obj_props[PROP_IOR] = g_param_spec_float ("ior", "IOR", "IOR", 0.f, G_MAXFLOAT, 1.5f,
                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE] =
       g_param_spec_float ("iridescence", "Iridescence", "Iridescence", 0.f, 1.f, 0.f,
@@ -731,14 +731,14 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
       g_param_spec_object ("iridescence-map", "Iridescence map", "Iridescence map",
                            GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE_IOR] =
-      g_param_spec_float ("iridescence-ior", "Iridescence IOR", "Iridescence IOR", 0.f, 10.f, 1.3f,
-                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      g_param_spec_float ("iridescence-ior", "Iridescence IOR", "Iridescence IOR", 0.f, G_MAXFLOAT,
+                          1.3f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE_THICKNESS_MIN] = g_param_spec_float (
       "iridescence-thickness-min", "Iridescence thickness min", "Iridescence thickness min", 0.f,
-      10000.f, 100.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      G_MAXFLOAT, 100.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE_THICKNESS_MAX] = g_param_spec_float (
       "iridescence-thickness-max", "Iridescence thickness max", "Iridescence thickness max", 0.f,
-      10000.f, 400.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+      G_MAXFLOAT, 400.f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_IRIDESCENCE_THICKNESS_MAP] = g_param_spec_object (
       "iridescence-thickness-map", "Iridescence thickness map", "Iridescence thickness map",
       GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -768,18 +768,18 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
   obj_props[PROP_THICKNESS_MAP] =
       g_param_spec_object ("thickness-map", "Thickness map", "Thickness map", GTHREE_TYPE_TEXTURE,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_ATTENUATION_DISTANCE] =
-      g_param_spec_float ("attenuation-distance", "Attenuation distance", "Attenuation distance",
-                          0.f, INFINITY, INFINITY, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_ATTENUATION_DISTANCE] = g_param_spec_float (
+      "attenuation-distance", "Attenuation distance", "Attenuation distance", nextafterf (0.f, 1.f),
+      INFINITY, INFINITY, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ATTENUATION_COLOR] =
       g_param_spec_boxed ("attenuation-color", "Attenuation color", "Attenuation color",
                           GRAPHENE_TYPE_VEC3, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_DISPERSION] =
       g_param_spec_float ("dispersion", "Dispersion", "Dispersion", 0.f, G_MAXFLOAT, 0.f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_SPECULAR_INTENSITY] =
-      g_param_spec_float ("specular-intensity", "Specular intensity", "Specular intensity", 0.f,
-                          10.f, 1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SPECULAR_INTENSITY] = g_param_spec_float (
+      "specular-intensity", "Specular intensity", "Specular intensity", -G_MAXFLOAT, G_MAXFLOAT,
+      1.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_SPECULAR_INTENSITY_MAP] = g_param_spec_object (
       "specular-intensity-map", "Specular intensity map", "Specular intensity map",
       GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -790,7 +790,7 @@ gthree_mesh_physical_material_class_init (GthreeMeshPhysicalMaterialClass *klass
       g_param_spec_object ("specular-color-map", "Specular color map", "Specular color map",
                            GTHREE_TYPE_TEXTURE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ANISOTROPY] =
-      g_param_spec_float ("anisotropy", "Anisotropy", "Anisotropy", -1.f, 1.f, 0.f,
+      g_param_spec_float ("anisotropy", "Anisotropy", "Anisotropy", -G_MAXFLOAT, G_MAXFLOAT, 0.f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_ANISOTROPY_ROTATION] =
       g_param_spec_float ("anisotropy-rotation", "Anisotropy rotation", "Anisotropy rotation",
@@ -1384,6 +1384,8 @@ gthree_mesh_physical_material_set_attenuation_distance (GthreeMeshPhysicalMateri
 {
   GthreeMeshPhysicalMaterialPrivate *priv =
       gthree_mesh_physical_material_get_instance_private (physical);
+
+  g_return_if_fail (value > 0);
 
   priv->attenuation_distance = value;
 

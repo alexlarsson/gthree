@@ -89,7 +89,7 @@ gthree_camera_class_init (GthreeCameraClass *klass)
                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_NEAR] = g_param_spec_float ("near", "Near", "Near", -G_MAXFLOAT, G_MAXFLOAT, 30.f,
                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-  obj_props[PROP_FAR] = g_param_spec_float ("far", "Far", "Far", -G_MAXFLOAT, G_MAXFLOAT, 2000.f,
+  obj_props[PROP_FAR] = g_param_spec_float ("far", "Far", "Far", -G_MAXFLOAT, INFINITY, 2000.f,
                                             G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);

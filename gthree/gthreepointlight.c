@@ -172,8 +172,8 @@ gthree_point_light_class_init (GthreePointLightClass *klass)
       g_param_spec_float ("distance", "Distance", "Distance", 0.0f, G_MAXFLOAT, 0.f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
-  obj_props[PROP_DECAY] = g_param_spec_float ("decay", "Decay", "Decay", 0.0f, 10.0f, 2.0f,
-                                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_DECAY] = g_param_spec_float ("decay", "Decay", "Decay", -G_MAXFLOAT, G_MAXFLOAT,
+                                              2.0f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }

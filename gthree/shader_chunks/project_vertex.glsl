@@ -15,3 +15,9 @@ vec4 mvPosition = vec4( transformed, 1.0 );
 mvPosition = modelViewMatrix * mvPosition;
 
 gl_Position = projectionMatrix * mvPosition;
+
+#ifdef MESH_POINTS
+
+	gl_PointSize = 1.0;
+
+#endif

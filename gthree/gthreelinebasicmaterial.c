@@ -149,7 +149,7 @@ gthree_line_basic_material_class_init (GthreeLineBasicMaterialClass *klass)
   obj_props[PROP_COLOR] = g_param_spec_boxed ("color", "Color", "Color", GRAPHENE_TYPE_VEC3,
                                               G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_LINE_WIDTH] =
-      g_param_spec_float ("line-width", "Line width", "Line width", 0.f, 100.f, 1.0f,
+      g_param_spec_float ("line-width", "Line width", "Line width", 0.f, G_MAXFLOAT, 1.0f,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   obj_props[PROP_MAP] =

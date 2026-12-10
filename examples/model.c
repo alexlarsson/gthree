@@ -17,6 +17,7 @@ static GtkWidget *morph_scale;
 static int current_env_map;
 static int current_model;
 static float aspect = 1.0;
+static GthreeToneMapping tone_mapping = GTHREE_TONE_MAPPING_ACES_FILMIC;
 
 static GthreeOrbitControls *orbit;
 static gboolean auto_rotate;
@@ -29,10 +30,7 @@ static GthreeLoader *loader;
 static float scene_radius;
 static graphene_point3d_t scene_center;
 
-/* These are owned by the scene */
 static GthreePerspectiveCamera *camera;
-static GthreeGroup *point_light_group;
-static GthreePointLight *point_light;
 
 enum {
   COL_NAME,
@@ -43,42 +41,7 @@ enum {
 
 static GtkTreeStore *tree_store;
 static GtkWidget *tree_view;
-static GthreeMesh *bbox_helper;
-static GthreeObject *bbox_helper_parent;
-
-static void
-light_scene (void)
-{
-  GthreeAmbientLight *ambient_light;
-  GthreeDirectionalLight *directional_light;
-  GthreeMeshBasicMaterial *material_light;
-  GthreeGeometry *geometry_light;
-  GthreeMesh *particle_light;
-
-  ambient_light = gthree_ambient_light_new (white ());
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient_light));
-  gthree_light_set_intensity (GTHREE_LIGHT (ambient_light), G_PI);
-
-  geometry_light = gthree_geometry_new_sphere (1, 8, 8);
-  material_light = gthree_mesh_basic_material_new ();
-  gthree_mesh_basic_material_set_color (material_light, white ());
-
-  point_light_group = gthree_group_new ();
-  gthree_object_set_position_point3d (GTHREE_OBJECT (point_light_group), &scene_center);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (point_light_group));
-
-  point_light = gthree_point_light_new (white (), 1 * G_PI, 0);
-  gthree_object_add_child (GTHREE_OBJECT (point_light_group), GTHREE_OBJECT (point_light));
-  gthree_object_set_position_xyz (GTHREE_OBJECT (point_light), scene_radius, 0, 0);
-  gthree_object_set_scale_uniform (GTHREE_OBJECT (point_light), scene_radius / 40);
-
-  particle_light = gthree_mesh_new (geometry_light, GTHREE_MATERIAL (material_light));
-  gthree_object_add_child (GTHREE_OBJECT (point_light), GTHREE_OBJECT (particle_light));
-
-  directional_light = gthree_directional_light_new (white (), 0.125 * G_PI);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 1, 1, -1);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
-}
+static GthreeOutlinePass *outline_pass;
 
 // Temporary Work around bug in graphene (not addin in min to center)
 static graphene_sphere_t *
@@ -116,7 +79,7 @@ load_scene (void)
       if (bytes == NULL)
         g_error ("Failed to load %s: %s\n", path, error->message);
 
-      loader = gthree_loader_parse_gltf (bytes, parent, &error);
+      loader = gthree_loader_parse_gltf (bytes, parent, NULL, &error);
       if (loader == NULL)
         g_error ("Failed to parse %s: %s\n", path, error->message);
     }
@@ -154,11 +117,12 @@ add_camera (GthreeArea *area)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), scene_center.x, scene_center.y,
-                                  scene_radius * 3);
+                                  scene_center.z + scene_radius * 3);
 
   orbit = gthree_orbit_controls_new (GTHREE_OBJECT (camera), GTK_WIDGET (area));
   graphene_vec3_init (&target, scene_center.x, scene_center.y, scene_center.z);
   gthree_orbit_controls_set_target (orbit, &target);
+  gthree_orbit_controls_update (orbit);
   gthree_orbit_controls_set_auto_rotate (orbit, auto_rotate);
 }
 
@@ -205,75 +169,7 @@ populate_tree (void)
   if (scene)
     populate_tree_recursive (GTHREE_OBJECT (scene), NULL);
   gtk_tree_view_expand_all (GTK_TREE_VIEW (tree_view));
-}
-
-static void
-remove_bbox_helper (void)
-{
-  if (bbox_helper)
-    {
-      gthree_object_remove_child (bbox_helper_parent, GTHREE_OBJECT (bbox_helper));
-      bbox_helper = NULL;
-      bbox_helper_parent = NULL;
-    }
-}
-
-static void
-show_bbox_helper (GthreeObject *object)
-{
-  graphene_box_t world_bbox, local_bbox;
-  graphene_matrix_t world_inv;
-  graphene_point3d_t min_pt, max_pt;
-  graphene_vec3_t center;
-  float w, h, d;
-  g_autoptr(GthreeGeometry) geo = NULL;
-  g_autoptr(GthreeMeshBasicMaterial) mat = NULL;
-
-  remove_bbox_helper ();
-
-  gthree_object_update_matrix_world (GTHREE_OBJECT (scene), TRUE);
-  gthree_object_get_mesh_extents (object, &world_bbox);
-
-  if (graphene_box_equal (&world_bbox, graphene_box_empty ()))
-    return;
-
-  graphene_matrix_inverse (gthree_object_get_world_matrix (object), &world_inv);
-  graphene_matrix_transform_box (&world_inv, &world_bbox, &local_bbox);
-
-  graphene_box_get_min (&local_bbox, &min_pt);
-  graphene_box_get_max (&local_bbox, &max_pt);
-
-  graphene_vec3_t size;
-  float pad;
-  graphene_box_get_size (&local_bbox, &size);
-  pad = graphene_vec3_length (&size) * 0.005f;
-
-  min_pt.x -= pad;
-  min_pt.y -= pad;
-  min_pt.z -= pad;
-  max_pt.x += pad;
-  max_pt.y += pad;
-  max_pt.z += pad;
-
-  w = max_pt.x - min_pt.x;
-  h = max_pt.y - min_pt.y;
-  d = max_pt.z - min_pt.z;
-
-  geo = gthree_geometry_new_box (w, h, d, 1, 1, 1);
-
-  mat = gthree_mesh_basic_material_new ();
-  gthree_mesh_basic_material_set_color (mat, orange ());
-  gthree_material_set_is_transparent (GTHREE_MATERIAL (mat), TRUE);
-  gthree_material_set_opacity (GTHREE_MATERIAL (mat), 0.3);
-  gthree_material_set_depth_write (GTHREE_MATERIAL (mat), FALSE);
-
-  bbox_helper = gthree_mesh_new (geo, GTHREE_MATERIAL (mat));
-  graphene_vec3_init (&center, (min_pt.x + max_pt.x) / 2.0f, (min_pt.y + max_pt.y) / 2.0f,
-                      (min_pt.z + max_pt.z) / 2.0f);
-  gthree_object_set_position (GTHREE_OBJECT (bbox_helper), &center);
-
-  bbox_helper_parent = object;
-  gthree_object_add_child (object, GTHREE_OBJECT (bbox_helper));
+  gtk_tree_selection_unselect_all (gtk_tree_view_get_selection (GTK_TREE_VIEW (tree_view)));
 }
 
 static void
@@ -281,19 +177,18 @@ tree_selection_changed (GtkTreeSelection *selection, gpointer user_data)
 {
   GtkTreeModel *model;
   GtkTreeIter iter;
-  GthreeObject *object;
+  GthreeObject *object = NULL;
 
-  if (!gtk_tree_selection_get_selected (selection, &model, &iter))
-    {
-      remove_bbox_helper ();
-      return;
-    }
-
-  gtk_tree_model_get (model, &iter, COL_OBJECT, &object, -1);
-  if (object == NULL)
+  if (!outline_pass)
     return;
 
-  show_bbox_helper (object);
+  if (gtk_tree_selection_get_selected (selection, &model, &iter))
+    gtk_tree_model_get (model, &iter, COL_OBJECT, &object, -1);
+
+  gthree_outline_pass_clear_selection (outline_pass);
+  if (object)
+    gthree_outline_pass_add_selected_object (outline_pass, object);
+  gthree_pass_set_enabled (GTHREE_PASS (outline_pass), object != NULL);
 }
 
 static gboolean
@@ -323,7 +218,7 @@ find_object_in_tree (GtkTreeModel *model,
   return FALSE;
 }
 
-static void
+static gboolean
 select_object_in_tree (GthreeObject *target)
 {
   GtkTreeIter iter;
@@ -332,7 +227,7 @@ select_object_in_tree (GthreeObject *target)
   GtkTreePath *path;
 
   if (!find_object_in_tree (model, &iter, NULL, target))
-    return;
+    return FALSE;
 
   selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (tree_view));
   path = gtk_tree_model_get_path (model, &iter);
@@ -340,6 +235,7 @@ select_object_in_tree (GthreeObject *target)
   gtk_tree_selection_select_iter (selection, &iter);
   gtk_tree_view_scroll_to_cell (GTK_TREE_VIEW (tree_view), path, NULL, FALSE, 0, 0);
   gtk_tree_path_free (path);
+  return TRUE;
 }
 
 #ifdef USE_GTK4
@@ -370,9 +266,8 @@ area_click_pressed (GtkGestureClick *gesture, int n_press, double x, double y, g
   for (i = 0; i < intersections->len; i++)
     {
       GthreeRayIntersection *hit = g_ptr_array_index (intersections, i);
-      if (hit->object == GTHREE_OBJECT (bbox_helper))
+      if (!select_object_in_tree (hit->object))
         continue;
-      select_object_in_tree (hit->object);
       gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
       return;
     }
@@ -404,9 +299,8 @@ area_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
   for (i = 0; i < intersections->len; i++)
     {
       GthreeRayIntersection *hit = g_ptr_array_index (intersections, i);
-      if (hit->object == GTHREE_OBJECT (bbox_helper))
+      if (!select_object_in_tree (hit->object))
         continue;
-      select_object_in_tree (hit->object);
       return TRUE;
     }
 
@@ -437,8 +331,23 @@ tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
 static void
 resize_area (GthreeArea *area, gint width, gint height)
 {
-  aspect = (float) width / (float) (height);
+  aspect = (float) MAX (1, width) / MAX (1, height);
   gthree_perspective_camera_set_aspect (GTHREE_PERSPECTIVE_CAMERA (camera), aspect);
+}
+
+static void
+renderer_changed (GthreeArea *area)
+{
+  GthreeRenderer *renderer = gthree_area_get_renderer (area);
+  if (!renderer)
+    return;
+
+  gthree_renderer_set_output_buffer_type (renderer, GTHREE_OUTPUT_BUFFER_TYPE_HALF_FLOAT);
+  gthree_renderer_set_tone_mapping (renderer, tone_mapping);
+  g_autoptr(GPtrArray) effects = g_ptr_array_new ();
+  if (outline_pass)
+    g_ptr_array_add (effects, outline_pass);
+  gthree_renderer_set_effects (renderer, effects);
 }
 
 static void
@@ -447,8 +356,7 @@ update_scene (GthreeArea *area)
   int i;
 
   active_action = NULL;
-  bbox_helper = NULL;
-  bbox_helper_parent = NULL;
+  g_clear_object (&outline_pass);
   g_clear_object (&mixer);
   g_clear_object (&scene);
   g_clear_object (&loader);
@@ -458,8 +366,11 @@ update_scene (GthreeArea *area)
   get_scene_size ();
   populate_tree ();
   add_camera (area);
-  light_scene ();
   apply_env_map ();
+
+  outline_pass = GTHREE_OUTLINE_PASS (gthree_outline_pass_new (scene, GTHREE_CAMERA (camera)));
+  gthree_outline_pass_set_visible_edge_color (outline_pass, orange ());
+  gthree_pass_set_enabled (GTHREE_PASS (outline_pass), FALSE);
 
   mixer = gthree_animation_mixer_new (GTHREE_OBJECT (scene));
 
@@ -476,6 +387,7 @@ update_scene (GthreeArea *area)
 
   gthree_area_set_scene (area, scene);
   gthree_area_set_camera (area, GTHREE_CAMERA (camera));
+  renderer_changed (area);
 }
 
 static void
@@ -551,8 +463,9 @@ static void
 tone_mapping_combo_changed (GtkComboBox *combo, GthreeArea *area)
 {
   GthreeRenderer *renderer = gthree_area_get_renderer (area);
-  int index = gtk_combo_box_get_active (combo);
-  gthree_renderer_set_tone_mapping (renderer, (GthreeToneMapping) index);
+  tone_mapping = (GthreeToneMapping) gtk_combo_box_get_active (combo);
+  if (renderer)
+    gthree_renderer_set_tone_mapping (renderer, tone_mapping);
 }
 
 static void
@@ -664,6 +577,19 @@ main (int argc, char *argv[])
       g_ptr_array_add (env_maps, cube_texture);
     }
 
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) bytes = g_resources_lookup_data (
+      "/org/gnome/gthree-examples/textures/equirectangular/venice_sunset_1k.hdr", 0, &error);
+  if (!bytes)
+    g_error ("%s", error->message);
+  GthreeTexture *hdr = gthree_loader_parse_hdr (bytes, &error);
+  if (!hdr)
+    g_error ("%s", error->message);
+  gthree_texture_set_mapping (hdr, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
+  gthree_texture_set_wrap_s (hdr, GTHREE_WRAPPING_REPEAT);
+  current_env_map = env_maps->len;
+  g_ptr_array_add (env_maps, hdr);
+
   window = examples_init ("Models", &box, &done);
   gtk_window_set_default_size (GTK_WINDOW (window), 1200, 700);
 
@@ -703,13 +629,16 @@ main (int argc, char *argv[])
 
     area = gthree_area_new (NULL, NULL);
     g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
+    g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_changed), NULL);
 
 #ifdef USE_GTK4
+    gtk_widget_set_focusable (area, TRUE);
     gtk_paned_set_start_child (GTK_PANED (paned), area);
     gtk_paned_set_end_child (GTK_PANED (paned), scrolled);
     gtk_paned_set_resize_end_child (GTK_PANED (paned), FALSE);
     gtk_paned_set_shrink_end_child (GTK_PANED (paned), FALSE);
 #else
+    gtk_widget_set_can_focus (area, TRUE);
     gtk_paned_pack1 (GTK_PANED (paned), area, TRUE, FALSE);
     gtk_paned_pack2 (GTK_PANED (paned), scrolled, FALSE, FALSE);
 #endif
@@ -759,7 +688,8 @@ main (int argc, char *argv[])
   combo = gtk_combo_box_text_new ();
   for (i = 0; i < G_N_ELEMENTS (cubes); i++)
     gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), cubes[i].name);
-  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
+  gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), "Venice Sunset (HDR)");
+  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), current_env_map);
   g_signal_connect (combo, "changed", G_CALLBACK (env_map_combo_changed), NULL);
 
   gtk_box_append (GTK_BOX (hbox), combo);
@@ -771,7 +701,7 @@ main (int argc, char *argv[])
     for (i = 0; i < G_N_ELEMENTS (tone_mappings); i++)
       gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), tone_mappings[i]);
   }
-  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (combo), tone_mapping);
   g_signal_connect (combo, "changed", G_CALLBACK (tone_mapping_combo_changed), area);
   gtk_box_append (GTK_BOX (hbox), combo);
 
@@ -806,9 +736,9 @@ main (int argc, char *argv[])
   gtk_box_append (GTK_BOX (hbox), scale);
   g_signal_connect (morph_scale, "value-changed", G_CALLBACK (morph_scale_changed), NULL);
 
-  gtk_window_present (GTK_WINDOW (window));
-
   update_scene (GTHREE_AREA (area));
+  gtk_window_set_focus (GTK_WINDOW (window), area);
+  gtk_window_present (GTK_WINDOW (window));
 
   while (!done)
     g_main_context_iteration (NULL, TRUE);

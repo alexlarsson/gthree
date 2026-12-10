@@ -66,7 +66,7 @@ typedef struct {
 
   GthreeRawTexture *morph_texture;
   GArray *morph_dependencies;
-  guint morph_lengths[3];
+  guint morph_lengths[4];
   int morph_texture_width;
   int morph_texture_height;
   int morph_target_count;
@@ -408,7 +408,7 @@ static gboolean
 morph_dependencies_match (GthreeGeometryPrivate *priv, GPtrArray **sources)
 {
   guint n = 0;
-  for (int i = 0; i < 3; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (priv->morph_lengths); i++)
     {
       guint length = sources[i] ? sources[i]->len : 0;
       if (priv->morph_lengths[i] != length)
@@ -426,7 +426,7 @@ static void
 set_morph_dependencies (GthreeGeometryPrivate *priv, GPtrArray **sources)
 {
   g_array_set_size (priv->morph_dependencies, 0);
-  for (int i = 0; i < 3; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (priv->morph_lengths); i++)
     {
       priv->morph_lengths[i] = sources[i] ? sources[i]->len : 0;
       for (guint j = 0; j < priv->morph_lengths[i]; j++)
@@ -442,7 +442,7 @@ void
 gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
 {
   GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
-  GPtrArray *morph_positions, *morph_normals, *morph_colors;
+  GPtrArray *morph_positions, *morph_normals, *morph_colors, *morph_tangents;
   int stride, vertex_count, morph_target_count;
   int width, height;
   float *buffer;
@@ -463,15 +463,15 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
 
   morph_normals = gthree_geometry_get_morph_attributes (geometry, "normal");
   morph_colors = gthree_geometry_get_morph_attributes (geometry, "color");
-  GPtrArray *sources[] = { morph_positions, morph_normals, morph_colors };
+  morph_tangents = gthree_geometry_get_morph_attributes (geometry, "tangent");
+  GPtrArray *sources[] = { morph_positions, morph_normals, morph_colors, morph_tangents };
   if (priv->morph_texture && morph_dependencies_match (priv, sources))
     return;
 
   stride = 1;
-  if (morph_normals != NULL && morph_normals->len > 0)
-    stride = 2;
-  if (morph_colors != NULL && morph_colors->len > 0)
-    stride = 3;
+  for (guint i = 1; i < G_N_ELEMENTS (sources); i++)
+    if (sources[i] && sources[i]->len > 0)
+      stride = i + 1;
 
   vertex_count = gthree_attribute_get_count (g_ptr_array_index (morph_positions, 0));
   morph_target_count = morph_positions->len;
@@ -496,6 +496,9 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
       GthreeAttribute *color_attr = (morph_colors && i < (int) morph_colors->len)
                                         ? g_ptr_array_index (morph_colors, i)
                                         : NULL;
+      GthreeAttribute *tangent_attr = (morph_tangents && i < (int) morph_tangents->len)
+                                          ? g_ptr_array_index (morph_tangents, i)
+                                          : NULL;
       int layer_offset = width * height * 4 * i;
 
       for (int j = 0; j < vertex_count; j++)
@@ -525,6 +528,9 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
               buffer[base + 11] =
                   gthree_attribute_get_item_size (color_attr) == 4 ? color_data[3] : 1;
             }
+          if (tangent_attr && j < gthree_attribute_get_count (tangent_attr))
+            gthree_attribute_get_xyz (tangent_attr, j, &buffer[base + 12], &buffer[base + 13],
+                                      &buffer[base + 14]);
         }
     }
 

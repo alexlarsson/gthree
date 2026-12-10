@@ -27,8 +27,16 @@ load_model (GFile *file, GError **error)
     return NULL;
 
   g_autoptr(GFile) directory = g_file_get_parent (file);
-  return gthree_loader_parse_gltf (bytes, directory, error);
+  return gthree_loader_parse_gltf (bytes, directory, NULL, error);
 }]]></programlisting>
+    <para>
+      Pass <literal>NULL</literal> for default options, or create a
+      #GthreeLoaderOptions with gthree_loader_options_new().
+      gthree_loader_options_set_ignore_optional_extensions() selects the core
+      glTF fallback for optional extensions. Unsupported required extensions
+      still produce an error. After loading, use the loader's getters to read
+      asset metadata, the declared extension lists and the default scene index.
+    </para>
     <para>
       Check the returned loader and gthree_loader_get_n_scenes() before selecting
       a scene. Getter results are borrowed from the loader. Retain the scene
@@ -39,12 +47,10 @@ load_model (GFile *file, GError **error)
       scene actually passed to the renderer.
     </para>
     <para>
-      The loader supports mesh geometry, materials, cameras, skins and animation,
-      with several physical-material extensions. Draco-compressed meshes require
-      a build with Draco support. Unsupported required extensions fail loading;
-      support is a subset of glTF and three.js. In particular, glTF cubic-spline
-      animation interpolation and texture-transform rotation are not fully
-      supported. Test exported assets in Gthree early. The
+      The loader supports mesh geometry, materials, cameras, skins, sparse
+      accessors and step, linear and cubic-spline animation. Draco-compressed
+      meshes require a build with Draco support. Unsupported required extensions
+      fail loading. The
       <filename>examples/model.c</filename> viewer accepts an absolute file path
       on its command line and offers material and animation controls.
     </para>

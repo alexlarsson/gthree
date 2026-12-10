@@ -27,8 +27,46 @@ typedef struct {
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeLoader, g_object_unref)
 
+typedef struct _GthreeLoaderOptions GthreeLoaderOptions;
+
+#define GTHREE_TYPE_LOADER_OPTIONS (gthree_loader_options_get_type ())
+
+GTHREE_API
+GType gthree_loader_options_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreeLoaderOptions *gthree_loader_options_new (void);
+GTHREE_API
+GthreeLoaderOptions *gthree_loader_options_copy (const GthreeLoaderOptions *options);
+GTHREE_API
+void gthree_loader_options_free (GthreeLoaderOptions *options);
+GTHREE_API
+gboolean gthree_loader_options_get_ignore_optional_extensions (const GthreeLoaderOptions *options);
+GTHREE_API
+void gthree_loader_options_set_ignore_optional_extensions (GthreeLoaderOptions *options,
+                                                           gboolean ignore);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeLoaderOptions, gthree_loader_options_free)
+
+/**
+ * GthreeLoaderError:
+ * @GTHREE_LOADER_ERROR_FAIL: A generic loader failure.
+ * @GTHREE_LOADER_ERROR_INVALID_JSON: The input cannot be parsed as JSON.
+ * @GTHREE_LOADER_ERROR_INVALID_GLB: The binary container is malformed or truncated.
+ * @GTHREE_LOADER_ERROR_INVALID_DATA: Asset data or a reference is invalid.
+ * @GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION: The asset or container version is unsupported.
+ * @GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION: A required extension is unsupported.
+ * @GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE: A feature of the asset is unsupported.
+ * @GTHREE_LOADER_ERROR_RESOURCE: A referenced resource could not be read or decoded.
+ */
 typedef enum {
   GTHREE_LOADER_ERROR_FAIL,
+  GTHREE_LOADER_ERROR_INVALID_JSON,
+  GTHREE_LOADER_ERROR_INVALID_GLB,
+  GTHREE_LOADER_ERROR_INVALID_DATA,
+  GTHREE_LOADER_ERROR_UNSUPPORTED_VERSION,
+  GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION,
+  GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE,
+  GTHREE_LOADER_ERROR_RESOURCE,
 } GthreeLoaderError;
 
 #define GTHREE_LOADER_ERROR (gthree_loader_error_quark ())
@@ -37,6 +75,19 @@ GTHREE_API
 GQuark gthree_loader_error_quark (void);
 GTHREE_API
 GType gthree_loader_get_type (void) G_GNUC_CONST;
+
+GTHREE_API
+const char *gthree_loader_get_asset_version (GthreeLoader *loader);
+GTHREE_API
+const char *gthree_loader_get_asset_generator (GthreeLoader *loader);
+GTHREE_API
+const char *gthree_loader_get_asset_copyright (GthreeLoader *loader);
+GTHREE_API
+const char *const *gthree_loader_get_extensions_used (GthreeLoader *loader);
+GTHREE_API
+const char *const *gthree_loader_get_extensions_required (GthreeLoader *loader);
+GTHREE_API
+int gthree_loader_get_default_scene_index (GthreeLoader *loader);
 
 GTHREE_API
 int gthree_loader_get_n_scenes (GthreeLoader *loader);
@@ -52,7 +103,12 @@ GTHREE_API
 GthreeAnimationClip *gthree_loader_get_animation (GthreeLoader *loader, int index);
 
 GTHREE_API
-GthreeLoader *gthree_loader_parse_gltf (GBytes *data, GFile *base_path, GError **error);
+GthreeLoader *gthree_loader_parse_gltf (GBytes *data,
+                                        GFile *base_path,
+                                        const GthreeLoaderOptions *options,
+                                        GError **error);
+GTHREE_API
+GthreeTexture *gthree_loader_parse_hdr (GBytes *data, GError **error);
 
 GTHREE_API
 GthreeGeometry *gthree_load_geometry_from_json (const char *data, GError **error);

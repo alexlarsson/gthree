@@ -158,6 +158,7 @@
     <file>shader_lib/meshtoon_frag.glsl</file>
     <file>shader_lib/meshtoon_vert.glsl</file>
     <file>shader_lib/pmrem_cubemap_frag.glsl</file>
+    <file>shader_lib/pmrem_equirect_frag.glsl</file>
     <file>shader_lib/pmrem_cubemap_vert.glsl</file>
     <file>shader_lib/pmrem_ggx_frag.glsl</file>
     <file>shader_lib/pmrem_integration_frag.glsl</file>

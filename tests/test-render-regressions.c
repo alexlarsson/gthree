@@ -49,7 +49,7 @@ morph_alpha (Fixture *f, gconstpointer data)
   GArray *influences = gthree_mesh_get_morph_targets (mesh);
   for (int i = 0; i < 3; i++)
     {
-      float influence = i * 0.5;
+      float influence = i * 0.75;
       g_array_index (influences, float, 0) = influence;
       g_autoptr(GError) error = NULL;
       if (!gthree_renderer_render (f->renderer, scene, camera, &error))
@@ -60,6 +60,131 @@ morph_alpha (Fixture *f, gconstpointer data)
       g_assert_cmpmem (pixel, sizeof pixel, expected, sizeof expected);
       g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
     }
+}
+
+static void
+mesh_primitive_modes (Fixture *f, gconstpointer data)
+{
+  if (!f->renderer)
+    return;
+
+  const float vertices[] = { -0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0 };
+  const guint16 indices[] = { 0, 1, 2, 3 };
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_from_float ("position", vertices, 4, 3);
+  g_autoptr(GthreeAttribute) index = gthree_attribute_new_from_uint16 ("index", indices, 4, 1);
+  gthree_geometry_add_attribute (geometry, "position", position);
+  gthree_geometry_set_index (geometry, index);
+  g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
+  graphene_vec3_t color;
+  gthree_mesh_standard_material_set_color (material, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_mesh_standard_material_set_emissive_color (material, graphene_vec3_init (&color, 0, 1, 0));
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 32);
+  g_assert_true (gthree_renderer_set_render_target (f->renderer, target, 0, 0, NULL));
+
+  const GthreeDrawMode modes[] = { GTHREE_DRAW_MODE_POINTS, GTHREE_DRAW_MODE_LINES,
+                                   GTHREE_DRAW_MODE_LINE_LOOP, GTHREE_DRAW_MODE_LINE_STRIP };
+  const int expected[] = { 4, 32, 64, 48 };
+  for (guint i = 0; i < G_N_ELEMENTS (modes); i++)
+    {
+      gthree_mesh_set_draw_mode (mesh, modes[i]);
+      g_assert_true (gthree_renderer_render (f->renderer, scene, camera, NULL));
+      guint8 pixels[32 * 32][4];
+      glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+      int colored = 0;
+      for (guint j = 0; j < G_N_ELEMENTS (pixels); j++)
+        if (pixels[j][0] > 0)
+          {
+            g_assert_cmpuint (pixels[j][1], ==, 255);
+            colored++;
+          }
+      g_assert_cmpint (abs (colored - expected[i]), <=, i == 0 ? 0 : 4);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+}
+
+static void
+infinite_perspective (Fixture *f, gconstpointer data)
+{
+  if (!f->renderer)
+    return;
+
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (100000, 100000, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 0, 0, -100000);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 1, 10000));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_assert_true (gthree_renderer_set_render_target (f->renderer, target, 0, 0, NULL));
+
+  for (int infinite = 0; infinite < 2; infinite++)
+    {
+      if (infinite)
+        gthree_camera_set_far (camera, INFINITY);
+      g_assert_true (gthree_renderer_render (f->renderer, scene, camera, NULL));
+      guint8 pixel[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpuint (pixel[0], ==, infinite ? 255 : 0);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+}
+
+static void
+morph_tangents (Fixture *f, gconstpointer data)
+{
+  if (!f->renderer)
+    return;
+
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  const float tangents[] = { 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1 };
+  const float turned[] = { 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1 };
+  g_autoptr(GthreeAttribute) tangent = gthree_attribute_new_from_float ("tangent", tangents, 4, 4);
+  g_autoptr(GthreeAttribute) morph_tangent =
+                gthree_attribute_new_from_float ("target", turned, 4, 4);
+  gthree_geometry_add_attribute (geometry, "tangent", tangent);
+  gthree_geometry_add_morph_attribute (geometry, "position",
+                                       gthree_geometry_get_position (geometry));
+  gthree_geometry_add_morph_attribute (geometry, "tangent", morph_tangent);
+
+  const guint8 normal[] = { 255, 128, 160, 255 };
+  g_autoptr(GthreeTexture) normal_map = gthree_texture_new_from_memory (
+      normal, 1, 1, 4, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  g_autoptr(GthreeMeshStandardMaterial) material = gthree_mesh_standard_material_new ();
+  gthree_mesh_standard_material_set_normal_map (material, normal_map);
+  gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), TRUE);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  graphene_vec3_t white;
+  g_autoptr(GthreeDirectionalLight) light =
+                gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), 2);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 2, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_assert_true (gthree_renderer_set_render_target (f->renderer, target, 0, 0, NULL));
+
+  GArray *influences = gthree_mesh_get_morph_targets (mesh);
+  guint8 pixels[2][4];
+  for (int i = 0; i < 2; i++)
+    {
+      g_array_index (influences, float, 0) = i;
+      g_assert_true (gthree_renderer_render (f->renderer, scene, camera, NULL));
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixels[i]);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+  g_assert_cmpint ((int) pixels[0][0] - pixels[1][0], >, 40);
 }
 
 static void
@@ -300,6 +425,11 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
+  g_test_add ("/render-regressions/morph-tangents", Fixture, NULL, setup, morph_tangents, teardown);
+  g_test_add ("/render-regressions/mesh-primitive-modes", Fixture, NULL, setup,
+              mesh_primitive_modes, teardown);
+  g_test_add ("/render-regressions/infinite-perspective", Fixture, NULL, setup,
+              infinite_perspective, teardown);
   g_test_add ("/render-regressions/target-pixel-ratio", Fixture, NULL, setup, target_pixel_ratio,
               teardown);
   g_test_add ("/render-regressions/texture-transform", Fixture, NULL, setup, texture_transform,

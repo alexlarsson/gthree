@@ -22,6 +22,7 @@ gthree_sources = [
     'gthreebone.c',
     'gthreeskeleton.c',
     'gthreegroup.c',
+    'gthreehdrloader.c',
     'gthreelod.c',
     'gthreecamera.c',
     'gthreecubecamera.c',

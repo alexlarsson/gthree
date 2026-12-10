@@ -28,6 +28,10 @@ to the examples, rather than the installed library. To inspect your own model,
 pass an absolute path:
 `./build/examples/model-gtk4 /home/me/models/model.glb`.
 
+The model viewer's **Venice Sunset (HDR)** environment uses the 1K Radiance
+panorama by Greg Zaal, also used in the three.js examples. Gthree includes it
+under [CC0](https://polyhaven.com/license). [Source asset](https://polyhaven.com/a/venice_sunset)
+
 ## Python / GTK 4
 
 [example.py](example.py) uses PyGObject to render an animated scene with a
