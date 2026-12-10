@@ -173,6 +173,87 @@ optional_animation_pointer (void)
 }
 
 static void
+append_asset_buffer (GString *json, const void *data, gsize size)
+{
+  g_autofree char *base64 = g_base64_encode (data, size);
+  g_string_append_printf (json,
+                          "\"asset\":{\"version\":\"2.0\"},"
+                          "\"buffers\":[{\"byteLength\":%" G_GSIZE_FORMAT
+                          ",\"uri\":\"data:application/octet-stream;base64,%s\"}],",
+                          size, base64);
+}
+
+static void
+sparse_accessor (gconstpointer data)
+{
+  int index_type = GPOINTER_TO_INT (data);
+  int index_size = index_type == 5121 ? 1 : index_type == 5123 ? 2 : 4;
+  guint8 payload[51] = {
+    1,   2,   3,  0,   4,   5,          6,   0,   7,   8,   9,   0,   [12] = 1, [20] = 20,
+    21,  22,  30, 31,  32,  [28] = 101, 102, 103, 0,   104, 105, 106, 0,        107,
+    108, 109, 0,  111, 112, 113,        0,   114, 115, 116, 0,   117, 118,      119,
+  };
+  payload[12 + index_size] = 2;
+  static const char sparse_format[] =
+      "\"sparse\":{\"count\":2,\"indices\":{\"bufferView\":1,\"componentType\":%d},"
+      "\"values\":{\"bufferView\":%d}}";
+  g_autofree char *vectors = g_strdup_printf (sparse_format, index_type, 2);
+  g_autofree char *matrices = g_strdup_printf (sparse_format, index_type, 3);
+  for (int bad_index = 0; bad_index < 3; bad_index++)
+    {
+      if (bad_index != 0)
+        payload[12 + index_size] = bad_index == 1 ? 1 : 3;
+      g_autoptr(GString) json = g_string_new ("{");
+      append_asset_buffer (json, payload, sizeof payload);
+      g_string_append_printf (
+          json,
+          "\"bufferViews\":[{\"buffer\":0,\"byteLength\":12,\"byteStride\":4},"
+          "{\"buffer\":0,\"byteOffset\":12,\"byteLength\":8},"
+          "{\"buffer\":0,\"byteOffset\":20,\"byteLength\":6},"
+          "{\"buffer\":0,\"byteOffset\":28,\"byteLength\":23}],"
+          "\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+          "{\"bufferView\":0,\"componentType\":5121,\"count\":3,\"type\":\"VEC3\"},"
+          "{\"bufferView\":0,\"componentType\":5121,\"count\":3,\"type\":\"VEC3\",%s},"
+          "{\"componentType\":5121,\"count\":3,\"type\":\"VEC3\",%s},"
+          "{\"componentType\":5121,\"count\":3,\"type\":\"MAT3\",%s}],"
+          "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,"
+          "\"_BASE\":1,\"_PATCHED\":2,\"_ZERO\":3,\"_MATRIX\":4}}]}],"
+          "\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}]}",
+          vectors, vectors, matrices);
+
+      g_autoptr(GBytes) bytes = g_bytes_new (json->str, json->len);
+      g_autoptr(GError) error = NULL;
+      g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+      if (bad_index)
+        {
+          g_assert_null (loader);
+          g_assert_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA);
+          continue;
+        }
+
+      g_assert_no_error (error);
+      g_assert_nonnull (loader);
+      GthreeScene *scene = gthree_loader_get_scene (loader, 0);
+      g_autoptr(GList) meshes =
+                    gthree_object_find_by_type (GTHREE_OBJECT (scene), GTHREE_TYPE_MESH);
+      g_assert_nonnull (meshes);
+      GthreeGeometry *geometry = gthree_mesh_get_geometry (meshes->data);
+      GthreeAttribute *base = gthree_geometry_get_attribute (geometry, "_BASE");
+      GthreeAttribute *patched = gthree_geometry_get_attribute (geometry, "_PATCHED");
+      GthreeAttribute *zero = gthree_geometry_get_attribute (geometry, "_ZERO");
+      GthreeAttribute *matrix = gthree_geometry_get_attribute (geometry, "_MATRIX");
+      g_assert_cmpmem (gthree_attribute_peek_uint8_at (base, 1), 3, payload + 4, 3);
+      g_assert_cmpmem (gthree_attribute_peek_uint8_at (patched, 0), 3, payload, 3);
+      g_assert_cmpmem (gthree_attribute_peek_uint8_at (patched, 1), 3, payload + 20, 3);
+      static const guint8 empty[3] = { 0 };
+      g_assert_cmpmem (gthree_attribute_peek_uint8_at (zero, 0), 3, empty, 3);
+      g_assert_cmpmem (gthree_attribute_peek_uint8_at (zero, 2), 3, payload + 23, 3);
+      static const guint8 expected_matrix[9] = { 111, 112, 113, 114, 115, 116, 117, 118, 119 };
+      g_assert_cmpmem (gthree_attribute_peek_uint8_at (matrix, 2), 9, expected_matrix, 9);
+    }
+}
+
+static void
 external_resource_uris (void)
 {
   static const char json[] = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":["
@@ -474,6 +555,9 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
+  g_test_add_data_func ("/loader/sparse/uint8", GINT_TO_POINTER (5121), sparse_accessor);
+  g_test_add_data_func ("/loader/sparse/uint16", GINT_TO_POINTER (5123), sparse_accessor);
+  g_test_add_data_func ("/loader/sparse/uint32", GINT_TO_POINTER (5125), sparse_accessor);
   g_test_add_func ("/loader/external-resource-uris", external_resource_uris);
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);

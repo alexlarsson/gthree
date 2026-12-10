@@ -88,7 +88,6 @@ gthree_loader_options_set_ignore_optional_extensions (GthreeLoaderOptions *optio
 /* TODO:
  * object.set_matrix need to decompose position, etc. or we can't expect e.g. get_position to work.
  * Try grouping primitives into geometry groups if possible
- * Handle sparse accessors
  * Handle line materials
  */
 
@@ -942,6 +941,105 @@ parse_buffer_views (GthreeLoader *loader, JsonObject *root, GError **error)
   return TRUE;
 }
 
+typedef struct {
+  int columns;
+  int column_bytes;
+  int column_stride;
+  int component_bytes;
+} AccessorLayout;
+
+static void
+copy_accessor_element (guint8 *dest, const guint8 *src, const AccessorLayout *layout)
+{
+  for (int col = 0; col < layout->columns; col++)
+    {
+#if G_BYTE_ORDER == G_BIG_ENDIAN
+      for (int i = 0; i < layout->column_bytes; i += layout->component_bytes)
+        for (int j = 0; j < layout->component_bytes; j++)
+          dest[i + j] = src[i + layout->component_bytes - 1 - j];
+#else
+      memcpy (dest, src, layout->column_bytes);
+#endif
+      dest += layout->column_bytes;
+      src += layout->column_stride;
+    }
+}
+
+static const guint8 *
+get_sparse_data (GthreeLoaderPrivate *priv, JsonObject *object, guint64 size, int alignment)
+{
+  gint64 index = get_uint_member (object, "bufferView", -1);
+  gint64 offset = get_uint_member (object, "byteOffset", 0);
+  if (index < 0 || index >= priv->buffer_views->len || offset < 0 || offset % alignment != 0)
+    return NULL;
+
+  BufferView *view = g_ptr_array_index (priv->buffer_views, index);
+  if (view->byte_stride || offset > view->byte_length || size > view->byte_length - offset)
+    return NULL;
+
+  return (const guint8 *) g_bytes_get_data (view->bytes, NULL) + offset;
+}
+
+static gboolean
+apply_sparse_accessor (GthreeLoaderPrivate *priv,
+                       Accessor *accessor,
+                       JsonNode *node,
+                       const AccessorLayout *layout)
+{
+  if (!JSON_NODE_HOLDS_OBJECT (node))
+    return FALSE;
+  JsonObject *sparse = json_node_get_object (node);
+  gint64 count = get_uint_member (sparse, "count", -1);
+  JsonNode *indices_node = json_object_get_member (sparse, "indices");
+  JsonNode *values_node = json_object_get_member (sparse, "values");
+  if (count < 1 || count > accessor->count || !indices_node ||
+      !JSON_NODE_HOLDS_OBJECT (indices_node) || !values_node ||
+      !JSON_NODE_HOLDS_OBJECT (values_node))
+    return FALSE;
+
+  JsonObject *indices = json_node_get_object (indices_node);
+  int index_size;
+  switch (get_uint_member (indices, "componentType", -1))
+    {
+    case 5121:
+      index_size = 1;
+      break;
+    case 5123:
+      index_size = 2;
+      break;
+    case 5125:
+      index_size = 4;
+      break;
+    default:
+      return FALSE;
+    }
+
+  int stride = layout->columns * layout->column_stride;
+  int element_size = layout->columns * layout->column_bytes;
+  guint64 values_size = (guint64) count * stride - (layout->column_stride - layout->column_bytes);
+  const guint8 *index_data =
+      get_sparse_data (priv, indices, (guint64) count * index_size, index_size);
+  const guint8 *value_data = get_sparse_data (priv, json_node_get_object (values_node), values_size,
+                                              layout->columns > 1 ? 4 : layout->component_bytes);
+  if (!index_data || !value_data)
+    return FALSE;
+
+  guint8 *dest = gthree_attribute_array_peek_uint8 (accessor->array);
+  guint32 previous = 0;
+  for (guint i = 0; i < count; i++)
+    {
+      guint32 index = 0;
+      for (int byte = 0; byte < index_size; byte++)
+        index |= (guint32) index_data[(gsize) i * index_size + byte] << (8 * byte);
+      if (index >= accessor->count || (i > 0 && index <= previous))
+        return FALSE;
+      copy_accessor_element (dest + (gsize) index * element_size, value_data + (gsize) i * stride,
+                             layout);
+      previous = index;
+    }
+  return TRUE;
+}
+
 static gboolean
 parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
 {
@@ -964,9 +1062,10 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
       gint64 component_type = get_uint_member (accessor_j, "componentType", -1);
       gint64 count = get_uint_member (accessor_j, "count", -1);
       const char *type = get_json_string (json_object_get_member (accessor_j, "type"));
+      JsonNode *sparse = json_object_get_member (accessor_j, "sparse");
       GthreeAttributeType attribute_type;
       int item_size;
-      int attribute_type_size;
+      int columns = 1;
       g_autoptr(Accessor) accessor = g_new0 (Accessor, 1);
 
       if (!type || component_type < 0 || count <= 0 || count > G_MAXINT || byte_offset < 0 ||
@@ -977,9 +1076,6 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
                        "Invalid glTF accessor %d", i);
           return FALSE;
         }
-
-      if (json_object_has_member (accessor_j, "sparse"))
-        g_warning ("Ignoring sparse accessor");
 
       if (json_object_has_member (accessor_j, "normalized"))
         accessor->normalized = json_object_get_boolean_member (accessor_j, "normalized");
@@ -1010,7 +1106,7 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
             return FALSE;
           }
         }
-      attribute_type_size = gthree_attribute_type_length (attribute_type);
+      int attribute_type_size = gthree_attribute_type_length (attribute_type);
 
       if (strcmp (type, "SCALAR") == 0)
         item_size = 1;
@@ -1021,11 +1117,20 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
       else if (strcmp (type, "VEC4") == 0)
         item_size = 4;
       else if (strcmp (type, "MAT2") == 0)
-        item_size = 4;
+        {
+          columns = 2;
+          item_size = 4;
+        }
       else if (strcmp (type, "MAT3") == 0)
-        item_size = 9;
+        {
+          columns = 3;
+          item_size = 9;
+        }
       else if (strcmp (type, "MAT4") == 0)
-        item_size = 16;
+        {
+          columns = 4;
+          item_size = 16;
+        }
       else
         {
           g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_UNSUPPORTED_FEATURE,
@@ -1036,6 +1141,11 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
       accessor->item_size = item_size;
       accessor->count = count;
       int item_bytes = item_size * attribute_type_size;
+      int column_bytes = item_bytes / columns;
+      int column_stride = columns > 1 ? (column_bytes + 3) & ~3 : column_bytes;
+      AccessorLayout layout = { columns, column_bytes, column_stride, attribute_type_size };
+      int item_stride = columns * column_stride;
+      int item_span = item_stride - (column_stride - column_bytes);
       if (count > G_MAXINT / item_bytes)
         {
           g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
@@ -1047,10 +1157,10 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
       else
         {
           BufferView *view = g_ptr_array_index (priv->buffer_views, buffer_view);
-          int stride = view->byte_stride ? view->byte_stride : item_bytes;
-          guint64 end = byte_offset + (guint64) (count - 1) * stride + item_bytes;
+          int stride = view->byte_stride ? view->byte_stride : item_stride;
+          guint64 end = byte_offset + (guint64) (count - 1) * stride + item_span;
           guint64 array_count = ((guint64) view->byte_length + stride - 1) / stride;
-          if (stride < item_bytes || stride % attribute_type_size != 0 ||
+          if (stride < item_stride || stride % attribute_type_size != 0 ||
               byte_offset % attribute_type_size != 0 || end > view->byte_length ||
               array_count * stride > G_MAXINT)
             {
@@ -1059,23 +1169,43 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
               return FALSE;
             }
 
-          int array_stride = stride / attribute_type_size;
-          accessor->item_offset = byte_offset / attribute_type_size;
-          if (view->array &&
-              gthree_attribute_array_get_attribute_type (view->array) == attribute_type &&
-              gthree_attribute_array_get_stride (view->array) == array_stride)
-            accessor->array = gthree_attribute_array_ref (view->array);
+          if (sparse || item_stride != item_bytes ||
+              (G_BYTE_ORDER == G_BIG_ENDIAN && attribute_type_size > 1))
+            {
+              const guint8 *src =
+                  (const guint8 *) g_bytes_get_data (view->bytes, NULL) + byte_offset;
+              accessor->array = gthree_attribute_array_new (attribute_type, count, item_size);
+              guint8 *dest = gthree_attribute_array_peek_uint8 (accessor->array);
+              for (guint j = 0; j < count; j++)
+                copy_accessor_element (dest + (gsize) j * item_bytes, src + (gsize) j * stride,
+                                       &layout);
+            }
           else
             {
-              accessor->array =
-                  gthree_attribute_array_new (attribute_type, array_count, array_stride);
-              memcpy (gthree_attribute_array_peek_uint8 (accessor->array),
-                      g_bytes_get_data (view->bytes, NULL), view->byte_length);
-              if (!view->array)
-                view->array = gthree_attribute_array_ref (accessor->array);
+              int array_stride = stride / attribute_type_size;
+              accessor->item_offset = byte_offset / attribute_type_size;
+              if (view->array &&
+                  gthree_attribute_array_get_attribute_type (view->array) == attribute_type &&
+                  gthree_attribute_array_get_stride (view->array) == array_stride)
+                accessor->array = gthree_attribute_array_ref (view->array);
+              else
+                {
+                  accessor->array =
+                      gthree_attribute_array_new (attribute_type, array_count, array_stride);
+                  memcpy (gthree_attribute_array_peek_uint8 (accessor->array),
+                          g_bytes_get_data (view->bytes, NULL), view->byte_length);
+                  if (!view->array)
+                    view->array = gthree_attribute_array_ref (accessor->array);
+                }
             }
         }
 
+      if (sparse && !apply_sparse_accessor (priv, accessor, sparse, &layout))
+        {
+          g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                       "Accessor %d has invalid sparse indices or values", i);
+          return FALSE;
+        }
       g_ptr_array_add (priv->accessors, g_steal_pointer (&accessor));
     }
 
