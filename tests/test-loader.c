@@ -61,6 +61,37 @@ morph_hierarchy (gconstpointer data)
     }
 }
 
+static void
+default_materials (void)
+{
+  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  JsonArray *materials = json_array_new ();
+  json_array_add_object_element (materials, json_object_new ());
+  json_object_set_array_member (root, "materials", materials);
+  JsonObject *mesh_json =
+      json_array_get_object_element (json_object_get_array_member (root, "meshes"), 0);
+  JsonArray *primitives = json_object_get_array_member (mesh_json, "primitives");
+  json_object_set_int_member (json_array_get_object_element (primitives, 0), "material", 0);
+
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  g_autoptr(GList) meshes = gthree_object_find_by_type (scene, GTHREE_TYPE_MESH);
+  g_assert_cmpuint (g_list_length (meshes), ==, 2);
+  for (GList *l = meshes; l; l = l->next)
+    {
+      GthreeMesh *mesh = l->data;
+      GthreeMaterial *material = gthree_mesh_get_material (mesh, 0);
+      g_assert_true (GTHREE_IS_MESH_STANDARD_MATERIAL (material));
+      GthreeMeshStandardMaterial *standard = GTHREE_MESH_STANDARD_MATERIAL (material);
+      g_assert_cmpfloat (gthree_mesh_standard_material_get_metalness (standard), ==, 1);
+      g_assert_cmpfloat (gthree_mesh_standard_material_get_roughness (standard), ==, 1);
+      graphene_vec3_t white;
+      g_assert_true (graphene_vec3_equal (gthree_mesh_standard_material_get_color (standard),
+                                          graphene_vec3_init (&white, 1, 1, 1)));
+    }
+}
+
 static JsonParser *
 ior_fixture (void)
 {
@@ -641,6 +672,7 @@ int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/loader/default-materials", default_materials);
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);

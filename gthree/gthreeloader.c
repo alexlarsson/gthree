@@ -513,8 +513,6 @@ static void
 gthree_loader_init (GthreeLoader *loader)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
-  graphene_vec3_t magenta;
-  graphene_vec3_init (&magenta, 1, 0, 1);
 
   priv->buffers = g_ptr_array_new_with_free_func ((GDestroyNotify) g_bytes_unref);
   priv->buffer_views = g_ptr_array_new_with_free_func ((GDestroyNotify) buffer_view_free);
@@ -535,9 +533,9 @@ gthree_loader_init (GthreeLoader *loader)
       (GHashFunc) material_cache_key_hash, (GEqualFunc) material_cache_key_equal,
       (GDestroyNotify) material_cache_key_free, NULL);
 
-  priv->default_material = GTHREE_MATERIAL (gthree_mesh_basic_material_new ());
-  gthree_mesh_basic_material_set_color (GTHREE_MESH_BASIC_MATERIAL (priv->default_material),
-                                        &magenta);
+  GthreeMeshStandardMaterial *default_material = gthree_mesh_standard_material_new ();
+  gthree_mesh_standard_material_set_metalness (default_material, 1);
+  priv->default_material = GTHREE_MATERIAL (default_material);
 }
 
 static void
@@ -1561,9 +1559,14 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
                   GTHREE_MESH_STANDARD_MATERIAL (material), texture);
             }
         }
-      else if (json_object_has_member (material_j, "pbrMetallicRoughness"))
+      else
         {
-          JsonObject *pbr = json_object_get_object_member (material_j, "pbrMetallicRoughness");
+          g_autoptr(JsonObject) defaults = NULL;
+          JsonObject *pbr;
+          if (json_object_has_member (material_j, "pbrMetallicRoughness"))
+            pbr = json_object_get_object_member (material_j, "pbrMetallicRoughness");
+          else
+            pbr = defaults = json_object_new ();
           double metallic_factor = 1.0, roughness_factor = 1.0;
           gboolean need_physical =
               extensions && (json_object_has_member (extensions, "KHR_materials_clearcoat") ||
@@ -1831,11 +1834,6 @@ parse_materials (GthreeLoader *loader, JsonObject *root, GError **error)
                 }
             }
         }
-      else
-        {
-          material = GTHREE_MESH_MATERIAL (gthree_mesh_standard_material_new ());
-        }
-
       gthree_material_set_name (GTHREE_MATERIAL (material), name);
 
       if (json_object_has_member (material_j, "normalTexture"))
