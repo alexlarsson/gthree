@@ -50,6 +50,9 @@ example_resources = gnome.compile_resources('gthree-example-resources',
                                                 meson.current_source_dir(),
                                             ],
                                             c_name: 'gthree_example')
+model_resources = gnome.compile_resources('gthree-model-resources',
+                                         'model.gresource.xml',
+                                         c_name: 'gthree_model')
 
 libexample_sources = [
   'prop-editor.c',
@@ -84,9 +87,13 @@ if get_option('gtk3')
   )
 
   foreach example : examples
+    sources = [example + '.c']
+    if example == 'model'
+      sources += model_resources
+    endif
     executable(
       '@0@-gtk3'.format(example),
-      '@0@.c'.format(example),
+      sources,
       c_args: example_gtk3_c_args,
       dependencies: [
         libexample_gk3_dep, example_epoxy_dep],
@@ -113,9 +120,13 @@ if get_option('gtk4')
   )
 
   foreach example : examples
+    sources = [example + '.c']
+    if example == 'model'
+      sources += model_resources
+    endif
     executable(
       '@0@-gtk4'.format(example),
-      '@0@.c'.format(example),
+      sources,
       c_args: example_gtk4_c_args,
       dependencies: [
         libexample_gk4_dep, example_epoxy_dep],

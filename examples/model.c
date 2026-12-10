@@ -31,8 +31,7 @@ static graphene_point3d_t scene_center;
 
 /* These are owned by the scene */
 static GthreePerspectiveCamera *camera;
-static GthreeGroup *point_light_group;
-static GthreePointLight *point_light;
+static GthreeGroup *fill_lights;
 
 enum {
   COL_NAME,
@@ -51,12 +50,17 @@ light_scene (void)
 {
   GthreeAmbientLight *ambient_light;
   GthreeDirectionalLight *directional_light;
+  GthreeGroup *point_light_group;
+  GthreePointLight *point_light;
   GthreeMeshBasicMaterial *material_light;
   GthreeGeometry *geometry_light;
   GthreeMesh *particle_light;
 
+  fill_lights = gthree_group_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (fill_lights));
+
   ambient_light = gthree_ambient_light_new (white ());
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient_light));
+  gthree_object_add_child (GTHREE_OBJECT (fill_lights), GTHREE_OBJECT (ambient_light));
   gthree_light_set_intensity (GTHREE_LIGHT (ambient_light), G_PI);
 
   geometry_light = gthree_geometry_new_sphere (1, 8, 8);
@@ -65,7 +69,7 @@ light_scene (void)
 
   point_light_group = gthree_group_new ();
   gthree_object_set_position_point3d (GTHREE_OBJECT (point_light_group), &scene_center);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (point_light_group));
+  gthree_object_add_child (GTHREE_OBJECT (fill_lights), GTHREE_OBJECT (point_light_group));
 
   point_light = gthree_point_light_new (white (), 1 * G_PI, 0);
   gthree_object_add_child (GTHREE_OBJECT (point_light_group), GTHREE_OBJECT (point_light));
@@ -77,7 +81,7 @@ light_scene (void)
 
   directional_light = gthree_directional_light_new (white (), 0.125 * G_PI);
   gthree_object_set_position_xyz (GTHREE_OBJECT (directional_light), 1, 1, -1);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (directional_light));
+  gthree_object_add_child (GTHREE_OBJECT (fill_lights), GTHREE_OBJECT (directional_light));
 }
 
 // Temporary Work around bug in graphene (not addin in min to center)
@@ -167,6 +171,9 @@ apply_env_map (void)
 {
   GthreeTexture *texture = g_ptr_array_index (env_maps, current_env_map);
 
+  gthree_object_set_visible (GTHREE_OBJECT (fill_lights),
+                             gthree_texture_get_mapping (texture) !=
+                                 GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
   gthree_scene_set_background_texture (scene, texture);
   gthree_scene_set_environment (scene, texture);
 }
@@ -664,6 +671,18 @@ main (int argc, char *argv[])
       g_ptr_array_add (env_maps, cube_texture);
     }
 
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) bytes = g_resources_lookup_data (
+      "/org/gnome/gthree-examples/textures/equirectangular/venice_sunset_1k.hdr", 0, &error);
+  if (!bytes)
+    g_error ("%s", error->message);
+  GthreeTexture *hdr = gthree_loader_parse_hdr (bytes, &error);
+  if (!hdr)
+    g_error ("%s", error->message);
+  gthree_texture_set_mapping (hdr, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
+  gthree_texture_set_wrap_s (hdr, GTHREE_WRAPPING_REPEAT);
+  g_ptr_array_add (env_maps, hdr);
+
   window = examples_init ("Models", &box, &done);
   gtk_window_set_default_size (GTK_WINDOW (window), 1200, 700);
 
@@ -759,6 +778,7 @@ main (int argc, char *argv[])
   combo = gtk_combo_box_text_new ();
   for (i = 0; i < G_N_ELEMENTS (cubes); i++)
     gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), cubes[i].name);
+  gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), "Venice Sunset (HDR)");
   gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
   g_signal_connect (combo, "changed", G_CALLBACK (env_map_combo_changed), NULL);
 

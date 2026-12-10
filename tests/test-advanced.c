@@ -201,6 +201,41 @@ test_gltf_waterbottle (GthreeScene **s, GthreeCamera **c)
 {
   setup_gltf_test (s, c, "WaterBottle.glb");
 }
+
+static void
+test_gltf_waterbottle_hdr (GthreeScene **scene, GthreeCamera **camera)
+{
+  g_autoptr(GthreeLoader) loader = load_gltf_model ("WaterBottle.glb");
+  if (!loader)
+    return;
+
+  g_autoptr(GFile) file = g_file_new_for_path (
+      SRCDIR "/../examples/textures/equirectangular/venice_sunset_1k.hdr");
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) bytes = g_file_load_bytes (file, NULL, NULL, &error);
+  if (!bytes)
+    g_error ("%s", error->message);
+  g_autoptr(GthreeTexture) texture = gthree_loader_parse_hdr (bytes, &error);
+  if (!texture)
+    g_error ("%s", error->message);
+
+  *scene = g_object_ref (gthree_loader_get_scene (loader, 0));
+  gthree_texture_set_mapping (texture, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
+  gthree_texture_set_wrap_s (texture, GTHREE_WRAPPING_REPEAT);
+  gthree_scene_set_environment (*scene, texture);
+  gthree_scene_set_background_texture (*scene, texture);
+
+  *camera = GTHREE_CAMERA (gthree_perspective_camera_new (37, 4.0 / 3.0, 0.001, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), -0.18, 0.012, -0.078);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (*camera), 0, 0.012, 0);
+}
+
+static void
+hdr_renderer_setup (GthreeRenderer *renderer)
+{
+  gthree_renderer_set_tone_mapping (renderer, GTHREE_TONE_MAPPING_ACES_FILMIC);
+}
+
 static void
 test_gltf_soldier (GthreeScene **s, GthreeCamera **c)
 {
@@ -331,6 +366,7 @@ register_advanced_tests (void)
   register_test ("sprites", test_sprites);
   register_test ("envmap-refraction", test_envmap_refraction);
   register_test ("gltf-waterbottle", test_gltf_waterbottle);
+  register_test_full ("gltf-waterbottle-hdr", test_gltf_waterbottle_hdr, hdr_renderer_setup);
   register_test ("gltf-soldier", test_gltf_soldier);
   register_test ("gltf-robot", test_gltf_robot);
   register_test ("morph-target", test_morph_target);
