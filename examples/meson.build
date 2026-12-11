@@ -141,13 +141,16 @@ if get_option('gtk4')
       install: false,
     )
 
+    marble_resources = gnome.compile_resources('gthree-marble-levels', 'marble-levels.gresource.xml',
+                                                c_name: 'gthree_marble_levels')
+    marble_audio_dep = dependency('sdl2', required: false)
     executable(
       'marble-gtk4',
-      'marble.c',
-      c_args: example_gtk4_c_args,
+      ['marble.c', 'marble-course.c', 'marble-audio.c', 'marble-replay.c', 'marble-level.c'] + model_resources + marble_resources,
+      c_args: example_gtk4_c_args + (marble_audio_dep.found() ? ['-DHAVE_SDL2'] : []),
       link_with: libphysics,
       dependencies: [
-        libexample_gk4_dep, example_epoxy_dep, bullet_dep],
+        libexample_gk4_dep, example_epoxy_dep, bullet_dep, marble_audio_dep],
       install: false)
   endif
 endif

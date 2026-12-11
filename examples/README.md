@@ -19,6 +19,7 @@ starting points after the [application guide](https://alexlarsson.github.io/gthr
 | Shadows and clipping | [shadow.c](shadow.c), [clipping.c](clipping.c) |
 | Several views or a rendered texture | [multi.c](multi.c), [rendertarget.c](rendertarget.c) |
 | Dynamic reflections | [dynamic-cubemap.c](dynamic-cubemap.c) |
+| Isometric marble racing with Bullet physics, HDR lighting and textured ceramic tiles | [marble.c](marble.c), [marble-course.c](marble-course.c) (GTK 4, requires Bullet) |
 | Bloom, ambient occlusion, outlines and tone mapping | [effects.c](effects.c) |
 | Custom GLSL and uniforms | [shader.c](shader.c) |
 
@@ -31,6 +32,46 @@ pass an absolute path:
 The model viewer's **Venice Sunset (HDR)** environment uses the 1K Radiance
 panorama by Greg Zaal, also used in the three.js examples. Gthree includes it
 under [CC0](https://polyhaven.com/license). [Source asset](https://polyhaven.com/a/venice_sunset)
+
+## Marble
+
+Run `./build/examples/marble-gtk4`. Choose a course with the number keys or **Left/Right**, start with **Space**,
+steer with **WASD** or the arrow keys, and brake with **Shift**. On Jade Spillway,
+carry speed onto the mint launch ramp for the upper shortcut. The lower lane catches
+short jumps. Silver metal carries momentum, dark rubber scrubs speed, and amber
+spring bumpers let you bank through turns. Watch the rival at the Foundry bridge.
+
+Finish a course to save its fastest run, including fall penalties. **R** races it
+again and **G** toggles the translucent ghost. Replays live under
+`$XDG_DATA_HOME/marble` (normally `~/.local/share/marble`). Building with SDL2 enables
+synthesized rolling and impact sounds.
+
+### Editing courses
+
+Each file in [marble-levels](marble-levels/) contains a course. Add its path to
+[marble-levels.gresource.xml](marble-levels.gresource.xml) and rebuild. The game
+lists courses in filename order and uses the filename to identify the ghost.
+
+The `[course]` header gives the display name, timer in seconds and linear RGB
+color. Under `[terrain]`, each ASCII row looks like `18:  r.S.r`. Spaces after
+the colon are empty cells. The number sets the height at the **start** of the
+row, and the surface slopes to the next row’s height. An optional second number
+adds height per column, so `18 -0.3:.....` descends to the right. Tiles are
+3.2 units wide. The optional `origin` sets the world origin in columns and
+defaults to the middle of the map.
+
+| Tiles | Meaning |
+| --- | --- |
+| `.` `v` `U` `\|` | Ceramic, downhill arrow, banked chute, bridge |
+| `S` `C` `F` | Start, checkpoint, finish (one each). Lowercase `c` and `f` face across columns |
+| `r` `B` `M` `T` | Edge rail, spring bank, metal, rubber |
+| `O` `H` `X` `W` | Patrolling rival, intercepting rival, press, sweeper |
+| `l` `<` | Recovery lane at the header’s `lower` height, plain or left arrow |
+
+Optional `[decks]` rows overlay the terrain. Each starts with the zero-based
+terrain row, entry height and exit height. Spaces after the colon locate a
+banked launch lip (`^`), a landing with an exposed front (`/`), or its continuation
+(`=`). See [Jade Spillway](marble-levels/01-jade-spillway.level) for a working jump.
 
 ## Python / GTK 4
 

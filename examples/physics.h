@@ -33,6 +33,34 @@ int physics_world_add_sphere (PhysicsWorld *world,
                               float friction,
                               float restitution);
 
+typedef enum {
+  SURFACE_STONE,
+  SURFACE_METAL,
+  SURFACE_RUBBER,
+  SURFACE_SPRING,
+  N_SURFACES
+} PhysicsSurface;
+
+void physics_world_add_terrain (PhysicsWorld *world,
+                                const float *vertices,
+                                int n_vertices,
+                                PhysicsSurface surface);
+void physics_world_remove_body (PhysicsWorld *world, int id);
+void physics_world_make_kinematic (PhysicsWorld *world, int id);
+void
+physics_world_move_kinematic (PhysicsWorld *world, int id, float x, float y, float z, float yaw);
+
+void physics_world_roll (PhysicsWorld *world, int id, float x, float z, int brake);
+
+typedef struct {
+  int grounded, wall_hit;
+  PhysicsSurface surface;
+  float impact, speed;
+} PhysicsContact;
+
+void physics_world_listen (PhysicsWorld *world, int body);
+PhysicsContact physics_world_get_contact (PhysicsWorld *world);
+
 void physics_world_step (PhysicsWorld *world, float dt);
 
 void physics_world_get_position (PhysicsWorld *world, int id, float *x, float *y, float *z);
@@ -53,7 +81,7 @@ void physics_world_set_position (PhysicsWorld *world, int id, float x, float y, 
 
 void physics_world_set_damping (PhysicsWorld *world, int id, float linear, float angular);
 
-void physics_world_activate (PhysicsWorld *world, int id);
+void physics_world_respawn (PhysicsWorld *world, int id, float x, float y, float z);
 
 #ifdef __cplusplus
 }
