@@ -1,674 +1,598 @@
-#include <stdlib.h>
 #include <math.h>
 #include <gtk/gtk.h>
 
-#include <gthree/gthree.h>
+#include "marble-course.h"
+#include "marble-audio.h"
+#include "marble-replay.h"
 #include "utils.h"
-#include "physics.h"
 
-/* --- Platform / Level data ------------------------------------------------ */
-
-typedef enum {
-  PLATFORM_FLAT,
-  PLATFORM_RAMP_X_POS,
-  PLATFORM_RAMP_X_NEG,
-  PLATFORM_RAMP_Z_POS,
-  PLATFORM_RAMP_Z_NEG,
-  PLATFORM_NARROW,
-  PLATFORM_GOAL,
-  PLATFORM_BOUNCE,
-} PlatformType;
-
-typedef struct {
-  float x, y, z;
-  float w, h, d;
-  float r, g, b;
-  PlatformType type;
-} Platform;
-
-typedef struct {
-  const Platform *platforms;
-  int n_platforms;
-  float start_x, start_y, start_z;
-  float time_limit;
-  const char *name;
-} Level;
-
-#define RAMP_ANGLE 0.22f /* ~12.6 degrees */
-
-/* Level 1 -- Beginner Slopes */
-static const Platform level1_platforms[] = {
-  /* Start platform */
-  { 0, 10, 0, 8, 1, 8, 0.30, 0.50, 0.90, PLATFORM_FLAT },
-  /* Ramp down +X */
-  { 8, 8.5, 0, 8, 1, 6, 0.40, 0.60, 0.95, PLATFORM_RAMP_X_POS },
-  /* Landing */
-  { 16, 6, 0, 6, 1, 6, 0.30, 0.70, 0.50, PLATFORM_FLAT },
-  /* Right turn +Z */
-  { 16, 6, 6, 6, 1, 6, 0.30, 0.70, 0.50, PLATFORM_FLAT },
-  /* Narrow bridge */
-  { 16, 6, 14, 2, 1, 8, 0.90, 0.30, 0.30, PLATFORM_NARROW },
-  /* After bridge */
-  { 16, 6, 22, 6, 1, 4, 0.30, 0.70, 0.50, PLATFORM_FLAT },
-  /* Ramp down +Z */
-  { 16, 4, 28, 6, 1, 8, 0.50, 0.50, 0.80, PLATFORM_RAMP_Z_POS },
-  /* Goal */
-  { 16, 2, 36, 6, 1, 6, 1.00, 0.85, 0.00, PLATFORM_GOAL },
-  /* Guardrails on first ramp */
-  { 8, 9.5, 3.5, 8, 2, 0.5, 0.20, 0.20, 0.50, PLATFORM_FLAT },
-  { 8, 9.5, -3.5, 8, 2, 0.5, 0.20, 0.20, 0.50, PLATFORM_FLAT },
-};
-
-/* Level 2 -- Zigzag Heights */
-static const Platform level2_platforms[] = {
-  { 0, 16, 0, 6, 1, 6, 0.20, 0.60, 0.80, PLATFORM_FLAT },
-  { 7, 14, 0, 8, 1, 5, 0.30, 0.60, 0.90, PLATFORM_RAMP_X_POS },
-  { 14, 12, 0, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
-  { 14, 12, 5.5, 2.5, 1, 6, 0.90, 0.20, 0.20, PLATFORM_NARROW },
-  { 14, 12, 11, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
-  { 7, 10, 11, 8, 1, 5, 0.40, 0.50, 0.80, PLATFORM_RAMP_X_NEG },
-  { 0, 8, 11, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
-  { 0, 8, 17, 2, 1, 7, 0.90, 0.50, 0.20, PLATFORM_NARROW },
-  { 0, 8, 23, 5, 1, 5, 0.20, 0.70, 0.40, PLATFORM_FLAT },
-  { 6, 6, 23, 7, 1, 4, 0.40, 0.50, 0.90, PLATFORM_RAMP_X_POS },
-  { 12, 4, 23, 4, 1, 4, 0.80, 0.20, 0.80, PLATFORM_BOUNCE },
-  { 12, 4, 30, 5, 1, 5, 1.00, 0.85, 0.00, PLATFORM_GOAL },
-  { 12, 4, 27, 4, 1, 5, 0.50, 0.50, 0.80, PLATFORM_RAMP_Z_POS },
-};
-
-/* Level 3 -- The Gauntlet */
-static const Platform level3_platforms[] = {
-  { 0, 20, 0, 5, 1, 5, 0.30, 0.30, 0.80, PLATFORM_FLAT },
-  { 7, 20, 0, 9, 1, 1.5, 0.80, 0.20, 0.20, PLATFORM_NARROW },
-  { 14, 20, 0, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
-  { 14, 17, 5, 3, 1, 7, 0.50, 0.40, 0.80, PLATFORM_RAMP_Z_POS },
-  { 14, 14, 11, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
-  { 8, 14, 11, 8, 1, 1.5, 0.80, 0.50, 0.20, PLATFORM_NARROW },
-  { 2, 14, 11, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
-  { 2, 11, 5, 3, 1, 8, 0.50, 0.40, 0.80, PLATFORM_RAMP_Z_NEG },
-  { 2, 8, -1, 3, 1, 3, 0.30, 0.60, 0.30, PLATFORM_FLAT },
-  { 8, 8, -1, 7, 1, 1.5, 0.80, 0.20, 0.20, PLATFORM_NARROW },
-  { 14, 8, -1, 4, 1, 4, 1.00, 0.85, 0.00, PLATFORM_GOAL },
-};
-
-#define ARRAY_LEN(a) ((int) (sizeof (a) / sizeof ((a)[0])))
-
-static const Level levels[] = {
-  { level1_platforms, ARRAY_LEN (level1_platforms), 0, 12, 0, 60, "Beginner Slopes" },
-  { level2_platforms, ARRAY_LEN (level2_platforms), 0, 18, 0, 75, "Zigzag Heights" },
-  { level3_platforms, ARRAY_LEN (level3_platforms), 0, 22, 0, 90, "The Gauntlet" },
-};
-#define N_LEVELS ARRAY_LEN (levels)
-
-/* --- Game state ----------------------------------------------------------- */
+#define RADIUS .68f
 
 typedef enum {
-  STATE_READY,
-  STATE_PLAYING,
-  STATE_WON,
-  STATE_LOST_FELL,
-  STATE_LOST_TIME,
-} GameState;
-
-#define MARBLE_RADIUS 1.0f
-#define MARBLE_MASS 1.0f
-#define MOVE_FORCE 18.0f
-#define FALL_THRESHOLD -30.0f
+  READY,
+  RACING,
+  FINISHED,
+  TIME_UP
+} RaceState;
 
 static GthreeScene *scene;
-static GthreePerspectiveCamera *camera;
-static GthreeMesh *marble_mesh;
-static GthreeGroup *level_group;
-static GthreeMesh *goal_mesh;
-
+static GthreeOrthographicCamera *camera;
+static GthreeGroup *course_group;
+static GthreeMesh *ball, *ghost;
+static MarbleReplay *replays;
+static GArray *run;
+static gboolean show_ghost = TRUE;
 static PhysicsWorld *physics;
-static int marble_body_id;
+static MarbleMarkers markers;
+static int body, course_id;
+static RaceState state;
+static gboolean checkpoint;
+static float remaining, elapsed, notice_until;
+static graphene_point3d_t focus;
+static float half_height, aspect = 1;
+static GtkWidget *course_label, *clock_label, *message, *result_fx;
+static gint64 result_start;
+static gboolean keys[9];
+static gint64 last_frame;
 
-static GameState game_state;
-static int current_level;
-static float game_timer;
-static gint64 last_frame_time;
-
-static gboolean key_up, key_down, key_left, key_right;
-
-static GtkWidget *timer_label;
-static GtkWidget *status_label;
-static GtkWidget *level_label;
-
-/* --- Helpers -------------------------------------------------------------- */
+static void update_camera (float dt);
 
 static void
-reset_marble (void)
+show_message (const char *text)
 {
-  const Level *lvl = &levels[current_level];
+  if (text)
+    gtk_label_set_text (GTK_LABEL (message), text);
+  gtk_widget_set_visible (message, text != NULL);
+}
 
-  physics_world_set_position (physics, marble_body_id, lvl->start_x, lvl->start_y, lvl->start_z);
-  physics_world_activate (physics, marble_body_id);
+static void
+draw_result (GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer data)
+{
+  float t = (g_get_monotonic_time () - result_start) / 1000000.f;
+  if (state == FINISHED)
+    {
+      for (int i = 0; i < 64; i++)
+        {
+          float angle = i * 2.39996f, speed = (.20f + .055f * (i % 9)) * h;
+          float x = w * .5f + cosf (angle) * speed * t;
+          float y = h * .43f + sinf (angle) * speed * t + .23f * h * t * t;
+          cairo_set_source_rgba (cr, i % 2 ? 1 : .3, .88, i % 2 ? .4 : .78, MAX (0, 1 - t / 1.5f));
+          cairo_save (cr);
+          cairo_translate (cr, x, y);
+          cairo_rotate (cr, angle + 3 * t);
+          cairo_rectangle (cr, -2, -5, 4, 10);
+          cairo_fill (cr);
+          cairo_restore (cr);
+        }
+    }
+  else if (state == TIME_UP)
+    {
+      cairo_set_source_rgba (cr, .9, .13, .06, .22f * MAX (0, 1 - t));
+      cairo_paint (cr);
+      cairo_set_source_rgba (cr, 1, .43, .28, MAX (0, 1 - t));
+      cairo_set_line_width (cr, 3);
+      cairo_arc (cr, w * .5f, h * .48f, (.09f + .38f * t) * h, 0, 2 * G_PI);
+      cairo_stroke (cr);
+    }
+}
 
-  gthree_object_set_position_xyz (GTHREE_OBJECT (marble_mesh), lvl->start_x, lvl->start_y,
-                                  lvl->start_z);
+static void
+show_result (const char *detail)
+{
+  gboolean won = state == FINISHED;
+  marble_audio_result (won);
+  result_start = g_get_monotonic_time ();
+  gtk_widget_set_visible (result_fx, TRUE);
+  gtk_widget_set_valign (message, GTK_ALIGN_CENTER);
+  g_autofree char *markup = g_markup_printf_escaped (
+      "<span size='xx-large' weight='bold' foreground='%s'>%s</span>\n%s",
+      won ? "#8ef4d4" : "#ff916b", won ? "Course complete!" : "Time’s up!", detail);
+  gtk_label_set_markup (GTK_LABEL (message), markup);
+  gtk_widget_set_visible (message, TRUE);
+}
 
-  last_frame_time = 0;
+static void
+update_clock (void)
+{
+  char clock[24];
+  g_snprintf (clock, sizeof clock, "%.1f s", MAX (remaining, 0));
+  gtk_label_set_text (GTK_LABEL (clock_label), clock);
+  if (remaining < 10)
+    gtk_widget_add_css_class (clock_label, "urgent");
+  else
+    gtk_widget_remove_css_class (clock_label, "urgent");
+}
+
+static void
+respawn (void)
+{
+  graphene_point3d_t p = checkpoint ? markers.checkpoint : markers.start;
+  physics_world_respawn (physics, body, p.x, p.y + RADIUS + .65f, p.z);
+  marble_respawn_rivals (&markers, physics);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (ball), p.x, p.y + RADIUS + .65f, p.z);
+}
+
+static void
+load_course (void)
+{
+  const MarbleCourse *course = &marble_courses[course_id];
+  gthree_object_destroy_all_children (GTHREE_OBJECT (course_group));
+  physics_world_clear (physics);
+  marble_build_course (course, course_group, physics, &markers);
+  body = physics_world_add_sphere (physics, RADIUS, 1, markers.start.x, markers.start.y + 2,
+                                   markers.start.z, .83f, .72f);
+  physics_world_listen (physics, body);
+  physics_world_set_damping (physics, body, .065f, .09f);
+  checkpoint = FALSE;
+  remaining = course->time_limit;
+  elapsed = notice_until = 0;
+  state = READY;
+  gtk_widget_set_valign (message, GTK_ALIGN_END);
+  gtk_widget_set_visible (result_fx, FALSE);
+  respawn ();
+  g_clear_pointer (&run, g_array_unref);
+  run = marble_replay_new_run ();
+  replays[course_id].cursor = 0;
+  gthree_object_set_visible (GTHREE_OBJECT (ghost), FALSE);
+  graphene_point3d_t spawn;
+  graphene_point3d_init_from_vec3 (&spawn, gthree_object_get_position (GTHREE_OBJECT (ball)));
+  marble_replay_record (run, 0, spawn, gthree_object_get_quaternion (GTHREE_OBJECT (ball)), FALSE,
+                        TRUE);
+  update_clock ();
+  focus = GRAPHENE_POINT3D_INIT (0, (markers.start.y + markers.finish.y) / 2, 0);
+  graphene_point_t center;
+  graphene_rect_get_center (&markers.overview, &center);
+  float vertical = center.y - 2 * focus.y / sqrtf (6);
+  focus.x = center.x / G_SQRT2 - vertical / sqrtf (6);
+  focus.y += 2 * vertical / sqrtf (6);
+  focus.z = -center.x / G_SQRT2 - vertical / sqrtf (6);
+  update_camera (0);
+  g_autofree char *title = g_markup_printf_escaped (
+      "<span size='small' letter_spacing='2400' foreground='#8ef4d4'>COURSE   %02d / %02d</span>\n<b>%s</b>",
+      course_id + 1, n_marble_courses, course->name);
+  float best = marble_replay_time (&replays[course_id]);
+  g_autofree char *score =
+      best ? g_strdup_printf ("%s\n<span size='small'>Best %.2f s   ·   G toggles ghost</span>",
+                              title, best)
+           : NULL;
+  gtk_label_set_markup (GTK_LABEL (course_label), score ? score : title);
+  g_autofree char *controls = g_strdup_printf (
+      "1–%d or ← → choose course   ·   Space to start   ·   Arrows / WASD roll   ·   Shift brakes",
+      MIN (n_marble_courses, 9));
+  show_message (controls);
+}
+
+static void
+advance (void)
+{
+  if (state == FINISHED)
+    {
+      course_id = (course_id + 1) % n_marble_courses;
+      load_course ();
+    }
+  else if (state == TIME_UP)
+    load_course ();
+  else if (state == READY)
+    {
+      state = RACING;
+      last_frame = 0;
+      show_message (NULL);
+    }
+}
+
+static int
+key_index (guint key)
+{
+  const guint bindings[] = { GDK_KEY_Up, GDK_KEY_Down, GDK_KEY_Left, GDK_KEY_Right,  GDK_KEY_w,
+                             GDK_KEY_s,  GDK_KEY_a,    GDK_KEY_d,    GDK_KEY_Shift_L };
+  if (key == GDK_KEY_Shift_R)
+    return 8;
+  for (int i = 0; i < G_N_ELEMENTS (bindings); i++)
+    if (bindings[i] == gdk_keyval_to_lower (key))
+      return i;
+  return -1;
 }
 
 static gboolean
-marble_on_goal (void)
+key_pressed (GtkEventControllerKey *controller,
+             guint key,
+             guint code,
+             GdkModifierType mods,
+             gpointer data)
 {
-  const Level *lvl = &levels[current_level];
-  float mx, my, mz;
-
-  physics_world_get_position (physics, marble_body_id, &mx, &my, &mz);
-
-  for (int i = 0; i < lvl->n_platforms; i++)
+  if (gdk_keyval_to_lower (key) == GDK_KEY_g)
     {
-      const Platform *p = &lvl->platforms[i];
-      if (p->type != PLATFORM_GOAL)
-        continue;
-
-      float hw = p->w / 2, hd = p->d / 2;
-      if (mx >= p->x - hw && mx <= p->x + hw && mz >= p->z - hd && mz <= p->z + hd &&
-          my <= p->y + p->h / 2 + MARBLE_RADIUS + 0.5f && my >= p->y - 1.0f)
-        return TRUE;
+      show_ghost = !show_ghost;
+      if (!show_ghost)
+        gthree_object_set_visible (GTHREE_OBJECT (ghost), FALSE);
+      return TRUE;
     }
-  return FALSE;
+  if (key == GDK_KEY_r && state == FINISHED)
+    {
+      load_course ();
+      advance ();
+      return TRUE;
+    }
+  if (state == READY && (key == GDK_KEY_Left || key == GDK_KEY_Right))
+    {
+      course_id =
+          (course_id + n_marble_courses + (key == GDK_KEY_Left ? -1 : 1)) % n_marble_courses;
+      load_course ();
+      return TRUE;
+    }
+  if (state == READY && key >= GDK_KEY_1 && key < GDK_KEY_1 + MIN (n_marble_courses, 9))
+    {
+      if (course_id != key - GDK_KEY_1)
+        {
+          course_id = key - GDK_KEY_1;
+          load_course ();
+        }
+      return TRUE;
+    }
+  if (key == GDK_KEY_space)
+    {
+      advance ();
+      return TRUE;
+    }
+  int i = key_index (key);
+  if (i < 0)
+    return FALSE;
+  keys[i] = TRUE;
+  return TRUE;
 }
 
-/* --- Scene construction --------------------------------------------------- */
+static void
+key_released (GtkEventControllerKey *controller,
+              guint key,
+              guint code,
+              GdkModifierType mods,
+              gpointer data)
+{
+  int i = key_index (key);
+  if (i >= 0)
+    keys[i] = FALSE;
+}
 
 static void
-build_level (int level_index)
+clear_input (GtkEventControllerFocus *controller, gpointer data)
 {
-  const Level *lvl = &levels[level_index];
+  memset (keys, 0, sizeof keys);
+}
 
-  gthree_object_destroy_all_children (GTHREE_OBJECT (level_group));
-  physics_world_clear (physics);
+static gboolean
+on_pad (graphene_point3d_t p, graphene_point3d_t pad)
+{
+  return fabsf (p.x - pad.x) < 1.6f && fabsf (p.z - pad.z) < 1.6f && p.y > pad.y &&
+         p.y < pad.y + RADIUS + .55f;
+}
 
-  marble_body_id = physics_world_add_sphere (physics, MARBLE_RADIUS, MARBLE_MASS, lvl->start_x,
-                                             lvl->start_y, lvl->start_z, 0.8f, 0.15f);
-  physics_world_set_damping (physics, marble_body_id, 0.15f, 0.3f);
+static void
+race_step (float dt)
+{
+  float right = (keys[3] || keys[7]) - (keys[2] || keys[6]);
+  float down = (keys[1] || keys[5]) - (keys[0] || keys[4]);
+  float scale = 17.0f / MAX (1, hypotf (right, down)) * (1.f / G_SQRT2);
+  elapsed += dt;
+  marble_move_hazards (&markers, physics, elapsed, body);
+  physics_world_roll (physics, body, (down + right) * scale, (down - right) * scale, keys[8]);
+  physics_world_step (physics, dt);
+  marble_audio_contact (physics_world_get_contact (physics));
 
-  goal_mesh = NULL;
-
-  for (int i = 0; i < lvl->n_platforms; i++)
+  graphene_point3d_t p;
+  physics_world_get_position (physics, body, &p.x, &p.y, &p.z);
+  marble_sync_ball (ball, physics, body);
+  float time = marble_courses[course_id].time_limit - remaining;
+  gboolean finish = on_pad (p, markers.finish);
+  marble_replay_record (run, time, p, gthree_object_get_quaternion (GTHREE_OBJECT (ball)), FALSE,
+                        finish || p.y < -4);
+  graphene_point3d_t past;
+  graphene_quaternion_t rotation;
+  gboolean visible = show_ghost &&
+                     marble_replay_pose (&replays[course_id], time, &past, &rotation) &&
+                     graphene_point3d_distance (&p, &past, NULL) > RADIUS * .7f;
+  gthree_object_set_visible (GTHREE_OBJECT (ghost), visible);
+  if (visible)
     {
-      const Platform *p = &lvl->platforms[i];
-
-      float rot_x = 0, rot_y = 0, rot_z = 0;
-      switch (p->type)
-        {
-        case PLATFORM_RAMP_X_POS:
-          rot_z = -RAMP_ANGLE;
-          break;
-        case PLATFORM_RAMP_X_NEG:
-          rot_z = RAMP_ANGLE;
-          break;
-        case PLATFORM_RAMP_Z_POS:
-          rot_x = RAMP_ANGLE;
-          break;
-        case PLATFORM_RAMP_Z_NEG:
-          rot_x = -RAMP_ANGLE;
-          break;
-        default:
-          break;
-        }
-
-      physics_world_add_box (physics, p->x, p->y, p->z, p->w, p->h, p->d, rot_x, rot_y, rot_z,
-                             p->type == PLATFORM_BOUNCE ? 0.4f : 0.9f,
-                             p->type == PLATFORM_BOUNCE ? 1.5f : 0.1f);
-
-      GthreeGeometry *geo = gthree_geometry_new_box (p->w, p->h, p->d, 1, 1, 1);
-      GthreeMeshPhongMaterial *mat = gthree_mesh_phong_material_new ();
-      graphene_vec3_t color;
-
-      graphene_vec3_init (&color, p->r, p->g, p->b);
-      gthree_mesh_phong_material_set_color (mat, &color);
-      gthree_mesh_phong_material_set_shininess (mat, 20);
-
-      if (p->type == PLATFORM_GOAL)
-        {
-          graphene_vec3_t emissive;
-          graphene_vec3_init (&emissive, 0.3f, 0.25f, 0.0f);
-          gthree_mesh_phong_material_set_emissive_color (mat, &emissive);
-        }
-
-      GthreeMesh *mesh = gthree_mesh_new (geo, GTHREE_MATERIAL (mat));
-      gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), p->x, p->y, p->z);
-      gthree_object_set_rotation_xyz (GTHREE_OBJECT (mesh), rot_x, rot_y, rot_z);
-      gthree_object_set_cast_shadow (GTHREE_OBJECT (mesh), TRUE);
-      gthree_object_set_receive_shadow (GTHREE_OBJECT (mesh), TRUE);
-      gthree_object_add_child (GTHREE_OBJECT (level_group), GTHREE_OBJECT (mesh));
-
-      if (p->type == PLATFORM_GOAL)
-        goal_mesh = mesh;
+      gthree_object_set_position_xyz (GTHREE_OBJECT (ghost), past.x, past.y, past.z);
+      gthree_object_set_quaternion (GTHREE_OBJECT (ghost), &rotation);
     }
+  if (finish)
+    {
+      state = FINISHED;
+      gboolean record = marble_replay_finish (&replays[course_id], run);
+      g_autofree char *result = g_strdup_printf (
+          "%s%.2f s   ·   R to race again   ·   %s", record ? "Personal best   " : "Finish   ",
+          time,
+          course_id + 1 == n_marble_courses ? "Space to play again" : "Space for next course");
+      show_result (result);
+      gthree_object_set_visible (GTHREE_OBJECT (ghost), FALSE);
+    }
+  else if (p.y < -4)
+    {
+      remaining -= 5;
+      respawn ();
+      graphene_point3d_init_from_vec3 (&p, gthree_object_get_position (GTHREE_OBJECT (ball)));
+      marble_replay_record (run, time + 5, p, gthree_object_get_quaternion (GTHREE_OBJECT (ball)),
+                            TRUE, TRUE);
+      show_message (checkpoint ? "Back at checkpoint   ·   −5 s" : "Back at start   ·   −5 s");
+      notice_until = elapsed + 2;
+    }
+  else if (!checkpoint && on_pad (p, markers.checkpoint))
+    {
+      checkpoint = TRUE;
+      show_message ("Checkpoint saved");
+      notice_until = elapsed + 2;
+    }
+  else if (notice_until && elapsed >= notice_until)
+    {
+      show_message (NULL);
+      notice_until = 0;
+    }
+}
 
-  char *text = g_strdup_printf ("<span size='large' color='white'>Level %d: %s</span>",
-                                level_index + 1, lvl->name);
-  gtk_label_set_markup (GTK_LABEL (level_label), text);
-  g_free (text);
+static void
+update_camera (float dt)
+{
+  if (state != READY)
+    {
+      graphene_point3d_t p;
+      graphene_point3d_init_from_vec3 (&p, gthree_object_get_position (GTHREE_OBJECT (ball)));
+      float a = -expm1f (-4.2f * dt);
+      focus.x += (p.x - focus.x) * a;
+      focus.z += (p.z + 4.8f - focus.z) * a;
+      focus.y += (MAX (p.y, 2) - 1.8f - focus.y) * a;
+      half_height += (12.5f - half_height) * a;
+    }
+  if (state == READY)
+    half_height = MAX ((markers.overview.size.height / 2 + 2) * 1.17f,
+                       (markers.overview.size.width / 2 + 2) / aspect) *
+                  MIN (1.f, aspect);
+  float h = half_height / MIN (1.0f, aspect);
+  gthree_orthographic_camera_set_left (camera, -h * aspect);
+  gthree_orthographic_camera_set_right (camera, h * aspect);
+  gthree_orthographic_camera_set_top (camera, h);
+  gthree_orthographic_camera_set_bottom (camera, -h);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), focus.x + 44, focus.y + 44, focus.z + 44);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), focus.x, focus.y, focus.z);
+}
+
+static gboolean
+tick (GtkWidget *widget, GdkFrameClock *clock, gpointer data)
+{
+  gint64 frame = gdk_frame_clock_get_frame_time (clock);
+  float delta = last_frame ? (frame - last_frame) / (float) G_USEC_PER_SEC : 0;
+  last_frame = frame;
+  if (state == RACING)
+    {
+      float sim = MIN (delta, .125f);
+      remaining -= delta - sim;
+      while (sim > 0 && state == RACING && remaining > 0)
+        {
+          float step = MIN (sim, 1.f / 60);
+          remaining -= step;
+          if (remaining > 0)
+            race_step (step);
+          sim -= step;
+        }
+      if (remaining <= 0)
+        {
+          state = TIME_UP;
+          gthree_object_set_visible (GTHREE_OBJECT (ghost), FALSE);
+          show_result ("Space to retry");
+        }
+      if (state != RACING)
+        marble_audio_quiet ();
+      update_clock ();
+    }
+  if (gtk_widget_get_visible (result_fx))
+    {
+      if (g_get_monotonic_time () - result_start > 1500000)
+        gtk_widget_set_visible (result_fx, FALSE);
+      else
+        gtk_widget_queue_draw (result_fx);
+    }
+  update_camera (delta);
+  gtk_widget_queue_draw (widget);
+  return G_SOURCE_CONTINUE;
+}
+
+static void
+resize_area (GthreeArea *area, int width, int height)
+{
+  aspect = (float) MAX (width, 1) / MAX (height, 1);
+  update_camera (0);
+}
+
+static void
+renderer_changed (GthreeArea *area, GParamSpec *pspec, gpointer data)
+{
+  GthreeRenderer *r = gthree_area_get_renderer (area);
+  if (!r)
+    return;
+  gthree_renderer_set_shadow_map_enabled (r, TRUE);
+  gthree_renderer_set_output_buffer_type (r, GTHREE_OUTPUT_BUFFER_TYPE_HALF_FLOAT);
+  gthree_renderer_set_tone_mapping (r, GTHREE_TONE_MAPPING_ACES_FILMIC);
+  g_autoptr(GPtrArray) effects = g_ptr_array_new_with_free_func (g_object_unref);
+  g_ptr_array_add (effects, gthree_unreal_bloom_pass_new (.23f, .30f, 1.12f));
+  gthree_renderer_set_effects (r, effects);
+}
+
+static GthreeTexture *
+basin_texture (void)
+{
+  const int size = 512;
+  cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_RGB24, size, size);
+  guint32 *pixels = (guint32 *) cairo_image_surface_get_data (surface);
+  for (int y = 0; y < size; y++)
+    for (int x = 0; x < size; x++)
+      {
+        float u = x * (2 * G_PI / size), v = y * (2 * G_PI / size);
+        float field = 1.8f * cosf (u + sinf (v)) + cosf (2 * v - u) + .55f * sinf (2 * u + v);
+        float line = fabsf (field * 3 - roundf (field * 3));
+        guint shade = 192 + 15 * field + 30 * MAX (0, 1 - line * 10);
+        pixels[y * size + x] = MIN (255, shade) * 0x010101;
+      }
+  cairo_surface_mark_dirty (surface);
+  GthreeTexture *texture = gthree_texture_new_from_surface (surface);
+  cairo_surface_destroy (surface);
+  gthree_texture_set_wrap_s (texture, GTHREE_WRAPPING_REPEAT);
+  gthree_texture_set_wrap_t (texture, GTHREE_WRAPPING_REPEAT);
+  graphene_vec2_t repeat;
+  gthree_texture_set_repeat (texture, graphene_vec2_init (&repeat, 7, 7));
+  return texture;
 }
 
 static void
 init_scene (void)
 {
-  graphene_vec3_t bg_color;
-
   scene = gthree_scene_new ();
+  camera = gthree_orthographic_camera_new (-25, 25, 25, -25, .5f, 200);
+  course_group = gthree_group_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (course_group));
+  ball = marble_create_ball (RADIUS, FALSE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ball));
+  g_autoptr(GthreeMeshBasicMaterial) ghost_mat = gthree_mesh_basic_material_new ();
+  graphene_vec3_t lilac;
+  gthree_mesh_basic_material_set_color (ghost_mat, graphene_vec3_init (&lilac, .90f, .32f, 1.f));
+  GthreeMeshStandardMaterial *ball_mat =
+      GTHREE_MESH_STANDARD_MATERIAL (gthree_mesh_get_material (ball, 0));
+  gthree_mesh_basic_material_set_map (ghost_mat, gthree_mesh_standard_material_get_map (ball_mat));
+  gthree_material_set_is_transparent (GTHREE_MATERIAL (ghost_mat), TRUE);
+  gthree_material_set_opacity (GTHREE_MATERIAL (ghost_mat), .52f);
+  gthree_material_set_depth_write (GTHREE_MATERIAL (ghost_mat), FALSE);
+  ghost = gthree_mesh_new (gthree_mesh_get_geometry (ball), GTHREE_MATERIAL (ghost_mat));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ghost));
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) bytes = g_resources_lookup_data (
+      "/org/gnome/gthree-examples/textures/equirectangular/venice_sunset_1k.hdr", 0, &error);
+  g_autoptr(GthreeTexture) env = bytes ? gthree_loader_parse_hdr (bytes, &error) : NULL;
+  if (env == NULL)
+    g_error ("%s", error->message);
+  gthree_texture_set_mapping (env, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
+  gthree_texture_set_wrap_s (env, GTHREE_WRAPPING_REPEAT);
+  gthree_scene_set_environment (scene, env);
+  gthree_scene_set_environment_intensity (scene, .72f);
 
-  graphene_vec3_init (&bg_color, 0.05f, 0.05f, 0.15f);
-  gthree_scene_set_background_color (scene, &bg_color);
-
-  GthreeFog *fog = gthree_fog_new_linear (&bg_color, 60.0f, 150.0f);
+  graphene_vec3_t sky;
+  graphene_vec3_init (&sky, .043f, .073f, .11f);
+  gthree_scene_set_background_color (scene, &sky);
+  g_autoptr(GthreeFog) fog = gthree_fog_new_linear (&sky, 87, 165);
   gthree_scene_set_fog (scene, fog);
-
-  camera = gthree_perspective_camera_new (45, 1, 0.5f, 200.0f);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
-
-  GthreeAmbientLight *ambient = gthree_ambient_light_new (medium_grey ());
-  gthree_light_set_intensity (GTHREE_LIGHT (ambient), G_PI);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ambient));
-
-  GthreeDirectionalLight *dir_light = gthree_directional_light_new (white (), 0.8f * G_PI);
-  gthree_object_set_position_xyz (GTHREE_OBJECT (dir_light), 20, 30, 10);
-  gthree_object_set_cast_shadow (GTHREE_OBJECT (dir_light), TRUE);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (dir_light));
-
-  GthreeLightShadow *shadow = gthree_light_get_shadow (GTHREE_LIGHT (dir_light));
-  gthree_light_shadow_set_bias (shadow, -0.001f);
-  gthree_light_shadow_set_normal_bias (shadow, 0.02f);
+  g_autoptr(GthreeDirectionalLight) sun = gthree_directional_light_new (white (), 2.35f);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (sun), -32, 60, 24);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (sun), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (sun));
+  GthreeLightShadow *shadow = gthree_light_get_shadow (GTHREE_LIGHT (sun));
   gthree_light_shadow_set_map_size (shadow, 2048, 2048);
-  GthreeCamera *shadow_cam = gthree_light_shadow_get_camera (shadow);
-  gthree_orthographic_camera_set_left (GTHREE_ORTHOGRAPHIC_CAMERA (shadow_cam), -60);
-  gthree_orthographic_camera_set_right (GTHREE_ORTHOGRAPHIC_CAMERA (shadow_cam), 60);
-  gthree_orthographic_camera_set_top (GTHREE_ORTHOGRAPHIC_CAMERA (shadow_cam), 60);
-  gthree_orthographic_camera_set_bottom (GTHREE_ORTHOGRAPHIC_CAMERA (shadow_cam), -60);
-  gthree_camera_set_far (shadow_cam, 120);
-
-  /* Marble */
-  GthreeGeometry *marble_geo = gthree_geometry_new_sphere (MARBLE_RADIUS, 32, 16);
-  GthreeMeshPhongMaterial *marble_mat = gthree_mesh_phong_material_new ();
-  graphene_vec3_t ms;
-  graphene_vec3_init (&ms, 0.4f, 0.4f, 0.4f);
-  gthree_mesh_phong_material_set_color (marble_mat, white ());
-  gthree_mesh_phong_material_set_specular_color (marble_mat, &ms);
-  gthree_mesh_phong_material_set_shininess (marble_mat, 60);
-
-  GthreeTexture *marble_tex = examples_load_texture ("marble-tile-texture.jpg");
-  gthree_texture_set_wrap_s (marble_tex, GTHREE_WRAPPING_REPEAT);
-  gthree_texture_set_wrap_t (marble_tex, GTHREE_WRAPPING_REPEAT);
-  graphene_vec2_t repeat;
-  graphene_vec2_init (&repeat, 2.0f, 1.0f);
-  gthree_texture_set_repeat (marble_tex, &repeat);
-  gthree_mesh_phong_material_set_map (marble_mat, marble_tex);
-
-  marble_mesh = gthree_mesh_new (marble_geo, GTHREE_MATERIAL (marble_mat));
-  gthree_object_set_cast_shadow (GTHREE_OBJECT (marble_mesh), TRUE);
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (marble_mesh));
-
-  level_group = gthree_group_new ();
-  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (level_group));
+  gthree_light_shadow_set_normal_bias (shadow, .025f);
+  GthreeOrthographicCamera *sc =
+      GTHREE_ORTHOGRAPHIC_CAMERA (gthree_light_shadow_get_camera (shadow));
+  gthree_orthographic_camera_set_left (sc, -55);
+  gthree_orthographic_camera_set_right (sc, 55);
+  gthree_orthographic_camera_set_top (sc, 55);
+  gthree_orthographic_camera_set_bottom (sc, -55);
+  gthree_camera_set_far (GTHREE_CAMERA (sc), 160);
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (500, 500, 1, 1);
+  g_autoptr(GthreeMeshStandardMaterial) mat = gthree_mesh_standard_material_new ();
+  graphene_vec3_t color;
+  gthree_mesh_standard_material_set_color (mat, graphene_vec3_init (&color, .036f, .059f, .088f));
+  g_autoptr(GthreeTexture) basin = basin_texture ();
+  gthree_mesh_standard_material_set_map (mat, basin);
+  gthree_mesh_standard_material_set_roughness (mat, .83f);
+  g_autoptr(GthreeMesh) floor = gthree_mesh_new (plane, GTHREE_MATERIAL (mat));
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (floor), -90, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (floor), 0, -5.03f, 0);
+  gthree_object_set_receive_shadow (GTHREE_OBJECT (floor), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (floor));
 }
 
-/* --- Camera --------------------------------------------------------------- */
-
-static void
-update_camera (void)
+static GtkWidget *
+label (GtkOverlay *overlay, GtkAlign x, GtkAlign y)
 {
-  float mx, my, mz;
-
-  physics_world_get_position (physics, marble_body_id, &mx, &my, &mz);
-
-  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), mx - 15.0f, my + 18.0f, mz - 15.0f);
-  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), mx, my, mz);
-}
-
-/* --- Goal animation ------------------------------------------------------- */
-
-static void
-animate_goal (gint64 frame_time)
-{
-  if (!goal_mesh)
-    return;
-
-  float t = (frame_time % 2000000) / 2000000.0f;
-  float glow = 0.15f + 0.25f * sinf (t * 2 * G_PI);
-  graphene_vec3_t emissive;
-  graphene_vec3_init (&emissive, glow, glow * 0.8f, 0);
-
-  GthreeMaterial *mat = gthree_mesh_get_material (goal_mesh, 0);
-  gthree_mesh_phong_material_set_emissive_color (GTHREE_MESH_PHONG_MATERIAL (mat), &emissive);
-}
-
-/* --- Game state ----------------------------------------------------------- */
-
-static void
-set_game_state (GameState new_state)
-{
-  game_state = new_state;
-
-  switch (new_state)
-    {
-    case STATE_READY:
-      gtk_label_set_markup (GTK_LABEL (status_label),
-                            "<span size='xx-large' weight='bold' color='white'>"
-                            "Press SPACE to start</span>");
-      gtk_widget_set_visible (status_label, TRUE);
-      reset_marble ();
-      break;
-
-    case STATE_PLAYING:
-      gtk_widget_set_visible (status_label, FALSE);
-      game_timer = levels[current_level].time_limit;
-      break;
-
-    case STATE_WON:
-      if (current_level < N_LEVELS - 1)
-        gtk_label_set_markup (GTK_LABEL (status_label),
-                              "<span size='xx-large' weight='bold' color='#44ff44'>"
-                              "Level Complete!\n"
-                              "Press SPACE for next level</span>");
-      else
-        gtk_label_set_markup (GTK_LABEL (status_label),
-                              "<span size='xx-large' weight='bold' color='#44ff44'>"
-                              "Congratulations!\n"
-                              "All levels complete!\n"
-                              "Press SPACE to play again</span>");
-      gtk_widget_set_visible (status_label, TRUE);
-      break;
-
-    case STATE_LOST_FELL:
-      gtk_label_set_markup (GTK_LABEL (status_label),
-                            "<span size='xx-large' weight='bold' color='#ff4444'>"
-                            "Fell off!\n"
-                            "Press SPACE to retry</span>");
-      gtk_widget_set_visible (status_label, TRUE);
-      break;
-
-    case STATE_LOST_TIME:
-      gtk_label_set_markup (GTK_LABEL (status_label),
-                            "<span size='xx-large' weight='bold' color='#ff4444'>"
-                            "Time's up!\n"
-                            "Press SPACE to retry</span>");
-      gtk_widget_set_visible (status_label, TRUE);
-      break;
-    }
+  GtkWidget *widget = gtk_label_new (NULL);
+  gtk_widget_set_halign (widget, x);
+  gtk_widget_set_valign (widget, y);
+  gtk_widget_add_css_class (widget, "telemetry");
+  gtk_overlay_add_overlay (overlay, widget);
+  return widget;
 }
 
 static void
-handle_space (void)
+on_destroy (GtkWindow *window, gboolean *done)
 {
-  switch (game_state)
-    {
-    case STATE_READY:
-      set_game_state (STATE_PLAYING);
-      break;
-
-    case STATE_WON:
-      if (current_level < N_LEVELS - 1)
-        {
-          current_level++;
-          build_level (current_level);
-        }
-      else
-        {
-          current_level = 0;
-          build_level (current_level);
-        }
-      set_game_state (STATE_READY);
-      break;
-
-    case STATE_LOST_FELL:
-    case STATE_LOST_TIME:
-      build_level (current_level);
-      set_game_state (STATE_READY);
-      break;
-
-    case STATE_PLAYING:
-      break;
-    }
-}
-
-/* --- Input ---------------------------------------------------------------- */
-
-static gboolean
-on_key_pressed (GtkEventControllerKey *controller,
-                guint keyval,
-                guint keycode,
-                GdkModifierType mods,
-                gpointer user_data)
-{
-  switch (keyval)
-    {
-    case GDK_KEY_Up:
-    case GDK_KEY_w:
-      key_up = TRUE;
-      return TRUE;
-    case GDK_KEY_Down:
-    case GDK_KEY_s:
-      key_down = TRUE;
-      return TRUE;
-    case GDK_KEY_Left:
-    case GDK_KEY_a:
-      key_left = TRUE;
-      return TRUE;
-    case GDK_KEY_Right:
-    case GDK_KEY_d:
-      key_right = TRUE;
-      return TRUE;
-    case GDK_KEY_space:
-      handle_space ();
-      return TRUE;
-    }
-  return FALSE;
-}
-
-static void
-on_key_released (GtkEventControllerKey *controller,
-                 guint keyval,
-                 guint keycode,
-                 GdkModifierType mods,
-                 gpointer user_data)
-{
-  switch (keyval)
-    {
-    case GDK_KEY_Up:
-    case GDK_KEY_w:
-      key_up = FALSE;
-      break;
-    case GDK_KEY_Down:
-    case GDK_KEY_s:
-      key_down = FALSE;
-      break;
-    case GDK_KEY_Left:
-    case GDK_KEY_a:
-      key_left = FALSE;
-      break;
-    case GDK_KEY_Right:
-    case GDK_KEY_d:
-      key_right = FALSE;
-      break;
-    }
-}
-
-/* --- Tick ----------------------------------------------------------------- */
-
-static gboolean
-tick (GtkWidget *widget, GdkFrameClock *frame_clock, gpointer user_data)
-{
-  gint64 frame_time = gdk_frame_clock_get_frame_time (frame_clock);
-
-  if (last_frame_time == 0)
-    last_frame_time = frame_time;
-
-  float dt = (frame_time - last_frame_time) / (float) G_USEC_PER_SEC;
-  last_frame_time = frame_time;
-
-  if (dt > 0.05f)
-    dt = 0.05f;
-
-  if (game_state == STATE_PLAYING)
-    {
-      /* Camera looks from (-15, +18, -15), so forward on screen is (+1,0,+1)/sqrt(2) */
-      float fx = 0, fz = 0;
-      if (key_up)
-        {
-          fx += MOVE_FORCE * 0.7071f;
-          fz += MOVE_FORCE * 0.7071f;
-        }
-      if (key_down)
-        {
-          fx -= MOVE_FORCE * 0.7071f;
-          fz -= MOVE_FORCE * 0.7071f;
-        }
-      if (key_left)
-        {
-          fx += MOVE_FORCE * 0.7071f;
-          fz -= MOVE_FORCE * 0.7071f;
-        }
-      if (key_right)
-        {
-          fx -= MOVE_FORCE * 0.7071f;
-          fz += MOVE_FORCE * 0.7071f;
-        }
-
-      physics_world_apply_central_force (physics, marble_body_id, fx, 0, fz);
-      physics_world_step (physics, dt);
-
-      float mx, my, mz;
-      physics_world_get_position (physics, marble_body_id, &mx, &my, &mz);
-      gthree_object_set_position_xyz (GTHREE_OBJECT (marble_mesh), mx, my, mz);
-
-      float qx, qy, qz, qw;
-      physics_world_get_rotation (physics, marble_body_id, &qx, &qy, &qz, &qw);
-      graphene_quaternion_t q;
-      graphene_quaternion_init (&q, qx, qy, qz, qw);
-      gthree_object_set_quaternion (GTHREE_OBJECT (marble_mesh), &q);
-
-      if (my < FALL_THRESHOLD)
-        set_game_state (STATE_LOST_FELL);
-      else if (marble_on_goal ())
-        set_game_state (STATE_WON);
-
-      game_timer -= dt;
-      if (game_timer <= 0)
-        {
-          game_timer = 0;
-          set_game_state (STATE_LOST_TIME);
-        }
-
-      char *text = g_strdup_printf ("<span size='xx-large' weight='bold' color='%s'>%.1f</span>",
-                                    game_timer < 10.0f ? "#ff4444" : "white", game_timer);
-      gtk_label_set_markup (GTK_LABEL (timer_label), text);
-      g_free (text);
-    }
-
-  animate_goal (frame_time);
-  update_camera ();
-
-  gtk_widget_queue_draw (widget);
-
-  return G_SOURCE_CONTINUE;
-}
-
-/* --- GTK callbacks -------------------------------------------------------- */
-
-static void
-resize_area (GthreeArea *area, gint width, gint height)
-{
-  gthree_perspective_camera_set_aspect (camera, (float) width / (float) height);
-}
-
-static void
-realize_area (GthreeArea *area)
-{
-  GthreeRenderer *renderer = gthree_area_get_renderer (area);
-  gthree_renderer_set_shadow_map_enabled (renderer, TRUE);
-}
-
-static void
-on_destroy (GtkWidget *widget, gpointer data)
-{
-  gboolean *done = data;
   *done = TRUE;
-  g_main_context_wakeup (NULL);
 }
-
-/* --- Main ----------------------------------------------------------------- */
 
 int
-main (int argc, char *argv[])
+main (int argc, char **argv)
 {
-  GtkWidget *window, *overlay, *area;
-  gboolean done = FALSE;
-
   gtk_init ();
-
-  window = gtk_window_new ();
+  marble_audio_open ();
+  gboolean done = FALSE;
+  GtkWidget *window = gtk_window_new ();
   gtk_window_set_title (GTK_WINDOW (window), "Marble Madness");
-  gtk_window_set_default_size (GTK_WINDOW (window), 800, 600);
+  gtk_window_set_default_size (GTK_WINDOW (window), 1000, 700);
   g_signal_connect (window, "destroy", G_CALLBACK (on_destroy), &done);
-
-  physics = physics_world_new (-30.0f);
-
+  physics = physics_world_new (-25);
   init_scene ();
-
-  overlay = gtk_overlay_new ();
-  gtk_widget_set_hexpand (overlay, TRUE);
-  gtk_widget_set_vexpand (overlay, TRUE);
-
-  area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  GtkWidget *area = gthree_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
-  g_signal_connect_after (area, "realize", G_CALLBACK (realize_area), NULL);
-  gtk_widget_set_hexpand (area, TRUE);
-  gtk_widget_set_vexpand (area, TRUE);
-
-  gtk_overlay_set_child (GTK_OVERLAY (overlay), area);
-
-  /* HUD labels */
-  timer_label = gtk_label_new (NULL);
-  gtk_label_set_markup (GTK_LABEL (timer_label),
-                        "<span size='xx-large' weight='bold' color='white'>60.0</span>");
-  gtk_widget_set_halign (timer_label, GTK_ALIGN_END);
-  gtk_widget_set_valign (timer_label, GTK_ALIGN_START);
-  gtk_widget_set_margin_top (timer_label, 10);
-  gtk_widget_set_margin_end (timer_label, 15);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), timer_label);
-
-  level_label = gtk_label_new (NULL);
-  gtk_widget_set_halign (level_label, GTK_ALIGN_START);
-  gtk_widget_set_valign (level_label, GTK_ALIGN_START);
-  gtk_widget_set_margin_top (level_label, 10);
-  gtk_widget_set_margin_start (level_label, 15);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), level_label);
-
-  status_label = gtk_label_new (NULL);
-  gtk_widget_set_halign (status_label, GTK_ALIGN_CENTER);
-  gtk_widget_set_valign (status_label, GTK_ALIGN_CENTER);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), status_label);
-
-  gtk_window_set_child (GTK_WINDOW (window), overlay);
-
-  current_level = 0;
-  build_level (current_level);
-
-  /* Keyboard input */
-  {
-    GtkEventController *key = gtk_event_controller_key_new ();
-    g_signal_connect (key, "key-pressed", G_CALLBACK (on_key_pressed), NULL);
-    g_signal_connect (key, "key-released", G_CALLBACK (on_key_released), NULL);
-    gtk_widget_add_controller (window, key);
-  }
-
-  gtk_widget_add_tick_callback (GTK_WIDGET (area), tick, area, NULL);
-
-  set_game_state (STATE_READY);
-
+  g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_changed), NULL);
+  GtkOverlay *overlay = GTK_OVERLAY (gtk_overlay_new ());
+  gtk_overlay_set_child (overlay, area);
+  gtk_window_set_child (GTK_WINDOW (window), GTK_WIDGET (overlay));
+  g_autoptr(GtkCssProvider) css = gtk_css_provider_new ();
+  const char *style =
+      ".telemetry { background: rgba(15,27,36,.94); color: #fff6dc; margin: 18px; padding: 10px 16px; border-radius: 6px; font-size: 15px; }"
+      ".course { font-size: 22px; border-left: 3px solid #85e7cb; }"
+      ".clock { font: bold 26px monospace; } .urgent { color: #ff916b; }";
+#if GTK_CHECK_VERSION(4, 12, 0)
+  gtk_css_provider_load_from_string (css, style);
+#else
+  gtk_css_provider_load_from_data (css, style, -1);
+#endif
+  gtk_style_context_add_provider_for_display (gtk_widget_get_display (window),
+                                              GTK_STYLE_PROVIDER (css),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  result_fx = gtk_drawing_area_new ();
+  gtk_widget_set_can_target (result_fx, FALSE);
+  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (result_fx), draw_result, NULL, NULL);
+  gtk_overlay_add_overlay (overlay, result_fx);
+  course_label = label (overlay, GTK_ALIGN_START, GTK_ALIGN_START);
+  gtk_label_set_xalign (GTK_LABEL (course_label), 0);
+  gtk_widget_add_css_class (course_label, "course");
+  clock_label = label (overlay, GTK_ALIGN_END, GTK_ALIGN_START);
+  gtk_widget_add_css_class (clock_label, "clock");
+  message = label (overlay, GTK_ALIGN_CENTER, GTK_ALIGN_END);
+  gtk_label_set_justify (GTK_LABEL (message), GTK_JUSTIFY_CENTER);
+  GtkEventController *key = gtk_event_controller_key_new ();
+  g_signal_connect (key, "key-pressed", G_CALLBACK (key_pressed), NULL);
+  g_signal_connect (key, "key-released", G_CALLBACK (key_released), NULL);
+  gtk_widget_add_controller (window, key);
+  GtkEventController *focus_controller = gtk_event_controller_focus_new ();
+  g_signal_connect (focus_controller, "leave", G_CALLBACK (clear_input), NULL);
+  gtk_widget_add_controller (window, focus_controller);
+  marble_load_levels ();
+  replays = g_new0 (MarbleReplay, n_marble_courses);
+  for (int i = 0; i < n_marble_courses; i++)
+    marble_replay_open (&replays[i], marble_courses[i].id);
+  load_course ();
+  gtk_widget_add_tick_callback (area, tick, NULL, NULL);
   gtk_window_present (GTK_WINDOW (window));
-
   while (!done)
     g_main_context_iteration (NULL, TRUE);
-
+  g_array_unref (markers.hazards);
+  marble_audio_close ();
   physics_world_free (physics);
-
-  return EXIT_SUCCESS;
+  for (int i = 0; i < n_marble_courses; i++)
+    marble_replay_clear (&replays[i]);
+  g_free (replays);
+  marble_free_levels ();
+  g_array_unref (run);
+  g_object_unref (ghost);
+  g_object_unref (ball);
+  g_object_unref (course_group);
+  g_object_unref (camera);
+  g_object_unref (scene);
+  return 0;
 }

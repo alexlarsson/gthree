@@ -1,0 +1,10 @@
+<gresources>
+  <gresource prefix="/org/gnome/gthree-examples">
+    <file>marble-levels/01-jade-spillway.level</file>
+    <file>marble-levels/02-copper-foundry.level</file>
+    <file>marble-levels/03-violet-switchback.level</file>
+    <file>marble-levels/04-ribbon-viaduct.level</file>
+    <file>marble-levels/05-tidal-locks.level</file>
+    <file>marble-levels/06-return-circuit.level</file>
+  </gresource>
+</gresources>
