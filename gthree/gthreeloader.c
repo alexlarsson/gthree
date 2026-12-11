@@ -25,6 +25,22 @@
 #include <json-glib/json-glib.h>
 #ifdef HAVE_DRACO
 #include "gthreedraco.h"
+
+/**
+ * GthreeLoaderOptions:
+ *
+ * Options for gthree_loader_parse_gltf(). Create an instance with
+ * gthree_loader_options_new() and release it with gthree_loader_options_free(). Pass `NULL`
+ * to the parser for default behavior.
+ */
+
+/**
+ * GthreeLoader:
+ *
+ * A glTF asset can contain several scene hierarchies, materials and animation clips. A
+ * #GthreeLoader owns these results and exposes the metadata declared by the file. Take a
+ * reference to any result that needs to outlive the loader.
+ */
 #endif
 
 struct _GthreeLoaderOptions {
@@ -61,12 +77,24 @@ gthree_loader_options_copy (const GthreeLoaderOptions *options)
   return copy;
 }
 
+/**
+ * gthree_loader_options_free:
+ * @options: (nullable): options to free
+ *
+ * Frees @options. Passing `NULL` has no effect.
+ */
 void
 gthree_loader_options_free (GthreeLoaderOptions *options)
 {
   g_free (options);
 }
 
+/**
+ * gthree_loader_options_get_ignore_optional_extensions:
+ * @options: loader options
+ *
+ * Returns: `TRUE` if the parser will use core glTF behavior for optional extensions
+ */
 gboolean
 gthree_loader_options_get_ignore_optional_extensions (const GthreeLoaderOptions *options)
 {
@@ -3467,12 +3495,19 @@ validate_root_arrays (JsonObject *root, GError **error)
 
 /**
  * gthree_loader_parse_gltf:
- * @data: the glTF JSON or GLB contents
- * @base_path: (nullable): base directory for referenced resources
- * @options: (nullable): loader options, or %NULL for defaults
+ * @data: the glTF JSON or binary GLB contents
+ * @base_path: (nullable): the directory for resolving relative buffer and image URIs
+ * @options: (nullable): loader options, or `NULL` for defaults
  * @error: return location for a #GError
  *
- * Returns: (transfer full) (nullable): the loaded glTF asset
+ * Loads a glTF 2.0 asset synchronously. Supply the containing directory if the asset refers
+ * to files using relative paths. Embedded resources can be loaded without a directory.
+ *
+ * Use gthree_loader_get_default_scene_index() to find the declared default scene. Choose a
+ * scene explicitly if the asset declares no default. An unknown required extension causes
+ * %GTHREE_LOADER_ERROR_UNSUPPORTED_EXTENSION.
+ *
+ * Returns: (transfer full) (nullable): the loaded glTF asset, or `NULL` on error
  */
 GthreeLoader *
 gthree_loader_parse_gltf (GBytes *data,
@@ -3652,6 +3687,12 @@ gthree_loader_get_default_scene_index (GthreeLoader *loader)
   return priv->scene;
 }
 
+/**
+ * gthree_loader_get_n_scenes:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: the number of scenes in the asset
+ */
 int
 gthree_loader_get_n_scenes (GthreeLoader *loader)
 {
@@ -3662,8 +3703,13 @@ gthree_loader_get_n_scenes (GthreeLoader *loader)
 
 /**
  * gthree_loader_get_scene:
+ * @loader: a loaded glTF asset
+ * @index: a zero-based index less than gthree_loader_get_n_scenes()
  *
- * Returns: (transfer none):
+ * Gets one loaded scene. Use gthree_loader_get_default_scene_index() to find the scene
+ * selected by the asset, if any.
+ *
+ * Returns: (transfer none): the scene at @index
  */
 GthreeScene *
 gthree_loader_get_scene (GthreeLoader *loader, int index)
@@ -3674,6 +3720,12 @@ gthree_loader_get_scene (GthreeLoader *loader, int index)
   return scene;
 }
 
+/**
+ * gthree_loader_get_n_materials:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: the number of materials exposed by the loader
+ */
 int
 gthree_loader_get_n_materials (GthreeLoader *loader)
 {
@@ -3684,8 +3736,13 @@ gthree_loader_get_n_materials (GthreeLoader *loader)
 
 /**
  * gthree_loader_get_material:
+ * @loader: a loaded glTF asset
+ * @index: a zero-based index less than gthree_loader_get_n_materials()
  *
- * Returns: (transfer none):
+ * Gets one of the resulting materials. This index refers to the loader's result list, which
+ * can include material variants prepared for particular meshes.
+ *
+ * Returns: (transfer none): the material at @index
  */
 GthreeMaterial *
 gthree_loader_get_material (GthreeLoader *loader, int index)
@@ -3696,6 +3753,12 @@ gthree_loader_get_material (GthreeLoader *loader, int index)
   return material;
 }
 
+/**
+ * gthree_loader_get_n_animations:
+ * @loader: a loaded glTF asset
+ *
+ * Returns: the number of loaded animation clips
+ */
 int
 gthree_loader_get_n_animations (GthreeLoader *loader)
 {
@@ -3706,8 +3769,13 @@ gthree_loader_get_n_animations (GthreeLoader *loader)
 
 /**
  * gthree_loader_get_animation:
+ * @loader: a loaded glTF asset
+ * @index: a zero-based index less than gthree_loader_get_n_animations()
  *
- * Returns: (transfer none):
+ * Gets one animation clip. Play it by creating an action on a mixer rooted at the
+ * appropriate scene or model hierarchy.
+ *
+ * Returns: (transfer none): the clip at @index
  */
 GthreeAnimationClip *
 gthree_loader_get_animation (GthreeLoader *loader, int index)
@@ -3719,8 +3787,13 @@ gthree_loader_get_animation (GthreeLoader *loader, int index)
 
 /**
  * gthree_load_geometry_from_json:
+ * @data: a NUL-terminated JSON string
+ * @error: return location for an error
  *
- * Returns: (transfer full):
+ * Loads a standalone three.js BufferGeometry JSON object. Use gthree_loader_parse_gltf() for
+ * a full model with scenes and materials.
+ *
+ * Returns: (transfer full) (nullable): the geometry, or `NULL` if parsing fails
  */
 GthreeGeometry *
 gthree_load_geometry_from_json (const char *data, GError **error)

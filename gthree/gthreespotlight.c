@@ -33,6 +33,18 @@ static GParamSpec *obj_props[N_PROPS] = {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeSpotLight, gthree_spot_light, GTHREE_TYPE_LIGHT)
 
+/**
+ * gthree_spot_light_new:
+ * @color: the light color in linear sRGB
+ * @intensity: the light intensity
+ * @distance: the cutoff distance in scene units, or zero for no cutoff
+ * @angle: the outer cone half-angle in radians
+ * @penumbra: the fraction of the cone angle over which the edge fades, from zero to one
+ *
+ * Creates a light that illuminates a cone from its position toward its target.
+ *
+ * Returns: (transfer full): a new #GthreeSpotLight
+ */
 GthreeSpotLight *
 gthree_spot_light_new (const graphene_vec3_t *color,
                        float intensity,
@@ -237,6 +249,14 @@ gthree_spot_light_class_init (GthreeSpotLightClass *klass)
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
+/**
+ * gthree_spot_light_set_distance:
+ * @light: a spotlight
+ * @distance: the cutoff distance in scene units, or zero for no cutoff
+ *
+ * Sets the range over which the light fades to zero. A zero cutoff still allows distance
+ * falloff from the decay exponent.
+ */
 void
 gthree_spot_light_set_distance (GthreeSpotLight *light, float distance)
 {
@@ -255,6 +275,14 @@ gthree_spot_light_get_distance (GthreeSpotLight *light)
   return priv->distance;
 }
 
+/**
+ * gthree_spot_light_set_decay:
+ * @light: a spotlight
+ * @decay: the distance falloff exponent
+ *
+ * Changes how the spotlight intensity falls off along its cone. The default of two gives
+ * inverse-square falloff, subject to the cutoff and a near-source intensity limit.
+ */
 void
 gthree_spot_light_set_decay (GthreeSpotLight *light, float decay)
 {
@@ -273,6 +301,14 @@ gthree_spot_light_get_decay (GthreeSpotLight *light)
   return priv->decay;
 }
 
+/**
+ * gthree_spot_light_set_target:
+ * @spot: a spotlight
+ * @object: (nullable): the new target, or `NULL` to aim at the world origin
+ *
+ * Aims the cone from the light's world position toward the target's world position. Add a
+ * moving target to the scene graph so its world transform updates during rendering.
+ */
 void
 gthree_spot_light_set_target (GthreeSpotLight *spot, GthreeObject *object)
 {
@@ -298,6 +334,13 @@ gthree_spot_light_get_target (GthreeSpotLight *spot)
   return priv->target;
 }
 
+/**
+ * gthree_spot_light_set_angle:
+ * @light: a spotlight
+ * @angle: the cone half-angle in radians, from zero to π/2
+ *
+ * Sets the angle from the cone axis to its outer edge.
+ */
 void
 gthree_spot_light_set_angle (GthreeSpotLight *light, float angle)
 {
@@ -316,6 +359,14 @@ gthree_spot_light_get_angle (GthreeSpotLight *light)
   return priv->angle;
 }
 
+/**
+ * gthree_spot_light_set_penumbra:
+ * @light: a spotlight
+ * @penumbra: the fraction of the cone angle over which the light fades, from zero to one
+ *
+ * Softens the cone edge. At zero the edge is sharp. At one the fade extends across the cone
+ * from its axis to its outer edge.
+ */
 void
 gthree_spot_light_set_penumbra (GthreeSpotLight *light, float penumbra)
 {

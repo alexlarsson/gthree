@@ -266,6 +266,14 @@ gthree_outline_pass_new (GthreeScene *scene, GthreeCamera *camera)
   return GTHREE_PASS (pass);
 }
 
+/**
+ * gthree_outline_pass_add_selected_object:
+ * @pass: an outline pass
+ * @object: a mesh or a parent whose mesh descendants should be outlined
+ *
+ * Adds @object to the selection and takes a reference to it. Repeated additions of the same
+ * object have no effect.
+ */
 void
 gthree_outline_pass_add_selected_object (GthreeOutlinePass *pass, GthreeObject *object)
 {
@@ -274,12 +282,25 @@ gthree_outline_pass_add_selected_object (GthreeOutlinePass *pass, GthreeObject *
     g_ptr_array_add (pass->selected, g_object_ref (object));
 }
 
+/**
+ * gthree_outline_pass_remove_selected_object:
+ * @pass: an outline pass
+ * @object: an object previously added to the selection
+ *
+ * Removes @object from the selection and releases the pass's reference to it.
+ */
 void
 gthree_outline_pass_remove_selected_object (GthreeOutlinePass *pass, GthreeObject *object)
 {
   g_ptr_array_remove (pass->selected, object);
 }
 
+/**
+ * gthree_outline_pass_clear_selection:
+ * @pass: an outline pass
+ *
+ * Removes all selected objects and releases their references.
+ */
 void
 gthree_outline_pass_clear_selection (GthreeOutlinePass *pass)
 {
@@ -326,6 +347,14 @@ gthree_outline_pass_get_edge_thickness (GthreeOutlinePass *pass)
 {
   return pass->thickness;
 }
+/**
+ * gthree_outline_pass_set_edge_thickness:
+ * @pass: an outline pass
+ * @thickness: edge thickness in half-resolution pixels
+ *
+ * Changes the outline width in the edge detection buffer, whose dimensions are half those of
+ * the scene image.
+ */
 void
 gthree_outline_pass_set_edge_thickness (GthreeOutlinePass *pass, float value)
 {
@@ -348,6 +377,14 @@ gthree_outline_pass_get_pulse_period (GthreeOutlinePass *pass)
 {
   return pass->pulse;
 }
+/**
+ * gthree_outline_pass_set_pulse_period:
+ * @pass: an outline pass
+ * @seconds: the period in seconds, or zero to disable pulsing
+ *
+ * Sets the time for the outline colors to complete a pulse. Pass elapsed time to
+ * gthree_effect_composer_render() to advance it.
+ */
 void
 gthree_outline_pass_set_pulse_period (GthreeOutlinePass *pass, float value)
 {

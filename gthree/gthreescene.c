@@ -7,6 +7,13 @@
 
 #include "gthreeobjectprivate.h"
 
+/**
+ * GthreeScene:
+ *
+ * Scene graph root for rendering. Set a background for the image seen behind objects, and an
+ * environment to provide image-based lighting. These can use different textures.
+ */
+
 typedef struct {
   graphene_vec3_t bg_color;
   gboolean bg_color_is_set;
@@ -119,6 +126,15 @@ gthree_scene_get_background_texture (GthreeScene *scene)
   return priv->bg_texture;
 }
 
+/**
+ * gthree_scene_set_background_texture:
+ * @scene: a scene
+ * @texture: (nullable): a background texture, or `NULL` to clear it
+ *
+ * Sets the texture displayed behind the scene and retains a reference to it. Setting this
+ * texture affects the background only. To use it for lighting as well, call
+ * gthree_scene_set_environment().
+ */
 void
 gthree_scene_set_background_texture (GthreeScene *scene, GthreeTexture *texture)
 {
@@ -140,6 +156,14 @@ gthree_scene_get_environment (GthreeScene *scene)
   return priv->environment;
 }
 
+/**
+ * gthree_scene_set_environment:
+ * @scene: a scene
+ * @texture: (nullable): an environment texture, or `NULL` to clear it
+ *
+ * Sets the default environment for physically based materials in the scene. The scene
+ * retains a reference to @texture. A material can override it with its own environment map.
+ */
 void
 gthree_scene_set_environment (GthreeScene *scene, GthreeTexture *texture)
 {
@@ -159,6 +183,14 @@ gthree_scene_get_environment_intensity (GthreeScene *scene)
   return priv->environment_intensity;
 }
 
+/**
+ * gthree_scene_set_environment_intensity:
+ * @scene: a scene
+ * @intensity: the environment lighting multiplier
+ *
+ * Scales image-based lighting from the scene environment. Materials with their own
+ * environment use their material-specific settings.
+ */
 void
 gthree_scene_set_environment_intensity (GthreeScene *scene, float intensity)
 {

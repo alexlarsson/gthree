@@ -18,6 +18,20 @@ G_BEGIN_DECLS
 #define GTHREE_RAYCASTER_GET_CLASS(inst)                                                           \
   (G_TYPE_INSTANCE_GET_CLASS ((inst), GTHREE_TYPE_RAYCASTER, GthreeRaycasterClass))
 
+/**
+ * GthreeRayIntersection:
+ * @object: the object hit by the ray
+ * @distance: the distance from the ray origin in world units
+ * @point: the intersection point in world coordinates
+ * @face_index: the intersected face index, or -1 if unavailable
+ * @material_index: the surface's material slot, or -1 if unavailable
+ * @face: the hit triangle in object coordinates, when @face_index is set
+ * @uv: the interpolated primary UV coordinates, when provided by the object
+ * @uv2: storage for secondary UV coordinates
+ * @instance_id: the instance index for an instanced mesh hit, or -1 otherwise
+ *
+ * A hit returned by the raycaster. The hit holds a reference to @object.
+ */
 typedef struct {
   GthreeObject *object;
   float distance;

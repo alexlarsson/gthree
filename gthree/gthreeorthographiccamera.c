@@ -4,6 +4,13 @@
 #include "gthreeorthographiccamera.h"
 #include "gthreeprivate.h"
 
+/**
+ * GthreeOrthographicCamera:
+ *
+ * An orthographic projection keeps an object's apparent size independent of distance. The
+ * four lateral clipping planes define a rectangle in camera space before zoom is applied.
+ */
+
 typedef struct {
   float left;
   float right;
@@ -144,6 +151,20 @@ gthree_orthographic_camera_init (GthreeOrthographicCamera *orthographic)
   priv->bottom = -1;
 }
 
+/**
+ * gthree_orthographic_camera_new:
+ * @left: the left plane coordinate
+ * @right: the right plane coordinate
+ * @top: the top plane coordinate
+ * @bottom: the bottom plane coordinate
+ * @near: the near clipping distance, which may be zero
+ * @far: the far clipping distance
+ *
+ * Creates an orthographic camera. All plane coordinates are in scene units relative to the
+ * camera.
+ *
+ * Returns: (transfer full): a new #GthreeOrthographicCamera
+ */
 GthreeOrthographicCamera *
 gthree_orthographic_camera_new (float left,
                                 float right,
@@ -156,6 +177,13 @@ gthree_orthographic_camera_new (float left,
                        top, "bottom", bottom, "near", near, "far", far, NULL);
 }
 
+/**
+ * gthree_orthographic_camera_set_left:
+ * @orthographic: an orthographic camera
+ * @left: the left plane coordinate in scene units
+ *
+ * Sets the left clipping plane and updates the projection.
+ */
 void
 gthree_orthographic_camera_set_left (GthreeOrthographicCamera *orthographic, float left)
 {
@@ -169,6 +197,12 @@ gthree_orthographic_camera_set_left (GthreeOrthographicCamera *orthographic, flo
   g_object_notify_by_pspec (G_OBJECT (orthographic), obj_props[PROP_LEFT]);
 }
 
+/**
+ * gthree_orthographic_camera_get_left:
+ * @orthographic: an orthographic camera
+ *
+ * Returns: the left plane coordinate in scene units
+ */
 float
 gthree_orthographic_camera_get_left (GthreeOrthographicCamera *orthographic)
 {
@@ -178,6 +212,13 @@ gthree_orthographic_camera_get_left (GthreeOrthographicCamera *orthographic)
   return priv->left;
 }
 
+/**
+ * gthree_orthographic_camera_set_right:
+ * @orthographic: an orthographic camera
+ * @right: the right plane coordinate in scene units
+ *
+ * Sets the right clipping plane and updates the projection.
+ */
 void
 gthree_orthographic_camera_set_right (GthreeOrthographicCamera *orthographic, float right)
 {
@@ -191,6 +232,12 @@ gthree_orthographic_camera_set_right (GthreeOrthographicCamera *orthographic, fl
   g_object_notify_by_pspec (G_OBJECT (orthographic), obj_props[PROP_RIGHT]);
 }
 
+/**
+ * gthree_orthographic_camera_get_right:
+ * @orthographic: an orthographic camera
+ *
+ * Returns: the right plane coordinate in scene units
+ */
 float
 gthree_orthographic_camera_get_right (GthreeOrthographicCamera *orthographic)
 {
@@ -200,6 +247,13 @@ gthree_orthographic_camera_get_right (GthreeOrthographicCamera *orthographic)
   return priv->right;
 }
 
+/**
+ * gthree_orthographic_camera_set_top:
+ * @orthographic: an orthographic camera
+ * @top: the top plane coordinate in scene units
+ *
+ * Sets the top clipping plane and updates the projection.
+ */
 void
 gthree_orthographic_camera_set_top (GthreeOrthographicCamera *orthographic, float top)
 {
@@ -213,6 +267,12 @@ gthree_orthographic_camera_set_top (GthreeOrthographicCamera *orthographic, floa
   g_object_notify_by_pspec (G_OBJECT (orthographic), obj_props[PROP_TOP]);
 }
 
+/**
+ * gthree_orthographic_camera_get_top:
+ * @orthographic: an orthographic camera
+ *
+ * Returns: the top plane coordinate in scene units
+ */
 float
 gthree_orthographic_camera_get_top (GthreeOrthographicCamera *orthographic)
 {
@@ -222,6 +282,13 @@ gthree_orthographic_camera_get_top (GthreeOrthographicCamera *orthographic)
   return priv->top;
 }
 
+/**
+ * gthree_orthographic_camera_set_bottom:
+ * @orthographic: an orthographic camera
+ * @bottom: the bottom plane coordinate in scene units
+ *
+ * Sets the bottom clipping plane and updates the projection.
+ */
 void
 gthree_orthographic_camera_set_bottom (GthreeOrthographicCamera *orthographic, float bottom)
 {
@@ -235,6 +302,12 @@ gthree_orthographic_camera_set_bottom (GthreeOrthographicCamera *orthographic, f
   g_object_notify_by_pspec (G_OBJECT (orthographic), obj_props[PROP_BOTTOM]);
 }
 
+/**
+ * gthree_orthographic_camera_get_bottom:
+ * @orthographic: an orthographic camera
+ *
+ * Returns: the bottom plane coordinate in scene units
+ */
 float
 gthree_orthographic_camera_get_bottom (GthreeOrthographicCamera *orthographic)
 {

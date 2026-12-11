@@ -26,6 +26,17 @@ static GParamSpec *obj_props[N_PROPS] = {
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreePointLight, gthree_point_light, GTHREE_TYPE_LIGHT)
 
+/**
+ * gthree_point_light_new:
+ * @color: the light color in linear sRGB
+ * @intensity: the light intensity
+ * @distance: the cutoff distance in scene units, or zero for no cutoff
+ *
+ * Creates a light that radiates in all directions from its world position. Its default decay
+ * exponent is two, giving inverse-square falloff away from the source.
+ *
+ * Returns: (transfer full): a new #GthreePointLight
+ */
 GthreePointLight *
 gthree_point_light_new (const graphene_vec3_t *color, float intensity, float distance)
 {
@@ -178,6 +189,14 @@ gthree_point_light_class_init (GthreePointLightClass *klass)
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
 
+/**
+ * gthree_point_light_set_distance:
+ * @light: a point light
+ * @distance: the cutoff distance in scene units, or zero for no cutoff
+ *
+ * Sets the range over which the light fades to zero. A zero cutoff still allows distance
+ * falloff from the decay exponent.
+ */
 void
 gthree_point_light_set_distance (GthreePointLight *light, float distance)
 {
@@ -196,6 +215,14 @@ gthree_point_light_get_distance (GthreePointLight *light)
   return priv->distance;
 }
 
+/**
+ * gthree_point_light_set_decay:
+ * @light: a point light
+ * @decay: the distance falloff exponent
+ *
+ * Changes the distance falloff. The default of two gives inverse-square falloff, subject to
+ * the cutoff and a near-source intensity limit.
+ */
 void
 gthree_point_light_set_decay (GthreePointLight *light, float decay)
 {

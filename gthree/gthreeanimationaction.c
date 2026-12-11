@@ -5,6 +5,14 @@
 #include "gthreeprivate.h"
 #include "gthreepropertymixerprivate.h"
 
+/**
+ * GthreeAnimationAction:
+ *
+ * An action represents playback of a clip on one target hierarchy. The action controls
+ * looping, local time, speed and blend weight. Obtain it from
+ * gthree_animation_mixer_clip_action() and advance the mixer to evaluate it.
+ */
+
 typedef struct {
   GthreeAnimationMixer *mixer; /* Weak, owned by the mixer that created us */
   GthreeAnimationClip *clip;
@@ -163,6 +171,13 @@ _gthree_animation_action_get_mixer_data (GthreeAnimationAction *action)
   return &priv->mixer_data;
 }
 
+/**
+ * gthree_animation_action_play:
+ * @action: an animation action
+ *
+ * Activates the action on its mixer. Use gthree_animation_action_reset() before playing if
+ * it should start over.
+ */
 void
 gthree_animation_action_play (GthreeAnimationAction *action)
 {
@@ -171,6 +186,12 @@ gthree_animation_action_play (GthreeAnimationAction *action)
   _gthree_animation_mixer_activate_action (priv->mixer, action);
 }
 
+/**
+ * gthree_animation_action_stop:
+ * @action: an animation action
+ *
+ * Deactivates the action and resets its playback state.
+ */
 void
 gthree_animation_action_stop (GthreeAnimationAction *action)
 {
@@ -180,6 +201,13 @@ gthree_animation_action_stop (GthreeAnimationAction *action)
   gthree_animation_action_reset (action);
 }
 
+/**
+ * gthree_animation_action_reset:
+ * @action: an animation action
+ *
+ * Returns the local time to zero, enables and unpauses the action, and clears its loop
+ * progress, scheduled start, fading and speed transition.
+ */
 void
 gthree_animation_action_reset (GthreeAnimationAction *action)
 {
@@ -211,6 +239,14 @@ gthree_animation_action_is_scheduled (GthreeAnimationAction *action)
   return _gthree_animation_mixer_is_active_action (priv->mixer, action);
 }
 
+/**
+ * gthree_animation_action_start_at:
+ * @action: an animation action
+ * @time: the starting time on the mixer clock, in seconds
+ *
+ * Delays an action until the mixer reaches @time. Call gthree_animation_action_play() to
+ * activate the scheduled action.
+ */
 void
 gthree_animation_action_start_at (GthreeAnimationAction *action, float time)
 {
@@ -220,6 +256,15 @@ gthree_animation_action_start_at (GthreeAnimationAction *action, float time)
 }
 
 /* < 0 repetitions == infinite */
+/**
+ * gthree_animation_action_set_loop_mode:
+ * @action: an animation action
+ * @loop_mode: how to advance when the clip reaches an endpoint
+ * @repetitions: the repeat limit, or a negative value to loop indefinitely
+ *
+ * Controls whether the clip runs once, repeats or alternates direction. The repeat limit
+ * applies to repeating and ping-pong playback.
+ */
 void
 gthree_animation_action_set_loop_mode (GthreeAnimationAction *action,
                                        GthreeLoopMode loop_mode,
@@ -230,6 +275,14 @@ gthree_animation_action_set_loop_mode (GthreeAnimationAction *action,
   priv->repetitions = repetitions;
 }
 
+/**
+ * gthree_animation_action_set_enabled:
+ * @action: an animation action
+ * @enabled: whether to evaluate and apply this action
+ *
+ * Disabling the action stops it from affecting the animated properties. Enabling or
+ * disabling preserves the local playback time.
+ */
 void
 gthree_animation_action_set_enabled (GthreeAnimationAction *action, gboolean enabled)
 {
@@ -246,6 +299,14 @@ gthree_animation_action_get_enabled (GthreeAnimationAction *action)
   return priv->enabled;
 }
 
+/**
+ * gthree_animation_action_set_paused:
+ * @action: an animation action
+ * @paused: whether to freeze the action's local clock
+ *
+ * Pauses or resumes the action. While paused, an enabled action can still contribute its
+ * current pose.
+ */
 void
 gthree_animation_action_set_paused (GthreeAnimationAction *action, gboolean paused)
 {
@@ -262,6 +323,13 @@ gthree_animation_action_get_paused (GthreeAnimationAction *action)
   return priv->paused;
 }
 
+/**
+ * gthree_animation_action_set_time:
+ * @action: an animation action
+ * @time: the local clip time in seconds
+ *
+ * Sets the local time. Update the mixer to apply the change to the animated objects.
+ */
 void
 gthree_animation_action_set_time (GthreeAnimationAction *action, float time)
 {
@@ -278,6 +346,14 @@ gthree_animation_action_get_time (GthreeAnimationAction *action)
   return priv->time;
 }
 
+/**
+ * gthree_animation_action_set_effective_weight:
+ * @action: an animation action
+ * @weight: the blend weight, typically from zero to one
+ *
+ * Changes the action's base weight and cancels any fade. A weight of zero removes its
+ * contribution. The effective weight is zero while the action is disabled.
+ */
 void
 gthree_animation_action_set_effective_weight (GthreeAnimationAction *action, float weight)
 {
@@ -289,6 +365,12 @@ gthree_animation_action_set_effective_weight (GthreeAnimationAction *action, flo
   gthree_animation_action_stop_fading (action);
 }
 
+/**
+ * gthree_animation_action_get_effective_weight:
+ * @action: an animation action
+ *
+ * Returns: the last evaluated blend weight, including fading and enabled state
+ */
 float
 gthree_animation_action_get_effective_weight (GthreeAnimationAction *action)
 {
@@ -305,18 +387,44 @@ gthree_animation_action_get_weight (GthreeAnimationAction *action)
   return priv->weight;
 }
 
+/**
+ * gthree_animation_action_fade_in:
+ * @action: an animation action
+ * @duration: the transition length in seconds of mixer time
+ *
+ * Schedules a transition from zero to the action's full blend weight. The action must be
+ * enabled and active for the fade to affect the animated properties.
+ */
 void
 gthree_animation_action_fade_in (GthreeAnimationAction *action, float duration)
 {
   _gthree_animation_action_schedule_fading (action, duration, 0, 1);
 }
 
+/**
+ * gthree_animation_action_fade_out:
+ * @action: an animation action
+ * @duration: the transition length in seconds of mixer time
+ *
+ * Schedules a transition from the action's full blend weight to zero.
+ */
 void
 gthree_animation_action_fade_out (GthreeAnimationAction *action, float duration)
 {
   _gthree_animation_action_schedule_fading (action, duration, 1, 0);
 }
 
+/**
+ * gthree_animation_action_cross_fade_from:
+ * @action: an animation action
+ * @fade_out_action: the outgoing action
+ * @duration: the transition length in seconds of mixer time
+ * @warp: whether to adjust playback speeds during the transition
+ *
+ * Fades this action in while fading the outgoing action out. With @warp enabled, the speeds
+ * are adjusted using the ratio of the two clip lengths. Both clips should have nonzero
+ * durations when warping.
+ */
 void
 gthree_animation_action_cross_fade_from (GthreeAnimationAction *action,
                                          GthreeAnimationAction *fade_out_action,
@@ -348,6 +456,16 @@ gthree_animation_action_cross_fade_from (GthreeAnimationAction *action,
     }
 }
 
+/**
+ * gthree_animation_action_cross_fade_to:
+ * @action: an animation action
+ * @fade_in_action: the incoming action
+ * @duration: the transition length in seconds of mixer time
+ * @warp: whether to adjust playback speeds during the transition
+ *
+ * Fades this action out while fading @fade_in_action in. See
+ * gthree_animation_action_cross_fade_from() for speed adjustment.
+ */
 void
 gthree_animation_action_cross_fade_to (GthreeAnimationAction *action,
                                        GthreeAnimationAction *fade_in_action,
@@ -370,6 +488,14 @@ gthree_animation_action_stop_fading (GthreeAnimationAction *action)
     }
 }
 
+/**
+ * gthree_animation_action_set_effective_time_scale:
+ * @action: an animation action
+ * @time_scale: the new playback speed
+ *
+ * Changes the action's base speed and cancels any scheduled speed transition. A value of
+ * zero freezes its local time. Negative values play backwards.
+ */
 void
 gthree_animation_action_set_effective_time_scale (GthreeAnimationAction *action, float time_scale)
 {
@@ -382,6 +508,13 @@ gthree_animation_action_set_effective_time_scale (GthreeAnimationAction *action,
 }
 
 // return the time scale considering warping and .paused
+/**
+ * gthree_animation_action_get_effective_time_scale:
+ * @action: an animation action
+ *
+ * Returns: the last evaluated playback speed, including pausing and any transition between
+ *   speeds
+ */
 float
 gthree_animation_action_get_effective_time_scale (GthreeAnimationAction *action)
 {
@@ -398,6 +531,14 @@ gthree_animation_action_get_time_scale (GthreeAnimationAction *action)
   return priv->time_scale;
 }
 
+/**
+ * gthree_animation_action_set_duration:
+ * @action: an animation action
+ * @duration: the positive time in seconds to play the clip at its new rate
+ *
+ * Adjusts the action's time scale so that a full traversal of the clip takes @duration at
+ * normal mixer speed. Cancels any scheduled transition between speeds.
+ */
 void
 gthree_animation_action_set_duration (GthreeAnimationAction *action, float duration)
 {
@@ -408,6 +549,14 @@ gthree_animation_action_set_duration (GthreeAnimationAction *action, float durat
   gthree_animation_action_stop_warping (action);
 }
 
+/**
+ * gthree_animation_action_sync_with:
+ * @action: an animation action
+ * @other_action: the action to synchronize with
+ *
+ * Copies the other action's local time and base speed, and cancels the speed transition on
+ * @action. The two actions continue to update independently.
+ */
 void
 gthree_animation_action_sync_with (GthreeAnimationAction *action,
                                    GthreeAnimationAction *other_action)
@@ -430,6 +579,16 @@ gthree_animation_action_halt (GthreeAnimationAction *action, float duration)
   gthree_animation_action_warp (action, priv->effective_time_scale, 0, duration);
 }
 
+/**
+ * gthree_animation_action_warp:
+ * @action: an animation action
+ * @start_time_scale: the initial playback speed
+ * @end_time_scale: the final playback speed
+ * @duration: the transition length in seconds of mixer time
+ *
+ * Schedules a gradual change in playback speed. The action's current base time scale must be
+ * nonzero.
+ */
 void
 gthree_animation_action_warp (GthreeAnimationAction *action,
                               float start_time_scale,

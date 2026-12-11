@@ -5,6 +5,14 @@
 #include "gthreelight.h"
 #include "gthreeprivate.h"
 
+/**
+ * GthreeLight:
+ *
+ * Base class for lights in the scene graph. The type of light determines how its color,
+ * intensity and transform affect a surface. Materials that use lighting can receive that
+ * illumination.
+ */
+
 gboolean
 gthree_light_setup_hash_equal (GthreeLightSetupHash *a, GthreeLightSetupHash *b)
 {
@@ -134,6 +142,14 @@ gthree_light_get_intensity (GthreeLight *light)
   return priv->intensity;
 }
 
+/**
+ * gthree_light_set_intensity:
+ * @light: a light
+ * @intensity: the light intensity
+ *
+ * Scales the light's color contribution. Different light types apply the resulting intensity
+ * over different directions and distances.
+ */
 void
 gthree_light_set_intensity (GthreeLight *light, float intensity)
 {
@@ -155,6 +171,14 @@ gthree_light_get_color (GthreeLight *light)
   return &priv->color;
 }
 
+/**
+ * gthree_light_set_color:
+ * @light: a light
+ * @color: the light color in linear sRGB
+ *
+ * Copies the light's color. Convert an sRGB display color to linear sRGB before passing it
+ * here.
+ */
 void
 gthree_light_set_color (GthreeLight *light, const graphene_vec3_t *color)
 {
@@ -193,6 +217,14 @@ gthree_light_get_shadow (GthreeLight *light)
   return priv->shadow;
 }
 
+/**
+ * gthree_light_set_shadow:
+ * @light: a light
+ * @shadow: (nullable): shadow settings for the light, or `NULL` to remove them
+ *
+ * Sets the shadow configuration. To render shadows, enable shadow maps on the renderer and
+ * set the appropriate cast and receive flags on scene objects.
+ */
 void
 gthree_light_set_shadow (GthreeLight *light, GthreeLightShadow *shadow)
 {
