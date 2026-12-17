@@ -1333,6 +1333,29 @@ tests['morph-target'] = () => {
   return { scene, camera };
 };
 
+tests['animated-morph-cube'] = async () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-4.8, 4.8, 3.6, -3.6, 0.1, 20);
+  camera.position.z = 10;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.3 * Math.PI));
+  const light = new THREE.DirectionalLight(0xffffff, Math.PI);
+  light.position.set(2, 3, 4);
+  scene.add(light);
+
+  const times = [0, 1.6, 2.4, 3.4];
+  for (const [i, time] of times.entries()) {
+    const { scene: model, animations } = await loadGLTF('AnimatedMorphCube.glb');
+    const mixer = new THREE.AnimationMixer(model);
+    mixer.clipAction(animations[0]).play();
+    mixer.setTime(time);
+    model.position.set(i % 2 ? 2 : -2, i < 2 ? 1.68 : -1.68, 0);
+    model.rotation.set(THREE.MathUtils.degToRad(24), THREE.MathUtils.degToRad(-32), 0, 'ZYX');
+    scene.add(model);
+  }
+  return { scene, camera };
+};
+
 tests['skeletal-animation'] = () => {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 4/3, 0.01, 1000);
