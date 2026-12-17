@@ -542,7 +542,8 @@ quantized_mesh (void)
   g_assert_cmpfloat_with_epsilon (gthree_attribute_peek_float_at (uv, 1)[0], 128.f / 255, 0.000001);
 
   GPtrArray *morphs = gthree_geometry_get_morph_attributes (geometry, "position");
-  const float expected[] = { 190, 2, 0 };
+  g_assert_true (gthree_geometry_get_morph_targets_relative (geometry));
+  const float expected[] = { -10, 2, 0 };
   g_assert_cmpmem (gthree_attribute_peek_float_at (morphs->pdata[0], 1), sizeof expected, expected,
                    sizeof expected);
 
@@ -550,8 +551,10 @@ quantized_mesh (void)
   graphene_point3d_t min, max;
   graphene_box_get_min (bounds, &min);
   graphene_box_get_max (bounds, &max);
+  g_assert_cmpfloat (min.x, ==, 100);
   g_assert_cmpfloat (min.y, ==, -200);
   g_assert_cmpfloat (max.x, ==, 200);
+  g_assert_cmpfloat (max.y, ==, 100);
 }
 
 static void
@@ -601,7 +604,9 @@ gltf_morph_tangents_and_weights (void)
   GthreeGeometry *geometry = gthree_mesh_get_geometry (override);
   GPtrArray *tangents = gthree_geometry_get_morph_attributes (geometry, "tangent");
   g_assert_cmpuint (tangents->len, ==, 2);
-  const float changed[] = { 0, 1, 0, -1 }, unchanged[] = { 1, 0, 0, -1 };
+  g_assert_true (gthree_geometry_get_morph_targets_relative (geometry));
+  g_assert_cmpint (gthree_attribute_get_item_size (tangents->pdata[0]), ==, 3);
+  const float changed[] = { -1, 1, 0 }, unchanged[] = { 0, 0, 0 };
   g_assert_cmpmem (gthree_attribute_peek_float_at (tangents->pdata[0], 0), sizeof changed, changed,
                    sizeof changed);
   g_assert_cmpmem (gthree_attribute_peek_float_at (tangents->pdata[1], 0), sizeof unchanged,

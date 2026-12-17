@@ -27,6 +27,7 @@ typedef struct {
 
   GthreeRawTexture *morph_texture;
   int morph_texture_width;
+  gboolean morph_targets_relative;
 } GthreeInstancedMeshPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeInstancedMesh, gthree_instanced_mesh, GTHREE_TYPE_MESH)
@@ -351,6 +352,15 @@ gthree_instanced_mesh_get_instance_color (GthreeInstancedMesh *mesh)
   return priv->instance_color;
 }
 
+static void
+set_base_influence (float *row, int width, gboolean relative)
+{
+  row[0] = 1;
+  if (!relative)
+    for (int i = 1; i < width; i++)
+      row[0] -= row[i];
+}
+
 void
 gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh, int index, GthreeMesh *source)
 {
@@ -361,22 +371,20 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh, int index, Gthree
   g_return_if_fail (influences != NULL && influences->len > 0);
 
   int len = influences->len + 1;
-
   if (priv->morph_texture_width != len)
     {
+      priv->morph_targets_relative = gthree_geometry_get_morph_targets_relative (
+          gthree_mesh_get_geometry (GTHREE_MESH (mesh)));
       g_autofree float *resized = g_new0 (float, (gsize) len * priv->allocated_count);
       const float *old =
           priv->morph_texture ? gthree_raw_texture_get_data (priv->morph_texture) : NULL;
       for (int i = 0; i < priv->allocated_count; i++)
         {
-          float sum = 0;
-          for (int j = 1; j < MIN (len, priv->morph_texture_width); j++)
-            {
-              float value = old[i * priv->morph_texture_width + j];
-              resized[i * len + j] = value;
-              sum += value;
-            }
-          resized[i * len] = MAX (0, 1 - sum);
+          float *row = resized + (gsize) i * len;
+          if (old)
+            memcpy (row + 1, old + (gsize) i * priv->morph_texture_width + 1,
+                    (MIN (len, priv->morph_texture_width) - 1) * sizeof (float));
+          set_base_influence (row, len, priv->morph_targets_relative);
         }
       if (priv->morph_texture)
         gthree_raw_texture_set_data (priv->morph_texture, len, priv->allocated_count, 0, resized);
@@ -386,15 +394,9 @@ gthree_instanced_mesh_set_morph_at (GthreeInstancedMesh *mesh, int index, Gthree
       priv->morph_texture_width = len;
     }
 
-  float morph_influences_sum = 0;
-  for (int i = 0; i < (int) influences->len; i++)
-    morph_influences_sum += g_array_index (influences, float, i);
-
-  float base_influence = 1.0f - morph_influences_sum;
-
   float *row = gthree_raw_texture_get_data (priv->morph_texture) + (gsize) len * index;
-  row[0] = base_influence;
   memcpy (row + 1, influences->data, influences->len * sizeof (float));
+  set_base_influence (row, len, priv->morph_targets_relative);
   gthree_resource_mark_dirty (GTHREE_RESOURCE (priv->morph_texture));
 }
 
@@ -402,6 +404,21 @@ GthreeRawTexture *
 gthree_instanced_mesh_get_morph_texture (GthreeInstancedMesh *mesh)
 {
   GthreeInstancedMeshPrivate *priv = gthree_instanced_mesh_get_instance_private (mesh);
+
+  if (priv->morph_texture)
+    {
+      gboolean relative = gthree_geometry_get_morph_targets_relative (
+          gthree_mesh_get_geometry (GTHREE_MESH (mesh)));
+      if (priv->morph_targets_relative != relative)
+        {
+          int width = priv->morph_texture_width;
+          float *data = gthree_raw_texture_get_data (priv->morph_texture);
+          for (int i = 0; i < priv->allocated_count; i++)
+            set_base_influence (data + (gsize) i * width, width, relative);
+          priv->morph_targets_relative = relative;
+          gthree_resource_mark_dirty (GTHREE_RESOURCE (priv->morph_texture));
+        }
+    }
 
   return priv->morph_texture;
 }

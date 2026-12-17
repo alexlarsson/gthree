@@ -2195,6 +2195,7 @@ add_morph_targets (GthreeLoader *loader,
       return FALSE;
     }
 
+  gthree_geometry_set_morph_targets_relative (geometry, TRUE);
   JsonArray *targets = json_node_get_array (targets_node);
   for (int k = 0; k < G_N_ELEMENTS (attributes); k++)
     {
@@ -2208,11 +2209,12 @@ add_morph_targets (GthreeLoader *loader,
       if (!used)
         continue;
 
+      int count = gthree_attribute_get_count (base);
       for (guint i = 0; i < json_array_get_length (targets); i++)
         {
           JsonObject *target = json_array_get_object_element (targets, i);
           g_autofree char *name = g_strdup_printf ("morphTarget%u", i);
-          g_autoptr(GthreeAttribute) morph = gthree_attribute_copy (name, base);
+          g_autoptr(GthreeAttribute) morph = NULL;
 
           if (json_object_has_member (target, semantics[k]))
             {
@@ -2224,7 +2226,7 @@ add_morph_targets (GthreeLoader *loader,
               float scale = delta ? morph_delta_scale (delta, quantized) : 0;
               if (scale == 0 || delta->item_size != 3 ||
                   gthree_attribute_get_item_size (base) != (k == 2 ? 4 : 3) ||
-                  delta->count != gthree_attribute_get_count (base) ||
+                  delta->count != count ||
                   gthree_attribute_array_get_attribute_type (gthree_attribute_get_array (base)) !=
                       GTHREE_ATTRIBUTE_TYPE_FLOAT)
                 {
@@ -2233,21 +2235,26 @@ add_morph_targets (GthreeLoader *loader,
                   return FALSE;
                 }
 
-              // glTF stores deltas, while Gthree stores absolute morph attributes.
-              for (int j = 0; j < delta->count; j++)
+              if (gthree_attribute_array_get_attribute_type (delta->array) ==
+                  GTHREE_ATTRIBUTE_TYPE_FLOAT)
+                morph = gthree_attribute_new_with_array_interleaved (
+                    name, delta->array, delta->normalized, 3, delta->item_offset, count);
+              else
                 {
-                  float x, y, z, displacement[3];
-                  gthree_attribute_get_xyz (base, j, &x, &y, &z);
-                  gthree_attribute_array_get_elements_as_float (delta->array, j, delta->item_offset,
-                                                                displacement,
-                                                                G_N_ELEMENTS (displacement));
-                  if (scale != 1)
-                    for (guint c = 0; c < G_N_ELEMENTS (displacement); c++)
-                      displacement[c] = MAX (displacement[c] * scale, -1.f);
-                  gthree_attribute_set_xyz (morph, j, x + displacement[0], y + displacement[1],
-                                            z + displacement[2]);
+                  morph = gthree_attribute_new (name, GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE);
+                  for (int j = 0; j < count; j++)
+                    {
+                      float *displacement = gthree_attribute_peek_float_at (morph, j);
+                      gthree_attribute_array_get_elements_as_float (
+                          delta->array, j, delta->item_offset, displacement, 3);
+                      if (scale != 1)
+                        for (guint c = 0; c < 3; c++)
+                          displacement[c] = MAX (displacement[c] * scale, -1.f);
+                    }
                 }
             }
+          else
+            morph = gthree_attribute_new (name, GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE);
 
           gthree_geometry_add_morph_attribute (geometry, attributes[k], morph);
         }
