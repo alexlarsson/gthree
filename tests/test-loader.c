@@ -572,6 +572,79 @@ quantized_mesh (void)
 }
 
 static void
+animated_morph_cube (void)
+{
+  g_autoptr(GFile) file = g_file_new_for_path (SRCDIR "/../examples/models/AnimatedMorphCube.glb");
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) bytes = g_file_load_bytes (file, NULL, NULL, &error);
+  g_assert_no_error (error);
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  g_assert_no_error (error);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  g_autoptr(GList) meshes = gthree_object_find_by_type (scene, GTHREE_TYPE_MESH);
+  g_assert_cmpuint (g_list_length (meshes), ==, 1);
+  GthreeMesh *mesh = meshes->data;
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (mesh);
+  g_assert_true (gthree_geometry_get_morph_targets_relative (geometry));
+  g_assert_cmpint (gthree_attribute_get_attribute_type (gthree_geometry_get_position (geometry)),
+                   ==, GTHREE_ATTRIBUTE_TYPE_UINT16);
+  GPtrArray *positions = gthree_geometry_get_morph_attributes (geometry, "position");
+  GPtrArray *normals = gthree_geometry_get_morph_attributes (geometry, "normal");
+  g_assert_cmpuint (positions->len, ==, 2);
+  g_assert_cmpuint (normals->len, ==, 2);
+  for (int i = 0; i < 2; i++)
+    {
+      GthreeAttribute *position = g_ptr_array_index (positions, i);
+      GthreeAttribute *normal = g_ptr_array_index (normals, i);
+      g_assert_cmpint (gthree_attribute_get_attribute_type (position), ==,
+                       GTHREE_ATTRIBUTE_TYPE_INT16);
+      g_assert_false (gthree_attribute_get_normalized (position));
+      g_assert_cmpint (gthree_attribute_get_attribute_type (normal), ==,
+                       GTHREE_ATTRIBUTE_TYPE_INT8);
+      g_assert_true (gthree_attribute_get_normalized (normal));
+    }
+
+  graphene_vec3_t delta;
+  gthree_attribute_get_vec3 (g_ptr_array_index (normals, 1), 12, &delta);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_y (&delta), 37.f / 127, 0.00001);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_z (&delta), -90.f / 127, 0.00001);
+
+  g_assert_cmpint (gthree_loader_get_n_animations (loader), ==, 1);
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (scene);
+  GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+  gthree_animation_action_play (gthree_animation_mixer_clip_action (mixer, clip, NULL));
+  GArray *weights = gthree_mesh_get_morph_targets (mesh);
+  g_assert_cmpuint (weights->len, ==, 2);
+
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  graphene_point3d_t origin = { 0.25, 0.5, 3 };
+  graphene_vec3_t direction;
+  graphene_ray_t ray;
+  graphene_ray_init (&ray, &origin, graphene_vec3_init (&direction, 0, 0, -1));
+  gthree_raycaster_set_ray (raycaster, &ray);
+
+  const struct {
+    float time, thin, angle, hit_z;
+  } poses[] = {
+    { 0, 0, 0, 1 },
+    { 1.6, 1, 0, -0.8931 },
+    { 2.4, 128.f / 255, 128.f / 255, -0.6991 },
+    { 3.4, 0, 1, -0.4918 },
+  };
+  for (guint i = 0; i < G_N_ELEMENTS (poses); i++)
+    {
+      gthree_animation_mixer_set_time (mixer, poses[i].time);
+      gthree_object_update_matrix_world (scene, TRUE);
+      g_assert_cmpfloat_with_epsilon (g_array_index (weights, float, 0), poses[i].thin, 0.00001);
+      g_assert_cmpfloat_with_epsilon (g_array_index (weights, float, 1), poses[i].angle, 0.00001);
+      g_autoptr(GPtrArray) hits = gthree_raycaster_intersect_object (raycaster, scene, TRUE, NULL);
+      g_assert_cmpuint (hits->len, ==, 1);
+      GthreeRayIntersection *hit = g_ptr_array_index (hits, 0);
+      g_assert_cmpfloat_with_epsilon (hit->point.z, poses[i].hit_z, 0.001);
+    }
+}
+
+static void
 gltf_morph_tangents_and_weights (void)
 {
   static const float values[] = {
@@ -1144,6 +1217,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/emissive-strength", emissive_strength);
   g_test_add_func ("/loader/punctual-lights", punctual_lights);
   g_test_add_func ("/loader/quantized-mesh", quantized_mesh);
+  g_test_add_func ("/loader/animated-morph-cube", animated_morph_cube);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/camera-projections", camera_projections);
   g_test_add_func ("/loader/zero-ior", zero_ior);

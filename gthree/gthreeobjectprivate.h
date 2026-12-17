@@ -7,6 +7,8 @@
 G_BEGIN_DECLS
 
 guint gthree_object_get_id (GthreeObject *object);
+gboolean gthree_matrix_inverse_transform (const graphene_matrix_t *matrix,
+                                          graphene_matrix_t *inverse);
 void gthree_object_set_direct_uniforms (GthreeObject *object,
                                         GthreeProgram *program,
                                         GthreeRenderer *renderer);

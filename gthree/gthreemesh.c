@@ -402,7 +402,8 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
         return;
     }
 
-  graphene_matrix_inverse (gthree_object_get_world_matrix (object), &inverse_matrix);
+  if (!gthree_matrix_inverse_transform (gthree_object_get_world_matrix (object), &inverse_matrix))
+    return;
   graphene_matrix_transform_ray (&inverse_matrix, world_ray, &local_ray);
 
   // Check boundingBox before continuing

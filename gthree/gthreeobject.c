@@ -1107,6 +1107,34 @@ gthree_object_update_matrix_world (GthreeObject *object, gboolean force)
     gthree_object_update_matrix_world (child, force);
 }
 
+gboolean
+gthree_matrix_inverse_transform (const graphene_matrix_t *matrix, graphene_matrix_t *inverse)
+{
+  if (graphene_matrix_inverse (matrix, inverse))
+    return TRUE;
+
+  // Graphene uses an absolute determinant threshold. Quantized meshes can have tiny scales.
+  float factors[3];
+  for (int i = 0; i < 3; i++)
+    {
+      graphene_vec4_t row;
+      graphene_matrix_get_row (matrix, i, &row);
+      float length = graphene_vec4_length (&row);
+      if (length == 0 || !isfinite (length))
+        return FALSE;
+      factors[i] = 1.f / length;
+    }
+
+  graphene_matrix_t scale, scaled;
+  graphene_matrix_init_scale (&scale, factors[0], factors[1], factors[2]);
+  graphene_matrix_multiply (&scale, matrix, &scaled);
+  if (!graphene_matrix_inverse (&scaled, inverse))
+    return FALSE;
+
+  graphene_matrix_multiply (inverse, &scale, inverse);
+  return TRUE;
+}
+
 void
 gthree_object_update_matrix_view (GthreeObject *object, const graphene_matrix_t *camera_matrix)
 {
@@ -1114,8 +1142,10 @@ gthree_object_update_matrix_view (GthreeObject *object, const graphene_matrix_t 
 
   graphene_matrix_multiply (&priv->world_matrix, camera_matrix, &priv->model_view_matrix);
 
-  graphene_matrix_inverse (&priv->model_view_matrix, &priv->normal_matrix);
-  graphene_matrix_transpose (&priv->normal_matrix, &priv->normal_matrix);
+  if (gthree_matrix_inverse_transform (&priv->model_view_matrix, &priv->normal_matrix))
+    graphene_matrix_transpose (&priv->normal_matrix, &priv->normal_matrix);
+  else
+    graphene_matrix_init_identity (&priv->normal_matrix);
 }
 
 void
