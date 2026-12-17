@@ -111,7 +111,7 @@ main (int argc, char *argv[])
   gtk_widget_set_vexpand (area, TRUE);
   gtk_box_append (GTK_BOX (box), area);
 
-  loader = examples_load_gltl ("LittlestTokyo.glb");
+  loader = examples_load_gltl ("LittlestTokyo.glb", NULL);
   gltf_scene = gthree_loader_get_scene (loader, 0);
 
   scene = gthree_scene_new ();

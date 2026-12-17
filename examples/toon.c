@@ -30,7 +30,7 @@ init_scene (void)
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 400);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  texture = examples_load_texture ("gradient/threeTone.jpg");
+  texture = examples_load_texture ("gradient/threeTone.jpg", NULL);
   gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
   gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
 

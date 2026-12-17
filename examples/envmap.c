@@ -17,10 +17,10 @@ init_scene (void)
   GthreeAmbientLight *ambient_light;
   GthreePointLight *point_light;
 
-  reflectionCube = examples_load_cube_texture ("cube/SwedishRoyalCastle");
+  reflectionCube = examples_load_cube_texture ("cube/SwedishRoyalCastle", NULL);
   gthree_texture_set_encoding (GTHREE_TEXTURE (reflectionCube), GTHREE_ENCODING_FORMAT_SRGB);
 
-  refractionCube = examples_load_cube_texture ("cube/SwedishRoyalCastle");
+  refractionCube = examples_load_cube_texture ("cube/SwedishRoyalCastle", NULL);
   gthree_texture_set_encoding (GTHREE_TEXTURE (refractionCube), GTHREE_ENCODING_FORMAT_SRGB);
   gthree_texture_set_mapping (GTHREE_TEXTURE (refractionCube), GTHREE_MAPPING_CUBE_REFRACTION);
 

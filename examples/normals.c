@@ -121,7 +121,7 @@ init_scene (void)
 
   scene = gthree_scene_new ();
 
-  texture = examples_load_texture ("UV_Grid_Sm.jpg");
+  texture = examples_load_texture ("UV_Grid_Sm.jpg", NULL);
   gthree_texture_set_wrap_s (texture, GTHREE_WRAPPING_REPEAT);
   gthree_texture_set_wrap_t (texture, GTHREE_WRAPPING_REPEAT);
 

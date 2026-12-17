@@ -17,7 +17,7 @@ init_scene (void)
 
   scene = gthree_scene_new ();
 
-  env_cube = examples_load_cube_texture ("cube/SwedishRoyalCastle");
+  env_cube = examples_load_cube_texture ("cube/SwedishRoyalCastle", NULL);
   gthree_texture_set_encoding (GTHREE_TEXTURE (env_cube), GTHREE_ENCODING_FORMAT_SRGB);
 
   gthree_scene_set_background_texture (scene, GTHREE_TEXTURE (env_cube));

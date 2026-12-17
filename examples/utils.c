@@ -110,11 +110,15 @@ static const char *
 examples_get_data_dir (void)
 {
   const char *dir = g_getenv ("GTHREE_EXAMPLES_DIR");
-  return dir ? dir : DATADIR "/gthree-examples";
+  if (dir)
+    return dir;
+  if (g_file_test (DATADIR "/gthree-examples", G_FILE_TEST_IS_DIR))
+    return DATADIR "/gthree-examples";
+  return GTHREE_EXAMPLES_SOURCE_DIR;
 }
 
 GdkPixbuf *
-examples_load_pixbuf (const char *file)
+examples_load_pixbuf (const char *file, GError **error)
 {
   GdkPixbuf *pixbuf;
   char *full;
@@ -126,11 +130,8 @@ examples_load_pixbuf (const char *file)
     {
       g_free (full);
       full = g_build_filename (examples_get_data_dir (), "textures", file, NULL);
-      pixbuf = gdk_pixbuf_new_from_file (full, NULL);
+      pixbuf = gdk_pixbuf_new_from_file (full, error);
     }
-
-  if (pixbuf == NULL)
-    g_error ("could not load %s", file);
 
   g_free (full);
 
@@ -138,19 +139,22 @@ examples_load_pixbuf (const char *file)
 }
 
 GthreeTexture *
-examples_load_texture (const char *file)
+examples_load_texture (const char *file, GError **error)
 {
-  g_autoptr(GdkPixbuf) pixbuf = examples_load_pixbuf (file);
+  g_autoptr(GdkPixbuf) pixbuf = examples_load_pixbuf (file, error);
+  if (pixbuf == NULL)
+    return NULL;
+
   GthreeTexture *texture = gthree_texture_new_from_pixbuf (pixbuf);
   gthree_texture_set_encoding (texture, GTHREE_ENCODING_FORMAT_SRGB);
   return texture;
 }
 
 GthreeCubeTexture *
-examples_load_cube_texture (const char *dir)
+examples_load_cube_texture (const char *dir, GError **error)
 {
   const char *files[] = { "px.jpg", "nx.jpg", "py.jpg", "ny.jpg", "pz.jpg", "nz.jpg" };
-  GBytes *face_bytes[6];
+  g_autoptr(GPtrArray) face_bytes = g_ptr_array_new_with_free_func ((GDestroyNotify) g_bytes_unref);
   int size = 0;
   gsize stride = 0;
   GthreeMemoryFormat fmt = GTHREE_MEMORY_FORMAT_R8G8B8;
@@ -158,69 +162,34 @@ examples_load_cube_texture (const char *dir)
   for (int i = 0; i < 6; i++)
     {
       g_autofree char *file = g_build_filename (dir, files[i], NULL);
-      g_autoptr(GdkPixbuf) pixbuf = examples_load_pixbuf (file);
+      g_autoptr(GdkPixbuf) pixbuf = examples_load_pixbuf (file, error);
+      if (pixbuf == NULL)
+        return NULL;
       if (i == 0)
         {
           size = gdk_pixbuf_get_width (pixbuf);
-          g_assert (gdk_pixbuf_get_height (pixbuf) == size);
           stride = gdk_pixbuf_get_rowstride (pixbuf);
           fmt = gdk_pixbuf_get_has_alpha (pixbuf) ? GTHREE_MEMORY_FORMAT_R8G8B8A8
                                                   : GTHREE_MEMORY_FORMAT_R8G8B8;
         }
-      else
+      if (gdk_pixbuf_get_width (pixbuf) != size || gdk_pixbuf_get_height (pixbuf) != size)
         {
-          g_assert (gdk_pixbuf_get_width (pixbuf) == size);
-          g_assert (gdk_pixbuf_get_height (pixbuf) == size);
+          g_set_error (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
+                       "Cube texture face %s must be %d by %d pixels", file, size, size);
+          return NULL;
         }
-      face_bytes[i] =
-          g_bytes_new (gdk_pixbuf_get_pixels (pixbuf), gdk_pixbuf_get_height (pixbuf) * stride);
+      g_ptr_array_add (face_bytes,
+                       g_bytes_new (gdk_pixbuf_get_pixels (pixbuf),
+                                    gdk_pixbuf_get_height (pixbuf) * stride));
     }
 
-  GthreeCubeTexture *tex = gthree_cube_texture_new_from_bytes (face_bytes, size, stride, fmt);
-  for (int i = 0; i < 6; i++)
-    g_bytes_unref (face_bytes[i]);
-
-  return tex;
+  return gthree_cube_texture_new_from_bytes ((GBytes **) face_bytes->pdata, size, stride, fmt);
 }
 
 GthreeGeometry *
-examples_load_geometry (const char *name)
+examples_load_geometry (const char *name, GError **error)
 {
-  GthreeGeometry *geometry;
-  char *file;
-  GError *error = NULL;
-  GBytes *bytes;
-
-  file = g_build_filename ("/org/gnome/gthree-examples/models/", name, NULL);
-  bytes = g_resources_lookup_data (file, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
-  if (bytes == NULL)
-    {
-      char *data;
-      gsize size;
-      g_free (file);
-      file = g_build_filename (examples_get_data_dir (), "models", name, NULL);
-      if (g_file_get_contents (file, &data, &size, &error))
-        bytes = g_bytes_new_take (data, size);
-    }
-
-  if (bytes == NULL)
-    g_error ("can't load model %s: %s", name, error->message);
-
-  geometry = gthree_load_geometry_from_json (g_bytes_get_data (bytes, NULL), &error);
-  if (geometry == NULL)
-    g_error ("can't parse json: %s", error->message);
-
-  g_bytes_unref (bytes);
-
-  return geometry;
-}
-
-GthreeLoader *
-examples_load_gltl (const char *name)
-{
-  GthreeLoader *loader;
-  GError *error = NULL;
-  char *file;
+  g_autofree char *file = NULL;
   g_autoptr(GBytes) bytes = NULL;
 
   file = g_build_filename ("/org/gnome/gthree-examples/models/", name, NULL);
@@ -231,18 +200,38 @@ examples_load_gltl (const char *name)
       gsize size;
       g_free (file);
       file = g_build_filename (examples_get_data_dir (), "models", name, NULL);
-      if (g_file_get_contents (file, &data, &size, &error))
+      if (g_file_get_contents (file, &data, &size, error))
         bytes = g_bytes_new_take (data, size);
     }
 
   if (bytes == NULL)
-    g_error ("can't load model: %s", error->message);
+    return NULL;
 
-  loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
-  if (loader == NULL)
-    g_error ("can't parse model: %s", error->message);
+  return gthree_load_geometry_from_json (g_bytes_get_data (bytes, NULL), error);
+}
 
-  return loader;
+GthreeLoader *
+examples_load_gltl (const char *name, GError **error)
+{
+  g_autofree char *file = NULL;
+  g_autoptr(GBytes) bytes = NULL;
+
+  file = g_build_filename ("/org/gnome/gthree-examples/models/", name, NULL);
+  bytes = g_resources_lookup_data (file, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
+  if (bytes == NULL)
+    {
+      char *data;
+      gsize size;
+      g_free (file);
+      file = g_build_filename (examples_get_data_dir (), "models", name, NULL);
+      if (g_file_get_contents (file, &data, &size, error))
+        bytes = g_bytes_new_take (data, size);
+    }
+
+  if (bytes == NULL)
+    return NULL;
+
+  return gthree_loader_parse_gltf (bytes, NULL, NULL, error);
 }
 
 void

@@ -56,7 +56,7 @@ init_scene (void)
 {
   scene = gthree_scene_new ();
   g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_box (80, 80, 80, 1, 1, 1);
-  g_autoptr(GthreeTexture) texture = examples_load_texture ("crate.gif");
+  g_autoptr(GthreeTexture) texture = examples_load_texture ("crate.gif", NULL);
   g_autoptr(GthreeMeshStandardMaterial) crate = gthree_mesh_standard_material_new ();
   gthree_mesh_standard_material_set_map (crate, texture);
   gthree_mesh_standard_material_set_roughness (crate, 0.65);

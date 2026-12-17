@@ -35,9 +35,9 @@ update_hud_sprites (int width, int height)
 GthreeScene *
 init_scene (GtkWidget *window)
 {
-  sprite0_texture = examples_load_texture ("sprite0.png");
-  sprite1_texture = examples_load_texture ("sprite1.png");
-  sprite2_texture = examples_load_texture ("sprite2.png");
+  sprite0_texture = examples_load_texture ("sprite0.png", NULL);
+  sprite1_texture = examples_load_texture ("sprite1.png", NULL);
+  sprite2_texture = examples_load_texture ("sprite2.png", NULL);
 
   scene = gthree_scene_new ();
 

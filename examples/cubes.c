@@ -138,7 +138,7 @@ init_scene (void)
   GthreeObject *cube;
   graphene_point3d_t pos = { 0, 0, 0 };
 
-  texture = examples_load_texture ("crate.gif");
+  texture = examples_load_texture ("crate.gif", NULL);
 
   material_simple = gthree_mesh_basic_material_new ();
   gthree_mesh_basic_material_set_color (material_simple, grey ());

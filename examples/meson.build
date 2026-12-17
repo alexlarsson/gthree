@@ -60,7 +60,7 @@ libexample_sources = [
   'orbitcontrols.c',
 ] + example_resources
 
-example_c_args = []
+example_c_args = ['-DGTHREE_EXAMPLES_SOURCE_DIR="@0@"'.format(meson.current_source_dir())]
 
 if cc.get_argument_syntax() == 'msvc'
   example_c_args += '-D_USE_MATH_DEFINES'

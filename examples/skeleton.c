@@ -139,7 +139,7 @@ init_scene (void)
 
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ground));
 
-  loader = examples_load_gltl ("Soldier.glb");
+  loader = examples_load_gltl ("Soldier.glb", NULL);
 
   loader_scene = gthree_loader_get_scene (loader, 0);
   gthree_object_traverse (GTHREE_OBJECT (loader_scene), set_cast_shadow, NULL);

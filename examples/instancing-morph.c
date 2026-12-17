@@ -76,7 +76,7 @@ init_scene (void)
   gthree_object_set_receive_shadow (GTHREE_OBJECT (ground), TRUE);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (ground));
 
-  loader = examples_load_gltl ("Horse.glb");
+  loader = examples_load_gltl ("Horse.glb", NULL);
 
   loader_scene = gthree_loader_get_scene (loader, 0);
 
