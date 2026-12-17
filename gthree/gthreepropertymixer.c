@@ -215,7 +215,7 @@ gthree_property_mixer_restore_original_state (GthreePropertyMixer *mixer)
   float *buffer = priv->buffer;
   int original_value_offset = stride * 3;
 
-  ghtree_property_binding_set_value (priv->binding, buffer, original_value_offset);
+  gthree_property_binding_restore_value (priv->binding, buffer, original_value_offset);
 }
 
 GthreePropertyMixer *

@@ -1,5 +1,56 @@
 #include <gthree/gthree.h>
+#include <graphene-gobject.h>
 #include <math.h>
+
+typedef struct {
+  GObject parent;
+  graphene_vec3_t *value;
+} TestAnimationTarget;
+
+typedef GObjectClass TestAnimationTargetClass;
+
+G_DEFINE_TYPE (TestAnimationTarget, test_animation_target, G_TYPE_OBJECT)
+
+static void
+test_animation_target_get_property (GObject *object, guint id, GValue *value, GParamSpec *spec)
+{
+  TestAnimationTarget *target = (TestAnimationTarget *) object;
+  g_value_set_boxed (value, target->value);
+}
+
+static void
+test_animation_target_set_property (GObject *object,
+                                    guint id,
+                                    const GValue *value,
+                                    GParamSpec *spec)
+{
+  TestAnimationTarget *target = (TestAnimationTarget *) object;
+  g_clear_pointer (&target->value, graphene_vec3_free);
+  target->value = g_value_dup_boxed (value);
+}
+
+static void
+test_animation_target_finalize (GObject *object)
+{
+  TestAnimationTarget *target = (TestAnimationTarget *) object;
+  g_clear_pointer (&target->value, graphene_vec3_free);
+  G_OBJECT_CLASS (test_animation_target_parent_class)->finalize (object);
+}
+
+static void
+test_animation_target_class_init (TestAnimationTargetClass *klass)
+{
+  klass->get_property = test_animation_target_get_property;
+  klass->set_property = test_animation_target_set_property;
+  klass->finalize = test_animation_target_finalize;
+  g_object_class_install_property (
+      klass, 1, g_param_spec_boxed ("value", NULL, NULL, GRAPHENE_TYPE_VEC3, G_PARAM_READWRITE));
+}
+
+static void
+test_animation_target_init (TestAnimationTarget *target)
+{
+}
 
 static void
 integer_attribute_reads (void)
@@ -241,6 +292,33 @@ named_property_bindings (void)
   g_assert_cmpfloat (gthree_material_get_opacity (GTHREE_MATERIAL (material)), ==, 0.25f);
   g_assert_true (
       gthree_animation_mixer_bind_property (mixer, NULL, "fade-down", NULL, NULL, &error));
+}
+
+static void
+nullable_property_binding (void)
+{
+  const float times_data[] = { 0, 1 };
+  const float values_data[] = { 0, 0, 0, 0, 1, 0 };
+  g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (times_data, 2, 1);
+  g_autoptr(GthreeAttributeArray) values =
+                gthree_attribute_array_new_from_float (values_data, 2, 3);
+  g_autoptr(GthreeKeyframeTrack) track = gthree_vector_keyframe_track_new ("custom", times, values);
+  g_autoptr(GthreeAnimationClip) clip = gthree_animation_clip_new ("custom", 1);
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GObject) object = g_object_new (test_animation_target_get_type (), NULL);
+  TestAnimationTarget *target = (TestAnimationTarget *) object;
+
+  gthree_animation_clip_add_track (clip, track);
+  g_assert_true (
+      gthree_animation_mixer_bind_property (mixer, NULL, "custom", object, "value", NULL));
+  GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_nonnull (target->value);
+  g_assert_cmpfloat (graphene_vec3_get_y (target->value), ==, 0.5f);
+  gthree_animation_action_stop (action);
+  g_assert_null (target->value);
 }
 
 static void
@@ -654,6 +732,7 @@ main (int argc, char **argv)
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/animation/named-property-bindings", named_property_bindings);
+  g_test_add_func ("/animation/nullable-property-binding", nullable_property_binding);
   g_test_add_func ("/animation/markers", animation_markers);
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   g_test_add_func ("/mesh/instance-colors", instance_colors);

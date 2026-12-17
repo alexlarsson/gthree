@@ -140,6 +140,7 @@ typedef struct {
   int resolved_prop_index;
   GObject *resolved_object;
   GParamSpec *property;
+  gboolean original_boxed_value_is_null;
   GthreePropertyGetter get_property;
   GthreePropertyGetValue get_value;
   GthreePropertySetter set_property;
@@ -311,6 +312,7 @@ get_object_property (GthreePropertyBindingPrivate *priv, float *buffer)
   else
     {
       gconstpointer boxed = g_value_get_boxed (&value);
+      priv->original_boxed_value_is_null = boxed == NULL;
       if (boxed == NULL)
         {
           for (int i = 0; i < gthree_property_binding_get_property_size (priv->property); i++)
@@ -825,4 +827,19 @@ ghtree_property_binding_set_value (GthreePropertyBinding *binding, float *buffer
     set_object_property (priv, buffer + offset);
   else if (gthree_property_binding_is_bound (binding))
     priv->set_value (binding, buffer, offset);
+}
+
+void
+gthree_property_binding_restore_value (GthreePropertyBinding *binding, float *buffer, int offset)
+{
+  GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
+
+  if (priv->original_boxed_value_is_null)
+    {
+      g_auto (GValue) value = G_VALUE_INIT;
+      g_value_init (&value, G_PARAM_SPEC_VALUE_TYPE (priv->property));
+      g_object_set_property (priv->resolved_object, priv->property->name, &value);
+    }
+  else
+    ghtree_property_binding_set_value (binding, buffer, offset);
 }
