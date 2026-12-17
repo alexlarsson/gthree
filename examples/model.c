@@ -560,6 +560,7 @@ main (int argc, char *argv[])
     { "WaterBottle.glb", "WaterBottle" },
     { "Soldier.glb", "Soldier" },
     { "RobotExpressive.glb", "Robot" },
+    { "AnimatedMorphCube.glb", "Animated Morph Cube" },
     { "ClearCoatCarPaint.glb", "Clear Coat Car Paint" },
     { "LeePerrySmith/LeePerrySmith.glb", "LeePerrySmith" },
     { "DamagedHelmet.glb", "Damaged Helmet" },

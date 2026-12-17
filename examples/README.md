@@ -29,6 +29,11 @@ to the examples, rather than the installed library. To inspect your own model,
 pass an absolute path:
 `./build/examples/model-gtk4 /home/me/models/model.glb`.
 
+Select **Animated Morph Cube** and play **Square** to see two quantized morph
+targets blend. The GLB packages Microsoft's 2017
+[glTF-Quantized sample](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/AnimatedMorphCube/glTF-Quantized)
+under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
 The model viewer's **Venice Sunset (HDR)** environment uses the 1K Radiance
 panorama by Greg Zaal, also used in the three.js examples. Gthree includes it
 under [CC0](https://polyhaven.com/license). [Source asset](https://polyhaven.com/a/venice_sunset)
