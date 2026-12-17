@@ -246,7 +246,7 @@ typedef struct {
   //shared
   float zfar;
   float znear;
-
+  GPtrArray *instances;
 } Camera;
 
 typedef enum {
@@ -263,6 +263,7 @@ typedef struct {
   float range;
   float angle;
   float penumbra;
+  GPtrArray *instances;
 } Light;
 
 typedef struct {
@@ -485,6 +486,7 @@ static void
 camera_free (Camera *camera)
 {
   g_free (camera->name);
+  g_clear_pointer (&camera->instances, g_ptr_array_unref);
   g_free (camera);
 }
 
@@ -492,6 +494,7 @@ static void
 light_free (Light *light)
 {
   g_free (light->name);
+  g_clear_pointer (&light->instances, g_ptr_array_unref);
   g_free (light);
 }
 
@@ -2550,6 +2553,7 @@ parse_cameras (GthreeLoader *loader, JsonObject *root, GError **error)
           return FALSE;
         }
 
+      camera->instances = g_ptr_array_new_with_free_func (g_object_unref);
       g_ptr_array_add (priv->cameras, g_steal_pointer (&camera));
     }
 
@@ -2644,6 +2648,7 @@ parse_lights (GthreeLoader *loader, JsonObject *root, GError **error)
       const char *name = get_json_string (json_object_get_member (def, "name"));
       if (name)
         light->name = ghtree_property_sanitize_name (name);
+      light->instances = g_ptr_array_new_with_free_func (g_object_unref);
       g_ptr_array_add (priv->lights, g_steal_pointer (&light));
       continue;
 
@@ -2697,6 +2702,7 @@ add_node_light (GthreeLoader *loader, GthreeObject *node, JsonNode *definition, 
   if (def->name)
     gthree_object_set_name (GTHREE_OBJECT (light), def->name);
   gthree_object_add_child (node, GTHREE_OBJECT (light));
+  g_ptr_array_add (def->instances, g_steal_pointer (&light));
   return TRUE;
 }
 
@@ -3108,6 +3114,7 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GPtrArray *nodes, GError **
                 gthree_object_set_name (GTHREE_OBJECT (camera_node), camera->name);
 
               gthree_object_add_child (node, GTHREE_OBJECT (camera_node));
+              g_ptr_array_add (camera->instances, g_steal_pointer (&camera_node));
             }
         }
 
@@ -3232,6 +3239,7 @@ typedef struct {
   const char *property;
   int offset;
   int size;
+  float scale;
 } AnimationPropertyTarget;
 
 static char **
@@ -3272,13 +3280,17 @@ pointer_array_index (const char *text, guint count)
 }
 
 static void
-add_animation_property (GArray *targets, GObject *object, const char *property, int offset)
+add_animation_property (GArray *targets,
+                        GObject *object,
+                        const char *property,
+                        int offset,
+                        float scale)
 {
   GParamSpec *spec = g_object_class_find_property (G_OBJECT_GET_CLASS (object), property);
   int size = gthree_property_binding_get_property_size (spec);
   if (size)
     {
-      AnimationPropertyTarget target = { object, property, offset, size };
+      AnimationPropertyTarget target = { object, property, offset, size, scale };
       g_array_append_val (targets, target);
     }
 }
@@ -3329,6 +3341,53 @@ resolve_material_pointer (GthreeLoaderPrivate *priv,
            g_str_equal (parts[3], "strength") &&
            JSON_NODE_HOLDS_OBJECT (json_object_get_member (definition, parts[2])))
     property = "ao-map-intensity";
+  else if (length == 5 && g_str_equal (parts[2], "extensions"))
+    {
+      static const struct {
+        const char *extension;
+        const char *field;
+        const char *property;
+        int size;
+      } mappings[] = {
+        { "KHR_materials_anisotropy", "anisotropyRotation", "anisotropy-rotation", 1 },
+        { "KHR_materials_anisotropy", "anisotropyStrength", "anisotropy", 1 },
+        { "KHR_materials_clearcoat", "clearcoatFactor", "clearcoat", 1 },
+        { "KHR_materials_clearcoat", "clearcoatRoughnessFactor", "clearcoat-roughness", 1 },
+        { "KHR_materials_dispersion", "dispersion", "dispersion", 1 },
+        { "KHR_materials_emissive_strength", "emissiveStrength", "emissive-intensity", 1 },
+        { "KHR_materials_ior", "ior", "ior", 1 },
+        { "KHR_materials_iridescence", "iridescenceFactor", "iridescence", 1 },
+        { "KHR_materials_iridescence", "iridescenceIor", "iridescence-ior", 1 },
+        { "KHR_materials_iridescence", "iridescenceThicknessMinimum", "iridescence-thickness-min",
+          1 },
+        { "KHR_materials_iridescence", "iridescenceThicknessMaximum", "iridescence-thickness-max",
+          1 },
+        { "KHR_materials_sheen", "sheenColorFactor", "sheen-color", 3 },
+        { "KHR_materials_sheen", "sheenRoughnessFactor", "sheen-roughness", 1 },
+        { "KHR_materials_specular", "specularColorFactor", "specular-color", 3 },
+        { "KHR_materials_specular", "specularFactor", "specular-intensity", 1 },
+        { "KHR_materials_transmission", "transmissionFactor", "transmission", 1 },
+        { "KHR_materials_volume", "attenuationColor", "attenuation-color", 3 },
+        { "KHR_materials_volume", "attenuationDistance", "attenuation-distance", 1 },
+        { "KHR_materials_volume", "thicknessFactor", "thickness", 1 },
+      };
+      JsonNode *extensions = json_object_get_member (definition, "extensions");
+      if (!JSON_NODE_HOLDS_OBJECT (extensions) || !JSON_NODE_HOLDS_OBJECT (json_object_get_member (
+                                                      json_node_get_object (extensions), parts[3])))
+        return 0;
+      if (priv->ignore_optional_extensions &&
+          !g_strv_contains ((const char *const *) priv->extensions_required, parts[3]))
+        return 0;
+
+      for (guint i = 0; i < G_N_ELEMENTS (mappings); i++)
+        if (g_str_equal (parts[3], mappings[i].extension) &&
+            g_str_equal (parts[4], mappings[i].field))
+          {
+            property = mappings[i].property;
+            item_size = mappings[i].size;
+            break;
+          }
+    }
 
   if (!property)
     return 0;
@@ -3342,12 +3401,87 @@ resolve_material_pointer (GthreeLoaderPrivate *priv,
     if (g_ptr_array_index (priv->final_material_sources, i) == source)
       {
         GObject *material = g_ptr_array_index (priv->final_materials, i);
-        add_animation_property (targets, material, property, 0);
+        add_animation_property (targets, material, property, 0, 1);
         if (alpha)
-          add_animation_property (targets, material, "opacity", 3);
+          add_animation_property (targets, material, "opacity", 3, 1);
       }
 
   return item_size;
+}
+
+static int
+resolve_camera_pointer (GthreeLoaderPrivate *priv, char **parts, GArray *targets)
+{
+  gint64 index = pointer_array_index (parts[1], priv->cameras->len);
+  if (index < 0)
+    return 0;
+
+  Camera *camera = g_ptr_array_index (priv->cameras, index);
+  if (!g_str_equal (parts[2], camera->perspective ? "perspective" : "orthographic"))
+    return 0;
+
+  const char *property;
+  const char *opposite = NULL;
+  float scale = 1;
+  if (g_str_equal (parts[3], "znear"))
+    property = "near";
+  else if (g_str_equal (parts[3], "zfar"))
+    property = "far";
+  else if (camera->perspective && g_str_equal (parts[3], "yfov"))
+    {
+      property = "fov";
+      scale = rad_to_deg (1);
+    }
+  else if (camera->perspective && g_str_equal (parts[3], "aspectRatio"))
+    property = "aspect";
+  else if (!camera->perspective && g_str_equal (parts[3], "xmag"))
+    {
+      property = "right";
+      opposite = "left";
+    }
+  else if (!camera->perspective && g_str_equal (parts[3], "ymag"))
+    {
+      property = "bottom";
+      opposite = "top";
+    }
+  else
+    return 0;
+
+  for (guint i = 0; i < camera->instances->len; i++)
+    {
+      GObject *instance = g_ptr_array_index (camera->instances, i);
+      add_animation_property (targets, instance, property, 0, scale);
+      if (opposite)
+        add_animation_property (targets, instance, opposite, 0, -scale);
+    }
+  return 1;
+}
+
+static int
+resolve_light_pointer (GthreeLoaderPrivate *priv, char **parts, GArray *targets)
+{
+  gint64 index = pointer_array_index (parts[3], priv->lights->len);
+  if (index < 0)
+    return 0;
+
+  Light *light = g_ptr_array_index (priv->lights, index);
+  const char *property;
+  int size = 1;
+  if (g_str_equal (parts[4], "color"))
+    {
+      property = "color";
+      size = 3;
+    }
+  else if (g_str_equal (parts[4], "intensity"))
+    property = "intensity";
+  else if (g_str_equal (parts[4], "range") && light->type != LIGHT_DIRECTIONAL)
+    property = "distance";
+  else
+    return 0;
+
+  for (guint i = 0; i < light->instances->len; i++)
+    add_animation_property (targets, g_ptr_array_index (light->instances, i), property, 0, 1);
+  return size;
 }
 
 static void
@@ -3357,6 +3491,7 @@ copy_animation_track_sample (Accessor *accessor,
                              float scale,
                              int offset,
                              int width,
+                             float property_scale,
                              float *dest)
 {
   if (offset == 0 && width == accessor->item_size * count)
@@ -3367,6 +3502,10 @@ copy_animation_track_sample (Accessor *accessor,
       copy_animation_sample (accessor, start, 1, scale, item);
       memcpy (dest, item + offset, width * sizeof (float));
     }
+
+  if (property_scale != 1)
+    for (int i = 0; i < width; i++)
+      dest[i] *= property_scale;
 }
 
 static gboolean
@@ -3415,6 +3554,8 @@ parse_animations (GthreeLoader *loader,
           JsonObject *sampler_j;
           gint64 target_node_index = -1;
           int pointer_item_size = 0;
+          gint64 weight_index = -1;
+          g_autofree char *weight_path = NULL;
           const char *target_path = NULL;
           const char *pointer = NULL;
           g_autofree char *custom_track_name = NULL;
@@ -3467,14 +3608,51 @@ parse_animations (GthreeLoader *loader,
                   return FALSE;
                 }
 
-              properties = g_array_new (FALSE, FALSE, sizeof (AnimationPropertyTarget));
-              if (g_strv_length (parts) >= 3 && g_str_equal (parts[0], "materials"))
-                pointer_item_size = resolve_material_pointer (priv, root, parts, properties);
-              if (!pointer_item_size && resolver)
+              guint n_parts = g_strv_length (parts);
+              if ((n_parts == 3 || (n_parts == 4 && g_str_equal (parts[2], "weights"))) &&
+                  g_str_equal (parts[0], "nodes") &&
+                  (g_str_equal (parts[2], "translation") || g_str_equal (parts[2], "rotation") ||
+                   g_str_equal (parts[2], "scale") || g_str_equal (parts[2], "weights")))
+                {
+                  target_node_index = pointer_array_index (parts[1], priv->nodes->len);
+                  if (target_node_index < 0)
+                    {
+                      g_set_error_literal (error, GTHREE_LOADER_ERROR,
+                                           GTHREE_LOADER_ERROR_INVALID_DATA,
+                                           "Animation pointer refers to a non-existing node");
+                      return FALSE;
+                    }
+                  if (n_parts == 4)
+                    {
+                      weight_index = pointer_array_index (parts[3], G_MAXINT);
+                      if (weight_index < 0)
+                        {
+                          g_set_error_literal (error, GTHREE_LOADER_ERROR,
+                                               GTHREE_LOADER_ERROR_INVALID_DATA,
+                                               "Invalid morph weight index in animation pointer");
+                          return FALSE;
+                        }
+                    }
+                  target_path = g_intern_string (parts[2]);
+                }
+              else
+                {
+                  properties = g_array_new (FALSE, FALSE, sizeof (AnimationPropertyTarget));
+                  if (n_parts >= 3 && g_str_equal (parts[0], "materials"))
+                    pointer_item_size = resolve_material_pointer (priv, root, parts, properties);
+                  else if (n_parts == 4 && g_str_equal (parts[0], "cameras"))
+                    pointer_item_size = resolve_camera_pointer (priv, parts, properties);
+                  else if (n_parts == 5 && g_str_equal (parts[0], "extensions") &&
+                           g_str_equal (parts[1], "KHR_lights_punctual") &&
+                           g_str_equal (parts[2], "lights"))
+                    pointer_item_size = resolve_light_pointer (priv, parts, properties);
+                }
+
+              if (target_node_index < 0 && !pointer_item_size && resolver)
                 custom_track_name = resolver->resolve (pointer, resolver->user_data);
               if (custom_track_name && !*custom_track_name)
                 g_clear_pointer (&custom_track_name, g_free);
-              if (!pointer_item_size && !custom_track_name)
+              if (target_node_index < 0 && !pointer_item_size && !custom_track_name)
                 {
                   if (required)
                     {
@@ -3487,7 +3665,7 @@ parse_animations (GthreeLoader *loader,
                   continue;
                 }
             }
-          else if (strcmp (target_path, "scale") == 0)
+          if (strcmp (target_path, "scale") == 0)
             {
               gthree_target_path = "scale";
               value_type = GTHREE_VALUE_TYPE_VECTOR;
@@ -3507,7 +3685,7 @@ parse_animations (GthreeLoader *loader,
               gthree_target_path = "morphTargetInfluences";
               value_type = GTHREE_VALUE_TYPE_NUMBER;
             }
-          else
+          else if (!pointer_item_size && !custom_track_name)
             {
               g_warning ("Unsupported animation target path %s", target_path);
               continue;
@@ -3515,7 +3693,8 @@ parse_animations (GthreeLoader *loader,
 
           if (!pointer_item_size && !custom_track_name)
             {
-              target_node_index = get_uint_member (target_j, "node", -1);
+              if (target_node_index < 0)
+                target_node_index = get_uint_member (target_j, "node", -1);
               if (target_node_index < 0 || target_node_index >= priv->nodes->len)
                 {
                   g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
@@ -3615,13 +3794,19 @@ parse_animations (GthreeLoader *loader,
 
           if (target_node)
             {
-              target_name = gthree_object_get_name (target_node);
+              target_name = pointer ? NULL : gthree_object_get_name (target_node);
               if (!target_name)
                 target_name = gthree_object_get_uuid (target_node);
             }
 
           if (target_node && strcmp (target_path, "weights") == 0)
             {
+              if (weight_index >= 0)
+                {
+                  weight_path = g_strdup_printf ("%s[%" G_GINT64_FORMAT "]", gthree_target_path,
+                                                 weight_index);
+                  gthree_target_path = weight_path;
+                }
               GthreeObject *mesh_object = priv->node_infos[target_node_index].mesh_object;
               g_autoptr(GList) meshes =
                             mesh_object ? gthree_object_find_by_type (mesh_object, GTHREE_TYPE_MESH)
@@ -3631,14 +3816,17 @@ parse_animations (GthreeLoader *loader,
                   GthreeMesh *mesh = l->data;
                   if (gthree_mesh_has_morph_targets (mesh))
                     {
-                      if (gthree_mesh_get_morph_targets (mesh)->len != items_per_sample)
+                      guint n_weights = gthree_mesh_get_morph_targets (mesh)->len;
+                      if (weight_index >= 0 ? weight_index >= n_weights || items_per_sample != 1
+                                            : n_weights != items_per_sample)
                         {
                           g_set_error_literal (
                               error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                               "glTF animation output does not match the morph target count");
                           return FALSE;
                         }
-                      const char *n = gthree_object_get_name (GTHREE_OBJECT (mesh));
+                      const char *n =
+                          pointer ? NULL : gthree_object_get_name (GTHREE_OBJECT (mesh));
                       if (n == NULL)
                         n = gthree_object_get_uuid (GTHREE_OBJECT (mesh));
                       g_ptr_array_add (target_names, (char *) n);
@@ -3665,6 +3853,7 @@ parse_animations (GthreeLoader *loader,
               g_autoptr(GthreeKeyframeTrack) track = NULL;
               int value_size = property ? property->size : item_size * items_per_sample;
               int offset = property ? property->offset : 0;
+              float property_scale = property ? property->scale : 1;
               GthreeValueType track_type =
                   pointer_item_size
                       ? (value_size == 1 ? GTHREE_VALUE_TYPE_NUMBER : GTHREE_VALUE_TYPE_VECTOR)
@@ -3691,16 +3880,17 @@ parse_animations (GthreeLoader *loader,
                     {
                       copy_animation_track_sample (
                           output_accessor, start, items_per_sample, output_scale, offset,
-                          value_size, gthree_attribute_array_peek_float_at (tangents, key, 0));
+                          value_size, property_scale,
+                          gthree_attribute_array_peek_float_at (tangents, key, 0));
                       start += items_per_sample;
                       copy_animation_track_sample (
                           output_accessor, start + items_per_sample, items_per_sample, output_scale,
-                          offset, value_size,
+                          offset, value_size, property_scale,
                           gthree_attribute_array_peek_float_at (tangents, key, value_size));
                     }
                   copy_animation_track_sample (
                       output_accessor, start, items_per_sample, output_scale, offset, value_size,
-                      gthree_attribute_array_peek_float_at (output_array, key, 0));
+                      property_scale, gthree_attribute_array_peek_float_at (output_array, key, 0));
                   key++;
                 }
 

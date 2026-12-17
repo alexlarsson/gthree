@@ -475,6 +475,69 @@ custom_animation_pointer (void)
 }
 
 static void
+scene_animation_pointers (void)
+{
+  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  g_autoptr(JsonParser) definitions = json_parser_new ();
+  g_assert_true (json_parser_load_from_data (
+      definitions,
+      "{\"cameras\":[{\"type\":\"perspective\",\"perspective\":{\"yfov\":1,\"znear\":0.1}}],"
+      "\"extensions\":{\"KHR_lights_punctual\":{\"lights\":[{\"type\":\"point\",\"intensity\":2}]}},"
+      "\"nodeExtensions\":{\"KHR_lights_punctual\":{\"light\":0}}}",
+      -1, NULL));
+  JsonObject *parts = json_node_get_object (json_parser_get_root (definitions));
+  json_object_set_member (root, "cameras",
+                          json_node_copy (json_object_get_member (parts, "cameras")));
+  json_object_set_member (root, "extensions",
+                          json_node_copy (json_object_get_member (parts, "extensions")));
+
+  JsonArray *nodes = json_object_get_array_member (root, "nodes");
+  for (guint i = 0; i < 2; i++)
+    {
+      JsonObject *node = json_array_get_object_element (nodes, i);
+      json_object_set_int_member (node, "camera", 0);
+      json_object_set_member (node, "extensions",
+                              json_node_copy (json_object_get_member (parts, "nodeExtensions")));
+    }
+  JsonObject *animation =
+      json_array_get_object_element (json_object_get_array_member (root, "animations"), 0);
+  json_array_remove_element (json_object_get_array_member (animation, "channels"), 0);
+  add_pointer_channel (root, "/nodes/1/weights/0", 0);
+  add_pointer_channel (root, "/cameras/0/perspective/yfov", 0);
+  add_pointer_channel (root, "/extensions/KHR_lights_punctual/lights/0/intensity", 0);
+
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+  g_assert_cmpint (gthree_animation_clip_get_n_tracks (clip), ==, 5);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  GthreeObject *parent = gthree_object_get_first_child (scene);
+  GthreeObject *child = gthree_object_get_first_child (parent);
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (child);
+  gthree_animation_action_play (gthree_animation_mixer_clip_action (mixer, clip, NULL));
+  gthree_animation_mixer_update (mixer, 0.5f);
+
+  g_autoptr(GList) cameras = gthree_object_find_by_type (parent, GTHREE_TYPE_PERSPECTIVE_CAMERA);
+  g_autoptr(GList) lights = gthree_object_find_by_type (parent, GTHREE_TYPE_POINT_LIGHT);
+  g_assert_cmpuint (g_list_length (cameras), ==, 2);
+  g_assert_cmpuint (g_list_length (lights), ==, 2);
+  for (GList *camera = cameras, *light = lights; camera; camera = camera->next, light = light->next)
+    {
+      gboolean inside = gthree_object_get_parent (camera->data) == child;
+      g_assert_cmpfloat_with_epsilon (gthree_perspective_camera_get_fov (camera->data),
+                                      (inside ? 0.5 : 1) * 180 / G_PI, 0.00001);
+      g_assert_cmpfloat (gthree_light_get_intensity (light->data), ==,
+                         gthree_object_get_parent (light->data) == child ? 0.5f : 2);
+    }
+  g_autoptr(GList) mesh = gthree_object_find_by_type (child, GTHREE_TYPE_MESH);
+  g_assert_nonnull (mesh);
+  g_assert_cmpfloat (g_array_index (gthree_mesh_get_morph_targets (mesh->data), float, 0), ==,
+                     0.5f);
+  gthree_animation_mixer_stop_all_action (mixer);
+  g_assert_cmpfloat (g_array_index (gthree_mesh_get_morph_targets (mesh->data), float, 0), ==, 0);
+}
+
+static void
 animated_base_color (gconstpointer data)
 {
   gboolean cubic = GPOINTER_TO_INT (data);
@@ -1439,6 +1502,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
   g_test_add_func ("/loader/animation-pointer/custom", custom_animation_pointer);
+  g_test_add_func ("/loader/animation-pointer/scene-targets", scene_animation_pointers);
   g_test_add_data_func ("/loader/animation-pointer/base-color-linear", GINT_TO_POINTER (FALSE),
                         animated_base_color);
   g_test_add_data_func ("/loader/animation-pointer/base-color-cubic", GINT_TO_POINTER (TRUE),

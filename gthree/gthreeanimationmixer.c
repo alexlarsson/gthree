@@ -484,6 +484,19 @@ root_uses_material (GthreeObject *root, GObject *material)
   return FALSE;
 }
 
+static gboolean
+root_contains_target (GthreeObject *root, GObject *target)
+{
+  if (!GTHREE_IS_OBJECT (target))
+    return root_uses_material (root, target);
+
+  for (GthreeObject *object = GTHREE_OBJECT (target); object;
+       object = gthree_object_get_parent (object))
+    if (object == root)
+      return TRUE;
+  return FALSE;
+}
+
 static void
 _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimationAction *action)
 {
@@ -509,7 +522,7 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimatio
       GObject *target = _gthree_keyframe_track_get_property_target (track, &property_name);
       if (!property && target)
         {
-          if (!root_uses_material (root, target))
+          if (!root_contains_target (root, target))
             continue;
           GParamSpec *spec =
               g_object_class_find_property (G_OBJECT_GET_CLASS (target), property_name);

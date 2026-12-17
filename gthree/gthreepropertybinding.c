@@ -243,7 +243,8 @@ gthree_property_binding_new (GthreeObject *root, const char *path)
       if (priv->parsed_path)
         {
           node = ghtree_property_binding_find_node (root, priv->parsed_path->node_name);
-          priv->node = g_object_ref (node ? node : root);
+          if (node)
+            priv->node = g_object_ref (node);
         }
       priv->root = g_object_ref (root);
     }
@@ -496,10 +497,10 @@ ghtree_property_binding_get_value_floatarray (GthreePropertyBinding *binding,
   if (property_index == -1)
     {
       for (i = 0; i < array->len; i++)
-        buffer[i] = g_array_index (array, float, i);
+        buffer[offset + i] = g_array_index (array, float, i);
     }
   else
-    buffer[property_index] = g_array_index (array, float, property_index);
+    buffer[offset] = g_array_index (array, float, property_index);
 }
 
 static void
@@ -670,7 +671,11 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
     {
       target_object = ghtree_property_binding_find_node (priv->root, priv->parsed_path->node_name);
       if (target_object == NULL)
-        target_object = priv->root;
+        {
+          if (parsed_path->node_name && g_uuid_string_is_valid (parsed_path->node_name))
+            return;
+          target_object = priv->root;
+        }
       priv->node = g_object_ref (target_object);
     }
 
@@ -752,7 +757,7 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
             }
 
           resolved_object = (GObject *) g_object_ref (target_object);
-          max_index = morph_targets->len;
+          max_index = (int) morph_targets->len - 1;
 
           get_property = (GthreePropertyGetter) gthree_mesh_get_morph_targets;
           get_value = ghtree_property_binding_get_value_floatarray;
