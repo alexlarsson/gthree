@@ -1609,7 +1609,7 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
   Texture *source = g_ptr_array_index (priv->textures, index);
   GdkPixbuf *image = source->image;
   g_autoptr(GthreeTexture) texture = gthree_texture_new_from_memory (
-      gdk_pixbuf_get_pixels (image), gdk_pixbuf_get_width (image), gdk_pixbuf_get_height (image),
+      gdk_pixbuf_read_pixels (image), gdk_pixbuf_get_width (image), gdk_pixbuf_get_height (image),
       gdk_pixbuf_get_rowstride (image),
       gdk_pixbuf_get_has_alpha (image) ? GTHREE_MEMORY_FORMAT_R8G8B8A8
                                        : GTHREE_MEMORY_FORMAT_R8G8B8,
