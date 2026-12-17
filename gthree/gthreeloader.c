@@ -167,10 +167,6 @@ typedef struct {
   // name
   // extensions
   // extras
-
-  /* Set later for reuse when we know the attribute type to user */
-  GthreeAttributeArray *array;
-
 } BufferView;
 
 typedef struct {
@@ -456,8 +452,6 @@ skin_free (Skin *skin)
 static void
 buffer_view_free (BufferView *view)
 {
-  if (view->array)
-    gthree_attribute_array_unref (view->array);
   if (view->bytes)
     g_bytes_unref (view->bytes);
   g_free (view);
@@ -1156,6 +1150,9 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
   accessors_j = json_object_get_array_member (root, "accessors");
   len = json_array_get_length (accessors_j);
 
+  g_autoptr(GHashTable) slices = g_hash_table_new_full (g_bytes_hash, g_bytes_equal,
+                                                        (GDestroyNotify) g_bytes_unref, NULL);
+
   for (i = 0; i < len; i++)
     {
       JsonObject *accessor_j = json_array_get_object_element (accessors_j, i);
@@ -1262,17 +1259,17 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
           BufferView *view = g_ptr_array_index (priv->buffer_views, buffer_view);
           int stride = view->byte_stride ? view->byte_stride : item_stride;
           guint64 end = byte_offset + (guint64) (count - 1) * stride + item_span;
-          guint64 array_count = ((guint64) view->byte_length + stride - 1) / stride;
           if (stride < item_stride || stride % attribute_type_size != 0 ||
               byte_offset % attribute_type_size != 0 || end > view->byte_length ||
-              array_count * stride > G_MAXINT)
+              count * stride > G_MAXINT)
             {
               g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
                            "Accessor %d exceeds its buffer view or has invalid alignment", i);
               return FALSE;
             }
 
-          if (sparse || item_stride != item_bytes ||
+          guint field_offset = stride == item_bytes ? 0 : byte_offset % stride;
+          if (sparse || item_stride != item_bytes || field_offset + item_bytes > stride ||
               (G_BYTE_ORDER == G_BIG_ENDIAN && attribute_type_size > 1))
             {
               const guint8 *src =
@@ -1285,20 +1282,21 @@ parse_accessors (GthreeLoader *loader, JsonObject *root, GError **error)
             }
           else
             {
-              int array_stride = stride / attribute_type_size;
-              accessor->item_offset = byte_offset / attribute_type_size;
-              if (view->array &&
-                  gthree_attribute_array_get_attribute_type (view->array) == attribute_type &&
-                  gthree_attribute_array_get_stride (view->array) == array_stride)
-                accessor->array = gthree_attribute_array_ref (view->array);
+              guint start = byte_offset - field_offset;
+              guint key[] = { buffer_view, attribute_type, start, stride, count };
+              g_autoptr(GBytes) slice = g_bytes_new (key, sizeof key);
+              accessor->item_offset = field_offset / attribute_type_size;
+              GthreeAttributeArray *shared = g_hash_table_lookup (slices, slice);
+              if (shared)
+                accessor->array = gthree_attribute_array_ref (shared);
               else
                 {
-                  accessor->array =
-                      gthree_attribute_array_new (attribute_type, array_count, array_stride);
-                  memcpy (gthree_attribute_array_peek_uint8 (accessor->array),
-                          g_bytes_get_data (view->bytes, NULL), view->byte_length);
-                  if (!view->array)
-                    view->array = gthree_attribute_array_ref (accessor->array);
+                  const guint8 *src = g_bytes_get_data (view->bytes, NULL);
+                  accessor->array = gthree_attribute_array_new (attribute_type, count,
+                                                                stride / attribute_type_size);
+                  memcpy (gthree_attribute_array_peek_uint8 (accessor->array), src + start,
+                          MIN (count * stride, view->byte_length - start));
+                  g_hash_table_insert (slices, g_steal_pointer (&slice), accessor->array);
                 }
             }
         }

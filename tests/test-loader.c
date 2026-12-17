@@ -572,6 +572,47 @@ quantized_mesh (void)
 }
 
 static void
+interleaved_slice (void)
+{
+  const gint8 data[] = {
+    0, 0, 0, 0, 0, 0, 0, 0,
+    1, 2, 3, 0, 127, 0, 0, 0,
+    4, 5, 6, 0, 0, 127, 0, 0,
+    7, 8, 9, 0, 0, 0, 127,
+  };
+  g_autoptr(GString) json = g_string_new ("{");
+  append_asset_buffer (json, data, sizeof data);
+  g_string_append (
+      json,
+      "\"extensionsUsed\":[\"KHR_mesh_quantization\"],"
+      "\"extensionsRequired\":[\"KHR_mesh_quantization\"],"
+      "\"bufferViews\":[{\"buffer\":0,\"byteLength\":31,\"byteStride\":8}],"
+      "\"accessors\":[{\"bufferView\":0,\"byteOffset\":8,\"componentType\":5120,"
+      "\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":0,\"byteOffset\":12,"
+      "\"componentType\":5120,\"normalized\":true,\"count\":3,\"type\":\"VEC3\"}],"
+      "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1}}]}],"
+      "\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}]}");
+
+  g_autoptr(GBytes) bytes = g_bytes_new (json->str, json->len);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLoader) loader = gthree_loader_parse_gltf (bytes, NULL, NULL, &error);
+  g_assert_no_error (error);
+  g_autoptr(GList) meshes = gthree_object_find_by_type (
+      GTHREE_OBJECT (gthree_loader_get_scene (loader, 0)), GTHREE_TYPE_MESH);
+  g_assert_nonnull (meshes);
+  GthreeGeometry *geometry = gthree_mesh_get_geometry (meshes->data);
+  GthreeAttribute *position = gthree_geometry_get_position (geometry);
+  GthreeAttribute *normal = gthree_geometry_get_normal (geometry);
+  GthreeAttributeArray *array = gthree_attribute_get_array (position);
+  g_assert_true (array == gthree_attribute_get_array (normal));
+  g_assert_cmpint (gthree_attribute_array_get_len (array), ==, 24);
+  g_assert_cmpint (gthree_attribute_get_item_offset (position), ==, 0);
+  g_assert_cmpint (gthree_attribute_get_item_offset (normal), ==, 4);
+  g_assert_cmpmem (gthree_attribute_peek_int8_at (position, 0), 3, data + 8, 3);
+  g_assert_cmpmem (gthree_attribute_peek_int8_at (normal, 2), 3, data + 28, 3);
+}
+
+static void
 animated_morph_cube (void)
 {
   g_autoptr(GFile) file = g_file_new_for_path (SRCDIR "/../examples/models/AnimatedMorphCube.glb");
@@ -588,6 +629,12 @@ animated_morph_cube (void)
   g_assert_true (gthree_geometry_get_morph_targets_relative (geometry));
   g_assert_cmpint (gthree_attribute_get_attribute_type (gthree_geometry_get_position (geometry)),
                    ==, GTHREE_ATTRIBUTE_TYPE_UINT16);
+  GthreeAttributeArray *vertices =
+                gthree_attribute_get_array (gthree_geometry_get_position (geometry));
+  GthreeAttributeArray *base_normals =
+                gthree_attribute_get_array (gthree_geometry_get_normal (geometry));
+  g_assert_cmpint (gthree_attribute_array_get_count (vertices), ==, 24);
+  g_assert_cmpint (gthree_attribute_array_get_count (base_normals), ==, 24);
   GPtrArray *positions = gthree_geometry_get_morph_attributes (geometry, "position");
   GPtrArray *normals = gthree_geometry_get_morph_attributes (geometry, "normal");
   g_assert_cmpuint (positions->len, ==, 2);
@@ -1217,6 +1264,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/emissive-strength", emissive_strength);
   g_test_add_func ("/loader/punctual-lights", punctual_lights);
   g_test_add_func ("/loader/quantized-mesh", quantized_mesh);
+  g_test_add_func ("/loader/interleaved-slice", interleaved_slice);
   g_test_add_func ("/loader/animated-morph-cube", animated_morph_cube);
   g_test_add_func ("/loader/primitive-modes", primitive_modes);
   g_test_add_func ("/loader/camera-projections", camera_projections);
