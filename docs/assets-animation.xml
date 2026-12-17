@@ -131,6 +131,14 @@ start_playback (GtkWidget *area, GthreeAnimationMixer *mixer)
       <filename>examples/morphtargets.c</filename> show each approach.
     </para>
     <para>
+      The glTF loader keeps quantized vertex attributes and morph offsets in
+      their integer storage. Use gthree_attribute_get_vec3() or
+      gthree_attribute_get_vec2() to read decoded values. Imported morph targets
+      contain offsets from the base attributes. For geometry you create,
+      targets contain absolute values by default. Use
+      gthree_geometry_set_morph_targets_relative() to supply offsets.
+    </para>
+    <para>
       After changing geometry's morph-target lists, call
       gthree_mesh_update_morph_targets() for each affected mesh. Targets need
       consistent vertex and target counts. Keep bounds large enough for the

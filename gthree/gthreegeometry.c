@@ -23,6 +23,7 @@ typedef struct {
   int count;
   int offset;
   int size;
+  gboolean normalized;
 } AttributeDependency;
 
 static void
@@ -38,7 +39,8 @@ attribute_dependency_matches (AttributeDependency *dependency, GthreeAttribute *
          dependency->version == gthree_attribute_get_version (attribute) &&
          dependency->count == gthree_attribute_get_count (attribute) &&
          dependency->offset == gthree_attribute_get_item_offset (attribute) &&
-         dependency->size == gthree_attribute_get_item_size (attribute);
+         dependency->size == gthree_attribute_get_item_size (attribute) &&
+         dependency->normalized == gthree_attribute_get_normalized (attribute);
 }
 
 static void
@@ -50,6 +52,7 @@ attribute_dependency_set (AttributeDependency *dependency, GthreeAttribute *attr
   dependency->count = gthree_attribute_get_count (attribute);
   dependency->offset = gthree_attribute_get_item_offset (attribute);
   dependency->size = gthree_attribute_get_item_size (attribute);
+  dependency->normalized = gthree_attribute_get_normalized (attribute);
 }
 
 typedef struct {
@@ -579,51 +582,32 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
   buf_size = width * height * 4 * morph_target_count;
   buffer = g_new0 (float, buf_size);
 
-  for (int i = 0; i < morph_target_count; i++)
+  for (int channel = 0; channel < stride; channel++)
     {
-      GthreeAttribute *pos_attr = g_ptr_array_index (morph_positions, i);
-      GthreeAttribute *norm_attr = (morph_normals && i < (int) morph_normals->len)
-                                       ? g_ptr_array_index (morph_normals, i)
-                                       : NULL;
-      GthreeAttribute *color_attr = (morph_colors && i < (int) morph_colors->len)
-                                        ? g_ptr_array_index (morph_colors, i)
-                                        : NULL;
-      GthreeAttribute *tangent_attr = (morph_tangents && i < (int) morph_tangents->len)
-                                          ? g_ptr_array_index (morph_tangents, i)
-                                          : NULL;
-      int layer_offset = width * height * 4 * i;
+      GPtrArray *targets = sources[channel];
+      if (!targets)
+        continue;
 
-      for (int j = 0; j < vertex_count; j++)
+      for (int i = 0; i < MIN (morph_target_count, (int) targets->len); i++)
         {
-          float *pos_data = gthree_attribute_peek_float_at (pos_attr, j);
-          int base = layer_offset + j * stride * 4;
-
-          buffer[base + 0] = pos_data[0];
-          buffer[base + 1] = pos_data[1];
-          buffer[base + 2] = pos_data[2];
-          buffer[base + 3] = 0;
-
-          if (stride >= 2 && norm_attr && j < gthree_attribute_get_count (norm_attr))
+          GthreeAttribute *attribute = g_ptr_array_index (targets, i);
+          int count = MIN (vertex_count, gthree_attribute_get_count (attribute));
+          gboolean color = targets == morph_colors;
+          gboolean rgba = color && gthree_attribute_get_item_size (attribute) == 4;
+          int layer_offset = width * height * 4 * i;
+          for (int j = 0; j < count; j++)
             {
-              float *norm_data = gthree_attribute_peek_float_at (norm_attr, j);
-              buffer[base + 4] = norm_data[0];
-              buffer[base + 5] = norm_data[1];
-              buffer[base + 6] = norm_data[2];
-              buffer[base + 7] = 0;
+              float *texel = buffer + layer_offset + (j * stride + channel) * 4;
+              if (rgba)
+                gthree_attribute_get_xyzw (attribute, j, &texel[0], &texel[1], &texel[2],
+                                           &texel[3]);
+              else
+                {
+                  gthree_attribute_get_xyz (attribute, j, &texel[0], &texel[1], &texel[2]);
+                  if (color && !priv->morph_targets_relative)
+                    texel[3] = 1;
+                }
             }
-          if (stride >= 3 && color_attr && j < gthree_attribute_get_count (color_attr))
-            {
-              float *color_data = gthree_attribute_peek_float_at (color_attr, j);
-              buffer[base + 8] = color_data[0];
-              buffer[base + 9] = color_data[1];
-              buffer[base + 10] = color_data[2];
-              buffer[base + 11] = gthree_attribute_get_item_size (color_attr) == 4 ? color_data[3]
-                                  : priv->morph_targets_relative                   ? 0
-                                                                                   : 1;
-            }
-          if (tangent_attr && j < gthree_attribute_get_count (tangent_attr))
-            gthree_attribute_get_xyz (tangent_attr, j, &buffer[base + 12], &buffer[base + 13],
-                                      &buffer[base + 14]);
         }
     }
 
@@ -1119,26 +1103,6 @@ gthree_geometry_update (GthreeGeometry *geometry, GthreeRenderer *renderer)
     {
       // TODO: Only do this once per frame
       gthree_attribute_update (attribute, renderer, GL_ARRAY_BUFFER);
-    }
-
-  if (priv->morph_attributes != NULL)
-    {
-      GHashTableIter iter;
-      gpointer key, value;
-      int i;
-
-      g_hash_table_iter_init (&iter, priv->morph_attributes);
-      while (g_hash_table_iter_next (&iter, &key, &value))
-        {
-          GPtrArray *array = value;
-          for (i = 0; i < array->len; i++)
-            {
-              GthreeAttribute *attribute = g_ptr_array_index (array, i);
-
-              // TODO: Only do this once per frame
-              gthree_attribute_update (attribute, renderer, GL_ARRAY_BUFFER);
-            }
-        }
     }
 }
 

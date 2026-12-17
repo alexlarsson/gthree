@@ -536,15 +536,29 @@ quantized_mesh (void)
   GthreeAttribute *normal = gthree_geometry_get_normal (geometry);
   GthreeAttribute *uv = gthree_geometry_get_attribute (geometry, "uv");
 
-  g_assert_cmpint (gthree_attribute_get_attribute_type (position), ==, GTHREE_ATTRIBUTE_TYPE_FLOAT);
-  g_assert_cmpfloat (gthree_attribute_peek_float_at (position, 0)[1], ==, -200);
-  g_assert_cmpfloat (gthree_attribute_peek_float_at (normal, 1)[0], ==, -1);
-  g_assert_cmpfloat_with_epsilon (gthree_attribute_peek_float_at (uv, 1)[0], 128.f / 255, 0.000001);
+  g_assert_cmpint (gthree_attribute_get_attribute_type (position), ==, GTHREE_ATTRIBUTE_TYPE_INT16);
+  g_assert_false (gthree_attribute_get_normalized (position));
+  g_assert_cmpint (gthree_attribute_get_stride (position), ==, 4);
+  g_assert_cmpint (gthree_attribute_peek_int16_at (position, 0)[1], ==, -200);
+  g_assert_cmpint (gthree_attribute_get_attribute_type (normal), ==, GTHREE_ATTRIBUTE_TYPE_INT8);
+  g_assert_true (gthree_attribute_get_normalized (normal));
+  g_assert_cmpint (gthree_attribute_peek_int8_at (normal, 1)[0], ==, -128);
+  graphene_vec3_t n;
+  gthree_attribute_get_vec3 (normal, 1, &n);
+  g_assert_cmpfloat (graphene_vec3_get_x (&n), ==, -1);
+  g_assert_cmpint (gthree_attribute_get_attribute_type (uv), ==, GTHREE_ATTRIBUTE_TYPE_UINT8);
+  g_assert_true (gthree_attribute_get_normalized (uv));
+  graphene_vec2_t coords;
+  gthree_attribute_get_vec2 (uv, 1, &coords);
+  g_assert_cmpfloat_with_epsilon (graphene_vec2_get_x (&coords), 128.f / 255, 0.000001);
 
   GPtrArray *morphs = gthree_geometry_get_morph_attributes (geometry, "position");
   g_assert_true (gthree_geometry_get_morph_targets_relative (geometry));
-  const float expected[] = { -10, 2, 0 };
-  g_assert_cmpmem (gthree_attribute_peek_float_at (morphs->pdata[0], 1), sizeof expected, expected,
+  GthreeAttribute *delta = g_ptr_array_index (morphs, 0);
+  g_assert_cmpint (gthree_attribute_get_attribute_type (delta), ==, GTHREE_ATTRIBUTE_TYPE_INT8);
+  g_assert_false (gthree_attribute_get_normalized (delta));
+  const gint8 expected[] = { -10, 2, 0 };
+  g_assert_cmpmem (gthree_attribute_peek_int8_at (delta, 1), sizeof expected, expected,
                    sizeof expected);
 
   const graphene_box_t *bounds = gthree_geometry_get_bounding_box (geometry);
