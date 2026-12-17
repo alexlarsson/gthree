@@ -403,11 +403,11 @@ update_scene (GthreeArea *area, int model, GError **error)
 
   mixer = gthree_animation_mixer_new (GTHREE_OBJECT (scene));
 
+  int n_animations = gthree_loader_get_n_animations (loader);
   gtk_combo_box_text_remove_all (GTK_COMBO_BOX_TEXT (animations_combo));
   gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (animations_combo), "No animation");
-  gtk_combo_box_set_active (GTK_COMBO_BOX (animations_combo), 0);
 
-  for (i = 0; i < gthree_loader_get_n_animations (loader); i++)
+  for (i = 0; i < n_animations; i++)
     {
       GthreeAnimationClip *clip = gthree_loader_get_animation (loader, i);
       gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (animations_combo),
@@ -417,6 +417,7 @@ update_scene (GthreeArea *area, int model, GError **error)
   gthree_area_set_scene (area, scene);
   gthree_area_set_camera (area, GTHREE_CAMERA (camera));
   renderer_changed (area);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (animations_combo), n_animations > 0 ? 1 : 0);
   return TRUE;
 }
 
