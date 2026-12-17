@@ -137,6 +137,56 @@ reverse_ping_pong (void)
 }
 
 static void
+named_property_bindings (void)
+{
+  const float times_data[] = { 0, 1 };
+  const float first_values[] = { 0, 0 };
+  const float second_values[] = { 1, 1 };
+  g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (times_data, 2, 1);
+  g_autoptr(GthreeAttributeArray) a_values =
+                gthree_attribute_array_new_from_float (first_values, 2, 1);
+  g_autoptr(GthreeAttributeArray) b_values =
+                gthree_attribute_array_new_from_float (second_values, 2, 1);
+  g_autoptr(GthreeKeyframeTrack) a_track =
+                gthree_number_keyframe_track_new ("fade-down", times, a_values);
+  g_autoptr(GthreeKeyframeTrack) b_track =
+                gthree_number_keyframe_track_new ("fade-up", times, b_values);
+  g_autoptr(GthreeAnimationClip) first = gthree_animation_clip_new ("first", 1);
+  g_autoptr(GthreeAnimationClip) second = gthree_animation_clip_new ("second", 1);
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeObject) alternate_root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GError) error = NULL;
+
+  gthree_material_set_opacity (GTHREE_MATERIAL (material), 0.25f);
+  g_assert_true (gthree_animation_mixer_bind_property (mixer, NULL, "fade-down",
+                                                       G_OBJECT (material), "opacity", &error));
+  g_assert_true (gthree_animation_mixer_bind_property (mixer, alternate_root, "fade-up",
+                                                       G_OBJECT (material), "opacity", &error));
+  gthree_animation_clip_add_track (first, a_track);
+  gthree_animation_clip_add_track (second, b_track);
+  GthreeAnimationAction *a = gthree_animation_mixer_clip_action (mixer, first, NULL);
+  GthreeAnimationAction *b = gthree_animation_mixer_clip_action (mixer, second, alternate_root);
+  gthree_animation_action_play (a);
+  gthree_animation_action_play (b);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_cmpfloat (gthree_material_get_opacity (GTHREE_MATERIAL (material)), ==, 0.5f);
+  g_assert_false (
+      gthree_animation_mixer_bind_property (mixer, NULL, "fade-down", NULL, NULL, &error));
+  g_assert_error (error, G_IO_ERROR, G_IO_ERROR_BUSY);
+  g_clear_error (&error);
+
+  gthree_animation_mixer_uncache_action (mixer, first, NULL);
+  gthree_animation_mixer_update (mixer, 0);
+  g_assert_cmpfloat (gthree_material_get_opacity (GTHREE_MATERIAL (material)), ==, 1);
+  gthree_animation_mixer_uncache_action (mixer, second, alternate_root);
+  g_assert_cmpfloat (gthree_material_get_opacity (GTHREE_MATERIAL (material)), ==, 0.25f);
+  g_assert_true (
+      gthree_animation_mixer_bind_property (mixer, NULL, "fade-down", NULL, NULL, &error));
+}
+
+static void
 cross_fade_time_scale (void)
 {
   g_autoptr(GthreeObject) root = gthree_object_new ();
@@ -546,6 +596,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
+  g_test_add_func ("/animation/named-property-bindings", named_property_bindings);
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   g_test_add_func ("/mesh/instance-colors", instance_colors);
   g_test_add_func ("/mesh/instance-picking", instance_picking);

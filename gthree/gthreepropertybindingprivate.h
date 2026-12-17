@@ -9,6 +9,7 @@
 #include <gthree/gthreetypes.h>
 #include <gthree/gthreeenums.h>
 #include <gthree/gthreeobject.h>
+#include <gthree/gthreekeyframetrack.h>
 
 G_BEGIN_DECLS
 
@@ -23,26 +24,6 @@ G_BEGIN_DECLS
   (G_TYPE_INSTANCE_GET_CLASS ((inst), GTHREE_TYPE_PROPERTY_BINDING, GthreePropertyBindingClass))
 
 typedef struct {
-  char *node_name;
-  char *object_name;
-  char *object_index;
-  char *property_name;
-  char *property_index;
-} GthreeParsedPath;
-
-void gthree_parsed_path_free (GthreeParsedPath *path);
-GthreeParsedPath *gthree_parsed_path_dup (GthreeParsedPath *path);
-GthreeParsedPath *gthree_parsed_path_new (const char *node_name,
-                                          const char *object_name,
-                                          const char *object_index,
-                                          const char *property_name,
-                                          const char *property_index);
-
-GthreeParsedPath *gthree_parsed_path_parse (const char *name);
-
-G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeParsedPath, gthree_parsed_path_free)
-
-typedef struct {
   GObject parent;
 } GthreePropertyBinding;
 
@@ -54,12 +35,15 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreePropertyBinding, g_object_unref)
 
 GType gthree_property_binding_get_type (void) G_GNUC_CONST;
 
-GthreePropertyBinding *
-gthree_property_binding_new (GthreeObject *root, const char *path, GthreeParsedPath *parsed_path);
+GthreePropertyBinding *gthree_property_binding_new (GthreeObject *root, const char *path);
+GthreePropertyBinding *gthree_property_binding_new_for_property (GObject *object,
+                                                                 GParamSpec *property);
+int gthree_property_binding_get_property_size (GParamSpec *property);
+gboolean gthree_property_binding_matches_track (GthreePropertyBinding *binding,
+                                                GthreeKeyframeTrack *track);
 
 GthreeObject *gthree_property_binding_get_root (GthreePropertyBinding *binding);
 const char *gthree_property_binding_get_path (GthreePropertyBinding *binding);
-GthreeParsedPath *gthree_property_binding_get_parsed_path (GthreePropertyBinding *binding);
 void ghtree_property_binding_get_value (GthreePropertyBinding *binding, float *buffer, int offset);
 void ghtree_property_binding_set_value (GthreePropertyBinding *binding, float *buffer, int offset);
 

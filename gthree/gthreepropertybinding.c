@@ -1,32 +1,18 @@
 #include <math.h>
+#include <graphene-gobject.h>
 
 #include "gthreepropertybindingprivate.h"
 #include "gthreeskinnedmesh.h"
 
-GthreeParsedPath *
-gthree_parsed_path_dup (GthreeParsedPath *path)
-{
-  return gthree_parsed_path_new (path->node_name, path->object_name, path->object_index,
-                                 path->property_name, path->property_index);
-}
+typedef struct {
+  char *node_name;
+  char *object_name;
+  char *object_index;
+  char *property_name;
+  char *property_index;
+} GthreeParsedPath;
 
-GthreeParsedPath *
-gthree_parsed_path_new (const char *node_name,
-                        const char *object_name,
-                        const char *object_index,
-                        const char *property_name,
-                        const char *property_index)
-{
-  GthreeParsedPath *path = g_new0 (GthreeParsedPath, 1);
-  path->node_name = g_strdup (node_name);
-  path->object_name = g_strdup (object_name);
-  path->object_index = g_strdup (object_index);
-  path->property_name = g_strdup (property_name);
-  path->property_index = g_strdup (property_index);
-  return path;
-}
-
-void
+static void
 gthree_parsed_path_free (GthreeParsedPath *path)
 {
   g_free (path->node_name);
@@ -36,6 +22,8 @@ gthree_parsed_path_free (GthreeParsedPath *path)
   g_free (path->property_index);
   g_free (path);
 }
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeParsedPath, gthree_parsed_path_free)
 
 #define RESERVED_CHARS_RE "\\[\\]\\.:\\/"
 #define RESERVED_CHARS_NO_DOT_RE "\\[\\]:\\/"
@@ -59,7 +47,7 @@ gthree_parsed_path_free (GthreeParsedPath *path)
 
 #define PATH_RE "^" DIRECTORY_RE NODE_RE OBJECT_RE PROPERTY_RE "$"
 
-GthreeParsedPath *
+static GthreeParsedPath *
 gthree_parsed_path_parse (const char *name)
 {
   static GRegex *track_re = NULL;
@@ -151,6 +139,7 @@ typedef struct {
 
   int resolved_prop_index;
   GObject *resolved_object;
+  GParamSpec *property;
   GthreePropertyGetter get_property;
   GthreePropertyGetValue get_value;
   GthreePropertySetter set_property;
@@ -173,7 +162,7 @@ gthree_property_binding_finalize (GObject *obj)
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
 
   g_free (priv->path);
-  gthree_parsed_path_free (priv->parsed_path);
+  g_clear_pointer (&priv->parsed_path, gthree_parsed_path_free);
 
   g_clear_object (&priv->node);
   g_clear_object (&priv->root);
@@ -232,7 +221,7 @@ ghtree_property_binding_find_node (GthreeObject *root, const char *node_name)
 }
 
 GthreePropertyBinding *
-gthree_property_binding_new (GthreeObject *root, const char *path, GthreeParsedPath *parsed_path)
+gthree_property_binding_new (GthreeObject *root, const char *path)
 {
   GthreePropertyBinding *binding;
   GthreePropertyBindingPrivate *priv;
@@ -249,19 +238,127 @@ gthree_property_binding_new (GthreeObject *root, const char *path, GthreeParsedP
       priv = gthree_property_binding_get_instance_private (binding);
 
       priv->path = g_strdup (path);
-      if (parsed_path)
-        priv->parsed_path = gthree_parsed_path_dup (parsed_path);
-      else
-        priv->parsed_path = gthree_parsed_path_parse (path);
+      priv->parsed_path = gthree_parsed_path_parse (path);
 
-      node = ghtree_property_binding_find_node (root, priv->parsed_path->node_name);
-      if (node == NULL)
-        node = root;
-      priv->node = g_object_ref (node);
+      if (priv->parsed_path)
+        {
+          node = ghtree_property_binding_find_node (root, priv->parsed_path->node_name);
+          priv->node = g_object_ref (node ? node : root);
+        }
       priv->root = g_object_ref (root);
     }
 
   return binding;
+}
+
+int
+gthree_property_binding_get_property_size (GParamSpec *property)
+{
+  if (!property || !(property->flags & G_PARAM_READABLE) || !(property->flags & G_PARAM_WRITABLE) ||
+      (property->flags & G_PARAM_CONSTRUCT_ONLY))
+    return 0;
+
+  GType type = G_PARAM_SPEC_VALUE_TYPE (property);
+  if (type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE)
+    return 1;
+  if (type == GRAPHENE_TYPE_VEC2)
+    return 2;
+  if (type == GRAPHENE_TYPE_VEC3)
+    return 3;
+  if (type == GRAPHENE_TYPE_VEC4 || type == GRAPHENE_TYPE_QUATERNION)
+    return 4;
+  return 0;
+}
+
+GthreePropertyBinding *
+gthree_property_binding_new_for_property (GObject *object, GParamSpec *property)
+{
+  GthreePropertyBinding *binding = g_object_new (GTHREE_TYPE_PROPERTY_BINDING, NULL);
+  GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
+
+  priv->path = g_strdup_printf ("%p.%s", (void *) object, property->name);
+  priv->resolved_object = g_object_ref (object);
+  priv->property = property;
+  priv->bound = priv->bound_ok = TRUE;
+  return binding;
+}
+
+gboolean
+gthree_property_binding_matches_track (GthreePropertyBinding *binding, GthreeKeyframeTrack *track)
+{
+  GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
+  gboolean quaternion = G_PARAM_SPEC_VALUE_TYPE (priv->property) == GRAPHENE_TYPE_QUATERNION;
+
+  return gthree_property_binding_get_property_size (priv->property) ==
+             gthree_keyframe_track_get_value_size (track) &&
+         quaternion ==
+             (gthree_keyframe_track_get_value_type (track) == GTHREE_VALUE_TYPE_QUATERNION);
+}
+
+static void
+get_object_property (GthreePropertyBindingPrivate *priv, float *buffer)
+{
+  GType type = G_PARAM_SPEC_VALUE_TYPE (priv->property);
+  g_auto (GValue) value = G_VALUE_INIT;
+  g_value_init (&value, type);
+  g_object_get_property (priv->resolved_object, priv->property->name, &value);
+
+  if (type == G_TYPE_FLOAT)
+    buffer[0] = g_value_get_float (&value);
+  else if (type == G_TYPE_DOUBLE)
+    buffer[0] = g_value_get_double (&value);
+  else
+    {
+      gconstpointer boxed = g_value_get_boxed (&value);
+      if (boxed == NULL)
+        {
+          for (int i = 0; i < gthree_property_binding_get_property_size (priv->property); i++)
+            buffer[i] = 0;
+          if (type == GRAPHENE_TYPE_QUATERNION)
+            buffer[3] = 1;
+        }
+      else if (type == GRAPHENE_TYPE_VEC2)
+        graphene_vec2_to_float (boxed, buffer);
+      else if (type == GRAPHENE_TYPE_VEC3)
+        graphene_vec3_to_float (boxed, buffer);
+      else if (type == GRAPHENE_TYPE_VEC4)
+        graphene_vec4_to_float (boxed, buffer);
+      else
+        {
+          graphene_vec4_t vec;
+          graphene_quaternion_to_vec4 (boxed, &vec);
+          graphene_vec4_to_float (&vec, buffer);
+        }
+    }
+}
+
+static void
+set_object_property (GthreePropertyBindingPrivate *priv, const float *buffer)
+{
+  GType type = G_PARAM_SPEC_VALUE_TYPE (priv->property);
+  g_auto (GValue) value = G_VALUE_INIT;
+  graphene_vec2_t vec2;
+  graphene_vec3_t vec3;
+  graphene_vec4_t vec4;
+  graphene_quaternion_t quaternion;
+
+  g_value_init (&value, type);
+  if (type == G_TYPE_FLOAT)
+    g_value_set_float (&value, buffer[0]);
+  else if (type == G_TYPE_DOUBLE)
+    g_value_set_double (&value, buffer[0]);
+  else if (type == GRAPHENE_TYPE_VEC2)
+    g_value_set_static_boxed (&value, graphene_vec2_init_from_float (&vec2, buffer));
+  else if (type == GRAPHENE_TYPE_VEC3)
+    g_value_set_static_boxed (&value, graphene_vec3_init_from_float (&vec3, buffer));
+  else if (type == GRAPHENE_TYPE_VEC4)
+    g_value_set_static_boxed (&value, graphene_vec4_init_from_float (&vec4, buffer));
+  else
+    g_value_set_static_boxed (
+        &value, graphene_quaternion_init (&quaternion, buffer[0], buffer[1], buffer[2], buffer[3]));
+
+  g_param_value_validate (priv->property, &value);
+  g_object_set_property (priv->resolved_object, priv->property->name, &value);
 }
 
 char *
@@ -293,13 +390,6 @@ gthree_property_binding_get_path (GthreePropertyBinding *binding)
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
 
   return priv->path;
-}
-
-GthreeParsedPath *
-gthree_property_binding_get_parsed_path (GthreePropertyBinding *binding)
-{
-  GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
-  return priv->parsed_path;
 }
 
 void
@@ -561,9 +651,6 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
   GthreeObject *target_object = priv->node;
   GthreeParsedPath *parsed_path = priv->parsed_path;
-  const char *object_name = parsed_path->object_name;
-  const char *property_name = parsed_path->property_name;
-  const char *property_index = parsed_path->property_index;
   g_autoptr(GObject) resolved_object = NULL;
   GthreePropertyGetter get_property = NULL;
   GthreePropertyGetValue get_value = NULL;
@@ -572,6 +659,12 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
   int resolved_prop_index = -1;
 
   priv->bound = TRUE;
+  if (!parsed_path)
+    return;
+
+  const char *object_name = parsed_path->object_name;
+  const char *property_name = parsed_path->property_name;
+  const char *property_index = parsed_path->property_index;
 
   if (target_object == NULL)
     {
@@ -690,6 +783,17 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
   priv->get_value = get_value;
   priv->set_property = set_property;
   priv->set_value = set_value;
+  priv->bound_ok = TRUE;
+}
+
+static gboolean
+gthree_property_binding_is_bound (GthreePropertyBinding *binding)
+{
+  GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
+
+  if (!priv->bound)
+    ghtree_property_binding_bind (binding);
+  return priv->bound_ok;
 }
 
 void
@@ -698,14 +802,13 @@ ghtree_property_binding_get_value (GthreePropertyBinding *binding, float *buffer
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
   gpointer property;
 
-  if (!priv->bound)
-    ghtree_property_binding_bind (binding);
-
-  if (priv->get_value == NULL)
-    return;
-
-  property = priv->get_property (priv->resolved_object);
-  priv->get_value (binding, property, priv->resolved_prop_index, buffer, offset);
+  if (priv->property)
+    get_object_property (priv, buffer + offset);
+  else if (gthree_property_binding_is_bound (binding))
+    {
+      property = priv->get_property (priv->resolved_object);
+      priv->get_value (binding, property, priv->resolved_prop_index, buffer, offset);
+    }
 }
 
 void
@@ -713,11 +816,8 @@ ghtree_property_binding_set_value (GthreePropertyBinding *binding, float *buffer
 {
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
 
-  if (!priv->bound)
-    ghtree_property_binding_bind (binding);
-
-  if (priv->get_value == NULL)
-    return;
-
-  priv->set_value (binding, buffer, offset);
+  if (priv->property)
+    set_object_property (priv, buffer + offset);
+  else if (gthree_property_binding_is_bound (binding))
+    priv->set_value (binding, buffer, offset);
 }

@@ -41,6 +41,14 @@ GTHREE_API
 GthreeAnimationMixer *gthree_animation_mixer_new (GthreeObject *root);
 
 GTHREE_API
+gboolean gthree_animation_mixer_bind_property (GthreeAnimationMixer *mixer,
+                                               GthreeObject *root,
+                                               const char *track_name,
+                                               GObject *target,
+                                               const char *property_name,
+                                               GError **error);
+
+GTHREE_API
 GthreeAnimationAction *gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
                                                            GthreeAnimationClip *clip,
                                                            GthreeObject *optional_root);

@@ -68,6 +68,9 @@ typedef struct {
   int n_active_bindings;
   GHashTable *bindings_by_root_and_name; // root->(string->GthreePropertyMixer)
 
+  GHashTable *registered_properties;
+  GHashTable *property_bindings;
+
   GPtrArray *control_interpolants;
   int n_active_control_interpolants;
 } GthreeAnimationMixerPrivate;
@@ -98,6 +101,10 @@ gthree_animation_mixer_init (GthreeAnimationMixer *mixer)
   priv->bindings_by_root_and_name = g_hash_table_new_full (
       g_direct_hash, g_direct_equal, g_object_unref, (GDestroyNotify) g_hash_table_unref);
 
+  priv->registered_properties = g_hash_table_new_full (
+      g_direct_hash, g_direct_equal, g_object_unref, (GDestroyNotify) g_hash_table_unref);
+  priv->property_bindings = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
+
   priv->control_interpolants = g_ptr_array_new_with_free_func (g_object_unref);
 }
 
@@ -115,6 +122,8 @@ gthree_animation_mixer_finalize (GObject *obj)
 
   g_ptr_array_unref (priv->bindings);
   g_hash_table_unref (priv->bindings_by_root_and_name);
+  g_hash_table_unref (priv->registered_properties);
+  g_hash_table_unref (priv->property_bindings);
 
   g_ptr_array_unref (priv->control_interpolants);
 
@@ -177,7 +186,8 @@ _gthree_animation_mixer_add_inactive_binding (GthreeAnimationMixer *mixer,
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   GHashTable *bindings_by_name;
 
-  bindings_by_name = g_hash_table_lookup (priv->bindings_by_root_and_name, root);
+  bindings_by_name =
+      root ? g_hash_table_lookup (priv->bindings_by_root_and_name, root) : priv->property_bindings;
   if (bindings_by_name == NULL)
     {
       bindings_by_name = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
@@ -207,7 +217,8 @@ _gthree_animation_mixer_remove_inactive_binding (GthreeAnimationMixer *mixer,
   root = gthree_property_binding_get_root (prop_binding);
   track_name = gthree_property_binding_get_path (prop_binding);
 
-  bindings_by_name = g_hash_table_lookup (priv->bindings_by_root_and_name, root);
+  bindings_by_name =
+      root ? g_hash_table_lookup (priv->bindings_by_root_and_name, root) : priv->property_bindings;
 
   last_inactive_binding = g_ptr_array_index (priv->bindings, priv->bindings->len - 1);
   cache_index = binding->cache_index;
@@ -218,7 +229,7 @@ _gthree_animation_mixer_remove_inactive_binding (GthreeAnimationMixer *mixer,
 
   g_hash_table_remove (bindings_by_name, track_name);
 
-  if (g_hash_table_size (bindings_by_name) == 0)
+  if (root && g_hash_table_size (bindings_by_name) == 0)
     g_hash_table_remove (priv->bindings_by_root_and_name, root);
 }
 
@@ -263,7 +274,7 @@ _gthree_animation_mixer_remove_inactive_bindings_for_action (GthreeAnimationMixe
     {
       GthreePropertyMixer *binding = g_ptr_array_index (bindings, i);
 
-      if (--binding->reference_count == 0)
+      if (binding && --binding->reference_count == 0)
         _gthree_animation_mixer_remove_inactive_binding (mixer, binding);
     }
 }
@@ -317,88 +328,133 @@ _gthree_animation_mixer_remove_inactive_action (GthreeAnimationMixer *mixer,
     g_hash_table_remove (priv->actions_by_clip, clip);
 }
 
+/**
+ * gthree_animation_mixer_bind_property:
+ * @mixer: an animation mixer
+ * @root: (nullable): an action root, or `NULL` for the default root
+ * @track_name: the exact name of the track to bind
+ * @target: (nullable): the target object, or `NULL` to remove the binding
+ * @property_name: (nullable): the property name, or `NULL` when removing the binding
+ * @error: (nullable): return location for an error
+ *
+ * Registers a named binding and retains @target. The property must be readable and writable
+ * and use a float, double, Graphene vector or quaternion. Tracks must match the property
+ * width and use quaternion tracks for quaternion properties. Tracks bound to the same
+ * object and property on this mixer share their blended value.
+ *
+ * Set the binding before creating actions that use it. Uncache those actions before
+ * changing or removing the binding.
+ *
+ * Returns: whether the binding was registered or removed
+ */
+gboolean
+gthree_animation_mixer_bind_property (GthreeAnimationMixer *mixer,
+                                      GthreeObject *root,
+                                      const char *track_name,
+                                      GObject *target,
+                                      const char *property_name,
+                                      GError **error)
+{
+  GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
+  GParamSpec *property =
+      target && property_name
+          ? g_object_class_find_property (G_OBJECT_GET_CLASS (target), property_name)
+          : NULL;
+
+  if (!track_name || !*track_name ||
+      (target && !gthree_property_binding_get_property_size (property)))
+    {
+      g_set_error_literal (
+          error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+          "A track name and a supported readable and writable property are required");
+      return FALSE;
+    }
+
+  root = root ? root : priv->root;
+  for (guint i = 0; i < priv->actions->len; i++)
+    {
+      GthreeAnimationAction *action = g_ptr_array_index (priv->actions, i);
+      if (gthree_animation_action_get_root (action) != root)
+        continue;
+
+      GthreeAnimationClip *clip = gthree_animation_action_get_clip (action);
+      for (int j = 0; j < gthree_animation_clip_get_n_tracks (clip); j++)
+        if (strcmp (track_name, gthree_keyframe_track_get_name (
+                                    gthree_animation_clip_get_track (clip, j))) == 0)
+          {
+            g_set_error (error, G_IO_ERROR, G_IO_ERROR_BUSY,
+                         "Uncache actions using track %s before changing its binding", track_name);
+            return FALSE;
+          }
+    }
+
+  GHashTable *properties = g_hash_table_lookup (priv->registered_properties, root);
+  if (!target)
+    {
+      if (properties && g_hash_table_remove (properties, track_name) &&
+          g_hash_table_size (properties) == 0)
+        g_hash_table_remove (priv->registered_properties, root);
+      return TRUE;
+    }
+
+  if (!properties)
+    {
+      properties = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
+      g_hash_table_insert (priv->registered_properties, g_object_ref (root), properties);
+    }
+  g_hash_table_replace (properties, g_strdup (track_name),
+                        gthree_property_binding_new_for_property (target, property));
+  return TRUE;
+}
+
 static void
-_gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer,
-                                     GthreeAnimationAction *action,
-                                     GthreeAnimationAction *prototype_action)
+_gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimationAction *action)
 {
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   GthreeObject *root = gthree_animation_action_get_root (action);
   GthreeAnimationClip *clip = gthree_animation_action_get_clip (action);
-  int n_tracks = gthree_animation_clip_get_n_tracks (clip);
   GPtrArray *bindings = _gthree_animation_action_get_property_bindings (action);
-  GHashTable *bindings_by_name;
-  int i;
+  GHashTable *properties = g_hash_table_lookup (priv->registered_properties, root);
 
-  if (n_tracks == 0)
-    return;
-
-  bindings_by_name = g_hash_table_lookup (priv->bindings_by_root_and_name, root);
-  if (bindings_by_name == NULL)
-    {
-      bindings_by_name = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
-      g_hash_table_insert (priv->bindings_by_root_and_name, g_object_ref (root), bindings_by_name);
-    }
-
-  for (i = 0; i < n_tracks; i++)
+  for (int i = 0; i < gthree_animation_clip_get_n_tracks (clip); i++)
     {
       GthreeKeyframeTrack *track = gthree_animation_clip_get_track (clip, i);
       const char *track_name = gthree_keyframe_track_get_name (track);
-      GthreePropertyMixer *binding;
+      g_autoptr(GthreePropertyMixer) old_binding = g_ptr_array_index (bindings, i);
+      g_ptr_array_index (bindings, i) = NULL;
 
-      binding = g_hash_table_lookup (bindings_by_name, track_name);
-
-      if (binding)
+      GthreePropertyBinding *property =
+          properties ? g_hash_table_lookup (properties, track_name) : NULL;
+      if (property && !gthree_property_binding_matches_track (property, track))
         {
-          GthreePropertyMixer *old_binding = g_ptr_array_index (bindings, i);
-          binding->reference_count++;
-          g_ptr_array_index (bindings, i) = g_object_ref (binding);
-          if (old_binding)
-            g_object_unref (old_binding);
+          g_warning ("Track %s does not match the type of its registered property", track_name);
+          continue;
         }
-      else
+
+      GthreeObject *binding_root = property ? NULL : root;
+      const char *key = property ? gthree_property_binding_get_path (property) : track_name;
+      GHashTable *cache = property ? priv->property_bindings
+                                   : g_hash_table_lookup (priv->bindings_by_root_and_name, root);
+      GthreePropertyMixer *binding = cache ? g_hash_table_lookup (cache, key) : NULL;
+      g_autoptr(GthreePropertyMixer) new_mixer = NULL;
+
+      if (!binding)
         {
-          GthreeParsedPath *path = NULL;
           g_autoptr(GthreePropertyBinding) new_binding = NULL;
-          g_autoptr(GthreePropertyMixer) new_mixer = NULL;
-          GthreePropertyMixer *old_binding;
-
-          binding = g_ptr_array_index (bindings, i);
-          if (binding != NULL)
+          if (!property)
             {
-              // existing binding, make sure the cache knows
-              if (binding->cache_index == -1)
-                {
-                  binding->reference_count++;
-                  _gthree_animation_mixer_add_inactive_binding (mixer, binding, root, track_name);
-                }
-              continue;
+              new_binding = gthree_property_binding_new (root, track_name);
+              property = new_binding;
             }
-
-          if (prototype_action)
-            {
-              GPtrArray *prototype_bindings =
-                  _gthree_animation_action_get_property_bindings (prototype_action);
-              GthreePropertyMixer *m = g_ptr_array_index (prototype_bindings, i);
-              GthreePropertyBinding *b = gthree_property_mixer_get_binding (m);
-
-              path = gthree_property_binding_get_parsed_path (b);
-            }
-
-          new_binding = gthree_property_binding_new (root, track_name, path);
           new_mixer =
-              gthree_property_mixer_new (new_binding, gthree_keyframe_track_get_value_type (track),
+              gthree_property_mixer_new (property, gthree_keyframe_track_get_value_type (track),
                                          gthree_keyframe_track_get_value_size (track));
           binding = new_mixer;
-
-          binding->reference_count++;
-          _gthree_animation_mixer_add_inactive_binding (mixer, binding, root, track_name);
-
-          old_binding = g_ptr_array_index (bindings, i);
-          g_ptr_array_index (bindings, i) = g_object_ref (binding);
-          if (old_binding)
-            g_object_unref (old_binding);
+          _gthree_animation_mixer_add_inactive_binding (mixer, binding, binding_root, key);
         }
+
+      binding->reference_count++;
+      g_ptr_array_index (bindings, i) = g_object_ref (binding);
     }
 }
 
@@ -557,8 +613,6 @@ _gthree_animation_mixer_take_back_control_interpolant (GthreeAnimationMixer *mix
 void
 _gthree_animation_mixer_activate_action (GthreeAnimationMixer *mixer, GthreeAnimationAction *action)
 {
-  GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
-
   if (!_gthree_animation_mixer_is_active_action (mixer, action))
     {
       GthreeAnimationActionMixerData *action_data =
@@ -572,13 +626,7 @@ _gthree_animation_mixer_activate_action (GthreeAnimationMixer *mixer, GthreeAnim
           // appears to be still using it -> rebind
           GthreeObject *root = gthree_animation_action_get_root (action);
           GthreeAnimationClip *clip = gthree_animation_action_get_clip (action);
-          ClipInfo *clip_info = g_hash_table_lookup (priv->actions_by_clip, clip);
-          GthreeAnimationAction *prototype_action = NULL;
-
-          if (clip_info && clip_info->known_actions->len > 0)
-            prototype_action = g_ptr_array_index (clip_info->known_actions, 0);
-
-          _gthree_animation_mixer_bind_action (mixer, action, prototype_action);
+          _gthree_animation_mixer_bind_action (mixer, action);
           _gthree_animation_mixer_add_inactive_action (mixer, action, clip, root);
         }
 
@@ -587,7 +635,7 @@ _gthree_animation_mixer_activate_action (GthreeAnimationMixer *mixer, GthreeAnim
       for (i = 0; i < bindings->len; i++)
         {
           GthreePropertyMixer *binding = g_ptr_array_index (bindings, i);
-          if (binding->use_count++ == 0)
+          if (binding && binding->use_count++ == 0)
             {
               _gthree_animation_mixer_lend_binding (mixer, binding);
               gthree_property_mixer_save_original_state (binding);
@@ -611,7 +659,7 @@ _gthree_animation_mixer_deactivate_action (GthreeAnimationMixer *mixer,
       for (i = 0; i < bindings->len; i++)
         {
           GthreePropertyMixer *binding = g_ptr_array_index (bindings, i);
-          if (--binding->use_count == 0)
+          if (binding && --binding->use_count == 0)
             {
               gthree_property_mixer_restore_original_state (binding);
               _gthree_animation_mixer_take_back_binding (mixer, binding);
@@ -647,7 +695,6 @@ gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
   GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
   GthreeObject *root;
   ClipInfo *clip_info;
-  GthreeAnimationAction *prototype_action = NULL;
   g_autoptr(GthreeAnimationAction) new_action = NULL;
 
   root = optional_root ? optional_root : priv->root;
@@ -661,15 +708,12 @@ gthree_animation_mixer_clip_action (GthreeAnimationMixer *mixer,
       if (existing_action)
         return existing_action;
 
-      // we know the clip, so we don't have to parse all
-      // the bindings again but can just copy
-      prototype_action = g_ptr_array_index (clip_info->known_actions, 0);
     }
 
   // allocate all resources required to run it
   new_action = _gthree_animation_action_new (mixer, clip, optional_root);
 
-  _gthree_animation_mixer_bind_action (mixer, new_action, prototype_action);
+  _gthree_animation_mixer_bind_action (mixer, new_action);
 
   // and make the action known to the memory manager
   _gthree_animation_mixer_add_inactive_action (mixer, new_action, clip, root);

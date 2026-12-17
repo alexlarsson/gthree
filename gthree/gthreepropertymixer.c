@@ -230,7 +230,7 @@ gthree_property_mixer_new (GthreePropertyBinding *binding,
   priv->value_type = value_type;
   priv->value_size = value_size;
 
-  priv->buffer = g_new (float, 4 * value_size);
+  priv->buffer = g_new0 (float, 4 * value_size);
 
   switch (value_type)
     {
