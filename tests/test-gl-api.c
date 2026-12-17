@@ -992,6 +992,41 @@ texture_pixels (Fixture *fixture, gconstpointer data)
 }
 
 static void
+texture_rgb_stride (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  const guint8 red[] = { 255, 0, 0, 255 };
+  const guint8 green[] = { 0, 255, 0, 255 };
+  GLuint framebuffer;
+  glGenFramebuffers (1, &framebuffer);
+  glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+  for (int stride = 6; stride <= 9; stride++)
+    {
+      g_autofree guint8 *storage = g_malloc0 (21);
+      guint8 *pixels = storage + 1;
+      memcpy (pixels + 3, red, 3);
+      memcpy (pixels + stride + 3, green, 3);
+      g_autoptr(GthreeTexture) texture = gthree_texture_new_from_memory (
+          pixels, 2, 2, stride, GTHREE_MEMORY_FORMAT_R8G8B8, 0, NULL, NULL);
+      gthree_texture_set_generate_mipmaps (texture, FALSE);
+      gthree_texture_load (texture, fixture->renderer, 0);
+      glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                              gthree_texture_get_gl_texture (texture, fixture->renderer), 0);
+      g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+      guint8 actual[2][4];
+      g_test_message ("Unaligned RGB texture with %d-byte rows", stride);
+      glReadPixels (1, 0, 1, 2, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+      g_assert_cmpmem (actual[0], 4, red, 4);
+      g_assert_cmpmem (actual[1], 4, green, 4);
+    }
+  glBindFramebuffer (GL_FRAMEBUFFER, 0);
+  glDeleteFramebuffers (1, &framebuffer);
+}
+
+static void
 background_color_encoding (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -1358,6 +1393,7 @@ main (int argc, char **argv)
                                                i & 2 ? "srgb" : "linear", i & 4 ? "rgba" : "rgb");
       g_test_add (path, Fixture, GINT_TO_POINTER (i), setup, texture_pixels, teardown);
     }
+  g_test_add ("/gl-api/textures/rgb-stride", Fixture, NULL, setup, texture_rgb_stride, teardown);
   g_test_add ("/gl-api/sky-cube-faces", Fixture, NULL, setup, sky_cube_faces, teardown);
   g_test_add ("/gl-api/sprite-center", Fixture, NULL, setup, sprite_center, teardown);
   for (int i = GTHREE_FILTER_NEAREST; i <= GTHREE_FILTER_LINEAR_MIPMAP_LINEAR; i++)

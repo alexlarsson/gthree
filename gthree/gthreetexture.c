@@ -77,7 +77,6 @@ typedef struct {
   gboolean mipmaps_auto_update;
   gboolean premultiply_alpha;
   GthreeTextureDataFlags flags;
-  int unpack_alignment;
 
   guint max_mip_level;
 
@@ -531,7 +530,6 @@ gthree_texture_init (GthreeTexture *texture)
   priv->shader_version = 1;
 
   priv->anisotropy = 1;
-  priv->unpack_alignment = 4;
   priv->generate_mipmaps = TRUE;
   priv->depth_compare = TRUE;
   priv->mipmaps_auto_update = TRUE;
@@ -571,7 +569,6 @@ gthree_texture_copy_settings (GthreeTexture *texture, GthreeTexture *source)
   priv->is_pmrem = source_priv->is_pmrem;
   priv->depth_compare = source_priv->depth_compare;
   priv->premultiply_alpha = source_priv->premultiply_alpha;
-  priv->unpack_alignment = source_priv->unpack_alignment;
   priv->channel = source_priv->channel;
   priv->sampler_version++;
   priv->shader_version++;
@@ -1545,13 +1542,12 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
     {
       GthreeGLFormatInfo gl_info;
       guint gl_internal_format;
-      const guchar *data;
-      guchar *tmp = NULL;
+      const guchar *data = priv->data;
+      g_autofree guchar *tmp = NULL;
       gboolean needs_swizzle;
       gboolean expand_rgb = !epoxy_is_desktop_gl () &&
                             priv->encoding == GTHREE_ENCODING_FORMAT_SRGB &&
                             priv->memory_format == GTHREE_MEMORY_FORMAT_R8G8B8;
-      int bpp;
 
       gthree_memory_format_to_gl (priv->memory_format, &gl_info);
 
@@ -1565,14 +1561,11 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
           gl_info.gl_format = GL_RGBA;
         }
 
-      glPixelStorei (GL_UNPACK_ALIGNMENT, priv->unpack_alignment);
-
-      bpp = gthree_memory_format_bytes_per_pixel (priv->memory_format);
-
-      if (priv->stride != (gsize) (priv->width * bpp))
-        glPixelStorei (GL_UNPACK_ROW_LENGTH, priv->stride / bpp);
-
-      data = priv->data;
+      int bpp = gthree_memory_format_bytes_per_pixel (priv->memory_format);
+      gsize row_bytes = (gsize) priv->width * bpp;
+      gsize row_length = priv->stride / bpp;
+      int alignment = priv->stride % 4 == 0 ? 4 : 1;
+      gsize gl_stride = (row_length * bpp + alignment - 1) & ~((gsize) alignment - 1);
       needs_swizzle = gthree_memory_format_needs_bgra_swizzle (priv->memory_format);
 
       gboolean needs_flip = (priv->flags & GTHREE_TEXTURE_DATA_FLIP_Y) &&
@@ -1587,26 +1580,30 @@ gthree_texture_real_load (GthreeTexture *texture, GthreeRenderer *renderer, int 
           else
             gthree_swizzle_bgra_to_rgba (tmp, data, priv->width, priv->height, priv->stride,
                                          needs_flip);
-          glPixelStorei (GL_UNPACK_ALIGNMENT, 1);
-          data = tmp;
-          if (priv->stride != (gsize) (priv->width * bpp))
-            glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
         }
-      else if (needs_flip)
+      else if (needs_flip || gl_stride != priv->stride)
         {
-          tmp = g_malloc (priv->height * priv->stride);
+          tmp = g_malloc (priv->height * row_bytes);
           for (int y = 0; y < priv->height; y++)
-            memcpy (tmp + y * priv->stride, data + (priv->height - 1 - y) * priv->stride,
-                    priv->stride);
-          data = tmp;
+            {
+              int src_y = needs_flip ? priv->height - 1 - y : y;
+              memcpy (tmp + y * row_bytes, data + src_y * priv->stride, row_bytes);
+            }
         }
 
+      if (tmp)
+        {
+          data = tmp;
+          alignment = 1;
+          row_length = priv->width;
+        }
+
+      glPixelStorei (GL_UNPACK_ALIGNMENT, alignment);
+      glPixelStorei (GL_UNPACK_ROW_LENGTH, row_length == priv->width ? 0 : row_length);
       glTexImage2D (GL_TEXTURE_2D, 0, gl_internal_format, priv->width, priv->height, 0,
                     gl_info.gl_format, gl_info.gl_type, data);
 
-      g_free (tmp);
-
-      if (priv->stride != (gsize) (priv->width * bpp))
+      if (row_length != priv->width)
         glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
 
       gthree_texture_mark_uploaded (texture, renderer);
