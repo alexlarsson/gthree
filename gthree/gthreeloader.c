@@ -3236,8 +3236,17 @@ static void
 copy_animation_sample (Accessor *accessor, guint start, int count, float scale, float *dest)
 {
   if (gthree_attribute_array_get_stride (accessor->array) == accessor->item_size)
-    gthree_attribute_array_get_elements_as_float (accessor->array, start, accessor->item_offset,
-                                                  dest, count * accessor->item_size);
+    {
+      if (gthree_attribute_array_get_attribute_type (accessor->array) ==
+          GTHREE_ATTRIBUTE_TYPE_FLOAT)
+        memcpy (
+            dest,
+            gthree_attribute_array_peek_float_at (accessor->array, start, accessor->item_offset),
+            (gsize) count * accessor->item_size * sizeof (float));
+      else
+        gthree_attribute_array_get_elements_as_float (accessor->array, start, accessor->item_offset,
+                                                      dest, count * accessor->item_size);
+    }
   else
     {
       for (int i = 0; i < count; i++)
@@ -4010,31 +4019,40 @@ parse_animations (GthreeLoader *loader,
                 tangents = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, key_count,
                                                        2 * value_size);
 
-              for (int frame = 0, key = 0; frame < frame_count; frame++)
+              if (!cubic_spline && key_count == frame_count && offset == 0 &&
+                  value_size == item_size * items_per_sample && property_scale == 1)
                 {
-                  // Keep the last sample for legacy exporters that repeat timestamps.
-                  if (frame + 1 < frame_count && time_data[frame] == time_data[frame + 1])
-                    continue;
-
-                  input_data[key] = time_data[frame];
-                  int start = frame * items_per_sample * (cubic_spline ? 3 : 1);
-                  if (cubic_spline)
-                    {
-                      copy_animation_track_sample (
-                          output_accessor, start, items_per_sample, output_scale, offset,
-                          value_size, property_scale,
-                          gthree_attribute_array_peek_float_at (tangents, key, 0));
-                      start += items_per_sample;
-                      copy_animation_track_sample (
-                          output_accessor, start + items_per_sample, items_per_sample, output_scale,
-                          offset, value_size, property_scale,
-                          gthree_attribute_array_peek_float_at (tangents, key, value_size));
-                    }
-                  copy_animation_track_sample (
-                      output_accessor, start, items_per_sample, output_scale, offset, value_size,
-                      property_scale, gthree_attribute_array_peek_float_at (output_array, key, 0));
-                  key++;
+                  memcpy (input_data, time_data, (gsize) frame_count * sizeof (float));
+                  copy_animation_sample (output_accessor, 0, output_accessor->count, output_scale,
+                                         gthree_attribute_array_peek_float (output_array));
                 }
+              else
+                for (int frame = 0, key = 0; frame < frame_count; frame++)
+                  {
+                    // Keep the last sample for legacy exporters that repeat timestamps.
+                    if (frame + 1 < frame_count && time_data[frame] == time_data[frame + 1])
+                      continue;
+
+                    input_data[key] = time_data[frame];
+                    int start = frame * items_per_sample * (cubic_spline ? 3 : 1);
+                    if (cubic_spline)
+                      {
+                        copy_animation_track_sample (
+                            output_accessor, start, items_per_sample, output_scale, offset,
+                            value_size, property_scale,
+                            gthree_attribute_array_peek_float_at (tangents, key, 0));
+                        start += items_per_sample;
+                        copy_animation_track_sample (
+                            output_accessor, start + items_per_sample, items_per_sample,
+                            output_scale, offset, value_size, property_scale,
+                            gthree_attribute_array_peek_float_at (tangents, key, value_size));
+                      }
+                    copy_animation_track_sample (
+                        output_accessor, start, items_per_sample, output_scale, offset, value_size,
+                        property_scale,
+                        gthree_attribute_array_peek_float_at (output_array, key, 0));
+                    key++;
+                  }
 
               switch (track_type)
                 {
