@@ -298,6 +298,7 @@ get_vertex_position (GthreeMesh *mesh,
     return;
 
   GArray *influences = gthree_mesh_get_morph_targets (mesh);
+  gboolean relative = gthree_geometry_get_morph_targets_relative (gthree_mesh_get_geometry (mesh));
   graphene_vec3_t base = *vertex;
   for (guint i = 0; influences && i < MIN (influences->len, morphs->len); i++)
     {
@@ -307,7 +308,8 @@ get_vertex_position (GthreeMesh *mesh,
 
       graphene_vec3_t delta;
       gthree_attribute_get_vec3 (g_ptr_array_index (morphs, i), index, &delta);
-      graphene_vec3_subtract (&delta, &base, &delta);
+      if (!relative)
+        graphene_vec3_subtract (&delta, &base, &delta);
       graphene_vec3_scale (&delta, influence, &delta);
       graphene_vec3_add (vertex, &delta, vertex);
     }
@@ -400,7 +402,8 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
         return;
     }
 
-  graphene_matrix_inverse (gthree_object_get_world_matrix (object), &inverse_matrix);
+  if (!gthree_matrix_inverse_transform (gthree_object_get_world_matrix (object), &inverse_matrix))
+    return;
   graphene_matrix_transform_ray (&inverse_matrix, world_ray, &local_ray);
 
   // Check boundingBox before continuing

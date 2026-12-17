@@ -22,7 +22,7 @@ init_scene (void)
   graphene_euler_t rot;
   int i;
 
-  geometry = examples_load_geometry ("Suzanne.js");
+  geometry = examples_load_geometry ("Suzanne.js", NULL);
 
   gthree_geometry_compute_vertex_normals (geometry);
 

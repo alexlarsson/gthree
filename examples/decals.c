@@ -25,16 +25,16 @@ static GthreeTexture *decal_normal;
 static GthreeObject *
 load_lee_perry_smith (void)
 {
-  g_autoptr(GthreeLoader) loader = examples_load_gltl ("LeePerrySmith/LeePerrySmith.glb");
+  g_autoptr(GthreeLoader) loader = examples_load_gltl ("LeePerrySmith/LeePerrySmith.glb", NULL);
   GthreeScene *scene = gthree_loader_get_scene (loader, 0);
   GthreeObject *mesh_group = gthree_object_get_first_child (GTHREE_OBJECT (scene));
   GthreeObject *mesh = gthree_object_get_first_child (GTHREE_OBJECT (mesh_group));
   g_autoptr(GthreeMeshPhongMaterial) material = NULL;
-  g_autoptr(GthreeTexture) map = examples_load_texture ("../models/LeePerrySmith/Map-COL.jpg");
+  g_autoptr(GthreeTexture) map = examples_load_texture ("../models/LeePerrySmith/Map-COL.jpg", NULL);
   g_autoptr(GthreeTexture) specular_map =
-                examples_load_texture ("../models/LeePerrySmith/Map-SPEC.jpg");
+                examples_load_texture ("../models/LeePerrySmith/Map-SPEC.jpg", NULL);
   g_autoptr(GthreeTexture) normal_map = examples_load_texture (
-      "../models/LeePerrySmith/Infinite-Level_02_Tangent_SmoothUV.jpg");
+      "../models/LeePerrySmith/Infinite-Level_02_Tangent_SmoothUV.jpg", NULL);
   gthree_texture_set_encoding (specular_map, GTHREE_ENCODING_FORMAT_LINEAR);
   gthree_texture_set_encoding (normal_map, GTHREE_ENCODING_FORMAT_LINEAR);
 
@@ -70,8 +70,8 @@ init_scene (void)
   g_autoptr(GthreeMeshNormalMaterial) normal_material = NULL;
   graphene_vec3_t color;
 
-  decal_diffuse = examples_load_texture ("decal/decal-diffuse.png");
-  decal_normal = examples_load_texture ("decal/decal-normal.jpg");
+  decal_diffuse = examples_load_texture ("decal/decal-diffuse.png", NULL);
+  decal_normal = examples_load_texture ("decal/decal-normal.jpg", NULL);
   gthree_texture_set_encoding (decal_normal, GTHREE_ENCODING_FORMAT_LINEAR);
 
   scene = gthree_scene_new ();

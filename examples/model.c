@@ -10,6 +10,7 @@
 
 static GPtrArray *env_maps;
 static GPtrArray *model_paths;
+static GtkWidget *window;
 static GtkWidget *models_combo;
 static GtkWidget *animations_combo;
 static GtkWidget *morph_scale;
@@ -66,29 +67,43 @@ box_get_bounding_sphere (const graphene_box_t *box, graphene_sphere_t *sphere)
 }
 
 static void
-load_scene (void)
+destroy_window (GtkWidget *widget)
 {
-  const char *path = g_ptr_array_index (model_paths, current_model);
+#ifdef USE_GTK4
+  gtk_window_destroy (GTK_WINDOW (widget));
+#else
+  gtk_widget_destroy (widget);
+#endif
+}
 
+static GtkWidget *
+show_error (const char *message, const GError *error)
+{
+  GtkWidget *dialog = gtk_message_dialog_new (GTK_WINDOW (window),
+                                              GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+                                              GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE,
+                                              "%s", message);
+  gtk_message_dialog_format_secondary_text (GTK_MESSAGE_DIALOG (dialog), "%s", error->message);
+  g_signal_connect_swapped (dialog, "response", G_CALLBACK (destroy_window), dialog);
+  gtk_window_present (GTK_WINDOW (dialog));
+  return dialog;
+}
+
+static GthreeLoader *
+load_scene (const char *path, GError **error)
+{
   if (g_str_has_prefix (path, "/") || g_str_has_prefix (path, "file://"))
     {
-      GError *error = NULL;
       g_autoptr(GFile) file = g_file_new_for_commandline_arg (path);
       g_autoptr(GFile) parent = g_file_get_parent (file);
-      g_autoptr(GBytes) bytes = g_file_load_bytes (file, NULL, NULL, &error);
+      g_autoptr(GBytes) bytes = g_file_load_bytes (file, NULL, NULL, error);
       if (bytes == NULL)
-        g_error ("Failed to load %s: %s\n", path, error->message);
+        return NULL;
 
-      loader = gthree_loader_parse_gltf (bytes, parent, NULL, &error);
-      if (loader == NULL)
-        g_error ("Failed to parse %s: %s\n", path, error->message);
-    }
-  else
-    {
-      loader = examples_load_gltl (path);
+      return gthree_loader_parse_gltf (bytes, parent, NULL, error);
     }
 
-  scene = g_object_ref (gthree_loader_get_scene (loader, 0));
+  return examples_load_gltl (path, error);
 }
 
 static void
@@ -350,10 +365,22 @@ renderer_changed (GthreeArea *area)
   gthree_renderer_set_effects (renderer, effects);
 }
 
-static void
-update_scene (GthreeArea *area)
+static gboolean
+update_scene (GthreeArea *area, int model, GError **error)
 {
+  const char *path = g_ptr_array_index (model_paths, model);
+  g_autoptr(GthreeLoader) new_loader = load_scene (path, error);
   int i;
+
+  if (new_loader == NULL)
+    return FALSE;
+
+  if (gthree_loader_get_n_scenes (new_loader) == 0)
+    {
+      g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "The model contains no scenes");
+      return FALSE;
+    }
 
   active_action = NULL;
   g_clear_object (&outline_pass);
@@ -362,7 +389,9 @@ update_scene (GthreeArea *area)
   g_clear_object (&loader);
   g_clear_object (&orbit);
 
-  load_scene ();
+  loader = g_steal_pointer (&new_loader);
+  scene = g_object_ref (gthree_loader_get_scene (loader, 0));
+  current_model = model;
   get_scene_size ();
   populate_tree ();
   add_camera (area);
@@ -388,6 +417,7 @@ update_scene (GthreeArea *area)
   gthree_area_set_scene (area, scene);
   gthree_area_set_camera (area, GTHREE_CAMERA (camera));
   renderer_changed (area);
+  return TRUE;
 }
 
 static void
@@ -448,8 +478,19 @@ fade_animations_toggled (GtkWidget *toggle_button)
 static void
 model_combo_changed (GtkComboBox *combo, GthreeArea *area)
 {
-  current_model = gtk_combo_box_get_active (combo);
-  update_scene (area);
+  int model = gtk_combo_box_get_active (combo);
+  g_autoptr(GError) error = NULL;
+
+  if (model < 0 || model == current_model)
+    return;
+
+  if (!update_scene (area, model, &error))
+    {
+      const char *path = g_ptr_array_index (model_paths, model);
+      g_autofree char *message = g_strdup_printf ("Failed to load model “%s”", path);
+      gtk_combo_box_set_active (combo, current_model);
+      show_error (message, error);
+    }
 }
 
 static void
@@ -482,15 +523,15 @@ auto_rotate_toggled (GtkWidget *toggle_button)
 static void
 add_custom_model (const char *url)
 {
+  g_autoptr(GFile) file = g_file_new_for_commandline_arg (url);
   g_autofree char *basename = g_path_get_basename (url);
   int index;
 
   gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (models_combo), basename);
   index = model_paths->len;
-  g_ptr_array_add (model_paths, g_strdup (url));
+  g_ptr_array_add (model_paths, g_file_get_uri (file));
 
-  current_model = index;
-  gtk_combo_box_set_active (GTK_COMBO_BOX (models_combo), current_model);
+  gtk_combo_box_set_active (GTK_COMBO_BOX (models_combo), index);
 }
 
 static void
@@ -541,7 +582,9 @@ morph_scale_changed (GtkRange *range)
 int
 main (int argc, char *argv[])
 {
-  GtkWidget *window, *box, *hbox, *button, *area, *combo, *check, *scale;
+  GtkWidget *box, *hbox, *button, *area, *combo, *check, *scale, *dialog;
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) bytes = NULL;
   int i;
   struct {
     char *path;
@@ -560,38 +603,40 @@ main (int argc, char *argv[])
     { "WaterBottle.glb", "WaterBottle" },
     { "Soldier.glb", "Soldier" },
     { "RobotExpressive.glb", "Robot" },
+    { "AnimatedMorphCube.glb", "Animated Morph Cube" },
     { "ClearCoatCarPaint.glb", "Clear Coat Car Paint" },
     { "LeePerrySmith/LeePerrySmith.glb", "LeePerrySmith" },
     { "DamagedHelmet.glb", "Damaged Helmet" },
     { "LittlestTokyo.glb", "Littlest Tokyo" },
   };
 
+  window = examples_init ("Models", &box, &done);
+  gtk_window_set_default_size (GTK_WINDOW (window), 1200, 700);
+
   env_maps = g_ptr_array_new_with_free_func (g_object_unref);
   for (i = 0; i < G_N_ELEMENTS (cubes); i++)
     {
       GthreeCubeTexture *cube_texture;
 
-      cube_texture = examples_load_cube_texture (cubes[i].path);
+      cube_texture = examples_load_cube_texture (cubes[i].path, &error);
+      if (cube_texture == NULL)
+        goto startup_error;
       gthree_texture_set_encoding (GTHREE_TEXTURE (cube_texture), GTHREE_ENCODING_FORMAT_SRGB);
 
       g_ptr_array_add (env_maps, cube_texture);
     }
 
-  g_autoptr(GError) error = NULL;
-  g_autoptr(GBytes) bytes = g_resources_lookup_data (
+  bytes = g_resources_lookup_data (
       "/org/gnome/gthree-examples/textures/equirectangular/venice_sunset_1k.hdr", 0, &error);
   if (!bytes)
-    g_error ("%s", error->message);
+    goto startup_error;
   GthreeTexture *hdr = gthree_loader_parse_hdr (bytes, &error);
   if (!hdr)
-    g_error ("%s", error->message);
+    goto startup_error;
   gthree_texture_set_mapping (hdr, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
   gthree_texture_set_wrap_s (hdr, GTHREE_WRAPPING_REPEAT);
   current_env_map = env_maps->len;
   g_ptr_array_add (env_maps, hdr);
-
-  window = examples_init ("Models", &box, &done);
-  gtk_window_set_default_size (GTK_WINDOW (window), 1200, 700);
 
   {
     GtkWidget *paned, *scrolled;
@@ -674,9 +719,6 @@ main (int argc, char *argv[])
   gtk_combo_box_set_active (GTK_COMBO_BOX (combo), current_model);
   models_combo = combo;
 
-  for (i = 1; i < argc; i++)
-    add_custom_model (argv[i]);
-
   g_signal_connect (combo, "changed", G_CALLBACK (model_combo_changed), area);
 
   gtk_box_append (GTK_BOX (hbox), combo);
@@ -736,12 +778,23 @@ main (int argc, char *argv[])
   gtk_box_append (GTK_BOX (hbox), scale);
   g_signal_connect (morph_scale, "value-changed", G_CALLBACK (morph_scale_changed), NULL);
 
-  update_scene (GTHREE_AREA (area));
+  if (!update_scene (GTHREE_AREA (area), current_model, &error))
+    goto startup_error;
   gtk_window_set_focus (GTK_WINDOW (window), area);
   gtk_window_present (GTK_WINDOW (window));
+
+  for (i = 1; i < argc; i++)
+    add_custom_model (argv[i]);
 
   while (!done)
     g_main_context_iteration (NULL, TRUE);
 
   return EXIT_SUCCESS;
+
+startup_error:
+  dialog = show_error ("Unable to open the model viewer", error);
+  g_signal_connect_swapped (dialog, "destroy", G_CALLBACK (destroy_window), window);
+  while (!done)
+    g_main_context_iteration (NULL, TRUE);
+  return EXIT_FAILURE;
 }

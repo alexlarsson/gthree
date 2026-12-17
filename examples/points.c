@@ -48,7 +48,7 @@ init_cube (GthreeScene *scene)
 static void
 init_snow (GthreeScene *scene)
 {
-  g_autoptr(GthreeTexture) snowflake_texture = examples_load_texture ("snowflake.png");
+  g_autoptr(GthreeTexture) snowflake_texture = examples_load_texture ("snowflake.png", NULL);
 
   int n_flakes = 10000;
 

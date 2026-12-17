@@ -2,6 +2,89 @@
 #include <math.h>
 
 static void
+integer_attribute_reads (void)
+{
+  g_autoptr(GthreeAttributeArray) array =
+                gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_INT16, 2, 5);
+  const gint16 data[] = { G_MININT16, 0, 16384, G_MAXINT16 };
+  memcpy (gthree_attribute_array_peek_int16_at (array, 1, 1), data, sizeof data);
+  g_autoptr(GthreeAttribute) raw =
+                gthree_attribute_new_with_array_interleaved ("raw", array, FALSE, 4, 1, 2);
+  g_autoptr(GthreeAttribute) normalized =
+                gthree_attribute_new_with_array_interleaved ("normalized", array, TRUE, 4, 1, 2);
+  graphene_point3d_t point;
+  gthree_attribute_get_point3d (raw, 1, &point);
+  g_assert_cmpfloat (point.x, ==, G_MININT16);
+  g_assert_cmpfloat (point.z, ==, 16384);
+
+  graphene_vec4_t vector;
+  gthree_attribute_get_vec4 (normalized, 1, &vector);
+  g_assert_cmpfloat (graphene_vec4_get_x (&vector), ==, -1);
+  g_assert_cmpfloat (graphene_vec4_get_z (&vector), ==, 16384.f / 32767);
+  g_assert_cmpfloat (graphene_vec4_get_w (&vector), ==, 1);
+  float x, y, z, w;
+  gthree_attribute_get_xyzw (normalized, 1, &x, &y, &z, &w);
+  g_assert_cmpfloat (x, ==, -1);
+  g_assert_cmpfloat (w, ==, 1);
+
+  g_autoptr(GthreeAttribute) uv =
+                gthree_attribute_new ("uv", GTHREE_ATTRIBUTE_TYPE_UINT8, 1, 2, TRUE);
+  guint8 *values = gthree_attribute_peek_uint8 (uv);
+  values[0] = 128;
+  values[1] = 255;
+  graphene_vec2_t coords;
+  gthree_attribute_get_vec2 (uv, 0, &coords);
+  g_assert_cmpfloat (graphene_vec2_get_x (&coords), ==, 128.f / 255);
+  g_assert_cmpfloat (graphene_vec2_get_y (&coords), ==, 1);
+}
+
+static void
+integer_geometry (void)
+{
+  const gint8 vertices[] = { -128, -127, 0, 0, 127, -127, 0, 0, 127, 127, 0, 0 };
+  g_autoptr(GthreeAttributeArray) array =
+                gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_INT8, 3, 4);
+  memcpy (gthree_attribute_array_peek_int8 (array), vertices, sizeof vertices);
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_with_array_interleaved ("position", array, TRUE, 3, 0, 3);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  gthree_geometry_add_attribute (geometry, "position", position);
+  const graphene_box_t *box = gthree_geometry_get_bounding_box (geometry);
+  graphene_point3d_t min, max;
+  graphene_box_get_min (box, &min);
+  graphene_box_get_max (box, &max);
+  g_assert_cmpfloat (min.x, ==, -1);
+  g_assert_cmpfloat (max.y, ==, 1);
+  const graphene_sphere_t *sphere = gthree_geometry_get_bounding_sphere (geometry);
+  g_assert_cmpfloat_with_epsilon (graphene_sphere_get_radius (sphere), sqrtf (2), 0.00001);
+
+  g_autoptr(GthreeAttribute) normal =
+                gthree_attribute_new ("normal", GTHREE_ATTRIBUTE_TYPE_INT8, 3, 3, TRUE);
+  gthree_attribute_peek_int8 (normal)[0] = 63;
+  gthree_geometry_add_attribute (geometry, "normal", normal);
+  gthree_geometry_normalize_normals (geometry);
+  graphene_vec3_t n;
+  gthree_attribute_get_vec3 (gthree_geometry_get_normal (geometry), 0, &n);
+  g_assert_true (graphene_vec3_equal (&n, graphene_vec3_x_axis ()));
+
+  const guint16 indices[] = { 2, 1, 0 };
+  g_autoptr(GthreeAttribute) index = gthree_attribute_new_from_uint16 ("index", indices, 3, 1);
+  for (int indexed = 0; indexed <= 1; indexed++)
+    {
+      gthree_geometry_set_index (geometry, indexed ? index : NULL);
+      gthree_geometry_add_attribute (geometry, "normal", normal);
+      gthree_geometry_compute_vertex_normals (geometry);
+      for (int i = 0; i < 3; i++)
+        {
+          gthree_attribute_get_vec3 (gthree_geometry_get_normal (geometry), i, &n);
+          g_assert_cmpfloat_with_epsilon (graphene_vec3_get_z (&n), indexed ? -1 : 1, 0.00001);
+        }
+    }
+  g_assert_cmpmem (gthree_attribute_peek_int8 (position), sizeof vertices, vertices,
+                   sizeof vertices);
+}
+
+static void
 resized_normals (void)
 {
   const float vertices[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0 };
@@ -458,6 +541,8 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/environment/rotation-properties", environment_rotations);
   g_test_add_func ("/color/conversions", color_conversions);
+  g_test_add_func ("/attribute/integer-reads", integer_attribute_reads);
+  g_test_add_func ("/geometry/integer-attributes", integer_geometry);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);

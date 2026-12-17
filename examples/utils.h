@@ -13,12 +13,12 @@ gtk_box_append (GtkBox *box, GtkWidget *child)
 #define gtk_widget_get_height gtk_widget_get_allocated_height
 #endif
 
-GdkPixbuf *examples_load_pixbuf (const char *file);
-GthreeTexture *examples_load_texture (const char *file);
-GthreeGeometry *examples_load_geometry (const char *name);
-GthreeCubeTexture *examples_load_cube_texture (const char *dir);
+GdkPixbuf *examples_load_pixbuf (const char *file, GError **error);
+GthreeTexture *examples_load_texture (const char *file, GError **error);
+GthreeGeometry *examples_load_geometry (const char *name, GError **error);
+GthreeCubeTexture *examples_load_cube_texture (const char *dir, GError **error);
 
-GthreeLoader *examples_load_gltl (const char *name);
+GthreeLoader *examples_load_gltl (const char *name, GError **error);
 
 const graphene_vec3_t *black (void);
 const graphene_vec3_t *white (void);

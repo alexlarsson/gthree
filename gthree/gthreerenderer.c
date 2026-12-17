@@ -2340,13 +2340,15 @@ update_morphtargets (GthreeRenderer *renderer,
   else
     {
       float *influences_array = g_new0 (float, morph_target_count);
+      gboolean relative = gthree_geometry_get_morph_targets_relative (geometry);
       base_influence = 1.0f;
 
       for (int i = 0; i < morph_target_count && i < (int) object_influences->len; i++)
         {
           float v = g_array_index (object_influences, float, i);
           influences_array[i] = v;
-          base_influence -= v;
+          if (!relative)
+            base_influence -= v;
         }
 
       loc =

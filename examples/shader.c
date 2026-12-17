@@ -150,7 +150,7 @@ init_scene (void)
   GthreeShaderMaterial *material;
   GthreeTexture *texture;
 
-  texture = examples_load_texture ("disturb.jpg");
+  texture = examples_load_texture ("disturb.jpg", NULL);
 
   scene = gthree_scene_new ();
 

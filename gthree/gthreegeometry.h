@@ -80,6 +80,10 @@ GList *gthree_geometry_get_morph_attributes_names (GthreeGeometry *geometry);
 GTHREE_API
 gboolean gthree_geometry_has_morph_attributes (GthreeGeometry *geometry);
 GTHREE_API
+gboolean gthree_geometry_get_morph_targets_relative (GthreeGeometry *geometry);
+GTHREE_API
+void gthree_geometry_set_morph_targets_relative (GthreeGeometry *geometry, gboolean relative);
+GTHREE_API
 void gthree_geometry_add_group (GthreeGeometry *geometry, int start, int count, int material_index);
 GTHREE_API
 void gthree_geometry_clear_groups (GthreeGeometry *geometry);

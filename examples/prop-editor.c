@@ -268,11 +268,11 @@ texture_modified (GtkComboBox *combo, ObjectProperty *p)
     {
       if (g_str_has_prefix (id, "cube/"))
         {
-          texture = (GthreeTexture *) examples_load_cube_texture ("cube/SwedishRoyalCastle");
+          texture = (GthreeTexture *) examples_load_cube_texture ("cube/SwedishRoyalCastle", NULL);
         }
       else
         {
-          texture = examples_load_texture (id);
+          texture = examples_load_texture (id, NULL);
         }
 
       if (g_str_has_prefix (id, "gradient/"))

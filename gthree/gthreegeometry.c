@@ -23,6 +23,7 @@ typedef struct {
   int count;
   int offset;
   int size;
+  gboolean normalized;
 } AttributeDependency;
 
 static void
@@ -38,7 +39,8 @@ attribute_dependency_matches (AttributeDependency *dependency, GthreeAttribute *
          dependency->version == gthree_attribute_get_version (attribute) &&
          dependency->count == gthree_attribute_get_count (attribute) &&
          dependency->offset == gthree_attribute_get_item_offset (attribute) &&
-         dependency->size == gthree_attribute_get_item_size (attribute);
+         dependency->size == gthree_attribute_get_item_size (attribute) &&
+         dependency->normalized == gthree_attribute_get_normalized (attribute);
 }
 
 static void
@@ -50,6 +52,7 @@ attribute_dependency_set (AttributeDependency *dependency, GthreeAttribute *attr
   dependency->count = gthree_attribute_get_count (attribute);
   dependency->offset = gthree_attribute_get_item_offset (attribute);
   dependency->size = gthree_attribute_get_item_size (attribute);
+  dependency->normalized = gthree_attribute_get_normalized (attribute);
 }
 
 typedef struct {
@@ -62,6 +65,7 @@ typedef struct {
   // map attributename e.g. "position" -> GPtrArray of alternate GthreeAttribute arrays for it
   // where GthreeAttribute.name == name of "emote", and array is always in same order
   GHashTable *morph_attributes;
+  gboolean morph_targets_relative;
 
   graphene_box_t bounding_box;
   graphene_sphere_t bounding_sphere;
@@ -405,6 +409,8 @@ gthree_geometry_add_morph_attribute (GthreeGeometry *geometry,
     }
 
   g_ptr_array_add (attributes, g_object_ref (attribute));
+  if (g_str_equal (name, "position"))
+    gthree_geometry_invalidate_bounds (geometry);
 }
 
 void
@@ -415,7 +421,37 @@ gthree_geometry_remove_morph_attributes (GthreeGeometry *geometry, const char *n
   if (priv->morph_attributes == NULL)
     return;
 
-  g_hash_table_remove (priv->morph_attributes, name);
+  gboolean position = g_str_equal (name, "position");
+  if (g_hash_table_remove (priv->morph_attributes, name) && position)
+    gthree_geometry_invalidate_bounds (geometry);
+}
+
+gboolean
+gthree_geometry_get_morph_targets_relative (GthreeGeometry *geometry)
+{
+  GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
+  return priv->morph_targets_relative;
+}
+
+/**
+ * gthree_geometry_set_morph_targets_relative:
+ * @geometry: a geometry
+ * @relative: whether morph targets contain offsets from their base attributes
+ *
+ * By default morph targets contain absolute values. Set @relative to %TRUE for
+ * offsets such as glTF morph targets. Changing this flag reinterprets existing data.
+ */
+void
+gthree_geometry_set_morph_targets_relative (GthreeGeometry *geometry, gboolean relative)
+{
+  GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
+  if (priv->morph_targets_relative == !!relative)
+    return;
+
+  priv->morph_targets_relative = !!relative;
+  gthree_geometry_invalidate_bounds (geometry);
+  g_array_set_size (priv->morph_dependencies, 0);
+  memset (priv->morph_lengths, 0, sizeof priv->morph_lengths);
 }
 
 /**
@@ -546,50 +582,32 @@ gthree_geometry_ensure_morph_texture (GthreeGeometry *geometry)
   buf_size = width * height * 4 * morph_target_count;
   buffer = g_new0 (float, buf_size);
 
-  for (int i = 0; i < morph_target_count; i++)
+  for (int channel = 0; channel < stride; channel++)
     {
-      GthreeAttribute *pos_attr = g_ptr_array_index (morph_positions, i);
-      GthreeAttribute *norm_attr = (morph_normals && i < (int) morph_normals->len)
-                                       ? g_ptr_array_index (morph_normals, i)
-                                       : NULL;
-      GthreeAttribute *color_attr = (morph_colors && i < (int) morph_colors->len)
-                                        ? g_ptr_array_index (morph_colors, i)
-                                        : NULL;
-      GthreeAttribute *tangent_attr = (morph_tangents && i < (int) morph_tangents->len)
-                                          ? g_ptr_array_index (morph_tangents, i)
-                                          : NULL;
-      int layer_offset = width * height * 4 * i;
+      GPtrArray *targets = sources[channel];
+      if (!targets)
+        continue;
 
-      for (int j = 0; j < vertex_count; j++)
+      for (int i = 0; i < MIN (morph_target_count, (int) targets->len); i++)
         {
-          float *pos_data = gthree_attribute_peek_float_at (pos_attr, j);
-          int base = layer_offset + j * stride * 4;
-
-          buffer[base + 0] = pos_data[0];
-          buffer[base + 1] = pos_data[1];
-          buffer[base + 2] = pos_data[2];
-          buffer[base + 3] = 0;
-
-          if (stride >= 2 && norm_attr && j < gthree_attribute_get_count (norm_attr))
+          GthreeAttribute *attribute = g_ptr_array_index (targets, i);
+          int count = MIN (vertex_count, gthree_attribute_get_count (attribute));
+          gboolean color = targets == morph_colors;
+          gboolean rgba = color && gthree_attribute_get_item_size (attribute) == 4;
+          int layer_offset = width * height * 4 * i;
+          for (int j = 0; j < count; j++)
             {
-              float *norm_data = gthree_attribute_peek_float_at (norm_attr, j);
-              buffer[base + 4] = norm_data[0];
-              buffer[base + 5] = norm_data[1];
-              buffer[base + 6] = norm_data[2];
-              buffer[base + 7] = 0;
+              float *texel = buffer + layer_offset + (j * stride + channel) * 4;
+              if (rgba)
+                gthree_attribute_get_xyzw (attribute, j, &texel[0], &texel[1], &texel[2],
+                                           &texel[3]);
+              else
+                {
+                  gthree_attribute_get_xyz (attribute, j, &texel[0], &texel[1], &texel[2]);
+                  if (color && !priv->morph_targets_relative)
+                    texel[3] = 1;
+                }
             }
-          if (stride >= 3 && color_attr && j < gthree_attribute_get_count (color_attr))
-            {
-              float *color_data = gthree_attribute_peek_float_at (color_attr, j);
-              buffer[base + 8] = color_data[0];
-              buffer[base + 9] = color_data[1];
-              buffer[base + 10] = color_data[2];
-              buffer[base + 11] =
-                  gthree_attribute_get_item_size (color_attr) == 4 ? color_data[3] : 1;
-            }
-          if (tangent_attr && j < gthree_attribute_get_count (tangent_attr))
-            gthree_attribute_get_xyz (tangent_attr, j, &buffer[base + 12], &buffer[base + 13],
-                                      &buffer[base + 14]);
         }
     }
 
@@ -744,42 +762,68 @@ distance_sq (const graphene_vec3_t *p1, const graphene_vec3_t *p2)
   return graphene_vec3_dot (&delta, &delta);
 }
 
-static void
-expand_box_from_points (graphene_box_t *box, GthreeAttribute *position)
+static const float *
+get_float_positions (GthreeAttribute *position)
 {
-  const float *floats, *f;
+  if (gthree_attribute_get_attribute_type (position) == GTHREE_ATTRIBUTE_TYPE_FLOAT)
+    return gthree_attribute_peek_float (position);
+  return NULL;
+}
+
+static inline void
+get_bound_position (GthreeAttribute *position,
+                    const float *floats,
+                    int stride,
+                    GthreeAttribute *base,
+                    int index,
+                    graphene_vec3_t *point)
+{
+  if (floats)
+    graphene_vec3_init_from_float (point, floats + index * stride);
+  else
+    gthree_attribute_get_vec3 (position, index, point);
+
+  if (base)
+    {
+      graphene_vec3_t origin;
+      gthree_attribute_get_vec3 (base, index, &origin);
+      graphene_vec3_add (&origin, point, point);
+    }
+}
+
+static void
+expand_box_from_points (graphene_box_t *box, GthreeAttribute *position, GthreeAttribute *base)
+{
   int n_points = gthree_attribute_get_count (position);
   int stride = gthree_attribute_get_stride (position);
-  int i;
+  const float *floats = get_float_positions (position);
+  if (base)
+    n_points = MIN (n_points, gthree_attribute_get_count (base));
 
-  floats = gthree_attribute_peek_float (position);
-
-  for (f = floats, i = 0; i < n_points; i++, f += stride)
+  for (int i = 0; i < n_points; i++)
     {
-      const graphene_point3d_t *point = (const graphene_point3d_t *) f;
       graphene_vec3_t v;
-
-      graphene_point3d_to_vec3 (point, &v);
+      get_bound_position (position, floats, stride, base, i, &v);
       graphene_box_expand_vec3 (box, &v, box);
     }
 }
 
 static float
-get_max_radius_sq_from_points (graphene_vec3_t *center, GthreeAttribute *position)
+get_max_radius_sq_from_points (graphene_vec3_t *center,
+                               GthreeAttribute *position,
+                               GthreeAttribute *base)
 {
-  const float *floats, *f;
   int n_points = gthree_attribute_get_count (position);
   int stride = gthree_attribute_get_stride (position);
-  int i;
+  const float *floats = get_float_positions (position);
   float max_radius_sq = 0.f;
+  if (base)
+    n_points = MIN (n_points, gthree_attribute_get_count (base));
 
-  floats = gthree_attribute_peek_float (position);
-  for (f = floats, i = 0; i < n_points; i++, f += stride)
+  for (int i = 0; i < n_points; i++)
     {
-      const graphene_point3d_t *point = (const graphene_point3d_t *) f;
       graphene_vec3_t p;
-
-      graphene_point3d_to_vec3 (point, &p);
+      get_bound_position (position, floats, stride, base, i, &p);
       max_radius_sq = fmaxf (max_radius_sq, distance_sq (center, &p));
     }
   return max_radius_sq;
@@ -820,14 +864,15 @@ gthree_geometry_get_bounding_sphere (GthreeGeometry *geometry)
           graphene_vec3_scale (&size, 0.5f, &center);
           graphene_vec3_add (&center, &min, &center);
 
-          max_radius_sq = get_max_radius_sq_from_points (&center, position);
+          max_radius_sq = get_max_radius_sq_from_points (&center, position, NULL);
           if (morph_attributes)
             {
               for (int i = 0; i < morph_attributes->len; i++)
                 {
                   GthreeAttribute *attr = g_ptr_array_index (morph_attributes, i);
+                  GthreeAttribute *base = priv->morph_targets_relative ? position : NULL;
                   max_radius_sq =
-                      fmaxf (max_radius_sq, get_max_radius_sq_from_points (&center, attr));
+                      fmaxf (max_radius_sq, get_max_radius_sq_from_points (&center, attr, base));
                 }
             }
 
@@ -881,13 +926,14 @@ gthree_geometry_get_bounding_box (GthreeGeometry *geometry)
 
       if (position)
         {
-          expand_box_from_points (&box, position);
+          expand_box_from_points (&box, position, NULL);
           if (morph_attributes)
             {
               for (int i = 0; i < morph_attributes->len; i++)
                 {
                   GthreeAttribute *attr = g_ptr_array_index (morph_attributes, i);
-                  expand_box_from_points (&box, attr);
+                  GthreeAttribute *base = priv->morph_targets_relative ? position : NULL;
+                  expand_box_from_points (&box, attr, base);
                 }
             }
         }
@@ -910,27 +956,28 @@ gthree_geometry_set_bounding_box (GthreeGeometry *geometry, const graphene_box_t
 void
 gthree_geometry_normalize_normals (GthreeGeometry *geometry)
 {
-  GthreeAttribute *normal;
-  int i, vertex_count;
-  graphene_vec3_t n;
-  graphene_point3d_t *r;
-
-  normal = gthree_geometry_get_normal (geometry);
+  GthreeAttribute *normal = gthree_geometry_get_normal (geometry);
   if (normal == NULL)
     return;
 
-  vertex_count = gthree_attribute_get_count (normal);
+  int count = gthree_attribute_get_count (normal);
+  g_autoptr(GthreeAttribute) result = NULL;
+  if (gthree_attribute_get_attribute_type (normal) != GTHREE_ATTRIBUTE_TYPE_FLOAT)
+    result = gthree_attribute_new ("normal", GTHREE_ATTRIBUTE_TYPE_FLOAT, count, 3, FALSE);
+  else
+    result = g_object_ref (normal);
 
-  // non-indexed elements (unconnected triangle soup)
-  for (i = 0; i < vertex_count; i++)
+  for (int i = 0; i < count; i++)
     {
-      graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (normal, i), &n);
+      graphene_vec3_t n;
+      gthree_attribute_get_vec3 (normal, i, &n);
       graphene_vec3_normalize (&n, &n);
-      r = gthree_attribute_peek_point3d_at (normal, i);
-      r->x = graphene_vec3_get_x (&n);
-      r->y = graphene_vec3_get_y (&n);
-      r->z = graphene_vec3_get_z (&n);
+      gthree_attribute_set_vec3 (result, i, &n);
     }
+
+  if (result != normal)
+    gthree_geometry_add_attribute (geometry, "normal", result);
+  gthree_attribute_set_needs_update (result);
 }
 
 /**
@@ -959,7 +1006,8 @@ gthree_geometry_compute_vertex_normals (GthreeGeometry *geometry)
   vertex_count = gthree_attribute_get_count (position);
 
   normal = gthree_geometry_get_normal (geometry);
-  if (normal == NULL || gthree_attribute_get_count (normal) != vertex_count)
+  if (normal == NULL || gthree_attribute_get_count (normal) != vertex_count ||
+      gthree_attribute_get_attribute_type (normal) != GTHREE_ATTRIBUTE_TYPE_FLOAT)
     {
       normal = gthree_attribute_new ("normal", GTHREE_ATTRIBUTE_TYPE_FLOAT, vertex_count, 3, FALSE);
       gthree_geometry_add_attribute (geometry, "normal", normal);
@@ -981,9 +1029,9 @@ gthree_geometry_compute_vertex_normals (GthreeGeometry *geometry)
           vB = gthree_attribute_get_uint (priv->index, i + 1);
           vC = gthree_attribute_get_uint (priv->index, i + 2);
 
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, vA), &pA);
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, vB), &pB);
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, vC), &pC);
+          gthree_attribute_get_vec3 (position, vA, &pA);
+          gthree_attribute_get_vec3 (position, vB, &pB);
+          gthree_attribute_get_vec3 (position, vC, &pC);
 
           graphene_vec3_subtract (&pC, &pB, &cb);
           graphene_vec3_subtract (&pA, &pB, &ab);
@@ -1010,9 +1058,9 @@ gthree_geometry_compute_vertex_normals (GthreeGeometry *geometry)
       // non-indexed elements (unconnected triangle soup)
       for (i = 0; i < vertex_count; i += 3)
         {
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, i + 0), &pA);
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, i + 1), &pB);
-          graphene_point3d_to_vec3 (gthree_attribute_peek_point3d_at (position, i + 2), &pC);
+          gthree_attribute_get_vec3 (position, i + 0, &pA);
+          gthree_attribute_get_vec3 (position, i + 1, &pB);
+          gthree_attribute_get_vec3 (position, i + 2, &pC);
 
           graphene_vec3_subtract (&pC, &pB, &cb);
           graphene_vec3_subtract (&pA, &pB, &ab);
@@ -1036,7 +1084,6 @@ gthree_geometry_compute_vertex_normals (GthreeGeometry *geometry)
     }
 
   gthree_geometry_normalize_normals (geometry);
-  gthree_attribute_set_needs_update (normal);
 }
 
 void
@@ -1056,26 +1103,6 @@ gthree_geometry_update (GthreeGeometry *geometry, GthreeRenderer *renderer)
     {
       // TODO: Only do this once per frame
       gthree_attribute_update (attribute, renderer, GL_ARRAY_BUFFER);
-    }
-
-  if (priv->morph_attributes != NULL)
-    {
-      GHashTableIter iter;
-      gpointer key, value;
-      int i;
-
-      g_hash_table_iter_init (&iter, priv->morph_attributes);
-      while (g_hash_table_iter_next (&iter, &key, &value))
-        {
-          GPtrArray *array = value;
-          for (i = 0; i < array->len; i++)
-            {
-              GthreeAttribute *attribute = g_ptr_array_index (array, i);
-
-              // TODO: Only do this once per frame
-              gthree_attribute_update (attribute, renderer, GL_ARRAY_BUFFER);
-            }
-        }
     }
 }
 

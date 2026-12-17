@@ -63,6 +63,88 @@ morph_alpha (Fixture *f, gconstpointer data)
 }
 
 static void
+relative_morph (Fixture *f, gconstpointer data)
+{
+  if (!f->renderer)
+    return;
+
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position = NULL;
+  g_autoptr(GthreeAttribute) morph = NULL;
+  if (GPOINTER_TO_INT (data))
+    {
+      const guint16 vertices[] = { 0, 0, 0, 65535, 0, 0, 0, 65535, 0 };
+      const gint8 offsets[] = { 127, 0, 0, 127, 0, 0, 127, 0, 0 };
+      position = gthree_attribute_new ("position", GTHREE_ATTRIBUTE_TYPE_UINT16, 3, 3, TRUE);
+      morph = gthree_attribute_new ("target", GTHREE_ATTRIBUTE_TYPE_INT8, 3, 3, TRUE);
+      memcpy (gthree_attribute_peek_uint16 (position), vertices, sizeof vertices);
+      memcpy (gthree_attribute_peek_int8 (morph), offsets, sizeof offsets);
+    }
+  else
+    {
+      const float vertices[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+      const float offsets[] = { 1, 0, 0, 1, 0, 0, 1, 0, 0 };
+      position = gthree_attribute_new_from_float ("position", vertices, 3, 3);
+      morph = gthree_attribute_new_from_float ("target", offsets, 3, 3);
+    }
+  const guint8 coords[] = { 0, 0, 255, 0, 0, 255 };
+  g_autoptr(GthreeAttribute) uv =
+                gthree_attribute_new ("uv", GTHREE_ATTRIBUTE_TYPE_UINT8, 3, 2, TRUE);
+  memcpy (gthree_attribute_peek_uint8 (uv), coords, sizeof coords);
+  gthree_geometry_add_attribute (geometry, "uv", uv);
+  gthree_geometry_add_attribute (geometry, "position", position);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (material), TRUE);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_array_index (gthree_mesh_get_morph_targets (mesh), float, 0) = 1;
+  g_autoptr(GthreeInstancedMesh) instances =
+                gthree_instanced_mesh_new (geometry, GTHREE_MATERIAL (material), 1);
+  gthree_instanced_mesh_set_morph_at (instances, 0, mesh);
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (0, 2, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 32);
+  g_assert_true (gthree_renderer_set_render_target (f->renderer, target, 0, 0, NULL));
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  graphene_point3d_t origin = { 1.25, 0.25, 2 };
+  graphene_vec3_t direction;
+  graphene_ray_t ray;
+  graphene_ray_init (&ray, &origin, graphene_vec3_init (&direction, 0, 0, -1));
+  gthree_raycaster_set_ray (raycaster, &ray);
+
+  g_assert_false (gthree_geometry_get_morph_targets_relative (geometry));
+  graphene_point3d_t max;
+  graphene_box_get_max (gthree_geometry_get_bounding_box (geometry), &max);
+  g_assert_cmpfloat (max.x, ==, 1);
+  gthree_geometry_set_morph_targets_relative (geometry, TRUE);
+  graphene_box_get_max (gthree_geometry_get_bounding_box (geometry), &max);
+  g_assert_cmpfloat (max.x, ==, 2);
+  g_assert_cmpfloat_with_epsilon (
+      graphene_sphere_get_radius (gthree_geometry_get_bounding_sphere (geometry)), sqrtf (1.25),
+      0.00001);
+
+  GthreeObject *objects[] = { GTHREE_OBJECT (mesh), GTHREE_OBJECT (instances) };
+  for (guint i = 0; i < G_N_ELEMENTS (objects); i++)
+    {
+      g_autoptr(GthreeScene) scene = gthree_scene_new ();
+      gthree_object_add_child (GTHREE_OBJECT (scene), objects[i]);
+      g_assert_true (gthree_renderer_render (f->renderer, scene, camera, NULL));
+      guint8 pixel[4];
+      glReadPixels (20, 20, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (pixel[0], ==, 255);
+      glReadPixels (28, 28, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpint (pixel[0], ==, 0);
+      g_autoptr(GPtrArray) hits =
+                    gthree_raycaster_intersect_object (raycaster, objects[i], FALSE, NULL);
+      g_assert_cmpuint (hits->len, ==, 1);
+      GthreeRayIntersection *hit = g_ptr_array_index (hits, 0);
+      g_assert_cmpfloat_with_epsilon (graphene_vec2_get_x (&hit->uv), 0.25, 0.00001);
+      g_assert_cmpfloat_with_epsilon (graphene_vec2_get_y (&hit->uv), 0.25, 0.00001);
+    }
+}
+
+static void
 mesh_primitive_modes (Fixture *f, gconstpointer data)
 {
   if (!f->renderer)
@@ -425,6 +507,9 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
+  g_test_add ("/render-regressions/relative-morph", Fixture, NULL, setup, relative_morph, teardown);
+  g_test_add ("/render-regressions/quantized-morph", Fixture, GINT_TO_POINTER (TRUE), setup,
+              relative_morph, teardown);
   g_test_add ("/render-regressions/morph-tangents", Fixture, NULL, setup, morph_tangents, teardown);
   g_test_add ("/render-regressions/mesh-primitive-modes", Fixture, NULL, setup,
               mesh_primitive_modes, teardown);

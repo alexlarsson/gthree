@@ -307,6 +307,39 @@ test_morph_target (GthreeScene **scene, GthreeCamera **camera)
     }
 }
 
+static void
+test_animated_morph_cube (GthreeScene **scene, GthreeCamera **camera)
+{
+  *scene = gthree_scene_new ();
+  *camera = GTHREE_CAMERA (gthree_orthographic_camera_new (-4.8, 4.8, 3.6, -3.6, 0.1, 20));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (*camera), 0, 0, 10);
+
+  graphene_vec3_t white;
+  graphene_vec3_init (&white, 1, 1, 1);
+  g_autoptr(GthreeAmbientLight) ambient = gthree_ambient_light_new (&white);
+  gthree_light_set_intensity (GTHREE_LIGHT (ambient), 0.3 * G_PI);
+  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (ambient));
+  g_autoptr(GthreeDirectionalLight) light = gthree_directional_light_new (&white, G_PI);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 2, 3, 4);
+  gthree_object_add_child (GTHREE_OBJECT (*scene), GTHREE_OBJECT (light));
+
+  const float times[] = { 0, 1.6, 2.4, 3.4 };
+  for (guint i = 0; i < G_N_ELEMENTS (times); i++)
+    {
+      g_autoptr(GthreeLoader) loader = load_gltf_model ("AnimatedMorphCube.glb");
+      g_assert_nonnull (loader);
+      GthreeObject *model = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+      g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (model);
+      GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+      gthree_animation_action_play (gthree_animation_mixer_clip_action (mixer, clip, NULL));
+      gthree_animation_mixer_set_time (mixer, times[i]);
+      gthree_object_set_position_xyz (model, i % 2 ? 2 : -2, i < 2 ? 1.68 : -1.68, 0);
+      gthree_object_set_rotation_xyz (model, 24, -32, 0);
+      gthree_object_update_matrix (model);
+      gthree_object_add_child (GTHREE_OBJECT (*scene), model);
+    }
+}
+
 /* Skeletal animation: 3 poses of the Soldier model */
 static void
 test_skeletal_animation (GthreeScene **scene, GthreeCamera **camera)
@@ -370,5 +403,6 @@ register_advanced_tests (void)
   register_test ("gltf-soldier", test_gltf_soldier);
   register_test ("gltf-robot", test_gltf_robot);
   register_test ("morph-target", test_morph_target);
+  register_test ("animated-morph-cube", test_animated_morph_cube);
   register_test ("skeletal-animation", test_skeletal_animation);
 }
