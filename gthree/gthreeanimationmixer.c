@@ -3,6 +3,7 @@
 #include "gthreeanimationmixer.h"
 #include "gthreeanimationaction.h"
 #include "gthreeanimationclip.h"
+#include "gthreemesh.h"
 #include "gthreepropertymixerprivate.h"
 #include "gthreelinearinterpolant.h"
 #include "gthreeprivate.h"
@@ -407,6 +408,24 @@ gthree_animation_mixer_bind_property (GthreeAnimationMixer *mixer,
   return TRUE;
 }
 
+static gboolean
+root_uses_material (GthreeObject *root, GObject *material)
+{
+  if (GTHREE_IS_MESH (root))
+    {
+      GthreeMesh *mesh = GTHREE_MESH (root);
+      for (int i = 0; i < gthree_mesh_get_n_materials (mesh); i++)
+        if (G_OBJECT (gthree_mesh_get_material (mesh, i)) == material)
+          return TRUE;
+    }
+
+  for (GthreeObject *child = gthree_object_get_first_child (root); child;
+       child = gthree_object_get_next_sibling (child))
+    if (root_uses_material (child, material))
+      return TRUE;
+  return FALSE;
+}
+
 static void
 _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimationAction *action)
 {
@@ -425,6 +444,18 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimatio
 
       GthreePropertyBinding *property =
           properties ? g_hash_table_lookup (properties, track_name) : NULL;
+      g_autoptr(GthreePropertyBinding) imported_binding = NULL;
+      const char *property_name;
+      GObject *target = _gthree_keyframe_track_get_property_target (track, &property_name);
+      if (!property && target)
+        {
+          if (!root_uses_material (root, target))
+            continue;
+          GParamSpec *spec =
+              g_object_class_find_property (G_OBJECT_GET_CLASS (target), property_name);
+          imported_binding = gthree_property_binding_new_for_property (target, spec);
+          property = imported_binding;
+        }
       if (property && !gthree_property_binding_matches_track (property, track))
         {
           g_warning ("Track %s does not match the type of its registered property", track_name);

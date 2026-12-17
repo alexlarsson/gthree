@@ -12,6 +12,8 @@ typedef struct {
   GthreeAttributeArray *times;
   GthreeAttributeArray *values;
   GthreeAttributeArray *tangents;
+  GObject *target;
+  const char *property_name;
   GthreeInterpolationMode interpolation;
 } GthreeKeyframeTrackPrivate;
 
@@ -32,8 +34,28 @@ gthree_keyframe_track_finalize (GObject *obj)
   gthree_attribute_array_unref (priv->times);
   gthree_attribute_array_unref (priv->values);
   g_clear_pointer (&priv->tangents, gthree_attribute_array_unref);
+  g_clear_object (&priv->target);
 
   G_OBJECT_CLASS (gthree_keyframe_track_parent_class)->finalize (obj);
+}
+
+void
+_gthree_keyframe_track_set_property_target (GthreeKeyframeTrack *track,
+                                            GObject *target,
+                                            const char *property_name)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  g_set_object (&priv->target, target);
+  priv->property_name =
+      g_object_class_find_property (G_OBJECT_GET_CLASS (target), property_name)->name;
+}
+
+GObject *
+_gthree_keyframe_track_get_property_target (GthreeKeyframeTrack *track, const char **property_name)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  *property_name = priv->property_name;
+  return priv->target;
 }
 
 const char *

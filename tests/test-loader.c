@@ -399,7 +399,7 @@ optional_animation_pointer (void)
   JsonObject *target = json_object_new ();
   JsonObject *extensions = json_object_new ();
   JsonObject *pointer = json_object_new ();
-  json_object_set_string_member (pointer, "pointer", "/materials/0/emissiveFactor");
+  json_object_set_string_member (pointer, "pointer", "/extras/unsupported");
   json_object_set_object_member (extensions, "KHR_animation_pointer", pointer);
   json_object_set_object_member (target, "extensions", extensions);
   json_object_set_string_member (target, "path", "pointer");
@@ -407,11 +407,119 @@ optional_animation_pointer (void)
   json_object_set_int_member (channel, "sampler", 0);
   json_array_add_object_element (channels, channel);
 
-  g_test_expect_message (NULL, G_LOG_LEVEL_WARNING, "*Unsupported animation target path pointer*");
+  g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
+                         "*Unsupported KHR_animation_pointer target /extras/unsupported*");
   g_autoptr(GthreeLoader) loader = parse_fixture (parser);
   g_test_assert_expected_messages ();
   g_assert_cmpint (gthree_animation_clip_get_n_tracks (gthree_loader_get_animation (loader, 0)), ==,
                    1);
+}
+
+static void
+animated_base_color (gconstpointer data)
+{
+  gboolean cubic = GPOINTER_TO_INT (data);
+  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  g_autoptr(JsonParser) additions = json_parser_new ();
+  g_assert_true (json_parser_load_from_data (
+      additions,
+      "{"
+      "\"materials\":[{\"alphaMode\":\"BLEND\",\"pbrMetallicRoughness\":{"
+      "\"baseColorFactor\":[1,0,0,1]}}],"
+      "\"extensionsUsed\":[\"KHR_animation_pointer\"],"
+      "\"extensionsRequired\":[\"KHR_animation_pointer\"],"
+      "\"channel\":{\"sampler\":1,\"target\":{\"path\":\"pointer\",\"extensions\":{"
+      "\"KHR_animation_pointer\":{"
+      "\"pointer\":\"/materials/0/pbrMetallicRoughness/baseColorFactor\"}}}}"
+      "}",
+      -1, NULL));
+  JsonObject *parts = json_node_get_object (json_parser_get_root (additions));
+  json_object_set_member (root, "materials",
+                          json_node_copy (json_object_get_member (parts, "materials")));
+  json_object_set_member (root, "extensionsUsed",
+                          json_node_copy (json_object_get_member (parts, "extensionsUsed")));
+  if (cubic)
+    json_object_set_member (root, "extensionsRequired",
+                            json_node_copy (json_object_get_member (parts, "extensionsRequired")));
+
+  JsonArray *meshes = json_object_get_array_member (root, "meshes");
+  for (guint i = 0; i < 2; i++)
+    {
+      JsonObject *mesh = json_array_get_object_element (meshes, i);
+      JsonArray *primitives = json_object_get_array_member (mesh, "primitives");
+      JsonObject *primitive = json_array_get_object_element (primitives, 0);
+      json_object_set_int_member (primitive, "material", 0);
+      if (i == 1)
+        {
+          json_object_remove_member (primitive, "targets");
+          json_object_remove_member (mesh, "weights");
+        }
+    }
+
+  const float linear_values[][4] = { { 1, 0, 0, 1 }, { 0, 1, 0, 0.5f } };
+  const float cubic_values[][4] = { { 0, 0, 0, 0 },      { 1, 0, 0, 1 },    { -1, 1, 0, -0.5f },
+                                    { -1, 1, 0, -0.5f }, { 0, 1, 0, 0.5f }, { 0, 0, 0, 0 } };
+  gsize size = cubic ? sizeof cubic_values : sizeof linear_values;
+  g_autofree char *encoded = g_base64_encode (
+      cubic ? (const guchar *) cubic_values : (const guchar *) linear_values, size);
+  g_autofree char *uri = g_strconcat ("data:application/octet-stream;base64,", encoded, NULL);
+  JsonObject *buffer = json_object_new ();
+  json_object_set_int_member (buffer, "byteLength", size);
+  json_object_set_string_member (buffer, "uri", uri);
+  json_array_add_object_element (json_object_get_array_member (root, "buffers"), buffer);
+  JsonObject *view = json_object_new ();
+  json_object_set_int_member (view, "buffer", 1);
+  json_object_set_int_member (view, "byteLength", size);
+  json_array_add_object_element (json_object_get_array_member (root, "bufferViews"), view);
+  JsonObject *accessor = json_object_new ();
+  json_object_set_int_member (accessor, "bufferView", 4);
+  json_object_set_int_member (accessor, "count", cubic ? 6 : 2);
+  json_object_set_int_member (accessor, "componentType", 5126);
+  json_object_set_string_member (accessor, "type", "VEC4");
+  json_array_add_object_element (json_object_get_array_member (root, "accessors"), accessor);
+
+  JsonObject *animation =
+      json_array_get_object_element (json_object_get_array_member (root, "animations"), 0);
+  JsonObject *sampler = json_object_new ();
+  json_object_set_int_member (sampler, "input", 2);
+  json_object_set_int_member (sampler, "output", 4);
+  if (cubic)
+    json_object_set_string_member (sampler, "interpolation", "CUBICSPLINE");
+  json_array_add_object_element (json_object_get_array_member (animation, "samplers"), sampler);
+  json_array_add_element (json_object_get_array_member (animation, "channels"),
+                          json_node_copy (json_object_get_member (parts, "channel")));
+
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+  g_assert_cmpint (gthree_animation_clip_get_n_tracks (clip), ==, 5);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  g_autoptr(GList) objects = gthree_object_find_by_type (scene, GTHREE_TYPE_MESH);
+  GthreeMaterial *a = gthree_mesh_get_material (objects->data, 0);
+  GthreeMaterial *b = gthree_mesh_get_material (objects->next->data, 0);
+  g_assert_true (a != b);
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (scene);
+  GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  for (GList *l = objects; l; l = l->next)
+    {
+      GthreeMaterial *material = gthree_mesh_get_material (l->data, 0);
+      const graphene_vec3_t *rgb =
+          gthree_mesh_standard_material_get_color (GTHREE_MESH_STANDARD_MATERIAL (material));
+      g_assert_cmpfloat (graphene_vec3_get_x (rgb), ==, 0.5f);
+      g_assert_cmpfloat (graphene_vec3_get_y (rgb), ==, 0.5f);
+      g_assert_cmpfloat (gthree_material_get_opacity (material), ==, 0.75f);
+    }
+  gthree_animation_action_stop (action);
+  g_assert_cmpfloat (gthree_material_get_opacity (a), ==, 1);
+  g_assert_cmpfloat (gthree_material_get_opacity (b), ==, 1);
+
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
+  g_autoptr(GthreeLoader) core = parse_fixture_with_options (parser, options);
+  g_assert_cmpint (gthree_animation_clip_get_n_tracks (gthree_loader_get_animation (core, 0)), ==,
+                   cubic ? 5 : 1);
 }
 
 static void
@@ -1271,6 +1379,10 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
+  g_test_add_data_func ("/loader/animation-pointer/base-color-linear", GINT_TO_POINTER (FALSE),
+                        animated_base_color);
+  g_test_add_data_func ("/loader/animation-pointer/base-color-cubic", GINT_TO_POINTER (TRUE),
+                        animated_base_color);
   g_test_add_data_func ("/loader/sparse/uint8", GINT_TO_POINTER (5121), sparse_accessor);
   g_test_add_data_func ("/loader/sparse/uint16", GINT_TO_POINTER (5123), sparse_accessor);
   g_test_add_data_func ("/loader/sparse/uint32", GINT_TO_POINTER (5125), sparse_accessor);

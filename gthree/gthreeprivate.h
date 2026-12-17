@@ -460,6 +460,12 @@ typedef struct {
   int by_clip_cache_index;
 } GthreeAnimationActionMixerData;
 
+void _gthree_keyframe_track_set_property_target (GthreeKeyframeTrack *track,
+                                                 GObject *target,
+                                                 const char *property_name);
+GObject *_gthree_keyframe_track_get_property_target (GthreeKeyframeTrack *track,
+                                                     const char **property_name);
+
 GthreeAnimationAction *_gthree_animation_action_new (GthreeAnimationMixer *mixer,
                                                      GthreeAnimationClip *clip,
                                                      GthreeObject *local_root);
