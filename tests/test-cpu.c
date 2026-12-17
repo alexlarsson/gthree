@@ -137,6 +137,63 @@ reverse_ping_pong (void)
 }
 
 static void
+record_marker (GthreeAnimationMixer *mixer,
+               GthreeAnimationAction *action,
+               const char *name,
+               float time,
+               int direction,
+               GString *events)
+{
+  g_assert_true (gthree_animation_mixer_get_root (mixer) ==
+                 gthree_animation_action_get_root (action));
+  g_assert_cmpfloat (time, >=, 0);
+  g_string_append_printf (events, "%s%c", name, direction > 0 ? '+' : '-');
+}
+
+static void
+animation_markers (void)
+{
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GthreeAnimationClip) clip = gthree_animation_clip_new ("markers", 0);
+  g_autoptr(GString) events = g_string_new (NULL);
+  g_signal_connect (mixer, "marker", G_CALLBACK (record_marker), events);
+  gthree_animation_clip_add_marker (clip, "a", 0.25f);
+  gthree_animation_clip_add_marker (clip, "end", 1);
+  gthree_animation_clip_add_marker (clip, "start", 0);
+  gthree_animation_clip_add_marker (clip, "b", 0.75f);
+  gthree_animation_clip_reset_duration (clip);
+  g_assert_cmpfloat (gthree_animation_clip_get_duration (clip), ==, 1);
+  gthree_animation_clip_add_marker (clip, "trimmed", 2);
+  gthree_animation_clip_trim (clip);
+  g_assert_cmpuint (gthree_animation_clip_get_n_markers (clip), ==, 4);
+
+  GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 2.5f);
+  g_assert_cmpstr (events->str, ==, "start+a+b+end+start+a+b+end+start+a+");
+
+  g_string_truncate (events, 0);
+  gthree_animation_mixer_set_time (mixer, 0.875f);
+  g_assert_cmpstr (events->str, ==, "");
+  gthree_animation_action_set_paused (action, TRUE);
+  gthree_animation_mixer_update (mixer, 1);
+  g_assert_cmpstr (events->str, ==, "");
+  gthree_animation_action_set_paused (action, FALSE);
+  gthree_animation_action_set_effective_time_scale (action, -1);
+  gthree_animation_mixer_update (mixer, 0.75f);
+  g_assert_cmpstr (events->str, ==, "b-a-");
+
+  g_string_truncate (events, 0);
+  gthree_animation_action_stop (action);
+  gthree_animation_action_set_effective_time_scale (action, 1);
+  gthree_animation_action_set_loop_mode (action, GTHREE_LOOP_MODE_PINGPONG, 2);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 2.75f);
+  g_assert_cmpstr (events->str, ==, "start+a+b+end+b-a-start-");
+}
+
+static void
 named_property_bindings (void)
 {
   const float times_data[] = { 0, 1 };
@@ -597,6 +654,7 @@ main (int argc, char **argv)
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/animation/named-property-bindings", named_property_bindings);
+  g_test_add_func ("/animation/markers", animation_markers);
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   g_test_add_func ("/mesh/instance-colors", instance_colors);
   g_test_add_func ("/mesh/instance-picking", instance_picking);

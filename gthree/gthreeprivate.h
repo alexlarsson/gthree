@@ -471,6 +471,12 @@ gboolean _gthree_keyframe_track_requires_named_binding (GthreeKeyframeTrack *tra
 GthreeAnimationAction *_gthree_animation_action_new (GthreeAnimationMixer *mixer,
                                                      GthreeAnimationClip *clip,
                                                      GthreeObject *local_root);
+gboolean _gthree_animation_mixer_collects_markers (GthreeAnimationMixer *mixer);
+void _gthree_animation_mixer_queue_marker (GthreeAnimationMixer *mixer,
+                                           GthreeAnimationAction *action,
+                                           const char *name,
+                                           float time,
+                                           int direction);
 
 void _gthree_animation_action_update (GthreeAnimationAction *action,
                                       float time,

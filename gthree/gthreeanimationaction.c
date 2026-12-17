@@ -34,6 +34,7 @@ typedef struct {
   // scaled local time of the action
   // gets clamped or wrapped to 0..clip.duration according to loop
   float time;
+  gboolean markers_started;
 
   float time_scale;
   float effective_time_scale;
@@ -217,6 +218,7 @@ gthree_animation_action_reset (GthreeAnimationAction *action)
   priv->enabled = TRUE;
   priv->time = 0; // restart_clip
   priv->loop_count = -1;
+  priv->markers_started = FALSE;
   priv->start_time = 0;
   priv->start_time_set = FALSE;
 
@@ -336,6 +338,7 @@ gthree_animation_action_set_time (GthreeAnimationAction *action, float time)
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
 
   priv->time = time;
+  priv->markers_started = TRUE;
 }
 
 float
@@ -807,143 +810,161 @@ _gthree_animation_action_update_time_scale (GthreeAnimationAction *action, float
   return time_scale;
 }
 
+static void
+queue_marker_segment (GthreeAnimationAction *action,
+                      float from,
+                      float to,
+                      int direction,
+                      gboolean include_start)
+{
+  GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
+  guint count = gthree_animation_clip_get_n_markers (priv->clip);
+  for (guint i = 0; i < count; i++)
+    {
+      float time;
+      guint index = direction > 0 ? i : count - i - 1;
+      const char *name = gthree_animation_clip_get_marker (priv->clip, index, &time);
+      if ((time == from && include_start) ||
+          (direction > 0 ? time > from && time <= to : time < from && time >= to))
+        _gthree_animation_mixer_queue_marker (priv->mixer, action, name, time, direction);
+    }
+}
+
+static void
+queue_marker_crossings (GthreeAnimationAction *action,
+                        float from,
+                        float to,
+                        int loop_count,
+                        int wraps,
+                        int direction,
+                        gboolean ping_pong)
+{
+  GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
+  gboolean include_start = !priv->markers_started;
+  priv->markers_started = TRUE;
+
+  if (!_gthree_animation_mixer_collects_markers (priv->mixer) ||
+      gthree_animation_clip_get_n_markers (priv->clip) == 0)
+    return;
+
+  float duration = gthree_animation_clip_get_duration (priv->clip);
+  float start = direction > 0 ? 0 : duration;
+  float end = direction > 0 ? duration : 0;
+  from = CLAMP (from, 0, duration);
+
+  for (int pass = 0;; pass++, loop_count++)
+    {
+      float segment_end = pass == wraps ? to : end;
+      if (ping_pong && (loop_count & 1))
+        queue_marker_segment (action, duration - from, duration - segment_end, -direction,
+                              include_start);
+      else
+        queue_marker_segment (action, from, segment_end, direction, include_start);
+
+      if (pass == wraps)
+        break;
+
+      from = start;
+      include_start = !ping_pong;
+    }
+}
+
 float
 _gthree_animation_action_update_time (GthreeAnimationAction *action, float delta_time)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
-  float time = priv->time + delta_time;
-  float duration = gthree_animation_clip_get_duration (priv->clip);
+  float previous = priv->time;
+  float time = previous + delta_time;
+  float duration = MAX (0, gthree_animation_clip_get_duration (priv->clip));
   GthreeLoopMode loop = priv->loop_mode;
   int loop_count = priv->loop_count;
   gboolean ping_pong = loop == GTHREE_LOOP_MODE_PINGPONG;
+  int direction = delta_time > 0 ? 1 : -1;
 
   if (delta_time == 0)
-    {
-      if (loop_count == -1)
-        return time;
-      return (ping_pong && (loop_count & 1) == 1) ? duration - time : time;
-    }
+    return (ping_pong && loop_count >= 0 && (loop_count & 1)) ? duration - time : time;
 
-  if (loop == GTHREE_LOOP_MODE_ONCE)
+  if (loop == GTHREE_LOOP_MODE_ONCE || duration == 0)
     {
       if (loop_count == -1)
         {
-          // just started
           priv->loop_count = 0;
           _gthree_animation_action_set_endings (action, TRUE, TRUE, FALSE);
         }
 
-      {
-        gboolean handled_stop = FALSE;
-        if (time >= duration)
-          {
-            time = duration;
-          }
-        else if (time < 0)
-          {
-            time = 0;
-          }
-        else
-          {
-            priv->time = time;
-            handled_stop = TRUE;
-          }
+      gboolean finished = time >= duration || time < 0;
+      priv->time = CLAMP (time, 0, duration);
+      queue_marker_crossings (action, previous, priv->time, 0, 0, direction, FALSE);
 
-        if (!handled_stop)
-          {
-            if (priv->clamp_when_finished)
-              priv->paused = TRUE;
-            else
-              priv->enabled = FALSE;
-            priv->time = time;
-
-            _gthree_animation_mixer_displatch_finished (priv->mixer, action,
-                                                        delta_time < 0 ? -1 : 1);
-          }
-      }
-    }
-  else
-    {
-      // repetitive Repeat or PingPong
-      if (loop_count == -1)
+      if (finished)
         {
-          // just started
-          if (delta_time >= 0)
-            {
-              loop_count = 0;
-              _gthree_animation_action_set_endings (action, TRUE, priv->repetitions == 0,
-                                                    ping_pong);
-            }
+          if (priv->clamp_when_finished)
+            priv->paused = TRUE;
           else
-            {
-              // when looping in reverse direction, the initial
-              // transition through zero counts as a repetition,
-              // so leave loopCount at -1
-              _gthree_animation_action_set_endings (action, priv->repetitions == 0, TRUE,
-                                                    ping_pong);
-            }
+            priv->enabled = FALSE;
+          _gthree_animation_mixer_displatch_finished (priv->mixer, action, direction);
         }
 
-      if (time >= duration || time < 0)
+      return CLAMP (time, 0, duration);
+    }
+
+  if (loop_count == -1)
+    {
+      if (direction > 0)
         {
-          int pending;
-          // wrap around
-          float loop_delta = floorf (time / duration); // signed
-          time -= duration * loop_delta;
-
-          loop_count += (int) fabsf (loop_delta);
-
-          if (priv->repetitions < 0)
-            pending = G_MAXINT; // priv->repetitions == -1 => infinite repetitions
-          else
-            pending = priv->repetitions - loop_count;
-          if (pending <= 0)
-            {
-              // have to stop (switch state, clamp time, fire event)
-              if (priv->clamp_when_finished)
-                priv->paused = TRUE;
-              else
-                priv->enabled = FALSE;
-
-              time = delta_time > 0 ? duration : 0;
-              priv->time = time;
-
-              _gthree_animation_mixer_displatch_finished (priv->mixer, action,
-                                                          delta_time > 0 ? 1 : -1);
-            }
-          else
-            {
-              // keep running
-              if (pending == 1)
-                {
-                  // entering the last round
-                  gboolean at_start = delta_time < 0;
-                  _gthree_animation_action_set_endings (action, at_start, !at_start, ping_pong);
-                }
-              else
-                {
-                  _gthree_animation_action_set_endings (action, FALSE, FALSE, ping_pong);
-                }
-
-              priv->loop_count = loop_count;
-              priv->time = time;
-              _gthree_animation_mixer_displatch_loop (priv->mixer, action, (int) loop_delta);
-            }
+          loop_count = 0;
+          _gthree_animation_action_set_endings (action, TRUE, priv->repetitions == 0, ping_pong);
         }
       else
         {
-          priv->loop_count = loop_count;
-          priv->time = time;
-        }
-
-      if (ping_pong && (loop_count & 1) == 1)
-        {
-          // invert time for the "pong round"
-          return duration - time;
+          // The initial wrap in reverse enters pass zero.
+          _gthree_animation_action_set_endings (action, priv->repetitions == 0, TRUE, ping_pong);
         }
     }
 
-  return time;
+  int start_loop_count = loop_count;
+  if (time >= duration || time < 0)
+    {
+      int loop_delta = (int) floorf (time / duration);
+      time -= duration * loop_delta;
+      int wraps = ABS (loop_delta);
+      loop_count += wraps;
+
+      if (priv->repetitions >= 0 && loop_count >= priv->repetitions)
+        {
+          loop_count = MAX (start_loop_count, priv->repetitions - 1);
+          time = direction > 0 ? duration : 0;
+          priv->time = time;
+          priv->loop_count = loop_count;
+          queue_marker_crossings (action, previous, time, start_loop_count,
+                                  loop_count - start_loop_count, direction, ping_pong);
+
+          if (priv->clamp_when_finished)
+            priv->paused = TRUE;
+          else
+            priv->enabled = FALSE;
+          _gthree_animation_mixer_displatch_finished (priv->mixer, action, direction);
+        }
+      else
+        {
+          gboolean last_pass = priv->repetitions >= 0 && priv->repetitions - loop_count == 1;
+          _gthree_animation_action_set_endings (action, last_pass && direction < 0,
+                                                last_pass && direction > 0, ping_pong);
+          priv->loop_count = loop_count;
+          priv->time = time;
+          queue_marker_crossings (action, previous, time, start_loop_count, wraps, direction,
+                                  ping_pong);
+          _gthree_animation_mixer_displatch_loop (priv->mixer, action, loop_delta);
+        }
+    }
+  else
+    {
+      priv->loop_count = loop_count;
+      priv->time = time;
+      queue_marker_crossings (action, previous, time, start_loop_count, 0, direction, ping_pong);
+    }
+
+  return (ping_pong && (loop_count & 1)) ? duration - time : time;
 }
 
 void

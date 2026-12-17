@@ -39,6 +39,12 @@ GthreeAnimationClip *gthree_animation_clip_new (const char *name, float duration
 GTHREE_API
 void gthree_animation_clip_add_track (GthreeAnimationClip *clip, GthreeKeyframeTrack *track);
 GTHREE_API
+void gthree_animation_clip_add_marker (GthreeAnimationClip *clip, const char *name, float time);
+GTHREE_API
+guint gthree_animation_clip_get_n_markers (GthreeAnimationClip *clip);
+GTHREE_API
+const char *gthree_animation_clip_get_marker (GthreeAnimationClip *clip, guint index, float *time);
+GTHREE_API
 void gthree_animation_clip_reset_duration (GthreeAnimationClip *clip);
 GTHREE_API
 void gthree_animation_clip_optimize (GthreeAnimationClip *clip);

@@ -16,11 +16,24 @@
 
 typedef struct {
   char *name;
+  float time;
+} ClipMarker;
+
+typedef struct {
+  char *name;
   float duration;
   GPtrArray *tracks;
+  GArray *markers;
 } GthreeAnimationClipPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeAnimationClip, gthree_animation_clip, G_TYPE_OBJECT)
+
+static void
+clear_marker (gpointer data)
+{
+  ClipMarker *marker = data;
+  g_free (marker->name);
+}
 
 static void
 gthree_animation_clip_init (GthreeAnimationClip *clip)
@@ -28,6 +41,8 @@ gthree_animation_clip_init (GthreeAnimationClip *clip)
   GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
 
   priv->tracks = g_ptr_array_new_with_free_func (g_object_unref);
+  priv->markers = g_array_new (FALSE, FALSE, sizeof (ClipMarker));
+  g_array_set_clear_func (priv->markers, clear_marker);
 }
 
 static void
@@ -38,6 +53,7 @@ gthree_animation_clip_finalize (GObject *obj)
 
   g_free (priv->name);
   g_ptr_array_unref (priv->tracks);
+  g_array_unref (priv->markers);
 
   G_OBJECT_CLASS (gthree_animation_clip_parent_class)->finalize (obj);
 }
@@ -87,11 +103,67 @@ gthree_animation_clip_add_track (GthreeAnimationClip *clip, GthreeKeyframeTrack 
 }
 
 /**
+ * gthree_animation_clip_add_marker:
+ * @clip: an animation clip
+ * @name: the marker name
+ * @time: a finite, nonnegative clip time in seconds
+ *
+ * Adds a marker without changing the duration. Call
+ * gthree_animation_clip_reset_duration() to include it in the duration.
+ * The mixer emits GthreeAnimationMixer::marker when playback crosses it.
+ */
+void
+gthree_animation_clip_add_marker (GthreeAnimationClip *clip, const char *name, float time)
+{
+  GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
+  g_return_if_fail (name && *name);
+  g_return_if_fail (isfinite (time) && time >= 0);
+
+  guint i = priv->markers->len;
+  while (i > 0 && g_array_index (priv->markers, ClipMarker, i - 1).time > time)
+    i--;
+  ClipMarker marker = { g_strdup (name), time };
+  g_array_insert_val (priv->markers, i, marker);
+}
+
+/**
+ * gthree_animation_clip_get_n_markers:
+ * @clip: an animation clip
+ *
+ * Returns: the number of markers in the clip
+ */
+guint
+gthree_animation_clip_get_n_markers (GthreeAnimationClip *clip)
+{
+  GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
+  return priv->markers->len;
+}
+
+/**
+ * gthree_animation_clip_get_marker:
+ * @clip: an animation clip
+ * @index: a zero-based index in ascending time order
+ * @time: (out) (optional): return location for the marker time
+ *
+ * Returns: (transfer none): the marker name owned by @clip
+ */
+const char *
+gthree_animation_clip_get_marker (GthreeAnimationClip *clip, guint index, float *time)
+{
+  GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
+  g_return_val_if_fail (index < priv->markers->len, NULL);
+
+  ClipMarker *marker = &g_array_index (priv->markers, ClipMarker, index);
+  if (time)
+    *time = marker->time;
+  return marker->name;
+}
+
+/**
  * gthree_animation_clip_reset_duration:
  * @clip: an animation clip
  *
- * Sets the duration to the latest keyframe time across all tracks, or zero when there are no
- * tracks.
+ * Sets the duration to the latest keyframe or marker time, or zero when the clip is empty.
  */
 void
 gthree_animation_clip_reset_duration (GthreeAnimationClip *clip)
@@ -107,6 +179,9 @@ gthree_animation_clip_reset_duration (GthreeAnimationClip *clip)
       duration = MAX (duration, track_time);
     }
 
+  if (priv->markers->len)
+    duration =
+        MAX (duration, g_array_index (priv->markers, ClipMarker, priv->markers->len - 1).time);
   priv->duration = duration;
 }
 
@@ -127,7 +202,7 @@ gthree_animation_clip_optimize (GthreeAnimationClip *clip)
  * gthree_animation_clip_trim:
  * @clip: an animation clip
  *
- * Trims every track to the current clip duration, starting at time zero.
+ * Trims every track to the current clip duration and removes markers beyond it.
  */
 void
 gthree_animation_clip_trim (GthreeAnimationClip *clip)
@@ -140,6 +215,11 @@ gthree_animation_clip_trim (GthreeAnimationClip *clip)
       GthreeKeyframeTrack *track = g_ptr_array_index (priv->tracks, i);
       gthree_keyframe_track_trim (track, 0, priv->duration);
     }
+
+  guint count = priv->markers->len;
+  while (count > 0 && g_array_index (priv->markers, ClipMarker, count - 1).time > priv->duration)
+    count--;
+  g_array_set_size (priv->markers, count);
 }
 
 const char *

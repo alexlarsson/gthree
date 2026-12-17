@@ -21,6 +21,7 @@
 enum {
   LOOP,
   FINISHED,
+  MARKER,
 
   LAST_SIGNAL
 };
@@ -28,6 +29,22 @@ enum {
 static guint signals[LAST_SIGNAL] = {
   0,
 };
+
+typedef struct {
+  GthreeAnimationAction *action;
+  char *name;
+  float time;
+  int direction;
+} MarkerEvent;
+
+static void
+marker_event_free (gpointer data)
+{
+  MarkerEvent *event = data;
+  g_object_unref (event->action);
+  g_free (event->name);
+  g_free (event);
+}
 
 typedef struct {
   GPtrArray *known_actions;   // Array< AnimationAction > - used as prototypes
@@ -58,6 +75,8 @@ typedef struct {
   int accu_index;
   float time;
   float time_scale;
+  GPtrArray **marker_events;
+  gboolean seeking;
 
   /* memory manager */
   GPtrArray *actions; // 'n_active_actions' followed by inactive ones
@@ -145,6 +164,45 @@ gthree_animation_mixer_class_init (GthreeAnimationMixerClass *klass)
   signals[LOOP] = g_signal_new ("loop", G_TYPE_FROM_CLASS (obj_class), G_SIGNAL_RUN_LAST, 0, NULL,
                                 NULL, _gthree_marshal_VOID__POINTER_INT, G_TYPE_NONE, 2,
                                 GTHREE_TYPE_ANIMATION_ACTION, G_TYPE_INT);
+
+  /**
+   * GthreeAnimationMixer::marker:
+   * @mixer: the animation mixer
+   * @action: the action that crossed the marker
+   * @name: the marker name
+   * @time: the marker time within the clip in seconds
+   * @direction: 1 for forward playback or -1 for reverse playback
+   *
+   * Emitted after the mixer applies the update. Each action's markers are
+   * emitted in playback order, including across repeat loops and ping-pong turns.
+   * Seeking and paused playback do not emit markers.
+   */
+  signals[MARKER] = g_signal_new ("marker", G_TYPE_FROM_CLASS (obj_class), G_SIGNAL_RUN_LAST, 0,
+                                  NULL, NULL, NULL, G_TYPE_NONE, 4, GTHREE_TYPE_ANIMATION_ACTION,
+                                  G_TYPE_STRING, G_TYPE_FLOAT, G_TYPE_INT);
+}
+
+gboolean
+_gthree_animation_mixer_collects_markers (GthreeAnimationMixer *mixer)
+{
+  GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
+  return priv->marker_events != NULL;
+}
+
+void
+_gthree_animation_mixer_queue_marker (GthreeAnimationMixer *mixer,
+                                      GthreeAnimationAction *action,
+                                      const char *name,
+                                      float time,
+                                      int direction)
+{
+  GthreeAnimationMixerPrivate *priv = gthree_animation_mixer_get_instance_private (mixer);
+  if (!*priv->marker_events)
+    *priv->marker_events = g_ptr_array_new_with_free_func (marker_event_free);
+
+  MarkerEvent *event = g_new (MarkerEvent, 1);
+  *event = (MarkerEvent){ g_object_ref (action), g_strdup (name), time, direction };
+  g_ptr_array_add (*priv->marker_events, event);
 }
 
 /**
@@ -823,6 +881,13 @@ gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
 
   float time, time_direction;
   int accu_index, i;
+  g_autoptr(GPtrArray) marker_events = NULL;
+  GPtrArray **previous_events = priv->marker_events;
+
+  priv->marker_events =
+      !priv->seeking && g_signal_has_handler_pending (mixer, signals[MARKER], 0, TRUE)
+          ? &marker_events
+          : NULL;
 
   delta_time *= priv->time_scale;
 
@@ -858,6 +923,15 @@ gthree_animation_mixer_update (GthreeAnimationMixer *mixer, float delta_time)
 
       gthree_property_mixer_apply (binding, accu_index);
     }
+
+  priv->marker_events = previous_events;
+  if (marker_events)
+    for (guint j = 0; j < marker_events->len; j++)
+      {
+        MarkerEvent *event = g_ptr_array_index (marker_events, j);
+        g_signal_emit (mixer, signals[MARKER], 0, event->action, event->name, event->time,
+                       event->direction);
+      }
 }
 
 // free all resources specific to a particular clip
@@ -968,7 +1042,10 @@ gthree_animation_mixer_set_time (GthreeAnimationMixer *mixer, float time)
       gthree_animation_action_set_time (action, 0);
     }
 
+  gboolean was_seeking = priv->seeking;
+  priv->seeking = TRUE;
   gthree_animation_mixer_update (mixer, time);
+  priv->seeking = was_seeking;
 }
 
 float
