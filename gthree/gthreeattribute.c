@@ -11,6 +11,9 @@
  * Describes one vertex or instance input to a shader. Attributes can have their own storage
  * or share a #GthreeAttributeArray for interleaved data. After editing shared backing
  * storage, mark the changed data so the renderer can upload it.
+ *
+ * Vector, point and component getters decode normalized integers as vertex inputs.
+ * The peek functions expose the underlying storage directly.
  */
 
 struct _GthreeAttributeArray {
@@ -940,7 +943,7 @@ gthree_attribute_new_with_array (const char *name, GthreeAttributeArray *array, 
  * @type: the scalar component type
  * @count: the number of items
  * @item_size: the number of scalar components per item
- * @normalized: whether integer components are normalized when read as floats by a shader
+ * @normalized: whether integer components are normalized when read as floats
  *
  * Allocates a packed attribute with its own backing array. For example, a position attribute
  * has three components per item and one item per vertex.
@@ -1488,11 +1491,42 @@ gthree_attribute_set_xyz (GthreeAttribute *attribute, guint index, float x, floa
   gthree_attribute_array_set_xyz (attribute->array, index, attribute->item_offset, x, y, z);
 }
 
+static inline void
+get_components (GthreeAttribute *attribute, guint index, float *values, guint count)
+{
+  GthreeAttributeArray *array = attribute->array;
+  if (array->type == GTHREE_ATTRIBUTE_TYPE_FLOAT)
+    {
+      memcpy (values, gthree_attribute_array_peek_float_at (array, index, attribute->item_offset),
+              count * sizeof (float));
+      return;
+    }
+
+  gthree_attribute_array_get_elements_as_float (array, index, attribute->item_offset, values,
+                                                count);
+  if (attribute->normalized && array->type != GTHREE_ATTRIBUTE_TYPE_DOUBLE)
+    {
+      static const float scales[] = {
+        [GTHREE_ATTRIBUTE_TYPE_UINT32] = 1.f / G_MAXUINT32,
+        [GTHREE_ATTRIBUTE_TYPE_INT32] = 1.f / G_MAXINT32,
+        [GTHREE_ATTRIBUTE_TYPE_UINT16] = 1.f / G_MAXUINT16,
+        [GTHREE_ATTRIBUTE_TYPE_INT16] = 1.f / G_MAXINT16,
+        [GTHREE_ATTRIBUTE_TYPE_UINT8] = 1.f / G_MAXUINT8,
+        [GTHREE_ATTRIBUTE_TYPE_INT8] = 1.f / G_MAXINT8,
+      };
+      for (guint i = 0; i < count; i++)
+        values[i] = MAX (values[i] * scales[array->type], -1.f);
+    }
+}
+
 void
 gthree_attribute_get_xyz (GthreeAttribute *attribute, guint index, float *x, float *y, float *z)
 {
-  g_assert (attribute->array);
-  gthree_attribute_array_get_xyz (attribute->array, index, attribute->item_offset, x, y, z);
+  float values[3];
+  get_components (attribute, index, values, 3);
+  *x = values[0];
+  *y = values[1];
+  *z = values[2];
 }
 
 void
@@ -1515,8 +1549,12 @@ gthree_attribute_get_xyzw (GthreeAttribute *attribute,
                            float *z,
                            float *w)
 {
-  g_assert (attribute->array);
-  gthree_attribute_array_get_xyzw (attribute->array, index, attribute->item_offset, x, y, z, w);
+  float values[4];
+  get_components (attribute, index, values, 4);
+  *x = values[0];
+  *y = values[1];
+  *z = values[2];
+  *w = values[3];
 }
 
 void
@@ -1536,8 +1574,9 @@ gthree_attribute_set_vec2 (GthreeAttribute *attribute, guint index, const graphe
 void
 gthree_attribute_get_vec2 (GthreeAttribute *attribute, guint index, graphene_vec2_t *vec2)
 {
-  g_assert (attribute->array);
-  gthree_attribute_array_get_vec2 (attribute->array, index, attribute->item_offset, vec2);
+  float values[2];
+  get_components (attribute, index, values, 2);
+  graphene_vec2_init_from_float (vec2, values);
 }
 
 void
@@ -1550,8 +1589,9 @@ gthree_attribute_set_vec3 (GthreeAttribute *attribute, guint index, const graphe
 void
 gthree_attribute_get_vec3 (GthreeAttribute *attribute, guint index, graphene_vec3_t *vec3)
 {
-  g_assert (attribute->array);
-  gthree_attribute_array_get_vec3 (attribute->array, index, attribute->item_offset, vec3);
+  float values[3];
+  get_components (attribute, index, values, 3);
+  graphene_vec3_init_from_float (vec3, values);
 }
 
 void
@@ -1564,8 +1604,9 @@ gthree_attribute_set_vec4 (GthreeAttribute *attribute, guint index, const graphe
 void
 gthree_attribute_get_vec4 (GthreeAttribute *attribute, guint index, graphene_vec4_t *vec4)
 {
-  g_assert (attribute->array);
-  gthree_attribute_array_get_vec4 (attribute->array, index, attribute->item_offset, vec4);
+  float values[4];
+  get_components (attribute, index, values, 4);
+  graphene_vec4_init_from_float (vec4, values);
 }
 
 void
@@ -1634,7 +1675,7 @@ gthree_attribute_get_uint (GthreeAttribute *attribute, guint index)
 void
 gthree_attribute_get_point3d (GthreeAttribute *attribute, guint index, graphene_point3d_t *point)
 {
-  gthree_attribute_array_get_point3d (attribute->array, index, attribute->item_offset, point);
+  gthree_attribute_get_xyz (attribute, index, &point->x, &point->y, &point->z);
 }
 
 static void

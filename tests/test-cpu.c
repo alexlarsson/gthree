@@ -2,6 +2,43 @@
 #include <math.h>
 
 static void
+integer_attribute_reads (void)
+{
+  g_autoptr(GthreeAttributeArray) array =
+                gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_INT16, 2, 5);
+  const gint16 data[] = { G_MININT16, 0, 16384, G_MAXINT16 };
+  memcpy (gthree_attribute_array_peek_int16_at (array, 1, 1), data, sizeof data);
+  g_autoptr(GthreeAttribute) raw =
+                gthree_attribute_new_with_array_interleaved ("raw", array, FALSE, 4, 1, 2);
+  g_autoptr(GthreeAttribute) normalized =
+                gthree_attribute_new_with_array_interleaved ("normalized", array, TRUE, 4, 1, 2);
+  graphene_point3d_t point;
+  gthree_attribute_get_point3d (raw, 1, &point);
+  g_assert_cmpfloat (point.x, ==, G_MININT16);
+  g_assert_cmpfloat (point.z, ==, 16384);
+
+  graphene_vec4_t vector;
+  gthree_attribute_get_vec4 (normalized, 1, &vector);
+  g_assert_cmpfloat (graphene_vec4_get_x (&vector), ==, -1);
+  g_assert_cmpfloat (graphene_vec4_get_z (&vector), ==, 16384.f / 32767);
+  g_assert_cmpfloat (graphene_vec4_get_w (&vector), ==, 1);
+  float x, y, z, w;
+  gthree_attribute_get_xyzw (normalized, 1, &x, &y, &z, &w);
+  g_assert_cmpfloat (x, ==, -1);
+  g_assert_cmpfloat (w, ==, 1);
+
+  g_autoptr(GthreeAttribute) uv =
+                gthree_attribute_new ("uv", GTHREE_ATTRIBUTE_TYPE_UINT8, 1, 2, TRUE);
+  guint8 *values = gthree_attribute_peek_uint8 (uv);
+  values[0] = 128;
+  values[1] = 255;
+  graphene_vec2_t coords;
+  gthree_attribute_get_vec2 (uv, 0, &coords);
+  g_assert_cmpfloat (graphene_vec2_get_x (&coords), ==, 128.f / 255);
+  g_assert_cmpfloat (graphene_vec2_get_y (&coords), ==, 1);
+}
+
+static void
 resized_normals (void)
 {
   const float vertices[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0 };
@@ -458,6 +495,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/environment/rotation-properties", environment_rotations);
   g_test_add_func ("/color/conversions", color_conversions);
+  g_test_add_func ("/attribute/integer-reads", integer_attribute_reads);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
