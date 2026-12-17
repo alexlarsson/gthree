@@ -384,10 +384,8 @@ extension_options (void)
 }
 
 static void
-optional_animation_pointer (void)
+add_pointer_channel (JsonObject *root, const char *path, int sampler)
 {
-  g_autoptr(JsonParser) parser = load_fixture ();
-  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
   JsonArray *used = json_array_new ();
   json_array_add_string_element (used, "KHR_animation_pointer");
   json_object_set_array_member (root, "extensionsUsed", used);
@@ -399,13 +397,21 @@ optional_animation_pointer (void)
   JsonObject *target = json_object_new ();
   JsonObject *extensions = json_object_new ();
   JsonObject *pointer = json_object_new ();
-  json_object_set_string_member (pointer, "pointer", "/extras/unsupported");
+  json_object_set_string_member (pointer, "pointer", path);
   json_object_set_object_member (extensions, "KHR_animation_pointer", pointer);
   json_object_set_object_member (target, "extensions", extensions);
   json_object_set_string_member (target, "path", "pointer");
   json_object_set_object_member (channel, "target", target);
-  json_object_set_int_member (channel, "sampler", 0);
+  json_object_set_int_member (channel, "sampler", sampler);
   json_array_add_object_element (channels, channel);
+}
+
+static void
+optional_animation_pointer (void)
+{
+  g_autoptr(JsonParser) parser = load_fixture ();
+  add_pointer_channel (json_node_get_object (json_parser_get_root (parser)), "/extras/unsupported",
+                       0);
 
   g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
                          "*Unsupported KHR_animation_pointer target /extras/unsupported*");
@@ -413,6 +419,59 @@ optional_animation_pointer (void)
   g_test_assert_expected_messages ();
   g_assert_cmpint (gthree_animation_clip_get_n_tracks (gthree_loader_get_animation (loader, 0)), ==,
                    1);
+}
+
+static char *
+resolve_gain_pointer (const char *pointer, gpointer user_data)
+{
+  g_assert_false (*(gboolean *) user_data);
+  return g_str_equal (pointer, "/extras/sound~1gain") ? g_strdup ("sound gain") : NULL;
+}
+
+static void
+notify_resolver_destroyed (gpointer user_data)
+{
+  *(gboolean *) user_data = TRUE;
+}
+
+static void
+custom_animation_pointer (void)
+{
+  gboolean destroyed = FALSE;
+  g_autoptr(JsonParser) parser = load_fixture ();
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  add_pointer_channel (root, "/extras/sound~1gain", 0);
+  JsonObject *extras = json_object_new ();
+  json_object_set_double_member (extras, "sound/gain", 1.0);
+  json_object_set_object_member (root, "extras", extras);
+
+  g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
+  gthree_loader_options_set_animation_pointer_resolver (options, resolve_gain_pointer, &destroyed,
+                                                        notify_resolver_destroyed);
+  g_autoptr(GthreeLoaderOptions) copy = gthree_loader_options_copy (options);
+  g_clear_pointer (&options, gthree_loader_options_free);
+  g_autoptr(GthreeLoader) loader = parse_fixture_with_options (parser, copy);
+  g_clear_pointer (&copy, gthree_loader_options_free);
+  g_assert_true (destroyed);
+
+  GthreeAnimationClip *clip = gthree_loader_get_animation (loader, 0);
+  g_assert_cmpint (gthree_animation_clip_get_n_tracks (clip), ==, 2);
+  g_assert_cmpstr (gthree_keyframe_track_get_name (gthree_animation_clip_get_track (clip, 1)), ==,
+                   "sound gain");
+  g_autoptr(GthreeAnimationMixer) mixer =
+                gthree_animation_mixer_new (GTHREE_OBJECT (gthree_loader_get_scene (loader, 0)));
+  g_autoptr(GthreeMeshBasicMaterial) gain = gthree_mesh_basic_material_new ();
+  GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_cmpfloat (gthree_material_get_opacity (GTHREE_MATERIAL (gain)), ==, 1);
+  gthree_animation_mixer_uncache_action (mixer, clip, NULL);
+  g_assert_true (gthree_animation_mixer_bind_property (mixer, NULL, "sound gain", G_OBJECT (gain),
+                                                       "opacity", NULL));
+  action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_cmpfloat (gthree_material_get_opacity (GTHREE_MATERIAL (gain)), ==, 0.5f);
 }
 
 static void
@@ -1379,6 +1438,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/zero-ior", zero_ior);
   g_test_add_func ("/loader/extension-options", extension_options);
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
+  g_test_add_func ("/loader/animation-pointer/custom", custom_animation_pointer);
   g_test_add_data_func ("/loader/animation-pointer/base-color-linear", GINT_TO_POINTER (FALSE),
                         animated_base_color);
   g_test_add_data_func ("/loader/animation-pointer/base-color-cubic", GINT_TO_POINTER (TRUE),

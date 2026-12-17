@@ -14,6 +14,7 @@ typedef struct {
   GthreeAttributeArray *tangents;
   GObject *target;
   const char *property_name;
+  gboolean requires_named_binding;
   GthreeInterpolationMode interpolation;
 } GthreeKeyframeTrackPrivate;
 
@@ -56,6 +57,20 @@ _gthree_keyframe_track_get_property_target (GthreeKeyframeTrack *track, const ch
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
   *property_name = priv->property_name;
   return priv->target;
+}
+
+void
+_gthree_keyframe_track_require_named_binding (GthreeKeyframeTrack *track)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  priv->requires_named_binding = TRUE;
+}
+
+gboolean
+_gthree_keyframe_track_requires_named_binding (GthreeKeyframeTrack *track)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  return priv->requires_named_binding;
 }
 
 const char *

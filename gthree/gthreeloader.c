@@ -44,9 +44,28 @@
  */
 #endif
 
+typedef struct {
+  int ref_count;
+  GthreeLoaderAnimationPointerResolver resolve;
+  gpointer user_data;
+  GDestroyNotify destroy;
+} AnimationPointerResolver;
+
 struct _GthreeLoaderOptions {
   gboolean ignore_optional_extensions;
+  AnimationPointerResolver *animation_pointer_resolver;
 };
+
+static void
+animation_pointer_resolver_unref (AnimationPointerResolver *resolver)
+{
+  if (g_atomic_int_dec_and_test (&resolver->ref_count))
+    {
+      if (resolver->destroy)
+        resolver->destroy (resolver->user_data);
+      g_free (resolver);
+    }
+}
 
 G_DEFINE_BOXED_TYPE (GthreeLoaderOptions,
                      gthree_loader_options,
@@ -75,6 +94,8 @@ gthree_loader_options_copy (const GthreeLoaderOptions *options)
 {
   GthreeLoaderOptions *copy = gthree_loader_options_new ();
   *copy = *options;
+  if (copy->animation_pointer_resolver)
+    g_atomic_int_inc (&copy->animation_pointer_resolver->ref_count);
   return copy;
 }
 
@@ -87,6 +108,8 @@ gthree_loader_options_copy (const GthreeLoaderOptions *options)
 void
 gthree_loader_options_free (GthreeLoaderOptions *options)
 {
+  if (options)
+    g_clear_pointer (&options->animation_pointer_resolver, animation_pointer_resolver_unref);
   g_free (options);
 }
 
@@ -115,6 +138,35 @@ void
 gthree_loader_options_set_ignore_optional_extensions (GthreeLoaderOptions *options, gboolean ignore)
 {
   options->ignore_optional_extensions = !!ignore;
+}
+
+/**
+ * gthree_loader_options_set_animation_pointer_resolver:
+ * @options: the loader options
+ * @resolver: (nullable) (scope notified) (closure user_data) (destroy destroy): the resolver
+ * @user_data: (nullable): data passed to @resolver
+ * @destroy: (nullable): called when the last options copy releases @user_data
+ *
+ * Sets or clears the resolver for application-specific animation pointers.
+ * The loader invokes it synchronously during glTF parsing.
+ */
+void
+gthree_loader_options_set_animation_pointer_resolver (GthreeLoaderOptions *options,
+                                                      GthreeLoaderAnimationPointerResolver resolver,
+                                                      gpointer user_data,
+                                                      GDestroyNotify destroy)
+{
+  AnimationPointerResolver *binding = NULL;
+  if (resolver)
+    {
+      binding = g_new (AnimationPointerResolver, 1);
+      *binding = (AnimationPointerResolver){ 1, resolver, user_data, destroy };
+    }
+
+  AnimationPointerResolver *previous = options->animation_pointer_resolver;
+  options->animation_pointer_resolver = binding;
+  if (previous)
+    animation_pointer_resolver_unref (previous);
 }
 
 /* TODO:
@@ -3318,7 +3370,10 @@ copy_animation_track_sample (Accessor *accessor,
 }
 
 static gboolean
-parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
+parse_animations (GthreeLoader *loader,
+                  JsonObject *root,
+                  const GthreeLoaderOptions *options,
+                  GError **error)
 {
   GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
   JsonArray *animations_j = NULL;
@@ -3327,6 +3382,12 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
 
   if (!json_object_has_member (root, "animations"))
     return TRUE;
+
+  g_autoptr(GthreeLoaderOptions) resolver_options = options && options->animation_pointer_resolver
+                                                        ? gthree_loader_options_copy (options)
+                                                        : NULL;
+  AnimationPointerResolver *resolver =
+      resolver_options ? resolver_options->animation_pointer_resolver : NULL;
 
   animations_j = json_object_get_array_member (root, "animations");
   len = json_array_get_length (animations_j);
@@ -3356,6 +3417,7 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
           int pointer_item_size = 0;
           const char *target_path = NULL;
           const char *pointer = NULL;
+          g_autofree char *custom_track_name = NULL;
           GthreeObject *target_node = NULL;
           const char *gthree_target_path = NULL;
           const char *target_name = NULL;
@@ -3408,7 +3470,11 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
               properties = g_array_new (FALSE, FALSE, sizeof (AnimationPropertyTarget));
               if (g_strv_length (parts) >= 3 && g_str_equal (parts[0], "materials"))
                 pointer_item_size = resolve_material_pointer (priv, root, parts, properties);
-              if (!pointer_item_size)
+              if (!pointer_item_size && resolver)
+                custom_track_name = resolver->resolve (pointer, resolver->user_data);
+              if (custom_track_name && !*custom_track_name)
+                g_clear_pointer (&custom_track_name, g_free);
+              if (!pointer_item_size && !custom_track_name)
                 {
                   if (required)
                     {
@@ -3447,7 +3513,7 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
               continue;
             }
 
-          if (!pointer_item_size)
+          if (!pointer_item_size && !custom_track_name)
             {
               target_node_index = get_uint_member (target_j, "node", -1);
               if (target_node_index < 0 || target_node_index >= priv->nodes->len)
@@ -3476,6 +3542,17 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
               return FALSE;
             }
           output_accessor = g_ptr_array_index (priv->accessors, output_id);
+          if (custom_track_name)
+            {
+              if (output_accessor->item_size < 1 || output_accessor->item_size > 4)
+                {
+                  g_set_error_literal (
+                      error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                      "Custom animation pointers require scalar or vector samples");
+                  return FALSE;
+                }
+              pointer_item_size = output_accessor->item_size;
+            }
 
           if (json_object_has_member (sampler_j, "interpolation"))
             {
@@ -3571,21 +3648,27 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
           else if (target_node)
             g_ptr_array_add (target_names, (char *) target_name);
 
-          guint target_count = properties ? properties->len : target_names->len;
+          guint target_count =
+              custom_track_name ? 1 : (properties ? properties->len : target_names->len);
           for (k = 0; k < target_count; k++)
             {
               AnimationPropertyTarget *property =
-                  properties ? &g_array_index (properties, AnimationPropertyTarget, k) : NULL;
+                  properties && !custom_track_name
+                      ? &g_array_index (properties, AnimationPropertyTarget, k)
+                      : NULL;
               g_autofree char *track_name =
-                  property ? g_strdup_printf ("%s.%u.%s", pointer, k, property->property)
-                           : g_strdup_printf ("%s.%s", (char *) g_ptr_array_index (target_names, k),
-                                              gthree_target_path);
+                  custom_track_name ? g_strdup (custom_track_name)
+                  : property
+                      ? g_strdup_printf ("%s.%u.%s", pointer, k, property->property)
+                      : g_strdup_printf ("%s.%s", (char *) g_ptr_array_index (target_names, k),
+                                         gthree_target_path);
               g_autoptr(GthreeKeyframeTrack) track = NULL;
               int value_size = property ? property->size : item_size * items_per_sample;
               int offset = property ? property->offset : 0;
               GthreeValueType track_type =
-                  property ? (value_size == 1 ? GTHREE_VALUE_TYPE_NUMBER : GTHREE_VALUE_TYPE_VECTOR)
-                           : value_type;
+                  pointer_item_size
+                      ? (value_size == 1 ? GTHREE_VALUE_TYPE_NUMBER : GTHREE_VALUE_TYPE_VECTOR)
+                      : value_type;
               g_autoptr(GthreeAttributeArray) input_array =
                             gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, key_count, 1);
               float *input_data = gthree_attribute_array_peek_float (input_array);
@@ -3639,6 +3722,8 @@ parse_animations (GthreeLoader *loader, JsonObject *root, GError **error)
               if (property)
                 _gthree_keyframe_track_set_property_target (track, property->object,
                                                             property->property);
+              if (custom_track_name)
+                _gthree_keyframe_track_require_named_binding (track);
               gthree_keyframe_track_set_interpolation (track, interpolation_mode);
               if (tangents)
                 gthree_keyframe_track_set_cubic_spline (track, tangents);
@@ -3782,7 +3867,7 @@ gthree_loader_parse_gltf (GBytes *data,
   if (!parse_scenes (loader, root, error))
     return NULL;
 
-  if (!parse_animations (loader, root, error))
+  if (!parse_animations (loader, root, options, error))
     return NULL;
 
   return g_steal_pointer (&loader);

@@ -29,6 +29,19 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeLoader, g_object_unref)
 
 typedef struct _GthreeLoaderOptions GthreeLoaderOptions;
 
+/**
+ * GthreeLoaderAnimationPointerResolver:
+ * @pointer: the glTF JSON Pointer
+ * @user_data: (closure): user data for the resolver
+ *
+ * Maps an application-specific pointer to a track name. The loader calls the
+ * resolver for pointers it does not handle. The resulting track is played when
+ * the application registers a property with gthree_animation_mixer_bind_property().
+ *
+ * Returns: (transfer full) (nullable): an allocated track name, or `NULL` to skip this pointer
+ */
+typedef char *(*GthreeLoaderAnimationPointerResolver) (const char *pointer, gpointer user_data);
+
 #define GTHREE_TYPE_LOADER_OPTIONS (gthree_loader_options_get_type ())
 
 GTHREE_API
@@ -44,6 +57,12 @@ gboolean gthree_loader_options_get_ignore_optional_extensions (const GthreeLoade
 GTHREE_API
 void gthree_loader_options_set_ignore_optional_extensions (GthreeLoaderOptions *options,
                                                            gboolean ignore);
+GTHREE_API
+void
+gthree_loader_options_set_animation_pointer_resolver (GthreeLoaderOptions *options,
+                                                      GthreeLoaderAnimationPointerResolver resolver,
+                                                      gpointer user_data,
+                                                      GDestroyNotify destroy);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeLoaderOptions, gthree_loader_options_free)
 

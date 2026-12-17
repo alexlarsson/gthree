@@ -465,6 +465,8 @@ void _gthree_keyframe_track_set_property_target (GthreeKeyframeTrack *track,
                                                  const char *property_name);
 GObject *_gthree_keyframe_track_get_property_target (GthreeKeyframeTrack *track,
                                                      const char **property_name);
+void _gthree_keyframe_track_require_named_binding (GthreeKeyframeTrack *track);
+gboolean _gthree_keyframe_track_requires_named_binding (GthreeKeyframeTrack *track);
 
 GthreeAnimationAction *_gthree_animation_action_new (GthreeAnimationMixer *mixer,
                                                      GthreeAnimationClip *clip,

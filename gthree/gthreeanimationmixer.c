@@ -444,6 +444,8 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimatio
 
       GthreePropertyBinding *property =
           properties ? g_hash_table_lookup (properties, track_name) : NULL;
+      if (!property && _gthree_keyframe_track_requires_named_binding (track))
+        continue;
       g_autoptr(GthreePropertyBinding) imported_binding = NULL;
       const char *property_name;
       GObject *target = _gthree_keyframe_track_get_property_target (track, &property_name);
