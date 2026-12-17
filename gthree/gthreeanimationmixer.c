@@ -467,19 +467,46 @@ gthree_animation_mixer_bind_property (GthreeAnimationMixer *mixer,
 }
 
 static gboolean
-root_uses_material (GthreeObject *root, GObject *material)
+material_uses_resource (GthreeMaterial *material, GObject *target)
+{
+  if (G_OBJECT (material) == target)
+    return TRUE;
+  if (!material || !GTHREE_IS_TEXTURE (target))
+    return FALSE;
+
+  guint count;
+  g_autofree GParamSpec **properties =
+      g_object_class_list_properties (G_OBJECT_GET_CLASS (material), &count);
+  for (guint i = 0; i < count; i++)
+    {
+      GParamSpec *property = properties[i];
+      if ((property->flags & G_PARAM_READABLE) &&
+          g_type_is_a (G_PARAM_SPEC_VALUE_TYPE (property), GTHREE_TYPE_TEXTURE))
+        {
+          g_auto (GValue) value = G_VALUE_INIT;
+          g_value_init (&value, G_PARAM_SPEC_VALUE_TYPE (property));
+          g_object_get_property (G_OBJECT (material), property->name, &value);
+          if (g_value_get_object (&value) == target)
+            return TRUE;
+        }
+    }
+  return FALSE;
+}
+
+static gboolean
+root_uses_mesh_resource (GthreeObject *root, GObject *target)
 {
   if (GTHREE_IS_MESH (root))
     {
       GthreeMesh *mesh = GTHREE_MESH (root);
       for (int i = 0; i < gthree_mesh_get_n_materials (mesh); i++)
-        if (G_OBJECT (gthree_mesh_get_material (mesh, i)) == material)
+        if (material_uses_resource (gthree_mesh_get_material (mesh, i), target))
           return TRUE;
     }
 
   for (GthreeObject *child = gthree_object_get_first_child (root); child;
        child = gthree_object_get_next_sibling (child))
-    if (root_uses_material (child, material))
+    if (root_uses_mesh_resource (child, target))
       return TRUE;
   return FALSE;
 }
@@ -488,7 +515,7 @@ static gboolean
 root_contains_target (GthreeObject *root, GObject *target)
 {
   if (!GTHREE_IS_OBJECT (target))
-    return root_uses_material (root, target);
+    return root_uses_mesh_resource (root, target);
 
   for (GthreeObject *object = GTHREE_OBJECT (target); object;
        object = gthree_object_get_parent (object))

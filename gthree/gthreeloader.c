@@ -199,6 +199,7 @@ typedef struct {
   GHashTable *final_materials_hash;
   GPtrArray *final_materials;
   GPtrArray *final_material_sources;
+  GHashTable *animated_textures;
 
   GthreeMaterial *default_material;
   gboolean ignore_optional_extensions;
@@ -691,6 +692,7 @@ gthree_loader_finalize (GObject *obj)
 
   g_ptr_array_unref (priv->final_materials);
   g_ptr_array_unref (priv->final_material_sources);
+  g_clear_pointer (&priv->animated_textures, g_hash_table_unref);
   g_hash_table_unref (priv->final_materials_hash);
 
   g_object_unref (priv->default_material);
@@ -1595,6 +1597,15 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
       return NULL;
     }
 
+  gboolean animated =
+      priv->animated_textures && g_hash_table_contains (priv->animated_textures, texture_def);
+  if (animated)
+    {
+      GthreeTexture *existing = g_hash_table_lookup (priv->animated_textures, texture_def);
+      if (existing)
+        return g_object_ref (existing);
+    }
+
   Texture *source = g_ptr_array_index (priv->textures, index);
   GdkPixbuf *image = source->image;
   g_autoptr(GthreeTexture) texture = gthree_texture_new_from_memory (
@@ -1642,6 +1653,12 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
             gthree_texture_set_channel (texture,
                                         json_object_get_int_member (transform, "texCoord"));
         }
+    }
+
+  if (animated)
+    {
+      g_hash_table_replace (priv->animated_textures, texture_def, g_object_ref (texture));
+      return g_steal_pointer (&texture);
     }
 
   for (guint i = 0; i < source->variants->len; i++)
@@ -3279,6 +3296,122 @@ pointer_array_index (const char *text, guint count)
   return index;
 }
 
+static JsonObject *
+get_animation_object_member (JsonObject *object, const char *member)
+{
+  JsonNode *node = object ? json_object_get_member (object, member) : NULL;
+  return node && JSON_NODE_HOLDS_OBJECT (node) ? json_node_get_object (node) : NULL;
+}
+
+static JsonObject *
+get_animated_texture_info (GthreeLoader *loader,
+                           JsonObject *root,
+                           char **parts,
+                           const char **property,
+                           int *size)
+{
+  guint length = g_strv_length (parts);
+  if (length < 6 || !g_str_equal (parts[0], "materials") ||
+      !g_str_equal (parts[length - 3], "extensions") ||
+      !g_str_equal (parts[length - 2], "KHR_texture_transform") ||
+      !json_object_has_member (root, "materials"))
+    return NULL;
+
+  const char *component = parts[length - 1];
+  if (g_str_equal (component, "rotation"))
+    {
+      *property = "rotation";
+      *size = 1;
+    }
+  else if (g_str_equal (component, "offset") || g_str_equal (component, "scale"))
+    {
+      *property = g_str_equal (component, "scale") ? "repeat" : "offset";
+      *size = 2;
+    }
+  else
+    return NULL;
+
+  JsonArray *materials = json_object_get_array_member (root, "materials");
+  gint64 index = pointer_array_index (parts[1], json_array_get_length (materials));
+  if (index < 0)
+    return NULL;
+
+  JsonObject *info = json_array_get_object_element (materials, index);
+  for (guint i = 2; i < length - 3; i++)
+    {
+      info = get_animation_object_member (info, parts[i]);
+      if (!info)
+        return NULL;
+    }
+
+  g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, info);
+  if (!get_animation_object_member (extensions, "KHR_texture_transform"))
+    return NULL;
+  return info;
+}
+
+static void
+animated_texture_unref (gpointer texture)
+{
+  if (texture)
+    g_object_unref (texture);
+}
+
+static void
+mark_animated_textures (GthreeLoader *loader, JsonObject *root)
+{
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  if (!json_object_has_member (root, "animations"))
+    return;
+
+  JsonArray *animations = json_object_get_array_member (root, "animations");
+  for (guint i = 0; i < json_array_get_length (animations); i++)
+    {
+      JsonObject *animation = json_array_get_object_element (animations, i);
+      JsonNode *channels_node = json_object_get_member (animation, "channels");
+      if (!channels_node || !JSON_NODE_HOLDS_ARRAY (channels_node))
+        continue;
+
+      JsonArray *channels = json_node_get_array (channels_node);
+      for (guint j = 0; j < json_array_get_length (channels); j++)
+        {
+          JsonNode *channel = json_array_get_element (channels, j);
+          JsonNode *target = JSON_NODE_HOLDS_OBJECT (channel)
+                                 ? json_object_get_member (json_node_get_object (channel), "target")
+                                 : NULL;
+          if (!target || !JSON_NODE_HOLDS_OBJECT (target))
+            continue;
+
+          JsonObject *target_object = json_node_get_object (target);
+          if (g_strcmp0 (get_json_string (json_object_get_member (target_object, "path")),
+                         "pointer") != 0)
+            continue;
+          g_autoptr(JsonObject) extensions = get_enabled_extensions (loader, target_object);
+          JsonNode *extension =
+              extensions ? json_object_get_member (extensions, "KHR_animation_pointer") : NULL;
+          if (!extension || !JSON_NODE_HOLDS_OBJECT (extension))
+            continue;
+
+          const char *pointer = get_json_string (
+              json_object_get_member (json_node_get_object (extension), "pointer"));
+          g_auto (GStrv) parts = parse_animation_pointer (pointer);
+          if (!parts)
+            continue;
+
+          const char *property;
+          int size;
+          JsonObject *info = get_animated_texture_info (loader, root, parts, &property, &size);
+          if (info)
+            {
+              if (!priv->animated_textures)
+                priv->animated_textures = g_hash_table_new_full (g_direct_hash, g_direct_equal,
+                                                                 NULL, animated_texture_unref);
+              g_hash_table_insert (priv->animated_textures, info, NULL);
+            }
+        }
+    }
+}
+
 static void
 add_animation_property (GArray *targets,
                         GObject *object,
@@ -3296,11 +3429,22 @@ add_animation_property (GArray *targets,
 }
 
 static int
-resolve_material_pointer (GthreeLoaderPrivate *priv,
-                          JsonObject *root,
-                          char **parts,
-                          GArray *targets)
+resolve_material_pointer (GthreeLoader *loader, JsonObject *root, char **parts, GArray *targets)
 {
+  GthreeLoaderPrivate *priv = gthree_loader_get_instance_private (loader);
+  if (priv->animated_textures)
+    {
+      const char *uv_property;
+      int uv_size;
+      JsonObject *info = get_animated_texture_info (loader, root, parts, &uv_property, &uv_size);
+      GObject *texture = info ? g_hash_table_lookup (priv->animated_textures, info) : NULL;
+      if (texture)
+        {
+          add_animation_property (targets, texture, uv_property, 0, 1);
+          return uv_size;
+        }
+    }
+
   gint64 index = pointer_array_index (parts[1], priv->materials->len);
   if (index < 0)
     return 0;
@@ -3312,7 +3456,7 @@ resolve_material_pointer (GthreeLoaderPrivate *priv,
   gboolean alpha = FALSE;
   guint length = g_strv_length (parts);
   if (length == 4 && g_str_equal (parts[2], "pbrMetallicRoughness") &&
-      JSON_NODE_HOLDS_OBJECT (json_object_get_member (definition, parts[2])))
+      get_animation_object_member (definition, parts[2]))
     {
       if (g_str_equal (parts[3], "baseColorFactor"))
         {
@@ -3338,8 +3482,7 @@ resolve_material_pointer (GthreeLoaderPrivate *priv,
       property = "alpha-test";
     }
   else if (length == 4 && g_str_equal (parts[2], "occlusionTexture") &&
-           g_str_equal (parts[3], "strength") &&
-           JSON_NODE_HOLDS_OBJECT (json_object_get_member (definition, parts[2])))
+           g_str_equal (parts[3], "strength") && get_animation_object_member (definition, parts[2]))
     property = "ao-map-intensity";
   else if (length == 5 && g_str_equal (parts[2], "extensions"))
     {
@@ -3371,9 +3514,8 @@ resolve_material_pointer (GthreeLoaderPrivate *priv,
         { "KHR_materials_volume", "attenuationDistance", "attenuation-distance", 1 },
         { "KHR_materials_volume", "thicknessFactor", "thickness", 1 },
       };
-      JsonNode *extensions = json_object_get_member (definition, "extensions");
-      if (!JSON_NODE_HOLDS_OBJECT (extensions) || !JSON_NODE_HOLDS_OBJECT (json_object_get_member (
-                                                      json_node_get_object (extensions), parts[3])))
+      JsonObject *extensions = get_animation_object_member (definition, "extensions");
+      if (!get_animation_object_member (extensions, parts[3]))
         return 0;
       if (priv->ignore_optional_extensions &&
           !g_strv_contains ((const char *const *) priv->extensions_required, parts[3]))
@@ -3596,7 +3738,7 @@ parse_animations (GthreeLoader *loader,
               if (!extension && priv->ignore_optional_extensions && !required)
                 continue;
 
-              pointer = JSON_NODE_HOLDS_OBJECT (extension)
+              pointer = extension && JSON_NODE_HOLDS_OBJECT (extension)
                             ? get_json_string (json_object_get_member (
                                   json_node_get_object (extension), "pointer"))
                             : NULL;
@@ -3639,7 +3781,7 @@ parse_animations (GthreeLoader *loader,
                 {
                   properties = g_array_new (FALSE, FALSE, sizeof (AnimationPropertyTarget));
                   if (n_parts >= 3 && g_str_equal (parts[0], "materials"))
-                    pointer_item_size = resolve_material_pointer (priv, root, parts, properties);
+                    pointer_item_size = resolve_material_pointer (loader, root, parts, properties);
                   else if (n_parts == 4 && g_str_equal (parts[0], "cameras"))
                     pointer_item_size = resolve_camera_pointer (priv, parts, properties);
                   else if (n_parts == 5 && g_str_equal (parts[0], "extensions") &&
@@ -4036,6 +4178,8 @@ gthree_loader_parse_gltf (GBytes *data,
   if (!parse_textures (loader, root, base_path, error))
     return NULL;
 
+  mark_animated_textures (loader, root);
+
   if (!parse_materials (loader, root, error))
     return NULL;
 
@@ -4059,6 +4203,8 @@ gthree_loader_parse_gltf (GBytes *data,
 
   if (!parse_animations (loader, root, options, error))
     return NULL;
+
+  g_clear_pointer (&priv->animated_textures, g_hash_table_unref);
 
   return g_steal_pointer (&loader);
 }

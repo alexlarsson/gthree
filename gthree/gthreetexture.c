@@ -1,4 +1,5 @@
 #include <math.h>
+#include <graphene-gobject.h>
 #include <epoxy/gl.h>
 #include <epoxy/egl.h>
 
@@ -31,6 +32,9 @@ enum {
   PROP_WIDTH,
   PROP_HEIGHT,
   PROP_MEMORY_FORMAT,
+  PROP_OFFSET,
+  PROP_REPEAT,
+  PROP_ROTATION,
   N_PROPS
 };
 
@@ -591,6 +595,36 @@ gthree_texture_get_property (GObject *obj, guint prop_id, GValue *value, GParamS
     case PROP_MEMORY_FORMAT:
       g_value_set_enum (value, priv->memory_format);
       break;
+    case PROP_OFFSET:
+      g_value_set_boxed (value, &priv->offset);
+      break;
+    case PROP_REPEAT:
+      g_value_set_boxed (value, &priv->repeat);
+      break;
+    case PROP_ROTATION:
+      g_value_set_float (value, priv->rotation);
+      break;
+    default:
+      G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
+    }
+}
+
+static void
+gthree_texture_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
+{
+  GthreeTexture *texture = GTHREE_TEXTURE (obj);
+
+  switch (prop_id)
+    {
+    case PROP_OFFSET:
+      gthree_texture_set_offset (texture, g_value_get_boxed (value));
+      break;
+    case PROP_REPEAT:
+      gthree_texture_set_repeat (texture, g_value_get_boxed (value));
+      break;
+    case PROP_ROTATION:
+      gthree_texture_set_rotation (texture, g_value_get_float (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -619,6 +653,7 @@ gthree_texture_class_init (GthreeTextureClass *klass)
 
   gobject_class->finalize = gthree_texture_finalize;
   gobject_class->get_property = gthree_texture_get_property;
+  gobject_class->set_property = gthree_texture_set_property;
 
   resource_class->unrealize = gthree_texture_real_unrealize;
 
@@ -631,6 +666,14 @@ gthree_texture_class_init (GthreeTextureClass *klass)
   obj_props[PROP_MEMORY_FORMAT] =
       g_param_spec_enum ("memory-format", NULL, NULL, GTHREE_TYPE_MEMORY_FORMAT,
                          GTHREE_MEMORY_FORMAT_R8G8B8A8, G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+  GParamFlags transform_flags =
+      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY;
+  obj_props[PROP_OFFSET] =
+      g_param_spec_boxed ("offset", NULL, NULL, GRAPHENE_TYPE_VEC2, transform_flags);
+  obj_props[PROP_REPEAT] =
+      g_param_spec_boxed ("repeat", NULL, NULL, GRAPHENE_TYPE_VEC2, transform_flags);
+  obj_props[PROP_ROTATION] =
+      g_param_spec_float ("rotation", NULL, NULL, -G_MAXFLOAT, G_MAXFLOAT, 0, transform_flags);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 }
@@ -1020,7 +1063,12 @@ gthree_texture_set_repeat (GthreeTexture *texture, const graphene_vec2_t *repeat
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->repeat = *repeat;
+  g_return_if_fail (repeat != NULL);
+  if (!graphene_vec2_equal (&priv->repeat, repeat))
+    {
+      priv->repeat = *repeat;
+      g_object_notify_by_pspec (G_OBJECT (texture), obj_props[PROP_REPEAT]);
+    }
 }
 
 const graphene_vec2_t *
@@ -1043,7 +1091,12 @@ gthree_texture_set_offset (GthreeTexture *texture, const graphene_vec2_t *offset
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
 
-  priv->offset = *offset;
+  g_return_if_fail (offset != NULL);
+  if (!graphene_vec2_equal (&priv->offset, offset))
+    {
+      priv->offset = *offset;
+      g_object_notify_by_pspec (G_OBJECT (texture), obj_props[PROP_OFFSET]);
+    }
 }
 
 const graphene_vec2_t *
@@ -1066,7 +1119,11 @@ void
 gthree_texture_set_rotation (GthreeTexture *texture, float rotation)
 {
   GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
-  priv->rotation = rotation;
+  if (priv->rotation != rotation)
+    {
+      priv->rotation = rotation;
+      g_object_notify_by_pspec (G_OBJECT (texture), obj_props[PROP_ROTATION]);
+    }
 }
 
 float

@@ -1290,6 +1290,38 @@ named_material (GthreeLoader *loader, const char *name)
 }
 
 static void
+animated_texture_transform (void)
+{
+  const char *materials =
+      "[{\"name\":\"animated\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"rotation\":0}}}}},"
+      "{\"name\":\"static\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,"
+      "\"extensions\":{\"KHR_texture_transform\":{\"rotation\":0}}}}}]";
+  g_autoptr(JsonParser) parser = texture_fixture (materials);
+  add_pointer_channel (
+      json_node_get_object (json_parser_get_root (parser)),
+      "/materials/0/pbrMetallicRoughness/baseColorTexture/extensions/KHR_texture_transform/rotation",
+      0);
+
+  g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+  GthreeMeshStandardMaterial *animated_material = named_material (loader, "animated");
+  GthreeMeshStandardMaterial *static_material = named_material (loader, "static");
+  GthreeTexture *animated_texture = gthree_mesh_standard_material_get_map (animated_material);
+  GthreeTexture *static_texture = gthree_mesh_standard_material_get_map (static_material);
+  g_assert_true (animated_texture != static_texture);
+  GthreeObject *scene = GTHREE_OBJECT (gthree_loader_get_scene (loader, 0));
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (scene);
+  GthreeAnimationAction *action =
+      gthree_animation_mixer_clip_action (mixer, gthree_loader_get_animation (loader, 0), NULL);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_cmpfloat (gthree_texture_get_rotation (animated_texture), ==, 0.5f);
+  g_assert_cmpfloat (gthree_texture_get_rotation (static_texture), ==, 0);
+  gthree_animation_action_stop (action);
+  g_assert_cmpfloat (gthree_texture_get_rotation (animated_texture), ==, 0);
+}
+
+static void
 webp_texture (void)
 {
   const char *materials =
@@ -1503,6 +1535,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/optional-animation-pointer", optional_animation_pointer);
   g_test_add_func ("/loader/animation-pointer/custom", custom_animation_pointer);
   g_test_add_func ("/loader/animation-pointer/scene-targets", scene_animation_pointers);
+  g_test_add_func ("/loader/animation-pointer/texture-transform", animated_texture_transform);
   g_test_add_data_func ("/loader/animation-pointer/base-color-linear", GINT_TO_POINTER (FALSE),
                         animated_base_color);
   g_test_add_data_func ("/loader/animation-pointer/base-color-cubic", GINT_TO_POINTER (TRUE),
