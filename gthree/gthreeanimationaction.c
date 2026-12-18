@@ -326,6 +326,30 @@ gthree_animation_action_get_paused (GthreeAnimationAction *action)
 }
 
 /**
+ * gthree_animation_action_set_clamp_when_finished:
+ * @action: an animation action
+ * @clamp_when_finished: whether to hold the final pose
+ *
+ * Pauses the action on the last pose it reaches when playback completes naturally.
+ * The pose still contributes to the mix until the action is stopped or disabled.
+ * By default the action is disabled on completion.
+ */
+void
+gthree_animation_action_set_clamp_when_finished (GthreeAnimationAction *action,
+                                                 gboolean clamp_when_finished)
+{
+  GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
+  priv->clamp_when_finished = !!clamp_when_finished;
+}
+
+gboolean
+gthree_animation_action_get_clamp_when_finished (GthreeAnimationAction *action)
+{
+  GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
+  return priv->clamp_when_finished;
+}
+
+/**
  * gthree_animation_action_set_time:
  * @action: an animation action
  * @time: the local clip time in seconds

@@ -118,6 +118,12 @@ start_playback (GtkWidget *area, GthreeAnimationMixer *mixer)
       hierarchies. For procedural animation, directly update object transforms
       from a tick callback instead of creating tracks.
     </para>
+    <para>
+      To hold the endpoint of a finite action, enable
+      gthree_animation_action_set_clamp_when_finished() before starting it.
+      The action pauses on the last pose and continues to contribute until
+      stopped or disabled.
+    </para>
   </sect1>
 
   <sect1 id="guide-deformation">

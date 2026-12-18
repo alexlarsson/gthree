@@ -188,6 +188,54 @@ reverse_ping_pong (void)
 }
 
 static void
+clamp_animation (void)
+{
+  const float t[] = { 0, 1 };
+  const float v[] = { 2, 0, 0, 4, 0, 0 };
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_autoptr(GthreeAnimationClip) clip = gthree_animation_clip_new ("clamp", 1);
+  g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (t, 2, 1);
+  g_autoptr(GthreeAttributeArray) values = gthree_attribute_array_new_from_float (v, 2, 3);
+  g_autoptr(GthreeKeyframeTrack) track =
+                gthree_vector_keyframe_track_new (".position", times, values);
+  gthree_animation_clip_add_track (clip, track);
+  GthreeAnimationAction *action = gthree_animation_mixer_clip_action (mixer, clip, NULL);
+  gthree_animation_action_set_loop_mode (action, GTHREE_LOOP_MODE_ONCE, 1);
+  g_assert_false (gthree_animation_action_get_clamp_when_finished (action));
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 1);
+  g_assert_false (gthree_animation_action_get_enabled (action));
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 0);
+
+  gthree_animation_action_reset (action);
+  gthree_animation_action_set_clamp_when_finished (action, TRUE);
+  gthree_animation_mixer_update (mixer, 1.25f);
+  g_assert_true (gthree_animation_action_get_paused (action));
+  g_assert_true (gthree_animation_action_get_enabled (action));
+  gthree_animation_mixer_update (mixer, 1);
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 4);
+  gthree_animation_action_stop (action);
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 0);
+
+  gthree_animation_action_set_time (action, 1);
+  gthree_animation_action_set_effective_time_scale (action, -1);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 1.25f);
+  g_assert_true (gthree_animation_action_get_paused (action));
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 2);
+  gthree_animation_action_stop (action);
+
+  gthree_animation_action_set_effective_time_scale (action, 1);
+  gthree_animation_action_set_loop_mode (action, GTHREE_LOOP_MODE_PINGPONG, 2);
+  gthree_animation_action_play (action);
+  gthree_animation_mixer_update (mixer, 2.25f);
+  g_assert_true (gthree_animation_action_get_paused (action));
+  gthree_animation_mixer_update (mixer, 0.25f);
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 2);
+}
+
+static void
 record_marker (GthreeAnimationMixer *mixer,
                GthreeAnimationAction *action,
                const char *name,
@@ -881,6 +929,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/integer-attributes", integer_geometry);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
+  g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/animation/named-property-bindings", named_property_bindings);
   g_test_add_func ("/animation/nullable-property-binding", nullable_property_binding);

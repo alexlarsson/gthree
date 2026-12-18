@@ -51,6 +51,11 @@ void gthree_animation_action_set_paused (GthreeAnimationAction *action, gboolean
 GTHREE_API
 gboolean gthree_animation_action_get_paused (GthreeAnimationAction *action);
 GTHREE_API
+void gthree_animation_action_set_clamp_when_finished (GthreeAnimationAction *action,
+                                                      gboolean clamp_when_finished);
+GTHREE_API
+gboolean gthree_animation_action_get_clamp_when_finished (GthreeAnimationAction *action);
+GTHREE_API
 void gthree_animation_action_set_time (GthreeAnimationAction *action, float time);
 GTHREE_API
 float gthree_animation_action_get_time (GthreeAnimationAction *action);
