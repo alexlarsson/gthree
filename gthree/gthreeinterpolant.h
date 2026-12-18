@@ -59,6 +59,8 @@ GthreeAttributeArray *gthree_interpolant_get_sample_values (GthreeInterpolant *i
 GTHREE_API
 GthreeAttributeArray *gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t);
 GTHREE_API
+const char *gthree_interpolant_evaluate_string (GthreeInterpolant *interpolant, float t);
+GTHREE_API
 GthreeEndingMode gthree_interpolant_get_start_ending_mode (GthreeInterpolant *interpolant);
 GTHREE_API
 GthreeEndingMode gthree_interpolant_get_end_ending_mode (GthreeInterpolant *interpolant);

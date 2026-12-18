@@ -114,7 +114,8 @@ find_reference_track (GthreeAnimationClipPrivate *reference, GthreeKeyframeTrack
  *
  * Copies @source's tracks, duration and markers into a new additive clip.
  * Numeric key values become offsets from the reference pose. Rotations become
- * quaternion deltas. Interpolation and property bindings are preserved.
+ * quaternion deltas. Boolean and string keys retain their values. Interpolation
+ * and property bindings are preserved.
  *
  * Reference tracks match by name, value type and size. If there is no match,
  * the source track supplies its own reference value at @reference_time.

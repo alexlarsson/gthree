@@ -112,6 +112,7 @@ enum {
 
   PROP_NEXT_SIBLING,
   PROP_PREVIOUS_SIBLING,
+  PROP_NAME,
 
   N_PROPS
 };
@@ -240,6 +241,10 @@ gthree_object_set_property (GObject *obj, guint prop_id, const GValue *value, GP
       gthree_object_set_visible (object, g_value_get_boolean (value));
       break;
 
+    case PROP_NAME:
+      gthree_object_set_name (object, g_value_get_string (value));
+      break;
+
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -255,6 +260,10 @@ gthree_object_get_property (GObject *obj, guint prop_id, GValue *value, GParamSp
     {
     case PROP_VISIBLE:
       g_value_set_boolean (value, priv->visible);
+      break;
+
+    case PROP_NAME:
+      g_value_set_string (value, priv->name);
       break;
 
     case PROP_PARENT:
@@ -314,6 +323,9 @@ gthree_object_class_init (GthreeObjectClass *klass)
 
   obj_props[PROP_VISIBLE] = g_param_spec_boolean ("visible", "Visible", "Visible", TRUE,
                                                   G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_NAME] =
+      g_param_spec_string ("name", "Name", "Name", NULL,
+                           G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_PARENT] = g_param_spec_object ("parent", "Parent", "Parent", GTHREE_TYPE_OBJECT,
                                                 G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_FIRST_CHILD] =
@@ -363,8 +375,13 @@ gthree_object_set_name (GthreeObject *object, const char *name)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
 
-  g_free (priv->name);
-  priv->name = g_strdup (name);
+  if (g_strcmp0 (priv->name, name) != 0)
+    {
+      char *copy = g_strdup (name);
+      g_free (priv->name);
+      priv->name = copy;
+      g_object_notify_by_pspec (G_OBJECT (object), obj_props[PROP_NAME]);
+    }
 }
 
 guint

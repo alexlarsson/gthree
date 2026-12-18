@@ -397,9 +397,9 @@ _gthree_animation_mixer_remove_inactive_action (GthreeAnimationMixer *mixer,
  * @error: (nullable): return location for an error
  *
  * Registers a named binding and retains @target. The property must be readable and writable
- * and use a float, double, Graphene vector or quaternion. Tracks must match the property
- * width and use quaternion tracks for quaternion properties. Tracks bound to the same
- * object and property on this mixer share their blended value.
+ * and use a float, double, boolean, string, Graphene vector or quaternion. Tracks must match
+ * the property width and use its corresponding type for booleans, strings and quaternions.
+ * Tracks bound to the same object and property on this mixer share their blended value.
  *
  * Set the binding before creating actions that use it. Uncache those actions before
  * changing or removing the binding.
@@ -556,9 +556,21 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimatio
           imported_binding = gthree_property_binding_new_for_property (target, spec);
           property = imported_binding;
         }
+      GthreeValueType value_type = gthree_keyframe_track_get_value_type (track);
+      if (!property &&
+          (value_type == GTHREE_VALUE_TYPE_BOOLEAN || value_type == GTHREE_VALUE_TYPE_STRING))
+        {
+          imported_binding = gthree_property_binding_new_for_discrete_path (root, track_name);
+          if (!imported_binding)
+            {
+              g_warning ("Track %s could not resolve a boolean or string property", track_name);
+              continue;
+            }
+          property = imported_binding;
+        }
       if (property && !gthree_property_binding_matches_track (property, track))
         {
-          g_warning ("Track %s does not match the type of its registered property", track_name);
+          g_warning ("Track %s does not match the type of its property", track_name);
           continue;
         }
 
@@ -577,9 +589,8 @@ _gthree_animation_mixer_bind_action (GthreeAnimationMixer *mixer, GthreeAnimatio
               new_binding = gthree_property_binding_new (root, track_name);
               property = new_binding;
             }
-          new_mixer =
-              gthree_property_mixer_new (property, gthree_keyframe_track_get_value_type (track),
-                                         gthree_keyframe_track_get_value_size (track));
+          new_mixer = gthree_property_mixer_new (property, value_type,
+                                                 gthree_keyframe_track_get_value_size (track));
           binding = new_mixer;
           _gthree_animation_mixer_add_inactive_binding (mixer, binding, binding_root, key);
         }

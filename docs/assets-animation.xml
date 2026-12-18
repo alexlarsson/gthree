@@ -135,6 +135,16 @@ start_playback (GtkWidget *area, GthreeAnimationMixer *mixer)
       <literal>GTHREE_ANIMATION_BLEND_MODE_ADDITIVE</literal> before creating
       an action.
     </para>
+    <para>
+      Boolean and string tracks step to the latest key at or before the
+      playback time. For scene objects, use paths such as <literal>.visible</literal>
+      and <literal>.name</literal>, or register a writable boolean or string
+      GObject property with gthree_animation_mixer_bind_property().
+      During blending, an incoming discrete value replaces the current
+      selection when its weight is at least the accumulated weight. The
+      original value wins when the total weight is at most one half. This
+      selection also applies to discrete tracks in additive clips.
+    </para>
   </sect1>
 
   <sect1 id="guide-deformation">

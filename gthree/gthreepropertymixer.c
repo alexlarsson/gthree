@@ -21,6 +21,9 @@ typedef struct {
   //
   // 'orig' stores the original state of the property
   float *buffer;
+  char *original_string;
+  char *accumulated_string;
+  char *applied_string;
 
   float cumulative_weight;
   gboolean has_additive;
@@ -51,6 +54,9 @@ gthree_property_mixer_finalize (GObject *obj)
   g_clear_object (&priv->binding);
 
   g_free (priv->buffer);
+  g_free (priv->original_string);
+  g_free (priv->accumulated_string);
+  g_free (priv->applied_string);
 
   G_OBJECT_CLASS (gthree_property_mixer_parent_class)->finalize (obj);
 }
@@ -116,14 +122,20 @@ mix_buffer_region_linear_vec3 (float *buffer, int dst_offset, int src_offset, fl
   graphene_vec3_to_float (&b, &buffer[dst_offset]);
 }
 
-// accumulate data in the 'incoming' region into 'accu<i>'
-void
-gthree_property_mixer_accumulate (GthreePropertyMixer *mixer,
-                                  GthreeAttributeArray *values,
-                                  int accu_index,
-                                  float weight)
+static void
+mix_buffer_region_select (float *buffer, int dst_offset, int src_offset, float t, int stride)
 {
-  GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);
+  if (t >= 0.5f)
+    buffer[dst_offset] = buffer[src_offset];
+}
+
+// accumulate data in the 'incoming' region into 'accu<i>'
+static void
+accumulate_numeric (GthreePropertyMixerPrivate *priv,
+                    GthreeAttributeArray *values,
+                    int accu_index,
+                    float weight)
+{
   int stride = priv->value_size;
   float *buffer = priv->buffer;
   int offset = accu_index * stride + stride;
@@ -188,12 +200,9 @@ mix_additive_region (GthreePropertyMixerPrivate *priv, int dst_offset, int src_o
     }
 }
 
-void
-gthree_property_mixer_accumulate_additive (GthreePropertyMixer *mixer,
-                                           GthreeAttributeArray *values,
-                                           float weight)
+static void
+accumulate_additive (GthreePropertyMixerPrivate *priv, GthreeAttributeArray *values, float weight)
 {
-  GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);
   int stride = priv->value_size;
   int additive_offset = 4 * stride;
 
@@ -209,6 +218,39 @@ gthree_property_mixer_accumulate_additive (GthreePropertyMixer *mixer,
   mix_additive_region (priv, additive_offset, 0, weight);
 }
 
+void
+gthree_property_mixer_accumulate (GthreePropertyMixer *mixer,
+                                  GthreeInterpolant *interpolant,
+                                  float time,
+                                  int accu_index,
+                                  float weight,
+                                  GthreeAnimationBlendMode blend_mode)
+{
+  GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);
+  if (priv->value_type == GTHREE_VALUE_TYPE_STRING)
+    {
+      if (weight >= priv->cumulative_weight)
+        {
+          const char *sample = gthree_interpolant_evaluate_string (interpolant, time);
+          if (g_strcmp0 (sample, priv->accumulated_string) != 0)
+            {
+              g_free (priv->accumulated_string);
+              priv->accumulated_string = g_strdup (sample);
+            }
+        }
+      priv->cumulative_weight += weight;
+    }
+  else
+    {
+      GthreeAttributeArray *values = gthree_interpolant_evaluate (interpolant, time);
+      if (blend_mode == GTHREE_ANIMATION_BLEND_MODE_ADDITIVE &&
+          priv->value_type != GTHREE_VALUE_TYPE_BOOLEAN)
+        accumulate_additive (priv, values, weight);
+      else
+        accumulate_numeric (priv, values, accu_index, weight);
+    }
+}
+
 // apply the state of 'accu<i>' to the binding when accus differ
 void
 gthree_property_mixer_apply (GthreePropertyMixer *mixer, int accu_index)
@@ -222,6 +264,17 @@ gthree_property_mixer_apply (GthreePropertyMixer *mixer, int accu_index)
   int i;
 
   priv->cumulative_weight = 0;
+  if (priv->value_type == GTHREE_VALUE_TYPE_STRING)
+    {
+      const char *value = weight > 0.5f ? priv->accumulated_string : priv->original_string;
+      if (g_strcmp0 (priv->applied_string, value) != 0)
+        {
+          g_free (priv->applied_string);
+          priv->applied_string = g_strdup (value);
+          gthree_property_binding_set_string_value (priv->binding, value);
+        }
+      return;
+    }
   if (weight == 0)
     memcpy (buffer + offset, buffer + 3 * stride, stride * sizeof (float));
   else if (weight < 1)
@@ -257,6 +310,16 @@ void
 gthree_property_mixer_save_original_state (GthreePropertyMixer *mixer)
 {
   GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);
+  priv->cumulative_weight = 0;
+  priv->has_additive = FALSE;
+  if (priv->value_type == GTHREE_VALUE_TYPE_STRING)
+    {
+      g_free (priv->original_string);
+      g_free (priv->applied_string);
+      priv->original_string = gthree_property_binding_dup_string_value (priv->binding);
+      priv->applied_string = g_strdup (priv->original_string);
+      return;
+    }
   int stride = priv->value_size;
   float *buffer = priv->buffer;
   int original_value_offset = stride * 3;
@@ -267,9 +330,6 @@ gthree_property_mixer_save_original_state (GthreePropertyMixer *mixer)
   // accu[0..1] := orig -- initially detect changes against the original
   for (i = stride; i < original_value_offset; i++)
     buffer[i] = buffer[original_value_offset + (i % stride)];
-
-  priv->cumulative_weight = 0;
-  priv->has_additive = FALSE;
 }
 
 // apply the state previously taken via 'saveOriginalState' to the binding
@@ -277,6 +337,11 @@ void
 gthree_property_mixer_restore_original_state (GthreePropertyMixer *mixer)
 {
   GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);
+  if (priv->value_type == GTHREE_VALUE_TYPE_STRING)
+    {
+      gthree_property_binding_set_string_value (priv->binding, priv->original_string);
+      return;
+    }
   int stride = priv->value_size;
   float *buffer = priv->buffer;
   int original_value_offset = stride * 3;
@@ -296,10 +361,16 @@ gthree_property_mixer_new (GthreePropertyBinding *binding,
   priv->value_type = value_type;
   priv->value_size = value_size;
 
-  priv->buffer = g_new0 (float, 5 * value_size);
+  if (value_type != GTHREE_VALUE_TYPE_STRING)
+    priv->buffer = g_new0 (float, 5 * value_size);
 
   switch (value_type)
     {
+    case GTHREE_VALUE_TYPE_STRING:
+      break;
+    case GTHREE_VALUE_TYPE_BOOLEAN:
+      priv->mix_func = mix_buffer_region_select;
+      break;
     case GTHREE_VALUE_TYPE_QUATERNION:
       if (value_size == 4)
         priv->mix_func = mix_buffer_region_quat;

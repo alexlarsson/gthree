@@ -194,9 +194,11 @@
     <chapter>
       <title>Keyframe tracks</title>
       <xi:include href="xml/gthreekeyframetrack.xml" />
+      <xi:include href="xml/gthreebooleankeyframetrack.xml" />
       <xi:include href="xml/gthreecolorkeyframetrack.xml" />
       <xi:include href="xml/gthreenumberkeyframetrack.xml" />
       <xi:include href="xml/gthreequaternionkeyframetrack.xml" />
+      <xi:include href="xml/gthreestringkeyframetrack.xml" />
       <xi:include href="xml/gthreevectorkeyframetrack.xml" />
     </chapter>
 

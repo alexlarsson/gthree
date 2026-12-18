@@ -1,4 +1,5 @@
 #include "gthreeinterpolant.h"
+#include "gthreediscreteinterpolant.h"
 
 struct _GthreeInterpolantSettings {
   GObject parent;
@@ -61,6 +62,8 @@ typedef struct {
   GthreeAttributeArray *parameter_positions; /* Must be float */
   GthreeAttributeArray *sample_values;       /* Any kind of value */
   GthreeAttributeArray *result_buffer;       /* Same type as sample_values */
+  GPtrArray *string_values;
+  const char *string_result;
   int cached_index;
 
   int cache_index; /* Used by AnimationMixer */
@@ -92,6 +95,16 @@ gthree_interpolant_create (GType type,
   return interpolant;
 }
 
+GthreeInterpolant *
+gthree_interpolant_create_strings (GthreeAttributeArray *times, GPtrArray *values)
+{
+  GthreeInterpolant *interpolant = g_object_new (GTHREE_TYPE_DISCRETE_INTERPOLANT, NULL);
+  GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
+  priv->parameter_positions = gthree_attribute_array_ref (times);
+  priv->string_values = g_ptr_array_ref (values);
+  return interpolant;
+}
+
 static void
 gthree_interpolant_init (GthreeInterpolant *interpolant)
 {
@@ -107,8 +120,9 @@ gthree_interpolant_finalize (GObject *obj)
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
 
   gthree_attribute_array_unref (priv->parameter_positions);
-  gthree_attribute_array_unref (priv->sample_values);
-  gthree_attribute_array_unref (priv->result_buffer);
+  g_clear_pointer (&priv->sample_values, gthree_attribute_array_unref);
+  g_clear_pointer (&priv->result_buffer, gthree_attribute_array_unref);
+  g_clear_pointer (&priv->string_values, g_ptr_array_unref);
 
   g_clear_object (&priv->settings);
 
@@ -170,7 +184,7 @@ gthree_interpolant_get_parameter_positions (GthreeInterpolant *interpolant)
 /**
  * gthree_interpolant_get_sample_values:
  *
- * Returns: (transfer none) (skip):
+ * Returns: (transfer none) (nullable) (skip): the numeric samples, or %NULL for strings
  */
 GthreeAttributeArray *
 gthree_interpolant_get_sample_values (GthreeInterpolant *interpolant)
@@ -190,14 +204,21 @@ int
 gthree_interpolant_get_sample_size (GthreeInterpolant *interpolant)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
-  return gthree_attribute_array_get_stride (priv->sample_values);
+  return priv->string_values ? 1 : gthree_attribute_array_get_stride (priv->sample_values);
 }
 
+/**
+ * gthree_interpolant_get_sample_type:
+ * @interpolant: an interpolant
+ *
+ * Returns: the numeric storage type, or -1 for a string interpolant
+ */
 GthreeAttributeType
 gthree_interpolant_get_sample_type (GthreeInterpolant *interpolant)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
-  return gthree_attribute_array_get_attribute_type (priv->sample_values);
+  return priv->string_values ? (GthreeAttributeType) -1
+                             : gthree_attribute_array_get_attribute_type (priv->sample_values);
 }
 
 void
@@ -205,8 +226,11 @@ gthree_interpolant_copy_sample_value (GthreeInterpolant *interpolant, int index)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
 
-  gthree_attribute_array_copy_at (priv->result_buffer, 0, 0, priv->sample_values, index, 0,
-                                  gthree_attribute_array_get_stride (priv->sample_values), 1);
+  if (priv->string_values)
+    priv->string_result = g_ptr_array_index (priv->string_values, index);
+  else
+    gthree_attribute_array_copy_at (priv->result_buffer, 0, 0, priv->sample_values, index, 0,
+                                    gthree_attribute_array_get_stride (priv->sample_values), 1);
 }
 
 static GthreeAttributeArray *
@@ -249,13 +273,8 @@ gthree_interpolant_interpolate (GthreeInterpolant *interpolant, int i1, float t0
   return priv->result_buffer;
 }
 
-/**
- * gthree_interpolant_evaluate:
- *
- * Returns: (transfer none) (skip):
- */
-GthreeAttributeArray *
-gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
+static GthreeAttributeArray *
+evaluate (GthreeInterpolant *interpolant, float t)
 {
   GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
   int i1 = priv->cached_index;
@@ -371,6 +390,35 @@ gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
   t0 = pp[i1 - 1];
   gthree_interpolant_interval_changed (interpolant, i1, t0, t1);
   return gthree_interpolant_interpolate (interpolant, i1, t0, t, t1);
+}
+
+/**
+ * gthree_interpolant_evaluate:
+ * @interpolant: an interpolant for numeric or boolean samples
+ * @t: the sample time in seconds
+ *
+ * Returns: (transfer none) (nullable) (skip): the numeric sample, or %NULL for strings
+ */
+GthreeAttributeArray *
+gthree_interpolant_evaluate (GthreeInterpolant *interpolant, float t)
+{
+  return evaluate (interpolant, t);
+}
+
+/**
+ * gthree_interpolant_evaluate_string:
+ * @interpolant: an interpolant created from a string track
+ * @t: the sample time in seconds
+ *
+ * Returns: (transfer none) (nullable): the sampled string, owned by @interpolant
+ */
+const char *
+gthree_interpolant_evaluate_string (GthreeInterpolant *interpolant, float t)
+{
+  GthreeInterpolantPrivate *priv = gthree_interpolant_get_instance_private (interpolant);
+  g_return_val_if_fail (priv->string_values != NULL, NULL);
+  evaluate (interpolant, t);
+  return priv->string_result;
 }
 
 /* Used by AnimationMixer */

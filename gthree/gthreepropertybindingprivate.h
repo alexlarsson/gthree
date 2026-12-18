@@ -38,6 +38,8 @@ GType gthree_property_binding_get_type (void) G_GNUC_CONST;
 GthreePropertyBinding *gthree_property_binding_new (GthreeObject *root, const char *path);
 GthreePropertyBinding *gthree_property_binding_new_for_property (GObject *object,
                                                                  GParamSpec *property);
+GthreePropertyBinding *gthree_property_binding_new_for_discrete_path (GthreeObject *root,
+                                                                      const char *path);
 int gthree_property_binding_get_property_size (GParamSpec *property);
 gboolean gthree_property_binding_matches_track (GthreePropertyBinding *binding,
                                                 GthreeKeyframeTrack *track);
@@ -46,6 +48,8 @@ GthreeObject *gthree_property_binding_get_root (GthreePropertyBinding *binding);
 const char *gthree_property_binding_get_path (GthreePropertyBinding *binding);
 void ghtree_property_binding_get_value (GthreePropertyBinding *binding, float *buffer, int offset);
 void ghtree_property_binding_set_value (GthreePropertyBinding *binding, float *buffer, int offset);
+char *gthree_property_binding_dup_string_value (GthreePropertyBinding *binding);
+void gthree_property_binding_set_string_value (GthreePropertyBinding *binding, const char *string);
 void
 gthree_property_binding_restore_value (GthreePropertyBinding *binding, float *buffer, int offset);
 

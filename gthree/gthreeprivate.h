@@ -459,6 +459,8 @@ int gthree_attribute_get_gl_bytes_per_element (GthreeAttribute *attribute);
 GthreeInterpolant *gthree_interpolant_create (GType type,
                                               GthreeAttributeArray *parameter_positions,
                                               GthreeAttributeArray *sample_values);
+GthreeInterpolant *gthree_interpolant_create_strings (GthreeAttributeArray *times,
+                                                      GPtrArray *values);
 GthreeInterpolant *gthree_cubic_spline_interpolant_new (GthreeAttributeArray *times,
                                                        GthreeAttributeArray *values,
                                                        GthreeAttributeArray *tangents,
@@ -470,6 +472,13 @@ GthreeKeyframeTrack *gthree_keyframe_track_create (GType type,
                                                    const char *name,
                                                    GthreeAttributeArray *times,
                                                    GthreeAttributeArray *values);
+GthreeKeyframeTrack *gthree_keyframe_track_create_strings (const char *name,
+                                                           GthreeAttributeArray *times,
+                                                           GPtrArray *values);
+const char *gthree_keyframe_track_get_string_value (GthreeKeyframeTrack *track, guint index);
+gboolean gthree_keyframe_track_validate_discrete_samples (const char *name,
+                                                          const float *times,
+                                                          guint n_keys);
 void gthree_keyframe_track_set_cubic_spline (GthreeKeyframeTrack *track,
                                            GthreeAttributeArray *tangents);
 GthreeKeyframeTrack *gthree_keyframe_track_new_additive (GthreeKeyframeTrack *track,

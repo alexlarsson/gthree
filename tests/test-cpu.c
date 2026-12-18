@@ -348,6 +348,129 @@ additive_animation (void)
 }
 
 static void
+discrete_keyframes (void)
+{
+  const float times[] = { 0, 0.25f, 0.5f, 0.5f, 0.75f, 1, 1.25f };
+  g_autofree char *first = g_strdup ("first");
+  char *strings[] = { first, "first", "early", "late", "late", NULL, "last" };
+  const gboolean booleans[] = { 0, 0, 0, 42, TRUE, FALSE, TRUE };
+  g_assert_null (
+      gthree_string_keyframe_track_new (".name", times, G_N_ELEMENTS (times), strings, 1));
+  g_assert_null (
+      gthree_boolean_keyframe_track_new (".visible", times, 1, booleans, G_N_ELEMENTS (booleans)));
+  g_autoptr(GthreeKeyframeTrack) string_track = gthree_string_keyframe_track_new (
+      ".name", times, G_N_ELEMENTS (times), strings, G_N_ELEMENTS (strings));
+  g_autoptr(GthreeKeyframeTrack) bool_track = gthree_boolean_keyframe_track_new (
+      ".visible", times, G_N_ELEMENTS (times), booleans, G_N_ELEMENTS (booleans));
+  g_assert_nonnull (string_track);
+  g_assert_nonnull (bool_track);
+  g_clear_pointer (&first, g_free);
+
+  gthree_keyframe_track_set_interpolation (string_track, GTHREE_INTERPOLATION_MODE_LINEAR);
+  gthree_keyframe_track_set_interpolation (bool_track, GTHREE_INTERPOLATION_MODE_SMOOTH);
+  g_autoptr(GthreeInterpolant) before = gthree_keyframe_track_create_interpolant (string_track);
+  gthree_keyframe_track_optimize (string_track);
+  gthree_keyframe_track_optimize (bool_track);
+  g_assert_cmpint (
+      gthree_attribute_array_get_count (gthree_keyframe_track_get_times (string_track)), ==, 5);
+  g_assert_cmpint (gthree_attribute_array_get_count (gthree_keyframe_track_get_times (bool_track)),
+                   ==, 5);
+  g_assert_cmpstr (
+      gthree_string_keyframe_track_get_value (GTHREE_STRING_KEYFRAME_TRACK (string_track), 0), ==,
+      "first");
+  g_assert_true (
+      gthree_boolean_keyframe_track_get_value (GTHREE_BOOLEAN_KEYFRAME_TRACK (bool_track), 2));
+
+  g_autoptr(GthreeInterpolant) optimized = gthree_keyframe_track_create_interpolant (string_track);
+  g_assert_cmpstr (gthree_interpolant_evaluate_string (optimized, -1), ==, "first");
+  g_assert_cmpstr (gthree_interpolant_evaluate_string (optimized, 0.5f), ==, "late");
+  g_assert_null (gthree_interpolant_evaluate_string (optimized, 1));
+  g_assert_cmpstr (gthree_interpolant_evaluate_string (optimized, 2), ==, "last");
+  g_assert_cmpstr (gthree_interpolant_evaluate_string (optimized, 0.49f), ==, "first");
+  gthree_keyframe_track_trim (string_track, 0.5f, 1);
+  g_autoptr(GthreeInterpolant) trimmed = gthree_keyframe_track_create_interpolant (string_track);
+  g_assert_cmpstr (gthree_interpolant_evaluate_string (trimmed, 0), ==, "early");
+  g_assert_cmpstr (gthree_interpolant_evaluate_string (trimmed, 0.5f), ==, "late");
+  g_assert_null (gthree_interpolant_evaluate_string (trimmed, 2));
+  g_assert_cmpstr (gthree_interpolant_evaluate_string (before, 2), ==, "last");
+
+  g_autoptr(GthreeInterpolant) boolean = gthree_keyframe_track_create_interpolant (bool_track);
+  GthreeAttributeArray *sample = gthree_interpolant_evaluate (boolean, 0.3f);
+  g_assert_cmpuint (gthree_attribute_array_get_uint (sample, 0, 0), ==, 0);
+  sample = gthree_interpolant_evaluate (boolean, 0.75f);
+  g_assert_cmpuint (gthree_attribute_array_get_uint (sample, 0, 0), ==, 1);
+}
+
+static void
+discrete_property_blend (void)
+{
+  const float times[] = { 0, 0.5f };
+  const gboolean visible[] = { FALSE, TRUE };
+  const gboolean inverted[] = { TRUE, FALSE };
+  char *names[] = { "idle", "active" };
+  char *overlay_names[] = { "overlay idle", "overlay active" };
+  g_autoptr(GthreeKeyframeTrack) a_visible =
+                gthree_boolean_keyframe_track_new (".visible", times, 2, visible, 2);
+  g_autoptr(GthreeKeyframeTrack) a_name =
+                gthree_string_keyframe_track_new (".name", times, 2, names, 2);
+  g_autoptr(GthreeKeyframeTrack) b_visible =
+                gthree_boolean_keyframe_track_new ("visibility override", times, 2, inverted, 2);
+  g_autoptr(GthreeKeyframeTrack) b_name =
+                gthree_string_keyframe_track_new ("name override", times, 2, overlay_names, 2);
+  g_autoptr(GthreeAnimationClip) base = gthree_animation_clip_new ("base", 1);
+  g_autoptr(GthreeAnimationClip) source = gthree_animation_clip_new ("overlay", 1);
+  gthree_animation_clip_add_track (base, a_visible);
+  gthree_animation_clip_add_track (base, a_name);
+  gthree_animation_clip_add_track (source, b_visible);
+  gthree_animation_clip_add_track (source, b_name);
+
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeAnimationClip) overlay =
+                gthree_animation_clip_new_additive (source, NULL, 0, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (overlay);
+
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  g_assert_true (gthree_animation_mixer_bind_property (mixer, NULL, "visibility override",
+                                                       G_OBJECT (root), "visible", &error));
+  g_assert_true (gthree_animation_mixer_bind_property (mixer, NULL, "name override",
+                                                       G_OBJECT (root), "name", &error));
+  g_assert_no_error (error);
+  GthreeAnimationAction *a = gthree_animation_mixer_clip_action (mixer, base, NULL);
+  GthreeAnimationAction *b = gthree_animation_mixer_clip_action (mixer, overlay, NULL);
+  gthree_animation_action_set_effective_weight (a, 0.75f);
+  gthree_animation_action_set_effective_weight (b, 0.25f);
+  gthree_animation_action_play (a);
+  gthree_animation_action_play (b);
+  gthree_animation_mixer_update (mixer, 0);
+  g_assert_false (gthree_object_get_visible (root));
+  g_assert_cmpstr (gthree_object_get_name (root), ==, "idle");
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_true (gthree_object_get_visible (root));
+  g_assert_cmpstr (gthree_object_get_name (root), ==, "active");
+
+  gthree_animation_action_set_effective_weight (a, 0.25f);
+  gthree_animation_action_set_effective_weight (b, 0.75f);
+  gthree_animation_mixer_update (mixer, 0);
+  g_assert_false (gthree_object_get_visible (root));
+  g_assert_cmpstr (gthree_object_get_name (root), ==, "overlay active");
+
+  gthree_animation_action_set_effective_weight (b, 0.25f);
+  gthree_animation_mixer_update (mixer, 0);
+  g_assert_true (gthree_object_get_visible (root));
+  g_assert_null (gthree_object_get_name (root));
+  gthree_animation_action_set_effective_weight (b, 1);
+  gthree_animation_mixer_update (mixer, 0);
+  g_assert_false (gthree_object_get_visible (root));
+  g_assert_cmpstr (gthree_object_get_name (root), ==, "overlay active");
+  gthree_animation_mixer_uncache_clip (mixer, overlay);
+  gthree_animation_mixer_uncache_clip (mixer, base);
+  g_assert_true (gthree_object_get_visible (root));
+  g_assert_null (gthree_object_get_name (root));
+}
+
+static void
 record_marker (GthreeAnimationMixer *mixer,
                GthreeAnimationAction *action,
                const char *name,
@@ -1049,6 +1172,8 @@ main (int argc, char **argv)
   g_test_add_data_func ("/animation/optimize/smooth",
                         GINT_TO_POINTER (GTHREE_INTERPOLATION_MODE_SMOOTH), optimize_animation);
   g_test_add_func ("/animation/additive", additive_animation);
+  g_test_add_func ("/animation/discrete-keyframes", discrete_keyframes);
+  g_test_add_func ("/animation/discrete-property-blend", discrete_property_blend);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/animation/named-property-bindings", named_property_bindings);
   g_test_add_func ("/animation/nullable-property-binding", nullable_property_binding);

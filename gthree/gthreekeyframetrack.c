@@ -6,11 +6,13 @@
 #include "gthreelinearinterpolant.h"
 #include "gthreecubicinterpolant.h"
 #include "gthreeprivate.h"
+#include "gthreestringkeyframetrack.h"
 
 typedef struct {
   char *name;
   GthreeAttributeArray *times;
   GthreeAttributeArray *values;
+  GPtrArray *strings;
   GthreeAttributeArray *tangents;
   GObject *target;
   const char *property_name;
@@ -33,7 +35,8 @@ gthree_keyframe_track_finalize (GObject *obj)
 
   g_free (priv->name);
   gthree_attribute_array_unref (priv->times);
-  gthree_attribute_array_unref (priv->values);
+  g_clear_pointer (&priv->values, gthree_attribute_array_unref);
+  g_clear_pointer (&priv->strings, g_ptr_array_unref);
   g_clear_pointer (&priv->tangents, gthree_attribute_array_unref);
   g_clear_object (&priv->target);
 
@@ -99,7 +102,7 @@ int
 gthree_keyframe_track_get_value_size (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
-  return gthree_attribute_array_get_stride (priv->values);
+  return priv->strings ? 1 : gthree_attribute_array_get_stride (priv->values);
 }
 
 /**
@@ -116,7 +119,7 @@ gthree_keyframe_track_get_times (GthreeKeyframeTrack *track)
 /**
  * gthree_keyframe_track_get_values:
  *
- * Returns: (transfer none) (skip):
+ * Returns: (transfer none) (nullable) (skip): the numeric keys, or %NULL for a string track
  */
 GthreeAttributeArray *
 gthree_keyframe_track_get_values (GthreeKeyframeTrack *track)
@@ -125,11 +128,21 @@ gthree_keyframe_track_get_values (GthreeKeyframeTrack *track)
   return priv->values;
 }
 
+const char *
+gthree_keyframe_track_get_string_value (GthreeKeyframeTrack *track, guint index)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  g_return_val_if_fail (priv->strings && index < priv->strings->len, NULL);
+  return g_ptr_array_index (priv->strings, index);
+}
+
 static GthreeInterpolant *
 create_discrete_interpolant (GthreeKeyframeTrack *track)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
 
+  if (priv->strings)
+    return gthree_interpolant_create_strings (priv->times, priv->strings);
   return gthree_discrete_interpolant_new (priv->times, priv->values);
 }
 
@@ -160,11 +173,22 @@ gthree_keyframe_track_class_init (GthreeKeyframeTrackClass *klass)
   klass->create_smooth_interpolant = create_smooth_interpolant;
 }
 
+/**
+ * gthree_keyframe_track_set_interpolation:
+ * @track: a keyframe track
+ * @interpolation: how to sample between keys
+ *
+ * Sets the interpolation for a numeric track. Boolean and string tracks
+ * always use discrete interpolation.
+ */
 void
 gthree_keyframe_track_set_interpolation (GthreeKeyframeTrack *track,
                                          GthreeInterpolationMode interpolation)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  GthreeValueType type = gthree_keyframe_track_get_value_type (track);
+  if (type == GTHREE_VALUE_TYPE_BOOLEAN || type == GTHREE_VALUE_TYPE_STRING)
+    return;
   g_clear_pointer (&priv->tangents, gthree_attribute_array_unref);
   priv->interpolation = interpolation;
 }
@@ -217,7 +241,7 @@ void
 gthree_keyframe_track_trim (GthreeKeyframeTrack *track, float start_time, float end_time)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
-  GthreeAttributeArray *new_times, *new_values;
+  GthreeAttributeArray *new_times;
   float *times;
   int from, to, n_times;
 
@@ -249,13 +273,22 @@ gthree_keyframe_track_trim (GthreeKeyframeTrack *track, float start_time, float 
       gthree_attribute_array_unref (priv->times);
       priv->times = new_times;
 
-      new_values =
-          gthree_attribute_array_new (gthree_attribute_array_get_attribute_type (priv->values),
-                                      to - from, gthree_attribute_array_get_stride (priv->values));
-      gthree_attribute_array_copy_at (new_values, 0, 0, priv->values, from, 0,
-                                      gthree_attribute_array_get_stride (priv->values), to - from);
-      gthree_attribute_array_unref (priv->values);
-      priv->values = new_values;
+      if (priv->strings)
+        {
+          GPtrArray *strings = g_ptr_array_new_full (to - from, g_free);
+          for (int i = from; i < to; i++)
+            g_ptr_array_add (strings, g_strdup (g_ptr_array_index (priv->strings, i)));
+          g_ptr_array_unref (priv->strings);
+          priv->strings = strings;
+        }
+      else
+        {
+          GthreeAttributeArray *old_values = priv->values;
+          int stride = gthree_attribute_array_get_stride (old_values);
+          priv->values =
+              gthree_attribute_array_reshape (old_values, from, 0, to - from, stride, TRUE);
+          gthree_attribute_array_unref (old_values);
+        }
 
       if (priv->tangents)
         {
@@ -285,27 +318,41 @@ gthree_keyframe_track_optimize (GthreeKeyframeTrack *track)
   int count = gthree_attribute_array_get_count (priv->times);
   if (count < 3 || priv->tangents || priv->interpolation == GTHREE_INTERPOLATION_MODE_SMOOTH)
     return;
-  g_return_if_fail (gthree_attribute_array_get_count (priv->values) == count);
+  g_return_if_fail (priv->strings || gthree_attribute_array_get_count (priv->values) == count);
   g_return_if_fail (gthree_attribute_array_get_stride (priv->times) == 1);
   g_return_if_fail (gthree_attribute_array_get_attribute_type (priv->times) ==
                     GTHREE_ATTRIBUTE_TYPE_FLOAT);
 
   const float *times = gthree_attribute_array_peek_float (priv->times);
-  GthreeAttributeType type = gthree_attribute_array_get_attribute_type (priv->values);
-  int stride = gthree_attribute_array_get_stride (priv->values);
-  gsize key_size = (gsize) stride * gthree_attribute_type_length (type);
-  const guint8 *values = gthree_attribute_array_peek_uint8 (priv->values);
+  GthreeAttributeType type = GTHREE_ATTRIBUTE_TYPE_UINT8;
+  int stride = 0;
+  gsize key_size = 0;
+  const guint8 *values = NULL;
+  if (priv->values)
+    {
+      type = gthree_attribute_array_get_attribute_type (priv->values);
+      stride = gthree_attribute_array_get_stride (priv->values);
+      key_size = (gsize) stride * gthree_attribute_type_length (type);
+      values = gthree_attribute_array_peek_uint8 (priv->values);
+    }
   g_autofree int *kept = g_new (int, count);
   int n_kept = 0;
 
   kept[n_kept++] = 0;
   for (int i = 1; i < count - 1; i++)
     {
-      const guint8 *value = values + i * key_size;
-      if (times[i - 1] >= times[i] || times[i] >= times[i + 1] ||
-          memcmp (value, value - key_size, key_size) != 0 ||
-          (priv->interpolation == GTHREE_INTERPOLATION_MODE_LINEAR &&
-           memcmp (value, value + key_size, key_size) != 0))
+      gboolean same_value;
+      if (priv->strings)
+        same_value = g_strcmp0 (g_ptr_array_index (priv->strings, i),
+                                g_ptr_array_index (priv->strings, i - 1)) == 0;
+      else
+        {
+          const guint8 *value = values + i * key_size;
+          same_value = memcmp (value, value - key_size, key_size) == 0 &&
+                       (priv->interpolation != GTHREE_INTERPOLATION_MODE_LINEAR ||
+                        memcmp (value, value + key_size, key_size) == 0);
+        }
+      if (times[i - 1] >= times[i] || times[i] >= times[i + 1] || !same_value)
         kept[n_kept++] = i;
     }
   kept[n_kept++] = count - 1;
@@ -315,19 +362,29 @@ gthree_keyframe_track_optimize (GthreeKeyframeTrack *track)
 
   GthreeAttributeArray *new_times =
       gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, n_kept, 1);
-  GthreeAttributeArray *new_values = gthree_attribute_array_new (type, n_kept, stride);
   float *time_data = gthree_attribute_array_peek_float (new_times);
-  guint8 *value_data = gthree_attribute_array_peek_uint8 (new_values);
   for (int i = 0; i < n_kept; i++)
+    time_data[i] = times[kept[i]];
+  if (priv->strings)
     {
-      time_data[i] = times[kept[i]];
-      memcpy (value_data + i * key_size, values + kept[i] * key_size, key_size);
+      GPtrArray *strings = g_ptr_array_new_full (n_kept, g_free);
+      for (int i = 0; i < n_kept; i++)
+        g_ptr_array_add (strings, g_strdup (g_ptr_array_index (priv->strings, kept[i])));
+      g_ptr_array_unref (priv->strings);
+      priv->strings = strings;
+    }
+  else
+    {
+      GthreeAttributeArray *new_values = gthree_attribute_array_new (type, n_kept, stride);
+      guint8 *value_data = gthree_attribute_array_peek_uint8 (new_values);
+      for (int i = 0; i < n_kept; i++)
+        memcpy (value_data + i * key_size, values + kept[i] * key_size, key_size);
+      gthree_attribute_array_unref (priv->values);
+      priv->values = new_values;
     }
 
   gthree_attribute_array_unref (priv->times);
-  gthree_attribute_array_unref (priv->values);
   priv->times = new_times;
-  priv->values = new_values;
 }
 
 static void
@@ -351,6 +408,28 @@ has_samples (GthreeKeyframeTrackPrivate *priv, int stride)
          gthree_attribute_array_get_attribute_type (priv->times) == GTHREE_ATTRIBUTE_TYPE_FLOAT;
 }
 
+static GthreeKeyframeTrack *
+copy_track (GthreeKeyframeTrack *track, GthreeAttributeArray *values)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  int count = gthree_attribute_array_get_count (priv->times);
+  g_autoptr(GthreeAttributeArray) times =
+                gthree_attribute_array_reshape (priv->times, 0, 0, count, 1, FALSE);
+  GthreeKeyframeTrack *copy =
+      gthree_keyframe_track_create (G_OBJECT_TYPE (track), priv->name, times, values);
+  GthreeKeyframeTrackPrivate *copy_priv = gthree_keyframe_track_get_instance_private (copy);
+  copy_priv->interpolation = priv->interpolation;
+  copy_priv->target = priv->target ? g_object_ref (priv->target) : NULL;
+  copy_priv->property_name = priv->property_name;
+  copy_priv->requires_named_binding = priv->requires_named_binding;
+  if (priv->strings)
+    copy_priv->strings = g_ptr_array_ref (priv->strings);
+  if (priv->tangents)
+    copy_priv->tangents = gthree_attribute_array_reshape (
+        priv->tangents, 0, 0, count, gthree_attribute_array_get_stride (priv->tangents), FALSE);
+  return copy;
+}
+
 GthreeKeyframeTrack *
 gthree_keyframe_track_new_additive (GthreeKeyframeTrack *track,
                                     GthreeKeyframeTrack *reference_track,
@@ -358,11 +437,21 @@ gthree_keyframe_track_new_additive (GthreeKeyframeTrack *track,
                                     GError **error)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  GthreeValueType type = gthree_keyframe_track_get_value_type (track);
+  if (type == GTHREE_VALUE_TYPE_STRING)
+    return copy_track (track, NULL);
+  if (type == GTHREE_VALUE_TYPE_BOOLEAN)
+    {
+      int count = gthree_attribute_array_get_count (priv->values);
+      g_autoptr(GthreeAttributeArray) values =
+                    gthree_attribute_array_reshape (priv->values, 0, 0, count, 1, FALSE);
+      return copy_track (track, values);
+    }
+
   GthreeKeyframeTrackPrivate *ref_priv =
       gthree_keyframe_track_get_instance_private (reference_track);
   int stride = gthree_attribute_array_get_stride (priv->values);
-  gboolean quaternion =
-      gthree_keyframe_track_get_value_type (track) == GTHREE_VALUE_TYPE_QUATERNION;
+  gboolean quaternion = type == GTHREE_VALUE_TYPE_QUATERNION;
   if (stride <= 0 || (quaternion && stride != 4) || !has_samples (priv, stride) ||
       !has_samples (ref_priv, stride))
     {
@@ -393,8 +482,6 @@ gthree_keyframe_track_new_additive (GthreeKeyframeTrack *track,
     }
 
   int count = gthree_attribute_array_get_count (priv->times);
-  g_autoptr(GthreeAttributeArray) times =
-                gthree_attribute_array_reshape (priv->times, 0, 0, count, 1, FALSE);
   g_autoptr(GthreeAttributeArray) values =
                 gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, count, stride);
   float *data = gthree_attribute_array_peek_float (values);
@@ -409,23 +496,13 @@ gthree_keyframe_track_new_additive (GthreeKeyframeTrack *track,
       data += stride;
     }
 
-  GthreeKeyframeTrack *copy =
-      gthree_keyframe_track_create (G_OBJECT_TYPE (track), priv->name, times, values);
+  GthreeKeyframeTrack *copy = copy_track (track, values);
   GthreeKeyframeTrackPrivate *copy_priv = gthree_keyframe_track_get_instance_private (copy);
-  copy_priv->interpolation = priv->interpolation;
-  copy_priv->target = priv->target ? g_object_ref (priv->target) : NULL;
-  copy_priv->property_name = priv->property_name;
-  copy_priv->requires_named_binding = priv->requires_named_binding;
-  if (priv->tangents)
+  if (quaternion && copy_priv->tangents)
     {
-      copy_priv->tangents =
-          gthree_attribute_array_reshape (priv->tangents, 0, 0, count, 2 * stride, FALSE);
-      if (quaternion)
-        {
-          float *tangents = gthree_attribute_array_peek_float (copy_priv->tangents);
-          for (gsize i = 0; i < (gsize) count * 2; i++)
-            make_quaternion_delta (&inverse_reference, tangents + i * stride);
-        }
+      float *tangents = gthree_attribute_array_peek_float (copy_priv->tangents);
+      for (gsize i = 0; i < (gsize) count * 2; i++)
+        make_quaternion_delta (&inverse_reference, tangents + i * stride);
     }
 
   return copy;
@@ -474,9 +551,32 @@ gthree_keyframe_track_create (GType type,
   /* TODO: Convert arrays to right types */
   priv->name = g_strdup (name);
   priv->times = gthree_attribute_array_ref (times);
-  priv->values = gthree_attribute_array_ref (values);
+  priv->values = values ? gthree_attribute_array_ref (values) : NULL;
 
   priv->interpolation = GTHREE_KEYFRAME_TRACK_GET_CLASS (track)->default_interpolation_mode;
 
   return track;
+}
+
+GthreeKeyframeTrack *
+gthree_keyframe_track_create_strings (const char *name,
+                                      GthreeAttributeArray *times,
+                                      GPtrArray *values)
+{
+  GthreeKeyframeTrack *track =
+      gthree_keyframe_track_create (GTHREE_TYPE_STRING_KEYFRAME_TRACK, name, times, NULL);
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  priv->strings = g_ptr_array_ref (values);
+  return track;
+}
+
+gboolean
+gthree_keyframe_track_validate_discrete_samples (const char *name, const float *times, guint n_keys)
+{
+  if (!name || !*name || !times || n_keys == 0 || n_keys > G_MAXINT)
+    return FALSE;
+  for (guint i = 0; i < n_keys; i++)
+    if (!isfinite (times[i]) || (i > 0 && times[i] < times[i - 1]))
+      return FALSE;
+  return TRUE;
 }

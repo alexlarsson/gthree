@@ -104,6 +104,7 @@ GthreeAnimationMixer
 GthreeAnimationMixerClass
 <SUBSECTION>
 gthree_animation_mixer_new
+gthree_animation_mixer_bind_property
 gthree_animation_mixer_set_time
 gthree_animation_mixer_get_time
 gthree_animation_mixer_set_time_scale
@@ -368,6 +369,34 @@ gthree_clear_pass_get_type
 </SECTION>
 
 <SECTION>
+<FILE>gthreebooleankeyframetrack</FILE>
+GthreeBooleanKeyframeTrack
+GthreeBooleanKeyframeTrackClass
+<SUBSECTION>
+gthree_boolean_keyframe_track_new
+gthree_boolean_keyframe_track_get_value
+<SUBSECTION Standard>
+GTHREE_BOOLEAN_KEYFRAME_TRACK
+GTHREE_IS_BOOLEAN_KEYFRAME_TRACK
+GTHREE_TYPE_BOOLEAN_KEYFRAME_TRACK
+gthree_boolean_keyframe_track_get_type
+</SECTION>
+
+<SECTION>
+<FILE>gthreestringkeyframetrack</FILE>
+GthreeStringKeyframeTrack
+GthreeStringKeyframeTrackClass
+<SUBSECTION>
+gthree_string_keyframe_track_new
+gthree_string_keyframe_track_get_value
+<SUBSECTION Standard>
+GTHREE_STRING_KEYFRAME_TRACK
+GTHREE_IS_STRING_KEYFRAME_TRACK
+GTHREE_TYPE_STRING_KEYFRAME_TRACK
+gthree_string_keyframe_track_get_type
+</SECTION>
+
+<SECTION>
 <FILE>gthreecolorkeyframetrack</FILE>
 GthreeColorKeyframeTrack
 GthreeColorKeyframeTrackClass
@@ -577,6 +606,7 @@ GthreeInterpolationMode
 GthreeEndingMode
 <SUBSECTION>
 gthree_interpolant_evaluate
+gthree_interpolant_evaluate_string
 gthree_interpolant_get_end_ending_mode
 gthree_interpolant_get_start_ending_mode
 gthree_interpolant_get_n_positions

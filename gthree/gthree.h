@@ -73,6 +73,8 @@
 #include <gthree/gthreecolorkeyframetrack.h>
 #include <gthree/gthreenumberkeyframetrack.h>
 #include <gthree/gthreequaternionkeyframetrack.h>
+#include <gthree/gthreebooleankeyframetrack.h>
+#include <gthree/gthreestringkeyframetrack.h>
 #include <gthree/gthreeanimationclip.h>
 #include <gthree/gthreeanimationmixer.h>
 #include <gthree/gthreeanimationaction.h>

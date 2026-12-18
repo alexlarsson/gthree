@@ -777,13 +777,8 @@ _gthree_animation_action_update (GthreeAnimationAction *action,
           GthreeInterpolant *interpolant = g_ptr_array_index (priv->interpolants, i);
           GthreePropertyMixer *property_mixer = g_ptr_array_index (priv->property_bindings, i);
           if (property_mixer)
-            {
-              GthreeAttributeArray *result = gthree_interpolant_evaluate (interpolant, clip_time);
-              if (priv->blend_mode == GTHREE_ANIMATION_BLEND_MODE_ADDITIVE)
-                gthree_property_mixer_accumulate_additive (property_mixer, result, weight);
-              else
-                gthree_property_mixer_accumulate (property_mixer, result, accu_index, weight);
-            }
+            gthree_property_mixer_accumulate (property_mixer, interpolant, clip_time, accu_index,
+                                              weight, priv->blend_mode);
         }
     }
 }

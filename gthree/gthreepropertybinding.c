@@ -261,7 +261,8 @@ gthree_property_binding_get_property_size (GParamSpec *property)
     return 0;
 
   GType type = G_PARAM_SPEC_VALUE_TYPE (property);
-  if (type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE)
+  if (type == G_TYPE_FLOAT || type == G_TYPE_DOUBLE || type == G_TYPE_BOOLEAN ||
+      type == G_TYPE_STRING)
     return 1;
   if (type == GRAPHENE_TYPE_VEC2)
     return 2;
@@ -285,16 +286,40 @@ gthree_property_binding_new_for_property (GObject *object, GParamSpec *property)
   return binding;
 }
 
+GthreePropertyBinding *
+gthree_property_binding_new_for_discrete_path (GthreeObject *root, const char *path)
+{
+  g_autoptr(GthreeParsedPath) parsed = gthree_parsed_path_parse (path);
+  if (!parsed || parsed->object_name || parsed->property_index)
+    return NULL;
+
+  GthreeObject *node = ghtree_property_binding_find_node (root, parsed->node_name);
+  if (!node)
+    return NULL;
+
+  GParamSpec *property =
+      g_object_class_find_property (G_OBJECT_GET_CLASS (node), parsed->property_name);
+  if (!gthree_property_binding_get_property_size (property))
+    return NULL;
+  GType type = G_PARAM_SPEC_VALUE_TYPE (property);
+  if (type != G_TYPE_BOOLEAN && type != G_TYPE_STRING)
+    return NULL;
+
+  return gthree_property_binding_new_for_property (G_OBJECT (node), property);
+}
+
 gboolean
 gthree_property_binding_matches_track (GthreePropertyBinding *binding, GthreeKeyframeTrack *track)
 {
   GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
-  gboolean quaternion = G_PARAM_SPEC_VALUE_TYPE (priv->property) == GRAPHENE_TYPE_QUATERNION;
+  GType type = G_PARAM_SPEC_VALUE_TYPE (priv->property);
+  GthreeValueType value_type = gthree_keyframe_track_get_value_type (track);
 
   return gthree_property_binding_get_property_size (priv->property) ==
              gthree_keyframe_track_get_value_size (track) &&
-         quaternion ==
-             (gthree_keyframe_track_get_value_type (track) == GTHREE_VALUE_TYPE_QUATERNION);
+         (type == GRAPHENE_TYPE_QUATERNION) == (value_type == GTHREE_VALUE_TYPE_QUATERNION) &&
+         (type == G_TYPE_BOOLEAN) == (value_type == GTHREE_VALUE_TYPE_BOOLEAN) &&
+         (type == G_TYPE_STRING) == (value_type == GTHREE_VALUE_TYPE_STRING);
 }
 
 static void
@@ -309,6 +334,8 @@ get_object_property (GthreePropertyBindingPrivate *priv, float *buffer)
     buffer[0] = g_value_get_float (&value);
   else if (type == G_TYPE_DOUBLE)
     buffer[0] = g_value_get_double (&value);
+  else if (type == G_TYPE_BOOLEAN)
+    buffer[0] = g_value_get_boolean (&value);
   else
     {
       gconstpointer boxed = g_value_get_boxed (&value);
@@ -350,6 +377,8 @@ set_object_property (GthreePropertyBindingPrivate *priv, const float *buffer)
     g_value_set_float (&value, buffer[0]);
   else if (type == G_TYPE_DOUBLE)
     g_value_set_double (&value, buffer[0]);
+  else if (type == G_TYPE_BOOLEAN)
+    g_value_set_boolean (&value, buffer[0] != 0);
   else if (type == GRAPHENE_TYPE_VEC2)
     g_value_set_static_boxed (&value, graphene_vec2_init_from_float (&vec2, buffer));
   else if (type == GRAPHENE_TYPE_VEC3)
@@ -360,6 +389,26 @@ set_object_property (GthreePropertyBindingPrivate *priv, const float *buffer)
     g_value_set_static_boxed (
         &value, graphene_quaternion_init (&quaternion, buffer[0], buffer[1], buffer[2], buffer[3]));
 
+  g_param_value_validate (priv->property, &value);
+  g_object_set_property (priv->resolved_object, priv->property->name, &value);
+}
+
+char *
+gthree_property_binding_dup_string_value (GthreePropertyBinding *binding)
+{
+  GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
+  char *string;
+  g_object_get (priv->resolved_object, priv->property->name, &string, NULL);
+  return string;
+}
+
+void
+gthree_property_binding_set_string_value (GthreePropertyBinding *binding, const char *string)
+{
+  GthreePropertyBindingPrivate *priv = gthree_property_binding_get_instance_private (binding);
+  g_auto (GValue) value = G_VALUE_INIT;
+  g_value_init (&value, G_TYPE_STRING);
+  g_value_set_string (&value, string);
   g_param_value_validate (priv->property, &value);
   g_object_set_property (priv->resolved_object, priv->property->name, &value);
 }
