@@ -20,6 +20,7 @@ typedef struct {
   float far;
   float points_threshold;
   float line_threshold;
+  guint32 layer_mask;
 } GthreeRaycasterPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRaycaster, gthree_raycaster, G_TYPE_OBJECT)
@@ -84,6 +85,7 @@ gthree_raycaster_init (GthreeRaycaster *raycaster)
   priv->far = INFINITY;
   priv->points_threshold = 1;
   priv->line_threshold = 1;
+  priv->layer_mask = G_MAXUINT32;
 }
 
 static void
@@ -238,6 +240,28 @@ gthree_raycaster_get_far (GthreeRaycaster *raycaster)
   GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
 
   return priv->far;
+}
+
+/**
+ * gthree_raycaster_set_layer_mask:
+ * @raycaster: a raycaster
+ * @layer_mask: the layers eligible for picking
+ *
+ * Tests objects that share at least one layer with @layer_mask. By default all
+ * layers are enabled. Children are filtered independently of their parents.
+ */
+void
+gthree_raycaster_set_layer_mask (GthreeRaycaster *raycaster, guint32 layer_mask)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  priv->layer_mask = layer_mask;
+}
+
+guint32
+gthree_raycaster_get_layer_mask (GthreeRaycaster *raycaster)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  return priv->layer_mask;
 }
 
 /**

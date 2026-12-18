@@ -88,6 +88,10 @@ void gthree_raycaster_set_far (GthreeRaycaster *raycaster, float far);
 GTHREE_API
 float gthree_raycaster_get_far (GthreeRaycaster *raycaster);
 GTHREE_API
+void gthree_raycaster_set_layer_mask (GthreeRaycaster *raycaster, guint32 layer_mask);
+GTHREE_API
+guint32 gthree_raycaster_get_layer_mask (GthreeRaycaster *raycaster);
+GTHREE_API
 void gthree_raycaster_set_points_threshold (GthreeRaycaster *raycaster, float threshold);
 GTHREE_API
 float gthree_raycaster_get_points_threshold (GthreeRaycaster *raycaster);

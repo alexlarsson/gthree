@@ -7,6 +7,7 @@
 #include "gthreecamera.h"
 #include "gthreelight.h"
 #include "gthreeprivate.h"
+#include "gthreeraycaster.h"
 
 #include <graphene.h>
 
@@ -570,13 +571,16 @@ gthree_object_is_in_frustum (GthreeObject *object, const graphene_frustum_t *fru
 /**
  * gthree_object_raycast:
  * @intersections: (element-type GthreeRayIntersection):
+ *
+ * Tests a single object against the ray, subject to the raycaster's layer mask.
  */
 void
 gthree_object_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersections)
 {
   GthreeObjectClass *class = GTHREE_OBJECT_GET_CLASS (object);
 
-  if (class->raycast)
+  if (class->raycast &&
+      gthree_object_check_layer (object, gthree_raycaster_get_layer_mask (raycaster)))
     return class->raycast (object, raycaster, intersections);
 }
 

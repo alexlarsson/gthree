@@ -200,8 +200,13 @@ g_autoptr(GPtrArray) hits =
       in world units. The hit's <structfield>face_index</structfield> identifies
       the point vertex or the line's first draw element. Wide-line picking
       accounts for line width. Pixel widths need a prior render to establish
-      resolution. Dashes are picked as continuous lines. See
-      <filename>examples/interactive.c</filename> for pointer handling and selection.
+      resolution. Dashes are picked as continuous lines.
+    </para>
+    <para>
+      The raycaster starts with all layers enabled. To pick only objects in
+      the camera's layers, pass its layer mask to
+      gthree_raycaster_set_layer_mask(). See <filename>examples/interactive.c</filename>
+      for pointer handling and selection.
     </para>
   </sect1>
 </chapter>

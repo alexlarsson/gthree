@@ -520,6 +520,7 @@ points_picking (void)
   g_autoptr(GthreeGroup) parent = gthree_group_new ();
   GthreeObject *root = GTHREE_OBJECT (parent);
   gthree_object_set_scale_xyz (root, 4, 0.5f, 1);
+  gthree_object_set_layer (GTHREE_OBJECT (points), 4);
   gthree_object_add_child (root, GTHREE_OBJECT (points));
   gthree_object_update_matrix_world (root, TRUE);
 
@@ -529,6 +530,7 @@ points_picking (void)
   graphene_ray_init (&ray, graphene_point3d_zero (), graphene_vec3_init (&direction, 0, 0, -1));
   gthree_raycaster_set_ray (raycaster, &ray);
   gthree_raycaster_set_points_threshold (raycaster, 0.5f);
+  gthree_raycaster_set_layer_mask (raycaster, 1u << 4);
   g_autoptr(GPtrArray) hits = gthree_raycaster_intersect_object (raycaster, root, TRUE, NULL);
   g_assert_cmpuint (hits->len, ==, 1);
   GthreeRayIntersection *hit = g_ptr_array_index (hits, 0);
@@ -541,6 +543,10 @@ points_picking (void)
   g_autoptr(GPtrArray) beyond_far = gthree_raycaster_intersect_object (raycaster, root, TRUE, NULL);
   g_assert_cmpuint (beyond_far->len, ==, 0);
   gthree_raycaster_set_far (raycaster, INFINITY);
+  gthree_raycaster_set_layer_mask (raycaster, 1);
+  g_autoptr(GPtrArray) excluded = gthree_raycaster_intersect_object (raycaster, root, TRUE, NULL);
+  g_assert_cmpuint (excluded->len, ==, 0);
+  gthree_raycaster_set_layer_mask (raycaster, 1u << 4);
   gthree_object_hide (root);
   g_autoptr(GPtrArray) hidden = gthree_raycaster_intersect_object (raycaster, root, TRUE, NULL);
   g_assert_cmpuint (hidden->len, ==, 0);
