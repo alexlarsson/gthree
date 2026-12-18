@@ -274,6 +274,28 @@ primitive_modes (void)
     }
 
   g_assert_cmpuint (seen, ==, (1U << G_N_ELEMENTS (modes)) - 1);
+
+  gthree_object_update_matrix_world (scene, TRUE);
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  graphene_point3d_t origin = { 0, 0, 2 };
+  graphene_vec3_t direction;
+  graphene_ray_t ray;
+  graphene_ray_init (&ray, &origin, graphene_vec3_init (&direction, 0, 0, -1));
+  gthree_raycaster_set_ray (raycaster, &ray);
+  g_autoptr(GPtrArray) hits = gthree_raycaster_intersect_object (raycaster, scene, TRUE, NULL);
+  guint counts[G_N_ELEMENTS (modes)] = { 0 };
+  for (guint i = 0; i < hits->len; i++)
+    {
+      GthreeRayIntersection *hit = g_ptr_array_index (hits, i);
+      g_assert_cmpfloat_with_epsilon (hit->distance, 2, 0.00001);
+      for (guint j = 0; j < G_N_ELEMENTS (modes); j++)
+        if (gthree_mesh_get_draw_mode (GTHREE_MESH (hit->object)) == modes[j])
+          counts[j]++;
+    }
+  g_assert_cmpuint (counts[0], ==, 4);
+  g_assert_cmpuint (counts[1], ==, 2);
+  g_assert_cmpuint (counts[2], ==, 4);
+  g_assert_cmpuint (counts[3], ==, 3);
 }
 
 static void

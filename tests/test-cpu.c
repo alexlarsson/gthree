@@ -501,6 +501,151 @@ instance_picking (void)
 }
 
 static void
+points_picking (void)
+{
+  float vertices[] = { 0, 0, -6, 0.15f, 0, -3, 0.1f, 0, -7 };
+  guint16 indices[] = { 0, 2, 1 };
+  g_autoptr(GthreeAttributeArray) positions =
+                gthree_attribute_array_new_from_float (vertices, 3, 3);
+  g_autoptr(GthreeAttributeArray) elements = gthree_attribute_array_new_from_uint16 (indices, 3, 1);
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_with_array ("position", positions, FALSE);
+  g_autoptr(GthreeAttribute) index = gthree_attribute_new_with_array ("index", elements, FALSE);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  gthree_geometry_add_attribute (geometry, "position", position);
+  gthree_geometry_set_index (geometry, index);
+  gthree_geometry_set_draw_range (geometry, 1, -1);
+
+  g_autoptr(GthreePoints) points = gthree_points_new (geometry, NULL);
+  g_autoptr(GthreeGroup) parent = gthree_group_new ();
+  GthreeObject *root = GTHREE_OBJECT (parent);
+  gthree_object_set_scale_xyz (root, 4, 0.5f, 1);
+  gthree_object_add_child (root, GTHREE_OBJECT (points));
+  gthree_object_update_matrix_world (root, TRUE);
+
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  graphene_ray_t ray;
+  graphene_vec3_t direction;
+  graphene_ray_init (&ray, graphene_point3d_zero (), graphene_vec3_init (&direction, 0, 0, -1));
+  gthree_raycaster_set_ray (raycaster, &ray);
+  gthree_raycaster_set_points_threshold (raycaster, 0.5f);
+  g_autoptr(GPtrArray) hits = gthree_raycaster_intersect_object (raycaster, root, TRUE, NULL);
+  g_assert_cmpuint (hits->len, ==, 1);
+  GthreeRayIntersection *hit = g_ptr_array_index (hits, 0);
+  g_assert_true (hit->object == GTHREE_OBJECT (points));
+  g_assert_cmpint (hit->face_index, ==, 2);
+  g_assert_cmpfloat_with_epsilon (hit->distance, 7, 0.00001);
+  g_assert_cmpfloat_with_epsilon (hit->point.x, 0, 0.00001);
+
+  gthree_raycaster_set_far (raycaster, 6);
+  g_autoptr(GPtrArray) beyond_far = gthree_raycaster_intersect_object (raycaster, root, TRUE, NULL);
+  g_assert_cmpuint (beyond_far->len, ==, 0);
+  gthree_raycaster_set_far (raycaster, INFINITY);
+  gthree_object_hide (root);
+  g_autoptr(GPtrArray) hidden = gthree_raycaster_intersect_object (raycaster, root, TRUE, NULL);
+  g_assert_cmpuint (hidden->len, ==, 0);
+}
+
+static void
+thin_line_picking (void)
+{
+  float vertices[] = { -2, -2, -4, -2, 2, -4, 2, 2, -4, 2, -2, -4 };
+  g_autoptr(GthreeAttributeArray) array = gthree_attribute_array_new_from_float (vertices, 4, 3);
+  g_autoptr(GthreeAttribute) position = gthree_attribute_new_with_array ("position", array, FALSE);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  gthree_geometry_add_attribute (geometry, "position", position);
+  g_autoptr(GthreeLineBasicMaterial) material = gthree_line_basic_material_new ();
+  g_autoptr(GthreeLine) strip = gthree_line_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeLineSegments) segments =
+                gthree_line_segments_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeMeshBasicMaterial) mesh_material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) loop = gthree_mesh_new (geometry, GTHREE_MATERIAL (mesh_material));
+  gthree_mesh_set_draw_mode (loop, GTHREE_DRAW_MODE_LINE_LOOP);
+
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  gthree_raycaster_set_line_threshold (raycaster, 0.25f);
+  graphene_point3d_t origin = { 0, 2.1f, 0 };
+  graphene_vec3_t direction;
+  graphene_vec3_init (&direction, 0, 0, -1);
+  graphene_ray_t ray;
+  graphene_ray_init (&ray, &origin, &direction);
+  gthree_raycaster_set_ray (raycaster, &ray);
+
+  GthreeObject *objects[] = { GTHREE_OBJECT (strip), GTHREE_OBJECT (segments) };
+  g_autoptr(GPtrArray) hits = gthree_raycaster_intersect_objects (
+      raycaster, objects, G_N_ELEMENTS (objects), FALSE, NULL);
+  g_assert_cmpuint (hits->len, ==, 1);
+  GthreeRayIntersection *hit = g_ptr_array_index (hits, 0);
+  g_assert_true (hit->object == GTHREE_OBJECT (strip));
+  g_assert_cmpint (hit->face_index, ==, 1);
+  g_assert_cmpfloat_with_epsilon (hit->distance, 4, 0.00001);
+  g_assert_cmpfloat_with_epsilon (hit->point.y, 2, 0.00001);
+
+  origin.y = -2.1f;
+  graphene_ray_init (&ray, &origin, &direction);
+  gthree_raycaster_set_ray (raycaster, &ray);
+  g_autoptr(GPtrArray) closing =
+                gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (loop), FALSE, NULL);
+  g_assert_cmpuint (closing->len, ==, 1);
+  hit = g_ptr_array_index (closing, 0);
+  g_assert_cmpint (hit->face_index, ==, 3);
+  g_assert_cmpfloat_with_epsilon (hit->point.y, -2, 0.00001);
+  gthree_geometry_set_draw_range (geometry, 0, 3);
+  g_autoptr(GPtrArray) shortened =
+                gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (loop), FALSE, NULL);
+  g_assert_cmpuint (shortened->len, ==, 0);
+}
+
+static void
+sprite_picking (void)
+{
+  g_autoptr(GthreeSpriteMaterial) material = gthree_sprite_material_new ();
+  g_autoptr(GthreeSprite) sprite = gthree_sprite_new (GTHREE_MATERIAL (material));
+  GthreeObject *object = GTHREE_OBJECT (sprite);
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  g_autoptr(GPtrArray) no_camera =
+                gthree_raycaster_intersect_object (raycaster, object, FALSE, NULL);
+  g_assert_cmpuint (no_camera->len, ==, 0);
+
+  g_autoptr(GthreeOrthographicCamera) ortho =
+                gthree_orthographic_camera_new (-2, 2, 2, -2, 0.1, 100);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (ortho), 5, 0, 0);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (ortho), 0, 0, 0);
+  gthree_object_update_matrix_world (GTHREE_OBJECT (ortho), TRUE);
+  gthree_object_set_scale_xyz (object, 2, 1, 1);
+  gthree_object_update_matrix_world (object, TRUE);
+  gthree_sprite_material_set_rotation (material, G_PI_2);
+  gthree_sprite_set_center (sprite, graphene_vec2_zero ());
+  gthree_raycaster_set_from_camera (raycaster, GTHREE_CAMERA (ortho), -0.25f, 0.75f);
+
+  g_autoptr(GPtrArray) rotated = gthree_raycaster_intersect_object (raycaster, object, FALSE, NULL);
+  g_assert_cmpuint (rotated->len, ==, 1);
+  GthreeRayIntersection *hit = g_ptr_array_index (rotated, 0);
+  g_assert_cmpfloat_with_epsilon (hit->distance, 5, 0.00001);
+  g_assert_cmpfloat_with_epsilon (graphene_vec2_get_x (&hit->uv), 0.75f, 0.00001);
+  g_assert_cmpfloat_with_epsilon (graphene_vec2_get_y (&hit->uv), 0.5f, 0.00001);
+
+  g_autoptr(GthreePerspectiveCamera) perspective = gthree_perspective_camera_new (90, 1, 0.1, 100);
+  gthree_object_set_scale_uniform (object, 1);
+  gthree_object_set_position_xyz (object, 0, 0, -5);
+  gthree_object_update_matrix_world (object, TRUE);
+  graphene_vec2_t center;
+  gthree_sprite_set_center (sprite, graphene_vec2_init (&center, 0.5f, 0.5f));
+  gthree_sprite_material_set_rotation (material, 0);
+  gthree_raycaster_set_from_camera (raycaster, GTHREE_CAMERA (perspective), 0.25f, 0);
+
+  g_autoptr(GPtrArray) attenuated =
+                gthree_raycaster_intersect_object (raycaster, object, FALSE, NULL);
+  g_assert_cmpuint (attenuated->len, ==, 0);
+  gthree_sprite_material_set_size_attenuation (material, FALSE);
+  g_autoptr(GPtrArray) constant =
+                gthree_raycaster_intersect_object (raycaster, object, FALSE, NULL);
+  g_assert_cmpuint (constant->len, ==, 1);
+  hit = g_ptr_array_index (constant, 0);
+  g_assert_cmpfloat_with_epsilon (graphene_vec2_get_x (&hit->uv), 0.75f, 0.00001);
+}
+
+static void
 parented_look_at (gconstpointer data)
 {
   gboolean camera = GPOINTER_TO_INT (data);
@@ -737,6 +882,9 @@ main (int argc, char **argv)
   g_test_add_func ("/mesh/skinned-morph-targets", skinned_morph_targets);
   g_test_add_func ("/mesh/instance-colors", instance_colors);
   g_test_add_func ("/mesh/instance-picking", instance_picking);
+  g_test_add_func ("/picking/points", points_picking);
+  g_test_add_func ("/picking/thin-lines", thin_line_picking);
+  g_test_add_func ("/picking/sprites", sprite_picking);
   g_test_add_data_func ("/object/parented-look-at", GINT_TO_POINTER (FALSE), parented_look_at);
   g_test_add_data_func ("/camera/parented-look-at", GINT_TO_POINTER (TRUE), parented_look_at);
   g_test_add_func ("/object/look-at-with-helpers", look_at_with_helpers);

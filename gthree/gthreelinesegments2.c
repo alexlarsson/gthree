@@ -6,37 +6,6 @@
 
 G_DEFINE_TYPE (GthreeLineSegments2, gthree_line_segments2, GTHREE_TYPE_MESH)
 
-static float
-closest_ray_segment (const graphene_ray_t *ray,
-                     const graphene_point3d_t *a,
-                     const graphene_point3d_t *b,
-                     graphene_point3d_t *point)
-{
-  graphene_point3d_t origin;
-  graphene_vec3_t direction, v, w;
-  graphene_ray_get_origin (ray, &origin);
-  graphene_ray_get_direction (ray, &direction);
-  graphene_vec3_init (&v, b->x - a->x, b->y - a->y, b->z - a->z);
-  graphene_vec3_init (&w, origin.x - a->x, origin.y - a->y, origin.z - a->z);
-  float c = graphene_vec3_dot (&v, &v);
-  float bv = graphene_vec3_dot (&direction, &v);
-  float d = graphene_vec3_dot (&direction, &w);
-  float e = graphene_vec3_dot (&v, &w);
-  float denominator = c - bv * bv;
-  float segment_t = denominator > 1e-12f ? CLAMP ((e - bv * d) / denominator, 0, 1) : 0;
-  float ray_t = bv * segment_t - d;
-  if (ray_t < 0)
-    {
-      ray_t = 0;
-      segment_t = c > 0 ? CLAMP (e / c, 0, 1) : 0;
-    }
-  graphene_ray_get_position_at (ray, ray_t, point);
-  graphene_point3d_t on_segment = { a->x + (b->x - a->x) * segment_t,
-                                    a->y + (b->y - a->y) * segment_t,
-                                    a->z + (b->z - a->z) * segment_t };
-  return graphene_point3d_distance (point, &on_segment, NULL);
-}
-
 static void
 project_point (GthreeCamera *camera, const graphene_point3d_t *point, graphene_vec3_t *result)
 {
@@ -121,7 +90,7 @@ raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersecti
         continue;
       graphene_matrix_transform_point3d (matrix, &a, &a);
       graphene_matrix_transform_point3d (matrix, &b, &b);
-      float margin = closest_ray_segment (ray, &a, &b, &point);
+      float margin = gthree_ray_get_segment_distance (ray, &a, &b, &point, NULL);
       gboolean hit = world ? margin <= gthree_line_material_get_line_width (material) * 0.5f
                            : screen_hit (camera, ray, material, &a, &b);
       if (!hit)

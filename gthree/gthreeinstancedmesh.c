@@ -166,6 +166,7 @@ gthree_instanced_mesh_raycast (GthreeObject *object,
 
   for (int i = 0; i < gthree_mesh_get_n_materials (GTHREE_MESH (mesh)); i++)
     gthree_mesh_set_material (proxy, i, gthree_mesh_get_material (GTHREE_MESH (mesh), i));
+  gthree_mesh_set_draw_mode (proxy, gthree_mesh_get_draw_mode (GTHREE_MESH (mesh)));
   gthree_mesh_set_morph_targets (proxy, gthree_mesh_get_morph_targets (GTHREE_MESH (mesh)));
 
   for (int i = 0; i < priv->count; i++)

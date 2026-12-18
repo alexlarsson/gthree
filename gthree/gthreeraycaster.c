@@ -1,6 +1,8 @@
 #include "gthreeraycaster.h"
+#include "gthreemeshmaterial.h"
 #include "gthreeperspectivecamera.h"
 #include "gthreeorthographiccamera.h"
+#include "gthreeprivate.h"
 
 /**
  * GthreeRaycaster:
@@ -16,6 +18,8 @@ typedef struct {
   GthreeCamera *camera;
   float near;
   float far;
+  float points_threshold;
+  float line_threshold;
 } GthreeRaycasterPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeRaycaster, gthree_raycaster, G_TYPE_OBJECT)
@@ -78,6 +82,8 @@ gthree_raycaster_init (GthreeRaycaster *raycaster)
   graphene_ray_init (&priv->ray, graphene_point3d_zero (), graphene_vec3_x_axis ());
   priv->near = 0;
   priv->far = INFINITY;
+  priv->points_threshold = 1;
+  priv->line_threshold = 1;
 }
 
 static void
@@ -234,7 +240,211 @@ gthree_raycaster_get_far (GthreeRaycaster *raycaster)
   return priv->far;
 }
 
+/**
+ * gthree_raycaster_set_points_threshold:
+ * @raycaster: a raycaster
+ * @threshold: maximum distance from the ray to a point, in world units
+ *
+ * Sets the picking tolerance for point primitives. The default is 1.
+ */
 void
+gthree_raycaster_set_points_threshold (GthreeRaycaster *raycaster, float threshold)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  g_return_if_fail (isfinite (threshold) && threshold >= 0);
+  priv->points_threshold = threshold;
+}
+
+float
+gthree_raycaster_get_points_threshold (GthreeRaycaster *raycaster)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  return priv->points_threshold;
+}
+
+/**
+ * gthree_raycaster_set_line_threshold:
+ * @raycaster: a raycaster
+ * @threshold: maximum distance from the ray to a thin line, in world units
+ *
+ * Sets the picking tolerance for thin line primitives. The default is 1.
+ */
+void
+gthree_raycaster_set_line_threshold (GthreeRaycaster *raycaster, float threshold)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  g_return_if_fail (isfinite (threshold) && threshold >= 0);
+  priv->line_threshold = threshold;
+}
+
+float
+gthree_raycaster_get_line_threshold (GthreeRaycaster *raycaster)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  return priv->line_threshold;
+}
+
+float
+gthree_ray_get_segment_distance (const graphene_ray_t *ray,
+                                 const graphene_point3d_t *a,
+                                 const graphene_point3d_t *b,
+                                 graphene_point3d_t *ray_point,
+                                 graphene_point3d_t *segment_point)
+{
+  graphene_point3d_t origin, point;
+  graphene_vec3_t direction, segment, offset, normal, offset_normal;
+  graphene_ray_get_origin (ray, &origin);
+  graphene_ray_get_direction (ray, &direction);
+  graphene_vec3_init (&segment, b->x - a->x, b->y - a->y, b->z - a->z);
+  graphene_vec3_init (&offset, a->x - origin.x, a->y - origin.y, a->z - origin.z);
+  graphene_vec3_cross (&direction, &segment, &normal);
+  graphene_vec3_cross (&direction, &offset, &offset_normal);
+
+  float denominator = graphene_vec3_dot (&normal, &normal);
+  float segment_t = denominator > 0
+                        ? CLAMP (-graphene_vec3_dot (&offset_normal, &normal) / denominator, 0, 1)
+                        : 0;
+  float start_t = graphene_vec3_dot (&direction, &offset);
+  float step_t = graphene_vec3_dot (&direction, &segment);
+  float ray_t = start_t + segment_t * step_t;
+  if (ray_t < 0)
+    {
+      float length_squared = graphene_vec3_dot (&segment, &segment);
+      if (length_squared > 0)
+        segment_t = CLAMP (-graphene_vec3_dot (&segment, &offset) / length_squared, 0, 1);
+      ray_t = 0;
+    }
+
+  graphene_ray_get_position_at (ray, ray_t, ray_point);
+  graphene_point3d_interpolate (a, b, segment_t, &point);
+  if (segment_point)
+    *segment_point = point;
+  return graphene_point3d_distance (ray_point, &point, NULL);
+}
+
+static void
+get_world_vertex (GthreeMesh *mesh,
+                  GthreeSkinnedMesh *skinned,
+                  GthreeAttribute *position,
+                  GPtrArray *morphs,
+                  guint index,
+                  const graphene_matrix_t *matrix,
+                  graphene_point3d_t *point)
+{
+  graphene_vec3_t vertex;
+  gthree_mesh_get_morphed_vertex (mesh, position, morphs, index, &vertex);
+  if (skinned)
+    gthree_skinned_mesh_transform_vertex (skinned, index, &vertex);
+  graphene_point3d_init_from_vec3 (point, &vertex);
+  graphene_matrix_transform_point3d (matrix, point, point);
+}
+
+void
+gthree_raycaster_intersect_primitives (GthreeRaycaster *raycaster,
+                                       GthreeObject *object,
+                                       GthreeGeometry *geometry,
+                                       GthreeMaterial *material,
+                                       GthreeDrawMode mode,
+                                       const GthreeGeometryGroup *group,
+                                       GPtrArray *intersections)
+{
+  GthreeRaycasterPrivate *priv = gthree_raycaster_get_instance_private (raycaster);
+  GthreeAttribute *position = gthree_geometry_get_position (geometry);
+  if (!position)
+    return;
+
+  GthreeAttribute *index = gthree_geometry_get_index (geometry);
+  int vertex_count = gthree_attribute_get_count (position);
+  if (vertex_count == 0)
+    return;
+  int element_count = index ? gthree_attribute_get_count (index) : vertex_count;
+  int draw_start = gthree_geometry_get_draw_range_start (geometry);
+  int draw_count = gthree_geometry_get_draw_range_count (geometry);
+  int start = MAX (0, draw_start);
+  int end =
+      MIN (element_count, (gint64) draw_start + (draw_count < 0 ? element_count : draw_count));
+  if (group)
+    {
+      start = MAX (start, group->start);
+      int count = group->count < 0 ? element_count : group->count;
+      end = MIN (end, (gint64) group->start + count);
+    }
+
+  gboolean points = mode == GTHREE_DRAW_MODE_POINTS;
+  if (end - (gint64) start < (points ? 1 : 2))
+    return;
+
+  GthreeMesh *mesh = GTHREE_IS_MESH (object) ? GTHREE_MESH (object) : NULL;
+  GthreeSkinnedMesh *skinned = NULL;
+  GPtrArray *morphs = NULL;
+  if (mesh && GTHREE_IS_MESH_MATERIAL (material))
+    {
+      GthreeMeshMaterial *mesh_material = GTHREE_MESH_MATERIAL (material);
+      if (gthree_mesh_material_get_morph_targets (mesh_material))
+        morphs = gthree_geometry_get_morph_attributes (geometry, "position");
+      if (GTHREE_IS_SKINNED_MESH (mesh) && gthree_mesh_material_get_skinning (mesh_material))
+        skinned = GTHREE_SKINNED_MESH (mesh);
+    }
+
+  const graphene_matrix_t *matrix = gthree_object_get_world_matrix (object);
+  float threshold = points ? priv->points_threshold : priv->line_threshold;
+  if (!morphs && !skinned)
+    {
+      graphene_box_t bounds;
+      graphene_matrix_transform_box (matrix, gthree_geometry_get_bounding_box (geometry), &bounds);
+      graphene_box_expand_scalar (&bounds, threshold, &bounds);
+      if (!graphene_ray_intersects_box (&priv->ray, &bounds))
+        return;
+    }
+
+  graphene_point3d_t origin;
+  graphene_ray_get_origin (&priv->ray, &origin);
+  int step = mode == GTHREE_DRAW_MODE_LINES ? 2 : 1;
+  int limit = points || mode == GTHREE_DRAW_MODE_LINE_LOOP ? end : end - 1;
+  for (int i = start; i < limit; i += step)
+    {
+      guint a = index ? gthree_attribute_get_uint (index, i) : i;
+      if (a >= (guint) vertex_count)
+        continue;
+
+      graphene_point3d_t vertex, point, ray_point;
+      get_world_vertex (mesh, skinned, position, morphs, a, matrix, &vertex);
+      float margin;
+      if (points)
+        {
+          graphene_ray_get_closest_point_to_point (&priv->ray, &vertex, &ray_point);
+          margin = graphene_point3d_distance (&vertex, &ray_point, NULL);
+          point = ray_point;
+        }
+      else
+        {
+          int next = i + 1 == end ? start : i + 1;
+          guint b = index ? gthree_attribute_get_uint (index, next) : next;
+          if (b >= (guint) vertex_count)
+            continue;
+          graphene_point3d_t other;
+          get_world_vertex (mesh, skinned, position, morphs, b, matrix, &other);
+          margin =
+              gthree_ray_get_segment_distance (&priv->ray, &vertex, &other, &ray_point, &point);
+        }
+
+      if (!(margin <= threshold))
+        continue;
+      float distance = graphene_point3d_distance (&origin, &ray_point, NULL);
+      if (!(distance >= priv->near && distance <= priv->far))
+        continue;
+
+      GthreeRayIntersection *hit = gthree_ray_intersection_new (object);
+      hit->distance = distance;
+      hit->point = point;
+      hit->face_index = points ? (int) a : i;
+      if (mesh)
+        hit->material_index = group ? group->material_index : 0;
+      g_ptr_array_add (intersections, hit);
+    }
+}
+
+static void
 intersect_object (GthreeRaycaster *raycaster,
                   GthreeObject *object,
                   gboolean recurse,

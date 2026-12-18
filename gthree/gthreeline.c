@@ -90,6 +90,17 @@ gthree_line_in_frustum (GthreeObject *object, const graphene_frustum_t *frustum)
 }
 
 static void
+gthree_line_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersections)
+{
+  GthreeLinePrivate *priv = gthree_line_get_instance_private (GTHREE_LINE (object));
+  GthreeDrawMode mode =
+      GTHREE_IS_LINE_SEGMENTS (object) ? GTHREE_DRAW_MODE_LINES : GTHREE_DRAW_MODE_LINE_STRIP;
+  if (priv->geometry && priv->material)
+    gthree_raycaster_intersect_primitives (raycaster, object, priv->geometry, priv->material, mode,
+                                           NULL, intersections);
+}
+
+static void
 gthree_line_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeLine *line = GTHREE_LINE (obj);
@@ -142,6 +153,7 @@ gthree_line_class_init (GthreeLineClass *klass)
   gobject_class->finalize = gthree_line_finalize;
 
   object_class->in_frustum = gthree_line_in_frustum;
+  object_class->raycast = gthree_line_raycast;
   object_class->update = gthree_line_update;
   object_class->fill_render_list = gthree_line_fill_render_list;
 

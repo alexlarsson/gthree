@@ -103,6 +103,15 @@ gthree_points_in_frustum (GthreeObject *object, const graphene_frustum_t *frustu
 }
 
 static void
+gthree_points_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersections)
+{
+  GthreePointsPrivate *priv = gthree_points_get_instance_private (GTHREE_POINTS (object));
+  if (priv->geometry && priv->material)
+    gthree_raycaster_intersect_primitives (raycaster, object, priv->geometry, priv->material,
+                                           GTHREE_DRAW_MODE_POINTS, NULL, intersections);
+}
+
+static void
 gthree_points_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreePoints *points = GTHREE_POINTS (obj);
@@ -189,6 +198,7 @@ gthree_points_class_init (GthreePointsClass *klass)
   gobject_class->finalize = gthree_points_finalize;
 
   object_class->in_frustum = gthree_points_in_frustum;
+  object_class->raycast = gthree_points_raycast;
   object_class->update = gthree_points_update;
   object_class->fill_render_list = gthree_points_fill_render_list;
 

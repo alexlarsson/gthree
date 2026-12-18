@@ -22,10 +22,11 @@ G_BEGIN_DECLS
  * GthreeRayIntersection:
  * @object: the object hit by the ray
  * @distance: the distance from the ray origin in world units
- * @point: the intersection point in world coordinates
- * @face_index: the intersected face index, or -1 if unavailable
+ * @point: the hit in world coordinates, on the ray for points and on the segment for thin lines
+ * @face_index: the triangle index for mesh faces, the vertex index for points, the first
+ *   draw element index for thin lines, the segment index for wide lines, or -1 if unavailable
  * @material_index: the surface's material slot, or -1 if unavailable
- * @face: the hit triangle in object coordinates, when @face_index is set
+ * @face: the hit triangle in object coordinates, for mesh face hits
  * @uv: the interpolated primary UV coordinates, when provided by the object
  * @uv2: storage for secondary UV coordinates
  * @instance_id: the instance index for an instanced mesh hit, or -1 otherwise
@@ -86,6 +87,14 @@ GTHREE_API
 void gthree_raycaster_set_far (GthreeRaycaster *raycaster, float far);
 GTHREE_API
 float gthree_raycaster_get_far (GthreeRaycaster *raycaster);
+GTHREE_API
+void gthree_raycaster_set_points_threshold (GthreeRaycaster *raycaster, float threshold);
+GTHREE_API
+float gthree_raycaster_get_points_threshold (GthreeRaycaster *raycaster);
+GTHREE_API
+void gthree_raycaster_set_line_threshold (GthreeRaycaster *raycaster, float threshold);
+GTHREE_API
+float gthree_raycaster_get_line_threshold (GthreeRaycaster *raycaster);
 
 GTHREE_API
 GPtrArray *gthree_raycaster_intersect_object (GthreeRaycaster *raycaster,

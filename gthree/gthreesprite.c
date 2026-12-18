@@ -4,7 +4,9 @@
 #include "gthreesprite.h"
 #include "gthreespritematerial.h"
 #include "gthreeobjectprivate.h"
+#include "gthreeperspectivecamera.h"
 #include "gthreeprivate.h"
+#include "gthreeraycaster.h"
 
 typedef struct {
   GthreeGeometry *geometry;
@@ -137,6 +139,71 @@ gthree_sprite_in_frustum (GthreeObject *object, const graphene_frustum_t *frustu
 }
 
 static void
+gthree_sprite_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray *intersections)
+{
+  GthreeSpritePrivate *priv = gthree_sprite_get_instance_private (GTHREE_SPRITE (object));
+  GthreeCamera *camera = gthree_raycaster_get_camera (raycaster);
+  if (!camera || !GTHREE_IS_SPRITE_MATERIAL (priv->material))
+    return;
+
+  GthreeSpriteMaterial *material = GTHREE_SPRITE_MATERIAL (priv->material);
+  const graphene_matrix_t *matrix = gthree_object_get_world_matrix (object);
+  graphene_matrix_t view;
+  if (!gthree_matrix_inverse_transform (gthree_object_get_world_matrix (GTHREE_OBJECT (camera)),
+                                        &view))
+    return;
+
+  graphene_point3d_t center = { graphene_matrix_get_x_translation (matrix),
+                                graphene_matrix_get_y_translation (matrix),
+                                graphene_matrix_get_z_translation (matrix) };
+  graphene_matrix_transform_point3d (&view, &center, &center);
+
+  const graphene_ray_t *ray = gthree_raycaster_get_ray (raycaster);
+  graphene_point3d_t origin;
+  graphene_vec3_t direction;
+  graphene_ray_get_origin (ray, &origin);
+  graphene_ray_get_direction (ray, &direction);
+  graphene_matrix_transform_point3d (&view, &origin, &origin);
+  graphene_matrix_transform_vec3 (&view, &direction, &direction);
+  float z = graphene_vec3_get_z (&direction);
+  if (z == 0)
+    return;
+  float distance = (center.z - origin.z) / z;
+  if (!isfinite (distance) || distance < 0 || distance < gthree_raycaster_get_near (raycaster) ||
+      distance > gthree_raycaster_get_far (raycaster))
+    return;
+
+  graphene_vec3_t axis;
+  graphene_matrix_transform_vec3 (matrix, graphene_vec3_x_axis (), &axis);
+  float width = graphene_vec3_length (&axis);
+  graphene_matrix_transform_vec3 (matrix, graphene_vec3_y_axis (), &axis);
+  float height = graphene_vec3_length (&axis);
+  if (GTHREE_IS_PERSPECTIVE_CAMERA (camera) &&
+      !gthree_sprite_material_get_size_attenuation (material))
+    {
+      width *= -center.z;
+      height *= -center.z;
+    }
+  if (width <= 0 || height <= 0)
+    return;
+
+  float rotation = gthree_sprite_material_get_rotation (material);
+  float c = cosf (rotation), s = sinf (rotation);
+  float x = origin.x + distance * graphene_vec3_get_x (&direction) - center.x;
+  float y = origin.y + distance * graphene_vec3_get_y (&direction) - center.y;
+  float u = (c * x + s * y) / width + graphene_vec2_get_x (&priv->center);
+  float v = (-s * x + c * y) / height + graphene_vec2_get_y (&priv->center);
+  if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1))
+    return;
+
+  GthreeRayIntersection *hit = gthree_ray_intersection_new (object);
+  hit->distance = distance;
+  graphene_ray_get_position_at (ray, distance, &hit->point);
+  graphene_vec2_init (&hit->uv, u, v);
+  g_ptr_array_add (intersections, hit);
+}
+
+static void
 gthree_sprite_set_property (GObject *obj, guint prop_id, const GValue *value, GParamSpec *pspec)
 {
   GthreeSprite *sprite = GTHREE_SPRITE (obj);
@@ -225,6 +292,7 @@ gthree_sprite_class_init (GthreeSpriteClass *klass)
   gobject_class->finalize = gthree_sprite_finalize;
 
   object_class->in_frustum = gthree_sprite_in_frustum;
+  object_class->raycast = gthree_sprite_raycast;
   object_class->update = gthree_sprite_update;
   object_class->fill_render_list = gthree_sprite_fill_render_list;
   object_class->set_direct_uniforms = gthree_sprite_set_direct_uniforms;

@@ -66,6 +66,24 @@ void gthree_normal_map_set_uniforms (const GthreeNormalMap *map,
 
 GthreeSide gthree_renderer_get_draw_side (GthreeRenderer *renderer);
 
+void gthree_mesh_get_morphed_vertex (GthreeMesh *mesh,
+                                     GthreeAttribute *position,
+                                     GPtrArray *morphs,
+                                     int index,
+                                     graphene_vec3_t *vertex);
+void gthree_raycaster_intersect_primitives (GthreeRaycaster *raycaster,
+                                            GthreeObject *object,
+                                            GthreeGeometry *geometry,
+                                            GthreeMaterial *material,
+                                            GthreeDrawMode mode,
+                                            const GthreeGeometryGroup *group,
+                                            GPtrArray *intersections);
+float gthree_ray_get_segment_distance (const graphene_ray_t *ray,
+                                       const graphene_point3d_t *a,
+                                       const graphene_point3d_t *b,
+                                       graphene_point3d_t *ray_point,
+                                       graphene_point3d_t *segment_point);
+
 #define GTHREE_PARAM_ALIAS ((GParamFlags) (1 << G_PARAM_USER_SHIFT))
 
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);

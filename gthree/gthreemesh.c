@@ -286,12 +286,12 @@ check_intersection (GthreeObject *object,
   return intersection;
 }
 
-static void
-get_vertex_position (GthreeMesh *mesh,
-                     GthreeAttribute *position,
-                     GPtrArray *morphs,
-                     int index,
-                     graphene_vec3_t *vertex)
+void
+gthree_mesh_get_morphed_vertex (GthreeMesh *mesh,
+                                GthreeAttribute *position,
+                                GPtrArray *morphs,
+                                int index,
+                                graphene_vec3_t *vertex)
 {
   gthree_attribute_get_vec3 (position, index, vertex);
   if (!morphs)
@@ -340,9 +340,9 @@ do_geometry_intersection (GthreeObject *object,
   if (!GTHREE_IS_MESH_MATERIAL (material) ||
       !gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)))
     morph_position = NULL;
-  get_vertex_position (mesh, position, morph_position, a, &va);
-  get_vertex_position (mesh, position, morph_position, b, &vb);
-  get_vertex_position (mesh, position, morph_position, c, &vc);
+  gthree_mesh_get_morphed_vertex (mesh, position, morph_position, a, &va);
+  gthree_mesh_get_morphed_vertex (mesh, position, morph_position, b, &vb);
+  gthree_mesh_get_morphed_vertex (mesh, position, morph_position, c, &vc);
   if (GTHREE_IS_SKINNED_MESH (mesh) && GTHREE_IS_MESH_MATERIAL (material) &&
       gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material)))
     {
@@ -387,8 +387,24 @@ gthree_mesh_raycast (GthreeObject *object, GthreeRaycaster *raycaster, GPtrArray
   GthreeAttribute *index, *position, *uv;
   GPtrArray *morph_position;
 
-  if (priv->materials->len == 0 || priv->draw_mode >= GTHREE_DRAW_MODE_POINTS)
+  if (!priv->geometry || priv->materials->len == 0)
     return;
+
+  if (priv->draw_mode >= GTHREE_DRAW_MODE_POINTS)
+    {
+      int n_groups = priv->materials->len > 1 ? gthree_geometry_get_n_groups (priv->geometry) : 0;
+      const GthreeGeometryGroup *groups = gthree_geometry_peek_groups (priv->geometry);
+      for (int i = 0; i < MAX (1, n_groups); i++)
+        {
+          const GthreeGeometryGroup *group = n_groups ? &groups[i] : NULL;
+          GthreeMaterial *material =
+              gthree_mesh_get_material (mesh, group ? group->material_index : 0);
+          if (material)
+            gthree_raycaster_intersect_primitives (raycaster, object, priv->geometry, material,
+                                                   priv->draw_mode, group, intersections);
+        }
+      return;
+    }
 
   world_ray = gthree_raycaster_get_ray (raycaster);
 
