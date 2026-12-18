@@ -23,6 +23,7 @@ typedef struct {
   GthreeInterpolantSettings *interpolant_settings;
   GthreeInterpolant *time_scale_interpolant;
   GthreeInterpolant *weight_interpolant;
+  GthreeAnimationBlendMode blend_mode;
   GthreeLoopMode loop_mode;
   int loop_count;
 
@@ -146,6 +147,7 @@ _gthree_animation_action_new (GthreeAnimationMixer *mixer,
   priv->mixer = mixer;
   g_object_add_weak_pointer (G_OBJECT (mixer), (gpointer *) &priv->mixer);
   priv->clip = g_object_ref (clip);
+  priv->blend_mode = gthree_animation_clip_get_blend_mode (clip);
   if (local_root)
     priv->local_root = g_object_ref (local_root);
 
@@ -347,6 +349,31 @@ gthree_animation_action_get_clamp_when_finished (GthreeAnimationAction *action)
 {
   GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
   return priv->clamp_when_finished;
+}
+
+/**
+ * gthree_animation_action_set_blend_mode:
+ * @action: an animation action
+ * @blend_mode: how to interpret the action's samples
+ *
+ * Overrides the default copied from the clip when @action was created.
+ * Supply delta samples for additive actions.
+ */
+void
+gthree_animation_action_set_blend_mode (GthreeAnimationAction *action,
+                                        GthreeAnimationBlendMode blend_mode)
+{
+  GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
+  g_return_if_fail (blend_mode == GTHREE_ANIMATION_BLEND_MODE_NORMAL ||
+                    blend_mode == GTHREE_ANIMATION_BLEND_MODE_ADDITIVE);
+  priv->blend_mode = blend_mode;
+}
+
+GthreeAnimationBlendMode
+gthree_animation_action_get_blend_mode (GthreeAnimationAction *action)
+{
+  GthreeAnimationActionPrivate *priv = gthree_animation_action_get_instance_private (action);
+  return priv->blend_mode;
 }
 
 /**
@@ -752,7 +779,10 @@ _gthree_animation_action_update (GthreeAnimationAction *action,
           if (property_mixer)
             {
               GthreeAttributeArray *result = gthree_interpolant_evaluate (interpolant, clip_time);
-              gthree_property_mixer_accumulate (property_mixer, result, accu_index, weight);
+              if (priv->blend_mode == GTHREE_ANIMATION_BLEND_MODE_ADDITIVE)
+                gthree_property_mixer_accumulate_additive (property_mixer, result, weight);
+              else
+                gthree_property_mixer_accumulate (property_mixer, result, accu_index, weight);
             }
         }
     }

@@ -49,6 +49,9 @@ void gthree_property_mixer_accumulate (GthreePropertyMixer *mixer,
                                        GthreeAttributeArray *values,
                                        int accu_index,
                                        float weight);
+void gthree_property_mixer_accumulate_additive (GthreePropertyMixer *mixer,
+                                                GthreeAttributeArray *values,
+                                                float weight);
 void gthree_property_mixer_apply (GthreePropertyMixer *mixer, int accu_index);
 void gthree_property_mixer_save_original_state (GthreePropertyMixer *mixer);
 void gthree_property_mixer_restore_original_state (GthreePropertyMixer *mixer);

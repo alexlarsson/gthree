@@ -56,6 +56,11 @@ void gthree_animation_action_set_clamp_when_finished (GthreeAnimationAction *act
 GTHREE_API
 gboolean gthree_animation_action_get_clamp_when_finished (GthreeAnimationAction *action);
 GTHREE_API
+void gthree_animation_action_set_blend_mode (GthreeAnimationAction *action,
+                                             GthreeAnimationBlendMode blend_mode);
+GTHREE_API
+GthreeAnimationBlendMode gthree_animation_action_get_blend_mode (GthreeAnimationAction *action);
+GTHREE_API
 void gthree_animation_action_set_time (GthreeAnimationAction *action, float time);
 GTHREE_API
 float gthree_animation_action_get_time (GthreeAnimationAction *action);

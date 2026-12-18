@@ -37,6 +37,16 @@ GType gthree_animation_clip_get_type (void) G_GNUC_CONST;
 GTHREE_API
 GthreeAnimationClip *gthree_animation_clip_new (const char *name, float duration);
 GTHREE_API
+GthreeAnimationClip *gthree_animation_clip_new_additive (GthreeAnimationClip *source,
+                                                         GthreeAnimationClip *reference_clip,
+                                                         float reference_time,
+                                                         GError **error);
+GTHREE_API
+void gthree_animation_clip_set_blend_mode (GthreeAnimationClip *clip,
+                                           GthreeAnimationBlendMode blend_mode);
+GTHREE_API
+GthreeAnimationBlendMode gthree_animation_clip_get_blend_mode (GthreeAnimationClip *clip);
+GTHREE_API
 void gthree_animation_clip_add_track (GthreeAnimationClip *clip, GthreeKeyframeTrack *track);
 GTHREE_API
 void gthree_animation_clip_add_marker (GthreeAnimationClip *clip, const char *name, float time);

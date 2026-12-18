@@ -659,6 +659,14 @@ animated_base_color (gconstpointer data)
   g_assert_cmpfloat (gthree_material_get_opacity (a), ==, 1);
   g_assert_cmpfloat (gthree_material_get_opacity (b), ==, 1);
 
+  g_autoptr(GthreeAnimationClip) delta = gthree_animation_clip_new_additive (clip, NULL, 0, NULL);
+  g_assert_nonnull (delta);
+  GthreeAnimationAction *overlay = gthree_animation_mixer_clip_action (mixer, delta, NULL);
+  gthree_animation_action_play (overlay);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_cmpfloat_with_epsilon (gthree_material_get_opacity (a), 0.75f, 0.00001f);
+  g_assert_cmpfloat_with_epsilon (gthree_material_get_opacity (b), 0.75f, 0.00001f);
+
   g_autoptr(GthreeLoaderOptions) options = gthree_loader_options_new ();
   gthree_loader_options_set_ignore_optional_extensions (options, TRUE);
   g_autoptr(GthreeLoader) core = parse_fixture_with_options (parser, options);
@@ -1051,9 +1059,9 @@ gltf_cubic_spline (void)
     1,  3, 6, 0, 0, 0, 2, 0, 0, 4, 0, 0, 2, 0, 0, 6, 0, 0, 3, 0, 0,    1,    0, 0,
     10, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0.5f, 0.5f, 0, 0,
   };
-  static const gint8 rotations[] = {
-    0,   0, 0, 0, 0, 0, 0, 127, 0, 0, 0, 0, 0,   0, 0, 0, 0, 0,
-    127, 0, 0, 0, 0, 0, 0, 0,   0, 0, 0, 0, 127, 0, 0, 0, 0, 0,
+  static const gint8 rotations[][4] = {
+    { 0, 0, 0, 0 },  { 0, 0, 0, 127 }, { 0, 0, 0, 0 },   { 0, 0, 0, 0 }, { 0, 0, 127, 0 },
+    { 64, 0, 0, 0 }, { 0, 0, 0, 0 },   { 0, 127, 0, 0 }, { 0, 0, 0, 0 },
   };
   guint8 payload[sizeof samples + sizeof rotations];
   for (guint i = 0; i < G_N_ELEMENTS (samples); i++)
@@ -1111,6 +1119,38 @@ gltf_cubic_spline (void)
   GArray *weights = gthree_mesh_get_morph_targets (meshes->data);
   g_assert_cmpfloat_with_epsilon (g_array_index (weights, float, 0), 0.75f, 0.0001f);
   g_assert_cmpfloat_with_epsilon (g_array_index (weights, float, 1), 0.25f, 0.0001f);
+
+  graphene_quaternion_t inverse_reference, delta_rotation, base_rotation, expected;
+  graphene_quaternion_invert (gthree_object_get_quaternion (node), &inverse_reference);
+  gthree_animation_mixer_set_time (mixer, 4);
+  graphene_quaternion_multiply (&inverse_reference, gthree_object_get_quaternion (node),
+                                &delta_rotation);
+  gthree_animation_mixer_stop_all_action (mixer);
+
+  g_autoptr(GthreeAnimationClip) delta = gthree_animation_clip_new_additive (clip, NULL, 2, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (delta);
+  graphene_quaternion_init_from_angle_vec3 (&base_rotation, 45, graphene_vec3_x_axis ());
+  gthree_object_set_quaternion (node, &base_rotation);
+  GthreeAnimationAction *overlay = gthree_animation_mixer_clip_action (mixer, delta, NULL);
+  gthree_animation_action_play (overlay);
+  gthree_animation_action_set_time (overlay, 4);
+  gthree_animation_mixer_update (mixer, 0);
+  graphene_quaternion_multiply (&base_rotation, &delta_rotation, &expected);
+  g_assert_cmpfloat_with_epsilon (
+      fabsf (graphene_quaternion_dot (&expected, gthree_object_get_quaternion (node))), 1,
+      0.00001f);
+
+  graphene_quaternion_t identity;
+  graphene_quaternion_init_identity (&identity);
+  graphene_quaternion_slerp (&identity, &delta_rotation, 0.5f, &delta_rotation);
+  graphene_quaternion_multiply (&base_rotation, &delta_rotation, &expected);
+  gthree_animation_action_set_effective_weight (overlay, 0.5f);
+  gthree_animation_mixer_update (mixer, 0);
+  g_assert_cmpfloat_with_epsilon (
+      fabsf (graphene_quaternion_dot (&expected, gthree_object_get_quaternion (node))), 1,
+      0.00001f);
+  gthree_animation_action_stop (overlay);
 
   GthreeKeyframeTrack *track = gthree_animation_clip_get_track (clip, 0);
   g_autoptr(GthreeInterpolant) spline = gthree_keyframe_track_create_interpolant (track);

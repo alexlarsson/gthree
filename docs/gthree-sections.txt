@@ -32,6 +32,8 @@ gthree_animation_action_get_enabled
 gthree_animation_action_set_loop_mode
 gthree_animation_action_set_clamp_when_finished
 gthree_animation_action_get_clamp_when_finished
+gthree_animation_action_set_blend_mode
+gthree_animation_action_get_blend_mode
 gthree_animation_action_set_paused
 gthree_animation_action_get_paused
 gthree_animation_action_set_time
@@ -71,8 +73,12 @@ gthree_loop_mode_get_type
 <FILE>gthreeanimationclip</FILE>
 GthreeAnimationClip
 GthreeAnimationClipClass
+GthreeAnimationBlendMode
 <SUBSECTION>
 gthree_animation_clip_new
+gthree_animation_clip_new_additive
+gthree_animation_clip_set_blend_mode
+gthree_animation_clip_get_blend_mode
 gthree_animation_clip_add_track
 gthree_animation_clip_get_duration
 gthree_animation_clip_get_n_tracks
@@ -87,7 +93,9 @@ GTHREE_ANIMATION_CLIP_CLASS
 GTHREE_ANIMATION_CLIP_GET_CLASS
 GTHREE_IS_ANIMATION_CLIP
 GTHREE_TYPE_ANIMATION_CLIP
+GTHREE_TYPE_ANIMATION_BLEND_MODE
 gthree_animation_clip_get_type
+gthree_animation_blend_mode_get_type
 </SECTION>
 
 <SECTION>

@@ -205,6 +205,16 @@ typedef enum {
   GTHREE_LOOP_MODE_PINGPONG,
 } GthreeLoopMode;
 
+/**
+ * GthreeAnimationBlendMode:
+ * @GTHREE_ANIMATION_BLEND_MODE_NORMAL: blend sampled property values
+ * @GTHREE_ANIMATION_BLEND_MODE_ADDITIVE: apply sampled deltas over the normal blend
+ */
+typedef enum {
+  GTHREE_ANIMATION_BLEND_MODE_NORMAL,
+  GTHREE_ANIMATION_BLEND_MODE_ADDITIVE,
+} GthreeAnimationBlendMode;
+
 typedef enum {
   GTHREE_ENDING_MODE_ZERO_CURVATURE,
   GTHREE_ENDING_MODE_ZERO_SLOPE,

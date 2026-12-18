@@ -472,6 +472,10 @@ GthreeKeyframeTrack *gthree_keyframe_track_create (GType type,
                                                    GthreeAttributeArray *values);
 void gthree_keyframe_track_set_cubic_spline (GthreeKeyframeTrack *track,
                                            GthreeAttributeArray *tangents);
+GthreeKeyframeTrack *gthree_keyframe_track_new_additive (GthreeKeyframeTrack *track,
+                                                         GthreeKeyframeTrack *reference_track,
+                                                         float reference_time,
+                                                         GError **error);
 
 typedef struct {
   int cache_index;

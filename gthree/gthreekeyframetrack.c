@@ -330,6 +330,107 @@ gthree_keyframe_track_optimize (GthreeKeyframeTrack *track)
   priv->values = new_values;
 }
 
+static void
+make_quaternion_delta (const graphene_quaternion_t *inverse_reference, float *components)
+{
+  graphene_quaternion_t rotation;
+  graphene_vec4_t result;
+  graphene_quaternion_init (&rotation, components[0], components[1], components[2], components[3]);
+  graphene_quaternion_multiply (inverse_reference, &rotation, &rotation);
+  graphene_quaternion_to_vec4 (&rotation, &result);
+  graphene_vec4_to_float (&result, components);
+}
+
+static gboolean
+has_samples (GthreeKeyframeTrackPrivate *priv, int stride)
+{
+  int count = gthree_attribute_array_get_count (priv->times);
+  return count > 0 && gthree_attribute_array_get_count (priv->values) == count &&
+         gthree_attribute_array_get_stride (priv->values) == stride &&
+         gthree_attribute_array_get_stride (priv->times) == 1 &&
+         gthree_attribute_array_get_attribute_type (priv->times) == GTHREE_ATTRIBUTE_TYPE_FLOAT;
+}
+
+GthreeKeyframeTrack *
+gthree_keyframe_track_new_additive (GthreeKeyframeTrack *track,
+                                    GthreeKeyframeTrack *reference_track,
+                                    float reference_time,
+                                    GError **error)
+{
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  GthreeKeyframeTrackPrivate *ref_priv =
+      gthree_keyframe_track_get_instance_private (reference_track);
+  int stride = gthree_attribute_array_get_stride (priv->values);
+  gboolean quaternion =
+      gthree_keyframe_track_get_value_type (track) == GTHREE_VALUE_TYPE_QUATERNION;
+  if (stride <= 0 || (quaternion && stride != 4) || !has_samples (priv, stride) ||
+      !has_samples (ref_priv, stride))
+    {
+      g_set_error (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
+                   "Track '%s' has invalid samples for additive conversion", priv->name);
+      return NULL;
+    }
+
+  g_autoptr(GthreeInterpolant) interpolant =
+                gthree_keyframe_track_create_interpolant (reference_track);
+  GthreeAttributeArray *sample = gthree_interpolant_evaluate (interpolant, reference_time);
+  g_autofree float *reference = g_new (float, stride);
+  gthree_attribute_array_get_elements_as_float (sample, 0, 0, reference, stride);
+  graphene_quaternion_t inverse_reference;
+  if (quaternion)
+    {
+      graphene_quaternion_init (&inverse_reference, reference[0], reference[1], reference[2],
+                                reference[3]);
+      float length_squared = graphene_quaternion_dot (&inverse_reference, &inverse_reference);
+      if (!(length_squared > 0) || !isfinite (length_squared))
+        {
+          g_set_error (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
+                       "Track '%s' has an invalid reference rotation", priv->name);
+          return NULL;
+        }
+      graphene_quaternion_normalize (&inverse_reference, &inverse_reference);
+      graphene_quaternion_invert (&inverse_reference, &inverse_reference);
+    }
+
+  int count = gthree_attribute_array_get_count (priv->times);
+  g_autoptr(GthreeAttributeArray) times =
+                gthree_attribute_array_reshape (priv->times, 0, 0, count, 1, FALSE);
+  g_autoptr(GthreeAttributeArray) values =
+                gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, count, stride);
+  float *data = gthree_attribute_array_peek_float (values);
+  for (int i = 0; i < count; i++)
+    {
+      gthree_attribute_array_get_elements_as_float (priv->values, i, 0, data, stride);
+      if (quaternion)
+        make_quaternion_delta (&inverse_reference, data);
+      else
+        for (int j = 0; j < stride; j++)
+          data[j] -= reference[j];
+      data += stride;
+    }
+
+  GthreeKeyframeTrack *copy =
+      gthree_keyframe_track_create (G_OBJECT_TYPE (track), priv->name, times, values);
+  GthreeKeyframeTrackPrivate *copy_priv = gthree_keyframe_track_get_instance_private (copy);
+  copy_priv->interpolation = priv->interpolation;
+  copy_priv->target = priv->target ? g_object_ref (priv->target) : NULL;
+  copy_priv->property_name = priv->property_name;
+  copy_priv->requires_named_binding = priv->requires_named_binding;
+  if (priv->tangents)
+    {
+      copy_priv->tangents =
+          gthree_attribute_array_reshape (priv->tangents, 0, 0, count, 2 * stride, FALSE);
+      if (quaternion)
+        {
+          float *tangents = gthree_attribute_array_peek_float (copy_priv->tangents);
+          for (gsize i = 0; i < (gsize) count * 2; i++)
+            make_quaternion_delta (&inverse_reference, tangents + i * stride);
+        }
+    }
+
+  return copy;
+}
+
 /**
  * gthree_keyframe_track_create_interpolant:
  *

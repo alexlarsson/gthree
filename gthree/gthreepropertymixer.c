@@ -10,7 +10,7 @@ typedef struct {
   GthreeValueType value_type;
   int value_size;
 
-  // layout: [ incoming | accu0 | accu1 | orig ]
+  // layout: [ incoming | accu0 | accu1 | orig | additive ]
   //
   // interpolators can use .buffer as their .result
   // the data then goes to 'incoming'
@@ -23,6 +23,7 @@ typedef struct {
   float *buffer;
 
   float cumulative_weight;
+  gboolean has_additive;
   BufferMixFunc mix_func;
 } GthreePropertyMixerPrivate;
 
@@ -152,6 +153,62 @@ gthree_property_mixer_accumulate (GthreePropertyMixer *mixer,
   priv->cumulative_weight = current_weight;
 }
 
+static void
+mix_additive_region (GthreePropertyMixerPrivate *priv, int dst_offset, int src_offset, float weight)
+{
+  float *dst = priv->buffer + dst_offset;
+  const float *src = priv->buffer + src_offset;
+  if (priv->value_type == GTHREE_VALUE_TYPE_QUATERNION && priv->value_size == 4)
+    {
+      graphene_quaternion_t base, delta;
+      graphene_quaternion_init (&base, dst[0], dst[1], dst[2], dst[3]);
+      graphene_quaternion_init (&delta, src[0], src[1], src[2], src[3]);
+      if (weight != 1)
+        {
+          float length = sqrtf (src[0] * src[0] + src[1] * src[1] + src[2] * src[2]);
+          if (length > 0)
+            {
+              float angle = weight * atan2f (length, fabsf (src[3]));
+              float scale = (src[3] < 0 ? -1 : 1) * sinf (angle) / length;
+              graphene_quaternion_init (&delta, src[0] * scale, src[1] * scale, src[2] * scale,
+                                        cosf (angle));
+            }
+          else
+            graphene_quaternion_init_identity (&delta);
+        }
+      graphene_quaternion_multiply (&base, &delta, &base);
+      graphene_vec4_t result;
+      graphene_quaternion_to_vec4 (&base, &result);
+      graphene_vec4_to_float (&result, dst);
+    }
+  else
+    {
+      for (int i = 0; i < priv->value_size; i++)
+        dst[i] += src[i] * weight;
+    }
+}
+
+void
+gthree_property_mixer_accumulate_additive (GthreePropertyMixer *mixer,
+                                           GthreeAttributeArray *values,
+                                           float weight)
+{
+  GthreePropertyMixerPrivate *priv = gthree_property_mixer_get_instance_private (mixer);
+  int stride = priv->value_size;
+  int additive_offset = 4 * stride;
+
+  if (!priv->has_additive)
+    {
+      memset (priv->buffer + additive_offset, 0, stride * sizeof (float));
+      if (priv->value_type == GTHREE_VALUE_TYPE_QUATERNION && stride == 4)
+        priv->buffer[additive_offset + 3] = 1;
+      priv->has_additive = TRUE;
+    }
+
+  gthree_attribute_array_get_elements_as_float (values, 0, 0, priv->buffer, stride);
+  mix_additive_region (priv, additive_offset, 0, weight);
+}
+
 // apply the state of 'accu<i>' to the binding when accus differ
 void
 gthree_property_mixer_apply (GthreePropertyMixer *mixer, int accu_index)
@@ -165,11 +222,19 @@ gthree_property_mixer_apply (GthreePropertyMixer *mixer, int accu_index)
   int i;
 
   priv->cumulative_weight = 0;
-  if (weight < 1)
+  if (weight == 0)
+    memcpy (buffer + offset, buffer + 3 * stride, stride * sizeof (float));
+  else if (weight < 1)
     {
       // accuN := accuN + original * ( 1 - cumulativeWeight )
       int original_value_offset = stride * 3;
       priv->mix_func (buffer, offset, original_value_offset, 1 - weight, stride);
+    }
+
+  if (priv->has_additive)
+    {
+      mix_additive_region (priv, offset, 4 * stride, 1);
+      priv->has_additive = FALSE;
     }
 
   changed = FALSE;
@@ -204,6 +269,7 @@ gthree_property_mixer_save_original_state (GthreePropertyMixer *mixer)
     buffer[i] = buffer[original_value_offset + (i % stride)];
 
   priv->cumulative_weight = 0;
+  priv->has_additive = FALSE;
 }
 
 // apply the state previously taken via 'saveOriginalState' to the binding
@@ -230,7 +296,7 @@ gthree_property_mixer_new (GthreePropertyBinding *binding,
   priv->value_type = value_type;
   priv->value_size = value_size;
 
-  priv->buffer = g_new0 (float, 4 * value_size);
+  priv->buffer = g_new0 (float, 5 * value_size);
 
   switch (value_type)
     {

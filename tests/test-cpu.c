@@ -272,6 +272,82 @@ optimize_animation (gconstpointer data)
 }
 
 static void
+additive_animation (void)
+{
+  const float times_data[] = { 0, 1 };
+  const float base_data[] = { 4, 0, 0, 4, 0, 0 };
+  const float pose_data[] = { 8, 0, 0, 12, 0, 0 };
+  const float source_data[] = { 10, 0, 0, 14, 0, 0 };
+  const float extra_data[] = { -2, 0, 0, -2, 0, 0 };
+  g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (times_data, 2, 1);
+  g_autoptr(GthreeAttributeArray) base_values =
+                gthree_attribute_array_new_from_float (base_data, 2, 3);
+  g_autoptr(GthreeAttributeArray) pose_values =
+                gthree_attribute_array_new_from_float (pose_data, 2, 3);
+  g_autoptr(GthreeAttributeArray) source_values =
+                gthree_attribute_array_new_from_float (source_data, 2, 3);
+  g_autoptr(GthreeAttributeArray) extra_values =
+                gthree_attribute_array_new_from_float (extra_data, 2, 3);
+  g_autoptr(GthreeKeyframeTrack) base_track =
+                gthree_vector_keyframe_track_new (".position", times, base_values);
+  g_autoptr(GthreeKeyframeTrack) pose_track =
+                gthree_vector_keyframe_track_new (".position", times, pose_values);
+  g_autoptr(GthreeKeyframeTrack) source_track =
+                gthree_vector_keyframe_track_new (".position", times, source_values);
+  g_autoptr(GthreeKeyframeTrack) extra_track =
+                gthree_vector_keyframe_track_new (".position", times, extra_values);
+  g_autoptr(GthreeAnimationClip) base = gthree_animation_clip_new ("base", 1);
+  g_autoptr(GthreeAnimationClip) pose = gthree_animation_clip_new ("pose", 1);
+  g_autoptr(GthreeAnimationClip) source = gthree_animation_clip_new ("source", 1);
+  g_autoptr(GthreeAnimationClip) extra = gthree_animation_clip_new ("extra", 1);
+  gthree_animation_clip_add_track (base, base_track);
+  gthree_animation_clip_add_track (pose, pose_track);
+  gthree_animation_clip_add_track (source, source_track);
+  gthree_animation_clip_add_track (extra, extra_track);
+  gthree_animation_clip_add_marker (source, "halfway", 0.5f);
+
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeAnimationClip) delta =
+                gthree_animation_clip_new_additive (source, pose, 0.5f, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (delta);
+  g_assert_cmpint (gthree_animation_clip_get_blend_mode (delta), ==,
+                   GTHREE_ANIMATION_BLEND_MODE_ADDITIVE);
+  g_assert_cmpfloat (gthree_animation_clip_get_duration (delta), ==, 1);
+  float marker_time;
+  g_assert_cmpstr (gthree_animation_clip_get_marker (delta, 0, &marker_time), ==, "halfway");
+  g_assert_cmpfloat (marker_time, ==, 0.5f);
+  g_assert_cmpmem (gthree_attribute_array_peek_float (source_values), sizeof source_data,
+                   source_data, sizeof source_data);
+  g_assert_true (gthree_keyframe_track_get_times (gthree_animation_clip_get_track (delta, 0)) !=
+                 times);
+
+  g_autoptr(GthreeObject) root = gthree_object_new ();
+  gthree_object_set_position_xyz (root, 2, 0, 0);
+  g_autoptr(GthreeAnimationMixer) mixer = gthree_animation_mixer_new (root);
+  GthreeAnimationAction *base_action = gthree_animation_mixer_clip_action (mixer, base, NULL);
+  GthreeAnimationAction *delta_action = gthree_animation_mixer_clip_action (mixer, delta, NULL);
+  GthreeAnimationAction *extra_action = gthree_animation_mixer_clip_action (mixer, extra, NULL);
+  g_assert_cmpint (gthree_animation_action_get_blend_mode (delta_action), ==,
+                   GTHREE_ANIMATION_BLEND_MODE_ADDITIVE);
+  gthree_animation_action_set_blend_mode (extra_action, GTHREE_ANIMATION_BLEND_MODE_ADDITIVE);
+  gthree_animation_action_set_effective_weight (base_action, 0.5f);
+  gthree_animation_action_set_effective_weight (delta_action, 0.5f);
+  gthree_animation_action_set_effective_weight (extra_action, 0.25f);
+  gthree_animation_action_play (delta_action);
+  gthree_animation_action_play (base_action);
+  gthree_animation_action_play (extra_action);
+  gthree_animation_mixer_update (mixer, 0.5f);
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 3.5f);
+  gthree_animation_action_stop (base_action);
+  gthree_animation_action_stop (extra_action);
+  gthree_animation_mixer_update (mixer, 0);
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 3);
+  gthree_animation_action_stop (delta_action);
+  g_assert_cmpfloat (graphene_vec3_get_x (gthree_object_get_position (root)), ==, 2);
+}
+
+static void
 record_marker (GthreeAnimationMixer *mixer,
                GthreeAnimationAction *action,
                const char *name,
@@ -972,6 +1048,7 @@ main (int argc, char **argv)
                         GINT_TO_POINTER (GTHREE_INTERPOLATION_MODE_DISCRETE), optimize_animation);
   g_test_add_data_func ("/animation/optimize/smooth",
                         GINT_TO_POINTER (GTHREE_INTERPOLATION_MODE_SMOOTH), optimize_animation);
+  g_test_add_func ("/animation/additive", additive_animation);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/animation/named-property-bindings", named_property_bindings);
   g_test_add_func ("/animation/nullable-property-binding", nullable_property_binding);

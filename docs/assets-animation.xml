@@ -125,6 +125,16 @@ start_playback (GtkWidget *area, GthreeAnimationMixer *mixer)
       stopped or disabled. To reduce redundant keys in authored clips, call
       gthree_animation_clip_optimize() before creating actions.
     </para>
+    <para>
+      To layer a gesture over a base animation, use
+      gthree_animation_clip_new_additive() to convert the gesture relative to
+      its rest pose or a separate reference clip. Play the base and additive
+      actions on the same mixer and root. The additive action's weight scales
+      the offsets and rotations applied over the base pose. For a clip already
+      authored as deltas, set its blend mode to
+      <literal>GTHREE_ANIMATION_BLEND_MODE_ADDITIVE</literal> before creating
+      an action.
+    </para>
   </sect1>
 
   <sect1 id="guide-deformation">

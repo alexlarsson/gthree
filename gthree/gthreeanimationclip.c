@@ -5,6 +5,7 @@
 #include "gthreediscreteinterpolant.h"
 #include "gthreelinearinterpolant.h"
 #include "gthreecubicinterpolant.h"
+#include "gthreeprivate.h"
 
 /**
  * GthreeAnimationClip:
@@ -22,6 +23,7 @@ typedef struct {
 typedef struct {
   char *name;
   float duration;
+  GthreeAnimationBlendMode blend_mode;
   GPtrArray *tracks;
   GArray *markers;
 } GthreeAnimationClipPrivate;
@@ -84,6 +86,108 @@ gthree_animation_clip_new (const char *name, float duration)
   priv->duration = duration;
 
   return clip;
+}
+
+static GthreeKeyframeTrack *
+find_reference_track (GthreeAnimationClipPrivate *reference, GthreeKeyframeTrack *track)
+{
+  const char *name = gthree_keyframe_track_get_name (track);
+  GthreeValueType type = gthree_keyframe_track_get_value_type (track);
+  int stride = gthree_keyframe_track_get_value_size (track);
+  for (guint i = 0; i < reference->tracks->len; i++)
+    {
+      GthreeKeyframeTrack *candidate = g_ptr_array_index (reference->tracks, i);
+      if (g_strcmp0 (gthree_keyframe_track_get_name (candidate), name) == 0 &&
+          gthree_keyframe_track_get_value_type (candidate) == type &&
+          gthree_keyframe_track_get_value_size (candidate) == stride)
+        return candidate;
+    }
+  return track;
+}
+
+/**
+ * gthree_animation_clip_new_additive:
+ * @source: the clip to convert
+ * @reference_clip: (nullable): the clip supplying the reference pose, or %NULL to use @source
+ * @reference_time: the time in seconds at which to sample the reference pose
+ * @error: (nullable): return location for an error
+ *
+ * Copies @source's tracks, duration and markers into a new additive clip.
+ * Numeric key values become offsets from the reference pose. Rotations become
+ * quaternion deltas. Interpolation and property bindings are preserved.
+ *
+ * Reference tracks match by name, value type and size. If there is no match,
+ * the source track supplies its own reference value at @reference_time.
+ *
+ * Returns: (transfer full) (nullable): a new additive clip, or %NULL on error
+ */
+GthreeAnimationClip *
+gthree_animation_clip_new_additive (GthreeAnimationClip *source,
+                                    GthreeAnimationClip *reference_clip,
+                                    float reference_time,
+                                    GError **error)
+{
+  if (!isfinite (reference_time))
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "The additive reference time must be finite");
+      return NULL;
+    }
+
+  GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (source);
+  GthreeAnimationClipPrivate *reference =
+      reference_clip && reference_clip != source
+          ? gthree_animation_clip_get_instance_private (reference_clip)
+          : NULL;
+  g_autoptr(GthreeAnimationClip) clip = gthree_animation_clip_new (priv->name, priv->duration);
+  GthreeAnimationClipPrivate *copy = gthree_animation_clip_get_instance_private (clip);
+  copy->blend_mode = GTHREE_ANIMATION_BLEND_MODE_ADDITIVE;
+
+  for (guint i = 0; i < priv->tracks->len; i++)
+    {
+      GthreeKeyframeTrack *track = g_ptr_array_index (priv->tracks, i);
+      GthreeKeyframeTrack *ref_track = reference ? find_reference_track (reference, track) : track;
+      GthreeKeyframeTrack *delta =
+          gthree_keyframe_track_new_additive (track, ref_track, reference_time, error);
+      if (!delta)
+        return NULL;
+      g_ptr_array_add (copy->tracks, delta);
+    }
+
+  for (guint i = 0; i < priv->markers->len; i++)
+    {
+      ClipMarker *marker = &g_array_index (priv->markers, ClipMarker, i);
+      ClipMarker cloned = { g_strdup (marker->name), marker->time };
+      g_array_append_val (copy->markers, cloned);
+    }
+
+  return g_steal_pointer (&clip);
+}
+
+/**
+ * gthree_animation_clip_set_blend_mode:
+ * @clip: an animation clip
+ * @blend_mode: the default blend mode for new actions using @clip
+ *
+ * Sets the default for actions created after this call. Use additive mode for
+ * hand-authored tracks that already contain offsets and quaternion deltas.
+ * To convert a clip with absolute key values, use gthree_animation_clip_new_additive().
+ */
+void
+gthree_animation_clip_set_blend_mode (GthreeAnimationClip *clip,
+                                      GthreeAnimationBlendMode blend_mode)
+{
+  GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
+  g_return_if_fail (blend_mode == GTHREE_ANIMATION_BLEND_MODE_NORMAL ||
+                    blend_mode == GTHREE_ANIMATION_BLEND_MODE_ADDITIVE);
+  priv->blend_mode = blend_mode;
+}
+
+GthreeAnimationBlendMode
+gthree_animation_clip_get_blend_mode (GthreeAnimationClip *clip)
+{
+  GthreeAnimationClipPrivate *priv = gthree_animation_clip_get_instance_private (clip);
+  return priv->blend_mode;
 }
 
 /**
