@@ -185,6 +185,12 @@ gthree_animation_clip_reset_duration (GthreeAnimationClip *clip)
   priv->duration = duration;
 }
 
+/**
+ * gthree_animation_clip_optimize:
+ * @clip: an animation clip
+ *
+ * Removes redundant keys from each track. Call before creating actions for @clip.
+ */
 void
 gthree_animation_clip_optimize (GthreeAnimationClip *clip)
 {

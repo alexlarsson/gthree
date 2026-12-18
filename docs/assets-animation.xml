@@ -122,7 +122,8 @@ start_playback (GtkWidget *area, GthreeAnimationMixer *mixer)
       To hold the endpoint of a finite action, enable
       gthree_animation_action_set_clamp_when_finished() before starting it.
       The action pauses on the last pose and continues to contribute until
-      stopped or disabled.
+      stopped or disabled. To reduce redundant keys in authored clips, call
+      gthree_animation_clip_optimize() before creating actions.
     </para>
   </sect1>
 

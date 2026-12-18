@@ -268,12 +268,66 @@ gthree_keyframe_track_trim (GthreeKeyframeTrack *track, float start_time, float 
     }
 }
 
-// removes equivalent sequential keys as common in morph target sequences
-// (0,0,0,0,1,1,1,0,0,0,0,0,0,0) --> (0,0,1,1,0,0)
+/**
+ * gthree_keyframe_track_optimize:
+ * @track: a keyframe track
+ *
+ * Removes redundant keys from linear and discrete tracks while retaining both
+ * endpoints and any keys with repeated times. Smooth and cubic spline tracks
+ * retain all keys because neighboring keys affect the curve.
+ *
+ * Optimize tracks before creating actions or interpolants that use them.
+ */
 void
 gthree_keyframe_track_optimize (GthreeKeyframeTrack *track)
 {
-  g_warning ("TODO: gthree_keyframe_optimize()");
+  GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  int count = gthree_attribute_array_get_count (priv->times);
+  if (count < 3 || priv->tangents || priv->interpolation == GTHREE_INTERPOLATION_MODE_SMOOTH)
+    return;
+  g_return_if_fail (gthree_attribute_array_get_count (priv->values) == count);
+  g_return_if_fail (gthree_attribute_array_get_stride (priv->times) == 1);
+  g_return_if_fail (gthree_attribute_array_get_attribute_type (priv->times) ==
+                    GTHREE_ATTRIBUTE_TYPE_FLOAT);
+
+  const float *times = gthree_attribute_array_peek_float (priv->times);
+  GthreeAttributeType type = gthree_attribute_array_get_attribute_type (priv->values);
+  int stride = gthree_attribute_array_get_stride (priv->values);
+  gsize key_size = (gsize) stride * gthree_attribute_type_length (type);
+  const guint8 *values = gthree_attribute_array_peek_uint8 (priv->values);
+  g_autofree int *kept = g_new (int, count);
+  int n_kept = 0;
+
+  kept[n_kept++] = 0;
+  for (int i = 1; i < count - 1; i++)
+    {
+      const guint8 *value = values + i * key_size;
+      if (times[i - 1] >= times[i] || times[i] >= times[i + 1] ||
+          memcmp (value, value - key_size, key_size) != 0 ||
+          (priv->interpolation == GTHREE_INTERPOLATION_MODE_LINEAR &&
+           memcmp (value, value + key_size, key_size) != 0))
+        kept[n_kept++] = i;
+    }
+  kept[n_kept++] = count - 1;
+
+  if (n_kept == count)
+    return;
+
+  GthreeAttributeArray *new_times =
+      gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, n_kept, 1);
+  GthreeAttributeArray *new_values = gthree_attribute_array_new (type, n_kept, stride);
+  float *time_data = gthree_attribute_array_peek_float (new_times);
+  guint8 *value_data = gthree_attribute_array_peek_uint8 (new_values);
+  for (int i = 0; i < n_kept; i++)
+    {
+      time_data[i] = times[kept[i]];
+      memcpy (value_data + i * key_size, values + kept[i] * key_size, key_size);
+    }
+
+  gthree_attribute_array_unref (priv->times);
+  gthree_attribute_array_unref (priv->values);
+  priv->times = new_times;
+  priv->values = new_values;
 }
 
 /**

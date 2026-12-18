@@ -236,6 +236,42 @@ clamp_animation (void)
 }
 
 static void
+optimize_animation (gconstpointer data)
+{
+  GthreeInterpolationMode mode = GPOINTER_TO_INT (data);
+  const float repeated[] = { 0, 1, 2, 3, 3, 4, 5, 6 };
+  const float distinct[] = { 0, 1, 2, 2.5f, 3, 4, 5, 6 };
+  const float *t = mode == GTHREE_INTERPOLATION_MODE_SMOOTH ? distinct : repeated;
+  const float v[] = { 0, 0, 0, 0, 2, 2, 2, 2 };
+  g_autoptr(GthreeAttributeArray) times = gthree_attribute_array_new_from_float (t, 8, 1);
+  g_autoptr(GthreeAttributeArray) values = gthree_attribute_array_new_from_float (v, 8, 1);
+  g_autoptr(GthreeKeyframeTrack) track = gthree_number_keyframe_track_new ("weight", times, values);
+  gthree_keyframe_track_set_interpolation (track, mode);
+  g_autoptr(GthreeInterpolant) before = gthree_keyframe_track_create_interpolant (track);
+
+  g_autoptr(GthreeAnimationClip) clip = gthree_animation_clip_new ("plateaus", 6);
+  gthree_animation_clip_add_track (clip, track);
+  gthree_animation_clip_optimize (clip);
+  GthreeAttributeArray *optimized_times = gthree_keyframe_track_get_times (track);
+  g_assert_cmpint (gthree_attribute_array_get_count (optimized_times), ==,
+                   mode == GTHREE_INTERPOLATION_MODE_SMOOTH ? 8 : 4);
+  g_assert_cmpfloat (gthree_keyframe_track_get_end_time (track), ==, 6);
+  g_assert_cmpmem (gthree_attribute_array_peek_float (times), sizeof repeated, t, sizeof repeated);
+  g_assert_cmpmem (gthree_attribute_array_peek_float (values), sizeof v, v, sizeof v);
+
+  g_autoptr(GthreeInterpolant) after = gthree_keyframe_track_create_interpolant (track);
+  for (int i = 0; i <= 24; i++)
+    {
+      float sample = i * 0.25f;
+      float a =
+          gthree_attribute_array_get_float_at (gthree_interpolant_evaluate (before, sample), 0, 0);
+      float b =
+          gthree_attribute_array_get_float_at (gthree_interpolant_evaluate (after, sample), 0, 0);
+      g_assert_cmpfloat_with_epsilon (a, b, 0.00001f);
+    }
+}
+
+static void
 record_marker (GthreeAnimationMixer *mixer,
                GthreeAnimationAction *action,
                const char *name,
@@ -930,6 +966,12 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
+  g_test_add_data_func ("/animation/optimize/linear",
+                        GINT_TO_POINTER (GTHREE_INTERPOLATION_MODE_LINEAR), optimize_animation);
+  g_test_add_data_func ("/animation/optimize/discrete",
+                        GINT_TO_POINTER (GTHREE_INTERPOLATION_MODE_DISCRETE), optimize_animation);
+  g_test_add_data_func ("/animation/optimize/smooth",
+                        GINT_TO_POINTER (GTHREE_INTERPOLATION_MODE_SMOOTH), optimize_animation);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
   g_test_add_func ("/animation/named-property-bindings", named_property_bindings);
   g_test_add_func ("/animation/nullable-property-binding", nullable_property_binding);
