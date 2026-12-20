@@ -135,6 +135,13 @@ main (int argc, char **argv)
       Camera setters update the projection automatically.
     </para>
     <para>
+      Call <function>gthree_area_set_show_fps()</function> to display the
+      render rate in the top-right corner of the view. If your application
+      handles the <literal>render</literal> signal and returns
+      <literal>TRUE</literal>, call <function>gthree_area_draw_fps()</function>
+      at the end of that handler with the area's framebuffer bound.
+    </para>
+    <para>
       The renderer exists only while the widget is successfully realized.
       Use <function>gthree_area_get_renderer()</function> in a render callback,
       or observe <literal>notify::renderer</literal> when configuring it.

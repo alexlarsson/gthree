@@ -164,7 +164,7 @@ main (int argc, char *argv[])
   window = examples_init ("Shadows", &box, &done);
 
   init_scene ();
-  area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  area = examples_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
   g_signal_connect_after (area, "realize", G_CALLBACK (realize_area), NULL);
   gtk_widget_set_hexpand (area, TRUE);

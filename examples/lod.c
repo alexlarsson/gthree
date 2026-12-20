@@ -38,7 +38,7 @@ main (int argc, char **argv)
         gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (lod));
       }
 
-  GtkWidget *area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  GtkWidget *area = examples_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize), camera);
   gtk_widget_set_hexpand (area, TRUE);
   gtk_widget_set_vexpand (area, TRUE);

@@ -174,7 +174,7 @@ main (int argc, char *argv[])
   gthree_object_set_position_xyz (GTHREE_OBJECT (camera), -1.5, 2.5, 3.0);
   gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
 
-  area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  area = examples_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);
   g_signal_connect_after (area, "realize", G_CALLBACK (realize_area), NULL);
   gtk_widget_set_hexpand (area, TRUE);

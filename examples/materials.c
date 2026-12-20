@@ -327,7 +327,7 @@ main (int argc, char *argv[])
   window = examples_init ("Materials", &box, &done);
 
   init_scene ();
-  area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  area = examples_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
   gtk_widget_set_hexpand (area, TRUE);
   gtk_widget_set_vexpand (area, TRUE);

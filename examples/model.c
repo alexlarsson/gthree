@@ -673,18 +673,16 @@ main (int argc, char *argv[])
                                     GTK_POLICY_AUTOMATIC);
     gtk_widget_set_size_request (scrolled, 250, -1);
 
-    area = gthree_area_new (NULL, NULL);
+    area = examples_area_new (NULL, NULL);
     g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
     g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_changed), NULL);
 
 #ifdef USE_GTK4
-    gtk_widget_set_focusable (area, TRUE);
     gtk_paned_set_start_child (GTK_PANED (paned), area);
     gtk_paned_set_end_child (GTK_PANED (paned), scrolled);
     gtk_paned_set_resize_end_child (GTK_PANED (paned), FALSE);
     gtk_paned_set_shrink_end_child (GTK_PANED (paned), FALSE);
 #else
-    gtk_widget_set_can_focus (area, TRUE);
     gtk_paned_pack1 (GTK_PANED (paned), area, TRUE, FALSE);
     gtk_paned_pack2 (GTK_PANED (paned), scrolled, FALSE, FALSE);
 #endif
@@ -781,7 +779,6 @@ main (int argc, char *argv[])
 
   if (!update_scene (GTHREE_AREA (area), current_model, &error))
     goto startup_error;
-  gtk_window_set_focus (GTK_WINDOW (window), area);
   gtk_window_present (GTK_WINDOW (window));
 
   for (i = 1; i < argc; i++)

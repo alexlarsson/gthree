@@ -29,6 +29,13 @@ GTHREE_API
 GtkWidget *gthree_area_new (GthreeScene *scene, GthreeCamera *camera);
 
 GTHREE_API
+void gthree_area_set_show_fps (GthreeArea *area, gboolean show_fps);
+GTHREE_API
+gboolean gthree_area_get_show_fps (GthreeArea *area);
+GTHREE_API
+void gthree_area_draw_fps (GthreeArea *area);
+
+GTHREE_API
 GthreeScene *gthree_area_get_scene (GthreeArea *area);
 GTHREE_API
 void gthree_area_set_scene (GthreeArea *area, GthreeScene *scene);

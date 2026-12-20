@@ -525,7 +525,7 @@ main (int argc, char *argv[])
   GtkWidget *content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
   gtk_widget_set_vexpand (content, TRUE);
   gtk_box_append (GTK_BOX (box), content);
-  area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  area = examples_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), NULL);
   g_signal_connect (area, "notify::renderer", G_CALLBACK (renderer_changed), NULL);
   gtk_widget_set_hexpand (area, TRUE);

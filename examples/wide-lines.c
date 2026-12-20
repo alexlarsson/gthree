@@ -116,6 +116,7 @@ render_area (GtkGLArea *widget, GdkGLContext *context)
 {
   GthreeRenderer *renderer = gthree_area_get_renderer (GTHREE_AREA (widget));
   gthree_effect_composer_render (composer, renderer, 0);
+  gthree_area_draw_fps (GTHREE_AREA (widget));
   return TRUE;
 }
 
@@ -234,7 +235,7 @@ main (int argc, char **argv)
   gtk_paned_set_position (GTK_PANED (row), 750);
   gtk_widget_set_vexpand (row, TRUE);
   gtk_box_append (GTK_BOX (box), row);
-  area = gthree_area_new (scene, camera);
+  area = examples_area_new (scene, camera);
   gtk_widget_set_hexpand (area, TRUE);
   gtk_widget_set_vexpand (area, TRUE);
 #ifdef USE_GTK4

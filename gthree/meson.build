@@ -323,6 +323,7 @@ libgthree_dep = declare_dependency(sources: gthree_dep_sources,
 if get_option('gtk3')
   gthree_gtk3_sources = [
     'gthreegtkcolor.c',
+    'gthreegtkfps.c',
     'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
@@ -341,7 +342,7 @@ if get_option('gtk3')
                                   soversion: gthree_soversion,
                                   version: gthree_libversion,
                                   install: true,
-                                  dependencies: gthree_gtk3_deps,
+                                  dependencies: gthree_gtk3_deps + [epoxy_dep],
                                   include_directories: [ root_inc, gthree_inc ],
                                   c_args: common_cflags + gthree_cflags,
                                   link_args: common_ldflags,
@@ -384,6 +385,7 @@ endif
 if get_option('gtk4')
   gthree_gtk4_sources = [
     'gthreegtkcolor.c',
+    'gthreegtkfps.c',
     'gthreegtkresourcegroup.c',
     'gthreearea.c',
   ]
@@ -402,7 +404,7 @@ if get_option('gtk4')
                                   soversion: gthree_soversion,
                                   version: gthree_libversion,
                                   install: true,
-                                  dependencies: gthree_gtk4_deps,
+                                  dependencies: gthree_gtk4_deps + [epoxy_dep],
                                   include_directories: [ root_inc, gthree_inc ],
                                   c_args: common_cflags + gthree_cflags,
                                   link_args: common_ldflags,

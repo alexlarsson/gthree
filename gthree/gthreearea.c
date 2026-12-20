@@ -4,6 +4,7 @@
 #include "gthreerenderer.h"
 #include "gthreemarshalers.h"
 #include "gthreeprivate.h"
+#include "gthreegtkfpsprivate.h"
 #include "gthreegtkresourcegroupprivate.h"
 #include "gthreecapabilitiesprivate.h"
 
@@ -13,6 +14,10 @@ typedef struct {
   GthreeCamera *camera;
   GthreeResourceGroup *resource_group;
   GError *render_error;
+  gboolean show_fps;
+  GthreeGtkFps fps;
+  int buffer_width;
+  int buffer_height;
 } GthreeAreaPrivate;
 
 enum {
@@ -22,6 +27,7 @@ enum {
   PROP_CAMERA,
   PROP_RENDERER,
   PROP_RESOURCE_GROUP,
+  PROP_SHOW_FPS,
 
   N_PROPS
 };
@@ -70,6 +76,10 @@ gthree_area_set_property (GObject *obj, guint prop_id, const GValue *value, GPar
       gthree_area_set_resource_group (area, g_value_get_object (value));
       break;
 
+    case PROP_SHOW_FPS:
+      gthree_area_set_show_fps (area, g_value_get_boolean (value));
+      break;
+
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -99,6 +109,10 @@ gthree_area_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec
       g_value_set_object (value, gthree_area_get_resource_group (area));
       break;
 
+    case PROP_SHOW_FPS:
+      g_value_set_boolean (value, priv->show_fps);
+      break;
+
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (obj, prop_id, pspec);
     }
@@ -118,6 +132,8 @@ gthree_area_real_resize (GtkGLArea *gl_area, int width, int height)
   GTK_GL_AREA_CLASS (gthree_area_parent_class)->resize (gl_area, width, height);
 
   scale = gtk_widget_get_scale_factor (GTK_WIDGET (gl_area));
+  priv->buffer_width = width;
+  priv->buffer_height = height;
   gthree_renderer_set_size (priv->renderer, width / scale, height / scale);
   gthree_renderer_set_pixel_ratio (priv->renderer, scale);
   gthree_renderer_update_window_framebuffer (priv->renderer);
@@ -163,6 +179,16 @@ gthree_area_class_init (GthreeAreaClass *klass)
       "resource-group", "Resource group", "Shared resources for compatible GL contexts",
       GTHREE_TYPE_RESOURCE_GROUP,
       G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+
+  /**
+   * GthreeArea:show-fps:
+   *
+   * Show the area's render rate in the top-right corner of the GL view.
+   * See gthree_area_draw_fps() for custom render handlers.
+   */
+  obj_props[PROP_SHOW_FPS] =
+      g_param_spec_boolean ("show-fps", "Show FPS", "Show the render rate in the GL view", FALSE,
+                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (gobject_class, N_PROPS, obj_props);
 
@@ -212,6 +238,9 @@ gthree_area_render (GtkGLArea *gl_area, GdkGLContext *context)
           g_signal_emit (area, render_error_signal, 0, priv->render_error, &handled);
         }
     }
+
+  if (priv->show_fps)
+    gthree_area_draw_fps (area);
 
   return TRUE;
 }
@@ -297,6 +326,7 @@ gthree_area_unrealize (GtkWidget *widget)
   if (priv->renderer)
     {
       gtk_gl_area_make_current (glarea);
+      gthree_gtk_fps_clear (&priv->fps);
       gthree_renderer_unrealize (priv->renderer);
       g_clear_object (&priv->renderer);
       g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_RENDERER]);
@@ -319,6 +349,61 @@ gthree_area_new (GthreeScene *scene, GthreeCamera *camera)
 {
   return g_object_new (GTHREE_TYPE_AREA, "has-depth-buffer", TRUE, "scene", scene, "camera", camera,
                        NULL);
+}
+
+/**
+ * gthree_area_set_show_fps:
+ * @area: a GthreeArea
+ * @show_fps: whether to show the FPS overlay
+ *
+ * Displays the number of frames rendered per second in the top-right corner.
+ * The display updates while the area renders frames.
+ */
+void
+gthree_area_set_show_fps (GthreeArea *area, gboolean show_fps)
+{
+  GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
+
+  show_fps = !!show_fps;
+  if (show_fps == priv->show_fps)
+    return;
+
+  priv->show_fps = show_fps;
+  gthree_gtk_fps_reset (&priv->fps);
+  gtk_gl_area_queue_render (GTK_GL_AREA (area));
+  g_object_notify_by_pspec (G_OBJECT (area), obj_props[PROP_SHOW_FPS]);
+}
+
+/**
+ * gthree_area_get_show_fps:
+ * @area: a GthreeArea
+ *
+ * Returns: whether the FPS overlay is enabled
+ */
+gboolean
+gthree_area_get_show_fps (GthreeArea *area)
+{
+  GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
+
+  return priv->show_fps;
+}
+
+/**
+ * gthree_area_draw_fps:
+ * @area: a GthreeArea
+ *
+ * Draws the FPS overlay when #GthreeArea:show-fps is enabled. The default
+ * render handler calls this. If a custom #GtkGLArea::render handler returns
+ * %TRUE, call this once at the end with the area's framebuffer bound.
+ */
+void
+gthree_area_draw_fps (GthreeArea *area)
+{
+  GthreeAreaPrivate *priv = gthree_area_get_instance_private (area);
+
+  if (priv->show_fps && priv->renderer)
+    gthree_gtk_fps_draw (&priv->fps, priv->buffer_width, priv->buffer_height,
+                         gtk_widget_get_scale_factor (GTK_WIDGET (area)), g_get_monotonic_time ());
 }
 
 /**

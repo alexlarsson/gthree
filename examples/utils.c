@@ -310,6 +310,81 @@ examples_init (const char *title, GtkWidget **box, gboolean *done)
   return window;
 }
 
+static gboolean
+toggle_fps (GtkWindow *window, guint keyval, GdkModifierType modifiers, GthreeArea *area)
+{
+  GtkWidget *focus = gtk_window_get_focus (window);
+
+  if (keyval != GDK_KEY_f || (modifiers & gtk_accelerator_get_default_mod_mask ()) ||
+      (focus != NULL && focus != GTK_WIDGET (area)))
+    return FALSE;
+
+  gthree_area_set_show_fps (area, !gthree_area_get_show_fps (area));
+  return TRUE;
+}
+
+#ifdef USE_GTK4
+static gboolean
+fps_key_pressed (GtkEventControllerKey *controller,
+                 guint keyval,
+                 guint keycode,
+                 GdkModifierType modifiers,
+                 GthreeArea *area)
+{
+  GtkWidget *window = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (controller));
+
+  return toggle_fps (GTK_WINDOW (window), keyval, modifiers, area);
+}
+#else
+static gboolean
+fps_key_pressed (GtkWindow *window, GdkEventKey *event, GthreeArea *area)
+{
+  return toggle_fps (window, event->keyval, event->state, area);
+}
+#endif
+
+static void
+fps_area_mapped (GtkWidget *area, gpointer data)
+{
+  GtkWidget *window = gtk_widget_get_ancestor (area, GTK_TYPE_WINDOW);
+
+  g_signal_handlers_disconnect_by_func (area, G_CALLBACK (fps_area_mapped), NULL);
+  gtk_window_set_focus (GTK_WINDOW (window), area);
+
+#ifdef USE_GTK4
+  GtkEventController *keys = gtk_event_controller_key_new ();
+  g_signal_connect_object (keys, "key-pressed", G_CALLBACK (fps_key_pressed), area, 0);
+  gtk_widget_add_controller (window, keys);
+#else
+  g_signal_connect_object (window, "key-press-event", G_CALLBACK (fps_key_pressed), area, 0);
+#endif
+}
+
+static void
+focus_area_on_click (GtkEventController *controller, int n_press, double x, double y, gpointer data)
+{
+  gtk_widget_grab_focus (gtk_event_controller_get_widget (controller));
+}
+
+GtkWidget *
+examples_area_new (GthreeScene *scene, GthreeCamera *camera)
+{
+  GtkWidget *area = gthree_area_new (scene, camera);
+  GtkEventController *click = click_controller_for (area);
+
+#ifdef USE_GTK4
+  gtk_widget_set_focusable (area, TRUE);
+#else
+  gtk_widget_set_can_focus (area, TRUE);
+  g_object_set_data_full (G_OBJECT (area), "focus-click", click, g_object_unref);
+#endif
+  gtk_event_controller_set_propagation_phase (click, GTK_PHASE_CAPTURE);
+  g_signal_connect (click, "pressed", G_CALLBACK (focus_area_on_click), NULL);
+  g_signal_connect (area, "map", G_CALLBACK (fps_area_mapped), NULL);
+
+  return area;
+}
+
 GtkEventController *
 motion_controller_for (GtkWidget *widget)
 {

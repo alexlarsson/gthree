@@ -186,7 +186,7 @@ main (int argc, char *argv[])
   camera = gthree_perspective_camera_new (60, 1, 100, 10000);
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (camera));
 
-  area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  area = examples_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);
   g_signal_connect (area, "realize", G_CALLBACK (realize_area), NULL);
   gtk_widget_set_hexpand (area, TRUE);

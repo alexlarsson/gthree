@@ -12,6 +12,9 @@ gthree_area_get_renderer
 gthree_area_get_render_error
 gthree_area_set_resource_group
 gthree_area_get_resource_group
+gthree_area_set_show_fps
+gthree_area_get_show_fps
+gthree_area_draw_fps
 <SUBSECTION Standard>
 GTHREE_AREA
 GTHREE_IS_AREA

@@ -107,6 +107,7 @@ render_area (GtkGLArea *gl_area, GdkGLContext *context)
 
   gthree_renderer_render (gthree_area_get_renderer (GTHREE_AREA (gl_area)), scene,
                           GTHREE_CAMERA (camera), NULL);
+  gthree_area_draw_fps (GTHREE_AREA (gl_area));
   return TRUE;
 }
 
@@ -120,7 +121,7 @@ main (int argc, char *argv[])
 
   init_scene ();
 
-  area = gthree_area_new (scene, GTHREE_CAMERA (camera));
+  area = examples_area_new (scene, GTHREE_CAMERA (camera));
   g_signal_connect (area, "resize", G_CALLBACK (resize_area), camera);
   g_signal_connect (area, "render", G_CALLBACK (render_area), NULL);
   gtk_widget_set_hexpand (area, TRUE);

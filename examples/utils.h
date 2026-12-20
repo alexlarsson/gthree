@@ -38,6 +38,7 @@ const graphene_vec3_t *orange (void);
 void rgb_init_from_hsl (graphene_vec3_t *color, double hue, double saturation, double lightness);
 
 GtkWidget *examples_init (const char *title, GtkWidget **box, gboolean *done);
+GtkWidget *examples_area_new (GthreeScene *scene, GthreeCamera *camera);
 GtkEventController *motion_controller_for (GtkWidget *widget);
 GtkEventController *click_controller_for (GtkWidget *widget);
 GtkEventController *scroll_controller_for (GtkWidget *widget);

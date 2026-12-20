@@ -29,6 +29,10 @@ to the examples, rather than the installed library. To inspect your own model,
 pass an absolute path:
 `./build/examples/model-gtk4 /home/me/models/model.glb`.
 
+In the demos listed above (except Marble), press **F** to toggle the
+frame-rate overlay in the top-right corner of the 3D view. If a control has
+keyboard focus, click the 3D view first.
+
 Select **Animated Morph Cube** and play **Square** to see two quantized morph
 targets blend. The GLB packages Microsoft's 2017
 [glTF-Quantized sample](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/AnimatedMorphCube/glTF-Quantized)
