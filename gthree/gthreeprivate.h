@@ -1,6 +1,7 @@
 #ifndef __GTHREE_PRIVATE_H__
 #define __GTHREE_PRIVATE_H__
 
+#include "config.h"
 #include "gthreeprogramprivate.h"
 #include "gthreeresourceprivate.h"
 #include <gthree/gthreeobject.h>
@@ -98,9 +99,6 @@ void gthree_material_load_default_attribute (GthreeMaterial *material,
 gboolean gthree_material_needs_view_matrix (GthreeMaterial *material);
 gboolean gthree_material_needs_camera_pos (GthreeMaterial *material);
 gboolean gthree_material_needs_lights (GthreeMaterial *material);
-
-//#define DEBUG_LABELS
-//#define DEBUG_GROUPS
 
 /* Each hash maps to a specific program (e.g. one with some set of lights), not a particular set of uniform values (like positions/colors/etc) */
 typedef struct {
@@ -368,7 +366,6 @@ void gthree_texture_set_depth_compare (GthreeTexture *texture, gboolean compare)
 gboolean gthree_texture_get_depth_compare (GthreeTexture *texture);
 void gthree_texture_load (GthreeTexture *texture, GthreeRenderer *renderer, int slot);
 gboolean gthree_texture_get_needs_update (GthreeTexture *texture, GthreeRenderer *renderer);
-void gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer);
 void gthree_texture_bind (GthreeTexture *texture, GthreeRenderer *renderer, int slot, int target);
 void gthree_texture_set_parameters (guint texture_type, GthreeTexture *texture);
 

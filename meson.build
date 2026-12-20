@@ -80,6 +80,8 @@ common_ldflags = []
 gthree_conf = configuration_data()
 gthree_conf.set_quoted('VERSION', meson.project_version())
 gthree_conf.set_quoted('DATADIR', gthree_datadir)
+gthree_conf.set('DEBUG_LABELS', get_option('debug_labels'))
+gthree_conf.set('DEBUG_GROUPS', get_option('debug_groups'))
 
 gthree_packages = ' '.join([ 'glib-2.0', 'gobject-2.0', 'gio-2.0', 'graphene-gobject-1.0',
                             'gdk-pixbuf-2.0', 'cairo-gobject', 'json-glib-1.0' ])

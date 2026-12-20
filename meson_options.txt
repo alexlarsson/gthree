@@ -32,3 +32,11 @@ option('draco',
        description: 'Whether to enable Draco mesh decompression',
        type: 'feature',
        value: 'auto')
+option('debug_labels',
+       description: 'Label OpenGL objects for graphics debugging',
+       type: 'boolean',
+       value: false)
+option('debug_groups',
+       description: 'Annotate rendering with OpenGL debug groups',
+       type: 'boolean',
+       value: false)

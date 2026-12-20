@@ -9,6 +9,7 @@
 
 #include "gthreetexture.h"
 #include "gthreeprivate.h"
+#include "gthreedebugprivate.h"
 #include "gthreeenums.h"
 #include "gthreetypebuiltins.h"
 
@@ -1258,30 +1259,6 @@ gthree_texture_real_unrealize (GthreeResource *resource, GthreeRenderer *rendere
   data->pmrem_update_in_progress = FALSE;
 }
 
-void
-gthree_texture_realize (GthreeTexture *texture, GthreeRenderer *renderer)
-{
-  g_return_if_fail (gthree_renderer_is_active (renderer));
-
-  GthreeTextureRealizeData *data =
-      gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
-
-  if (!data->gl_texture)
-    {
-      gthree_resource_set_realized_for (GTHREE_RESOURCE (texture), renderer);
-
-      glGenTextures (1, &data->gl_texture);
-#ifdef DEBUG_LABELS
-      {
-        GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
-
-        if (priv->name)
-          glObjectLabel (GL_TEXTURE, data->gl_texture, strlen (priv->name), priv->name);
-      }
-#endif
-    }
-}
-
 /**
  * gthree_texture_take_gl_texture:
  * @texture: a texture describing the supplied image's dimensions and format
@@ -1439,12 +1416,24 @@ gthree_texture_bind (GthreeTexture *texture, GthreeRenderer *renderer, int slot,
   GthreeTextureRealizeData *data =
       gthree_resource_get_data_for (GTHREE_RESOURCE (texture), renderer);
 
-  if (!data->gl_texture)
-    gthree_texture_realize (texture, renderer);
-
   if (slot >= 0)
     glActiveTexture (GL_TEXTURE0 + slot);
+  if (data->gl_texture)
+    {
+      glBindTexture (target, data->gl_texture);
+      return;
+    }
+
+  gthree_resource_set_realized_for (GTHREE_RESOURCE (texture), renderer);
+  glGenTextures (1, &data->gl_texture);
   glBindTexture (target, data->gl_texture);
+
+#ifdef DEBUG_LABELS
+  GthreeTexturePrivate *priv = gthree_texture_get_instance_private (texture);
+
+  if (priv->name)
+    gthree_debug_label (GL_TEXTURE, data->gl_texture, priv->name);
+#endif
 }
 
 void

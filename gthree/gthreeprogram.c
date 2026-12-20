@@ -7,6 +7,7 @@
 #include "gthreeshader.h"
 #include "gthreerenderer.h"
 #include "gthreeprivate.h"
+#include "gthreedebugprivate.h"
 
 typedef struct {
   GHashTable *uniform_locations;
@@ -1019,9 +1020,9 @@ gthree_program_new (GthreeShader *shader,
     {
       g_autofree char *vlabel = g_strdup_printf ("%s.vert", shader_name);
       g_autofree char *flabel = g_strdup_printf ("%s.frag", shader_name);
-      glObjectLabel (GL_SHADER, glVertexShader, strlen (vlabel), vlabel);
-      glObjectLabel (GL_SHADER, glFragmentShader, strlen (flabel), flabel);
-      glObjectLabel (GL_PROGRAM, gl_program, strlen (shader_name), shader_name);
+      gthree_debug_label (GL_SHADER, glVertexShader, vlabel);
+      gthree_debug_label (GL_SHADER, glFragmentShader, flabel);
+      gthree_debug_label (GL_PROGRAM, gl_program, shader_name);
     }
 #endif
 

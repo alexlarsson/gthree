@@ -309,7 +309,6 @@ static void
 gthree_renderer_init (GthreeRenderer *renderer)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  GLint fbo_id = 0;
 
   if (!gthree_capabilities_check_context ())
     g_error (GTHREE_GL_REQUIREMENTS);
@@ -328,12 +327,7 @@ gthree_renderer_init (GthreeRenderer *renderer)
 
   gthree_renderer_push_current (renderer);
 
-  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &fbo_id);
-  priv->window_framebuffer = fbo_id;
-#ifdef DEBUG_LABELS
-  glObjectLabel (GL_FRAMEBUFFER, priv->window_framebuffer, strlen ("GthreeArea.FB"),
-                 "GthreeArea.FB");
-#endif
+  gthree_renderer_update_window_framebuffer (renderer);
 
   priv->program_cache = gthree_program_cache_new ();
   priv->material_cache = gthree_material_cache_new ();
@@ -2763,6 +2757,10 @@ gthree_renderer_update_window_framebuffer (GthreeRenderer *renderer)
   GLint current_fbo;
 
   glGetIntegerv (GL_FRAMEBUFFER_BINDING, &current_fbo);
+#ifdef DEBUG_LABELS
+  if ((GLuint) current_fbo != priv->window_framebuffer)
+    gthree_debug_label (GL_FRAMEBUFFER, current_fbo, "GthreeArea.FB");
+#endif
   priv->window_framebuffer = current_fbo;
 }
 
@@ -2809,7 +2807,6 @@ render_scene (GthreeRenderer *renderer,
   priv->gl_state.camera = NULL;
 
   gthree_renderer_push_current (renderer);
-  gthree_debug_push ("gthree render to %p", priv->current_render_target);
 
   if (priv->current_render_target == NULL && priv->output_compositing == 0 &&
       priv->output_buffer_type != GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE &&
@@ -2892,6 +2889,19 @@ render_scene (GthreeRenderer *renderer,
                                           priv->current_active_mipmap_level, NULL))
     goto out;
 
+#ifdef DEBUG_GROUPS
+  if (preparing)
+    gthree_debug_push ("Gthree prepare scene");
+  else if (managed_output)
+    gthree_debug_push ("Gthree render to HDR scene framebuffer %u", priv->gl_state.framebuffer);
+  else if (priv->current_render_target)
+    gthree_debug_push ("Gthree render to offscreen framebuffer %u", priv->gl_state.framebuffer);
+  else
+    gthree_debug_push (priv->output_compositing > 0 ? "Gthree output to window framebuffer %u"
+                                                    : "Gthree render to window framebuffer %u",
+                       priv->gl_state.framebuffer);
+#endif
+
   gthree_renderer_render_background (renderer, scene);
 
   /* set matrices for regular objects (frustum culled) */
@@ -2914,6 +2924,7 @@ render_scene (GthreeRenderer *renderer,
       gthree_gl_state_set_color_write (&priv->gl_state, TRUE);
       gthree_gl_state_set_polygon_offset (&priv->gl_state, FALSE, 0, 0);
     }
+  gthree_debug_pop ();
 
   if (!preparing && priv->current_render_target != NULL)
     {
@@ -2945,7 +2956,6 @@ out:
       priv->scissor_test = scissor_test;
       gthree_renderer_set_render_target (renderer, NULL, 0, 0, NULL);
     }
-  gthree_debug_pop ();
 
   GError *render_error = g_steal_pointer (&priv->render_state->error);
   gthree_render_state_end (priv->render_state);

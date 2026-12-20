@@ -5,6 +5,7 @@
 #include "gthreetexture.h"
 #include "gthreerenderer.h"
 #include "gthreeprivate.h"
+#include "gthreedebugprivate.h"
 
 typedef struct {
 #ifdef DEBUG_LABELS
@@ -744,7 +745,6 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
   if (priv->depth_texture)
     {
       GLenum target = priv->is_cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
-      gthree_texture_realize (priv->depth_texture, renderer);
       gthree_texture_bind (priv->depth_texture, renderer, -1, target);
       gthree_texture_set_dimensions (priv->depth_texture, priv->width, priv->height);
 
@@ -777,29 +777,28 @@ setup_depth_renderbuffer (GthreeRenderTarget *render_target,
             {
               glBindFramebuffer (GL_FRAMEBUFFER, data->gl_cube_framebuffers[i]);
               glGenRenderbuffers (1, &data->gl_cube_depthbuffers[i]);
+              setup_renderbuffer_storage (render_target, data->gl_cube_depthbuffers[i], 0, 0);
 #ifdef DEBUG_LABELS
               {
                 g_autofree char *label =
                     g_strdup_printf ("rendertarget.%d.RB.cube_depth.%d", priv->instance_id, i);
-                glObjectLabel (GL_RENDERBUFFER, data->gl_cube_depthbuffers[i], strlen (label),
-                               label);
+                gthree_debug_label (GL_RENDERBUFFER, data->gl_cube_depthbuffers[i], label);
               }
 #endif
-              setup_renderbuffer_storage (render_target, data->gl_cube_depthbuffers[i], 0, 0);
             }
         }
       else
         {
           glBindFramebuffer (GL_FRAMEBUFFER, data->gl_framebuffer);
           glGenRenderbuffers (1, &data->gl_depthbuffer);
+          setup_renderbuffer_storage (render_target, data->gl_depthbuffer, 0, 0);
 #ifdef DEBUG_LABELS
           {
             g_autofree char *label =
                 g_strdup_printf ("rendertarget.%d.RB.depth", priv->instance_id);
-            glObjectLabel (GL_RENDERBUFFER, data->gl_depthbuffer, strlen (label), label);
+            gthree_debug_label (GL_RENDERBUFFER, data->gl_depthbuffer, label);
           }
 #endif
-          setup_renderbuffer_storage (render_target, data->gl_depthbuffer, 0, 0);
         }
     }
 
@@ -992,14 +991,6 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
       GthreeGLFormatInfo gl_info;
 
       glGenFramebuffers (6, data->gl_cube_framebuffers);
-#ifdef DEBUG_LABELS
-      for (i = 0; i < 6; i++)
-        {
-          g_autofree char *label =
-              g_strdup_printf ("rendertarget.%d.FB.cube.%d", priv->instance_id, i);
-          glObjectLabel (GL_FRAMEBUFFER, data->gl_cube_framebuffers[i], strlen (label), label);
-        }
-#endif
 
       gthree_texture_bind (texture, renderer, -1, GL_TEXTURE_CUBE_MAP);
       gthree_texture_set_parameters (GL_TEXTURE_CUBE_MAP, texture);
@@ -1024,12 +1015,6 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
   else
     {
       glGenFramebuffers (1, &data->gl_framebuffer);
-#ifdef DEBUG_LABELS
-      {
-        g_autofree char *label = g_strdup_printf ("rendertarget.%d.FB", priv->instance_id);
-        glObjectLabel (GL_FRAMEBUFFER, data->gl_framebuffer, strlen (label), label);
-      }
-#endif
 
       gthree_texture_bind (texture, renderer, -1, GL_TEXTURE_2D);
       gthree_texture_set_parameters (GL_TEXTURE_2D, texture);
@@ -1045,8 +1030,14 @@ gthree_render_target_realize (GthreeRenderTarget *target, GthreeRenderer *render
   GLenum status = GL_FRAMEBUFFER_COMPLETE;
   for (int face = 0; face < (priv->is_cube ? 6 : 1); face++)
     {
-      glBindFramebuffer (GL_FRAMEBUFFER,
-                         priv->is_cube ? data->gl_cube_framebuffers[face] : data->gl_framebuffer);
+      GLuint framebuffer = priv->is_cube ? data->gl_cube_framebuffers[face] : data->gl_framebuffer;
+      glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+#ifdef DEBUG_LABELS
+      g_autofree char *label =
+          priv->is_cube ? g_strdup_printf ("rendertarget.%d.FB.cube.%d", priv->instance_id, face)
+                        : g_strdup_printf ("rendertarget.%d.FB", priv->instance_id);
+      gthree_debug_label (GL_FRAMEBUFFER, framebuffer, label);
+#endif
       status = glCheckFramebufferStatus (GL_FRAMEBUFFER);
       data->attachment_levels[face] = 0;
       if (status != GL_FRAMEBUFFER_COMPLETE)
