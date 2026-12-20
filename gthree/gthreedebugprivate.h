@@ -2,6 +2,7 @@
 #define __GTHREE_DEBUG_PRIVATE_H__
 
 #include <stdarg.h>
+#include <string.h>
 #include <epoxy/gl.h>
 #include "gthreeprivate.h"
 
@@ -15,8 +16,14 @@ gthree_debug_supported (void)
 static inline void
 gthree_debug_label (GLenum identifier, GLuint name, const char *label)
 {
-  if (name != 0 && gthree_debug_supported ())
-    glObjectLabel (identifier, name, -1, label);
+  if (name == 0 || !gthree_debug_supported ())
+    return;
+
+  GLint max_length;
+  glGetIntegerv (GL_MAX_LABEL_LENGTH, &max_length);
+  const char *end;
+  g_utf8_validate (label, strnlen (label, max_length - 1), &end);
+  glObjectLabel (identifier, name, end - label, label);
 }
 
 static inline void

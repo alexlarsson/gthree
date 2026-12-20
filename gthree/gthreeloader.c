@@ -456,6 +456,7 @@ typedef struct {
 } Sampler;
 
 typedef struct {
+  char *name;
   GdkPixbuf *image;
   Sampler sampler;
   GPtrArray *variants;
@@ -464,6 +465,7 @@ typedef struct {
 static void
 texture_free (Texture *texture)
 {
+  g_free (texture->name);
   g_object_unref (texture->image);
   g_ptr_array_unref (texture->variants);
   g_free (texture);
@@ -1494,6 +1496,24 @@ load_image (GthreeLoaderPrivate *priv,
   return pixbuf;
 }
 
+static char *
+get_texture_name (JsonObject *texture, JsonObject *image, guint index)
+{
+  const char *name = get_json_string (json_object_get_member (texture, "name"));
+  if (!name || !*name)
+    name = get_json_string (json_object_get_member (image, "name"));
+  if (name && *name)
+    return g_strdup (name);
+
+  const char *uri = get_json_string (json_object_get_member (image, "uri"));
+  g_autofree char *path = NULL;
+  if (uri && g_ascii_strncasecmp (uri, "data:", 5) != 0 &&
+      g_uri_split (uri, G_URI_FLAGS_NONE, NULL, NULL, NULL, NULL, &path, NULL, NULL, NULL) && *path)
+    return g_path_get_basename (path);
+
+  return g_strdup_printf ("textures[%u]", index);
+}
+
 static gboolean
 parse_textures (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError **error)
 {
@@ -1564,18 +1584,19 @@ parse_textures (GthreeLoader *loader, JsonObject *root, GFile *base_path, GError
           return FALSE;
         }
 
+      JsonObject *image_j = json_array_get_object_element (images, source_idx);
       gpointer key = GUINT_TO_POINTER ((guint) source_idx);
       image = g_hash_table_lookup (decoded_images, key);
       if (!image)
         {
-          image = load_image (priv, json_array_get_object_element (images, source_idx), source_idx,
-                              base_path, error);
+          image = load_image (priv, image_j, source_idx, base_path, error);
           if (!image)
             return FALSE;
           g_hash_table_insert (decoded_images, key, image);
         }
 
       Texture *texture = g_new0 (Texture, 1);
+      texture->name = get_texture_name (texture_j, image_j, i);
       texture->image = g_object_ref (image);
       texture->sampler = *sampler;
       texture->variants = g_ptr_array_new_with_free_func (g_object_unref);
@@ -1614,6 +1635,7 @@ parse_texture_ref (GthreeLoader *loader, JsonObject *texture_def, GthreeEncoding
       gdk_pixbuf_get_has_alpha (image) ? GTHREE_MEMORY_FORMAT_R8G8B8A8
                                        : GTHREE_MEMORY_FORMAT_R8G8B8,
       0, g_object_unref, g_object_ref (image));
+  gthree_texture_set_name (texture, source->name);
   gthree_texture_set_wrap_s (texture, source->sampler.wrap_s);
   gthree_texture_set_wrap_t (texture, source->sampler.wrap_t);
   gthree_texture_set_mag_filter (texture, source->sampler.mag_filter);

@@ -1462,6 +1462,44 @@ webp_texture (void)
 }
 
 static void
+texture_names (void)
+{
+  const char *materials =
+      "[{\"name\":\"material\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]";
+  g_autoptr(JsonParser) parser = texture_fixture (materials);
+  JsonObject *root = json_node_get_object (json_parser_get_root (parser));
+  JsonObject *texture =
+      json_array_get_object_element (json_object_get_array_member (root, "textures"), 0);
+  JsonObject *image =
+      json_array_get_object_element (json_object_get_array_member (root, "images"), 0);
+  g_autoptr(GFile) file = g_file_new_for_path (SRCDIR "/textures/checkerboard.png");
+  g_autofree char *uri = g_file_get_uri (file);
+  const struct {
+    const char *texture_name;
+    const char *image_name;
+    const char *uri;
+    const char *expected;
+  } cases[] = {
+    { "", "", NULL, "textures[0]" },
+    { "", "Albedo image", NULL, "Albedo image" },
+    { "Albedo texture", "Albedo image", NULL, "Albedo texture" },
+    { "", "", uri, "checkerboard.png" },
+  };
+
+  for (guint i = 0; i < G_N_ELEMENTS (cases); i++)
+    {
+      json_object_set_string_member (texture, "name", cases[i].texture_name);
+      json_object_set_string_member (image, "name", cases[i].image_name);
+      if (cases[i].uri)
+        json_object_set_string_member (image, "uri", cases[i].uri);
+      g_autoptr(GthreeLoader) loader = parse_fixture (parser);
+      GthreeMeshStandardMaterial *material = named_material (loader, "material");
+      GthreeTexture *map = gthree_mesh_standard_material_get_map (material);
+      g_assert_cmpstr (gthree_texture_get_name (map), ==, cases[i].expected);
+    }
+}
+
+static void
 texture_variants (void)
 {
   const char *materials =
@@ -1612,6 +1650,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/gltf-errors", gltf_errors);
   g_test_add_func ("/loader/glb-chunks", glb_chunks);
   g_test_add_func ("/loader/texture-variants", texture_variants);
+  g_test_add_func ("/loader/texture-names", texture_names);
   g_test_add_func ("/loader/webp-texture", webp_texture);
   g_test_add_func ("/loader/texture-transform", texture_transform);
   g_test_add_func ("/loader/hdr/decode", hdr_decode);
