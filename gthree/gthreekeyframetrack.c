@@ -8,6 +8,13 @@
 #include "gthreeprivate.h"
 #include "gthreestringkeyframetrack.h"
 
+/**
+ * GthreeKeyframeTrack:
+ *
+ * Numeric tracks retain arrays of type %GTHREE_ATTRIBUTE_TYPE_FLOAT and copy other numeric
+ * arrays to float storage.
+ */
+
 typedef struct {
   char *name;
   GthreeAttributeArray *times;
@@ -173,6 +180,23 @@ gthree_keyframe_track_class_init (GthreeKeyframeTrackClass *klass)
   klass->create_smooth_interpolant = create_smooth_interpolant;
 }
 
+static GthreeAttributeArray *
+ref_float_samples (GthreeAttributeArray *array)
+{
+  if (gthree_attribute_array_get_attribute_type (array) == GTHREE_ATTRIBUTE_TYPE_FLOAT)
+    return gthree_attribute_array_ref (array);
+
+  int count = gthree_attribute_array_get_count (array);
+  int stride = gthree_attribute_array_get_stride (array);
+  GthreeAttributeArray *samples = gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_FLOAT, count,
+                                                              stride);
+  float *dest = gthree_attribute_array_peek_float (samples);
+  for (int i = 0; i < count; i++)
+    gthree_attribute_array_get_elements_as_float (array, i, 0, dest + i * stride, stride);
+
+  return samples;
+}
+
 /**
  * gthree_keyframe_track_set_interpolation:
  * @track: a keyframe track
@@ -197,8 +221,9 @@ void
 gthree_keyframe_track_set_cubic_spline (GthreeKeyframeTrack *track, GthreeAttributeArray *tangents)
 {
   GthreeKeyframeTrackPrivate *priv = gthree_keyframe_track_get_instance_private (track);
+  GthreeAttributeArray *samples = ref_float_samples (tangents);
   g_clear_pointer (&priv->tangents, gthree_attribute_array_unref);
-  priv->tangents = gthree_attribute_array_ref (tangents);
+  priv->tangents = samples;
 }
 
 void
@@ -547,13 +572,15 @@ gthree_keyframe_track_create (GType type,
 
   track = g_object_new (type, NULL);
   priv = gthree_keyframe_track_get_instance_private (track);
+  GthreeKeyframeTrackClass *klass = GTHREE_KEYFRAME_TRACK_GET_CLASS (track);
 
-  /* TODO: Convert non-float time and numeric sample arrays before interpolation. */
   priv->name = g_strdup (name);
-  priv->times = gthree_attribute_array_ref (times);
-  priv->values = values ? gthree_attribute_array_ref (values) : NULL;
-
-  priv->interpolation = GTHREE_KEYFRAME_TRACK_GET_CLASS (track)->default_interpolation_mode;
+  priv->times = ref_float_samples (times);
+  if (values)
+    priv->values = klass->value_type == GTHREE_VALUE_TYPE_BOOLEAN
+                       ? gthree_attribute_array_ref (values)
+                       : ref_float_samples (values);
+  priv->interpolation = klass->default_interpolation_mode;
 
   return track;
 }

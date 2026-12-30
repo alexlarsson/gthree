@@ -272,6 +272,39 @@ optimize_animation (gconstpointer data)
 }
 
 static void
+numeric_keyframe_array_types (void)
+{
+  const guint16 time_data[] = { 0, 2 };
+  const double value_data[] = { 1, -3, 5, 3, 1, 9 };
+  g_autoptr(GthreeAttributeArray) times =
+                gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_UINT16, 2, 1);
+  g_autoptr(GthreeAttributeArray) values =
+                gthree_attribute_array_new (GTHREE_ATTRIBUTE_TYPE_DOUBLE, 2, 3);
+  memcpy (gthree_attribute_array_peek_uint16 (times), time_data, sizeof time_data);
+  memcpy (gthree_attribute_array_peek_double (values), value_data, sizeof value_data);
+
+  g_autoptr(GthreeKeyframeTrack) track = gthree_vector_keyframe_track_new (".position", times,
+                                                                          values);
+  g_assert_cmpfloat (gthree_keyframe_track_get_end_time (track), ==, 2);
+  gthree_keyframe_track_scale (track, 2);
+  g_assert_cmpuint (gthree_attribute_array_peek_uint16 (times)[1], ==, 2);
+  gthree_attribute_array_peek_double (values)[0] = 100;
+  g_autoptr(GthreeInterpolant) interpolant = gthree_keyframe_track_create_interpolant (track);
+  GthreeAttributeArray *sample = gthree_interpolant_evaluate (interpolant, 2);
+  const float expected[] = { 2, -1, 7 };
+  g_assert_cmpint (gthree_attribute_array_get_stride (sample), ==, G_N_ELEMENTS (expected));
+  g_assert_cmpmem (gthree_attribute_array_peek_float (sample), sizeof expected, expected,
+                   sizeof expected);
+
+  GthreeAttributeArray *float_times = gthree_keyframe_track_get_times (track);
+  GthreeAttributeArray *float_values = gthree_keyframe_track_get_values (track);
+  g_autoptr(GthreeKeyframeTrack) shared =
+                gthree_vector_keyframe_track_new (".scale", float_times, float_values);
+  g_assert_true (gthree_keyframe_track_get_times (shared) == float_times);
+  g_assert_true (gthree_keyframe_track_get_values (shared) == float_values);
+}
+
+static void
 additive_animation (void)
 {
   const float times_data[] = { 0, 1 };
@@ -1387,6 +1420,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/animation/optimize/smooth",
                         GINT_TO_POINTER (GTHREE_INTERPOLATION_MODE_SMOOTH), optimize_animation);
   g_test_add_func ("/animation/additive", additive_animation);
+  g_test_add_func ("/animation/numeric-keyframe-array-types", numeric_keyframe_array_types);
   g_test_add_func ("/animation/discrete-keyframes", discrete_keyframes);
   g_test_add_func ("/animation/discrete-property-blend", discrete_property_blend);
   g_test_add_func ("/animation/cross-fade-time-scale", cross_fade_time_scale);
