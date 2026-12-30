@@ -136,6 +136,32 @@ GthreePass *gthree_shader_pass_new (GthreeShader *shader, const char *texture_id
 GTHREE_API
 GthreePass *gthree_fxaa_pass_new (void);
 
+typedef struct _GthreeBokehPass GthreeBokehPass;
+#define GTHREE_TYPE_BOKEH_PASS (gthree_bokeh_pass_get_type ())
+#define GTHREE_BOKEH_PASS(inst)                                                                    \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_BOKEH_PASS, GthreeBokehPass))
+#define GTHREE_IS_BOKEH_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_BOKEH_PASS))
+GTHREE_API
+GType gthree_bokeh_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_bokeh_pass_new (GthreeScene *scene,
+                                   GthreeCamera *camera,
+                                   float focus,
+                                   float aperture,
+                                   float max_blur);
+GTHREE_API
+float gthree_bokeh_pass_get_focus (GthreeBokehPass *pass);
+GTHREE_API
+void gthree_bokeh_pass_set_focus (GthreeBokehPass *pass, float focus);
+GTHREE_API
+float gthree_bokeh_pass_get_aperture (GthreeBokehPass *pass);
+GTHREE_API
+void gthree_bokeh_pass_set_aperture (GthreeBokehPass *pass, float aperture);
+GTHREE_API
+float gthree_bokeh_pass_get_max_blur (GthreeBokehPass *pass);
+GTHREE_API
+void gthree_bokeh_pass_set_max_blur (GthreeBokehPass *pass, float max_blur);
+
 typedef struct _GthreeRenderPass GthreeRenderPass;
 
 #define GTHREE_TYPE_RENDER_PASS (gthree_render_pass_get_type ())

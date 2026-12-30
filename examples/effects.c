@@ -16,7 +16,7 @@ GthreeMesh *mesh2;
 GthreeScene *scene2;
 GthreePerspectiveCamera *camera2;
 GthreeMesh *glow_mesh, *occluder;
-GtkWidget *ao_check, *outline_check;
+GtkWidget *ao_check, *outline_check, *bokeh_check;
 gboolean animate = TRUE;
 float exposure = 1;
 GthreeToneMapping tone_mapping = GTHREE_TONE_MAPPING_AGX;
@@ -39,6 +39,7 @@ GthreePass *render2_pass;
 GthreePass *bloom_pass;
 GthreePass *greyscale_pass;
 GthreePass *fxaa_pass;
+GthreePass *bokeh_pass;
 
 static GthreeMesh *
 add_surface (GthreeGeometry *geometry, const graphene_vec3_t *color, float x, float y, float z)
@@ -238,6 +239,8 @@ init_effects (void)
   gthree_render_pass_set_clear_depth (GTHREE_RENDER_PASS (render2_pass), TRUE);
 
   gthree_pass_set_enabled (render2_pass, FALSE);
+  bokeh_pass = gthree_bokeh_pass_new (scene, GTHREE_CAMERA (camera), 490, 0.25, 16);
+  gthree_pass_set_enabled (bokeh_pass, FALSE);
   unreal_bloom_pass = gthree_unreal_bloom_pass_new (0.25, 0.3, 1.2);
   gtao_pass = gthree_gtao_pass_new (scene, GTHREE_CAMERA (camera));
   outline_pass = gthree_outline_pass_new (scene, GTHREE_CAMERA (camera));
@@ -253,6 +256,7 @@ init_effects (void)
   g_ptr_array_add (effects, render_pass);
   g_ptr_array_add (effects, gtao_pass);
   g_ptr_array_add (effects, outline_pass);
+  g_ptr_array_add (effects, bokeh_pass);
   g_ptr_array_add (effects, bloom_pass);
   g_ptr_array_add (effects, render2_pass);
   g_ptr_array_add (effects, unreal_bloom_pass);
@@ -364,6 +368,7 @@ scene_toggled (GtkWidget *check, gpointer data)
   gthree_pass_set_enabled (render_pass, enabled);
   gthree_pass_set_enabled (gtao_pass, enabled && check_active (ao_check));
   gthree_pass_set_enabled (outline_pass, enabled && check_active (outline_check));
+  gthree_pass_set_enabled (bokeh_pass, enabled && check_active (bokeh_check));
 }
 
 static void
@@ -376,6 +381,12 @@ static void
 outline_toggled (GtkWidget *check, gpointer data)
 {
   gthree_pass_set_enabled (outline_pass, check_active (check) && render_pass->enabled);
+}
+
+static void
+bokeh_toggled (GtkWidget *check, gpointer data)
+{
+  gthree_pass_set_enabled (bokeh_pass, check_active (check) && render_pass->enabled);
 }
 
 static void
@@ -411,7 +422,10 @@ typedef enum {
   OUTLINE_STRENGTH,
   OUTLINE_THICKNESS,
   OUTLINE_GLOW,
-  OUTLINE_PULSE
+  OUTLINE_PULSE,
+  BOKEH_FOCUS,
+  BOKEH_APERTURE,
+  BOKEH_MAX_BLUR
 } Control;
 
 static void
@@ -458,6 +472,15 @@ value_changed (GtkRange *range, gpointer data)
       break;
     case OUTLINE_PULSE:
       gthree_outline_pass_set_pulse_period (outline, value);
+      break;
+    case BOKEH_FOCUS:
+      gthree_bokeh_pass_set_focus (GTHREE_BOKEH_PASS (bokeh_pass), value);
+      break;
+    case BOKEH_APERTURE:
+      gthree_bokeh_pass_set_aperture (GTHREE_BOKEH_PASS (bokeh_pass), value);
+      break;
+    case BOKEH_MAX_BLUR:
+      gthree_bokeh_pass_set_max_blur (GTHREE_BOKEH_PASS (bokeh_pass), value);
       break;
     }
 }
@@ -607,6 +630,12 @@ main (int argc, char *argv[])
   add_check (settings, "Select emissive sphere", FALSE, G_CALLBACK (selection_toggled), glow_mesh);
   add_check (settings, "Show occluder", TRUE, G_CALLBACK (occluder_toggled), NULL);
   gtk_box_append (GTK_BOX (settings), gtk_label_new ("Visible: cyan  /  Hidden: orange"));
+
+  settings = add_section (sidebar, "Depth of field");
+  bokeh_check = add_check (settings, "Bokeh", FALSE, G_CALLBACK (bokeh_toggled), NULL);
+  add_slider (settings, "Focus", BOKEH_FOCUS, 250, 750, 1, 490);
+  add_slider (settings, "Aperture", BOKEH_APERTURE, 0, 0.7, 0.01, 0.25);
+  add_slider (settings, "Blur limit", BOKEH_MAX_BLUR, 0, 32, 1, 16);
 
   GtkWidget *expander = gtk_expander_new ("Other passes");
   settings = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);

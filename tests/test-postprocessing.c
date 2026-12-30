@@ -352,6 +352,64 @@ fxaa (Fixture *fixture, gconstpointer data)
 }
 
 static void
+bokeh (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const int width = 64, height = 32;
+  gboolean perspective = GPOINTER_TO_INT (data);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = perspective
+      ? GTHREE_CAMERA (gthree_perspective_camera_new (90, 2, 0.1, 20))
+      : GTHREE_CAMERA (gthree_orthographic_camera_new (-2, 2, 1, -1, 0.1, 20));
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  for (int i = 0; i < 2; i++)
+    {
+      float distance = i ? 5 : 3;
+      float scale = perspective ? distance : 1;
+      g_autoptr(GthreeMesh) mesh = gthree_mesh_new (plane, GTHREE_MATERIAL (material));
+      gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), i ? scale : -scale, 0, -distance);
+      gthree_object_set_scale_xyz (GTHREE_OBJECT (mesh), scale, scale, 1);
+      gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+    }
+
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (width, height);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (width, height);
+  g_autoptr(GthreeUniforms) uniforms = gthree_uniforms_new ();
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, uniforms,
+      "void main() { gl_Position = vec4(position, 1.0); }",
+      "void main() { gl_FragColor = vec4(vec3(step(2.0, mod(gl_FragCoord.x, 4.0))), 0.5); }");
+  g_autoptr(GthreePass) draw = gthree_shader_pass_new (shader, NULL);
+  gthree_pass_render (draw, fixture->renderer, source, source, 0, FALSE, FALSE);
+  g_autoptr(GthreePass) effect = gthree_bokeh_pass_new (scene, camera, 3, 0, 8);
+  GthreeBokehPass *pass = GTHREE_BOKEH_PASS (effect);
+  for (int step = 0; step < 3; step++)
+    {
+      if (step == 1)
+        gthree_bokeh_pass_set_aperture (pass, 4);
+      if (step == 2)
+        gthree_bokeh_pass_set_focus (pass, 5);
+      gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+      guint8 pixels[width * 4];
+      glReadPixels (0, height / 2, width, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+      for (int x = 8; x < width - 8; x++)
+        {
+          if (step == 0 || (step == 1 && x < 24) || (step == 2 && x >= 40))
+            g_assert_cmpint (pixels[4 * x], ==, x % 4 >= 2 ? 255 : 0);
+          if ((step == 1 && x >= 40) || (step == 2 && x < 24))
+            {
+              g_assert_cmpint (pixels[4 * x], >, 40);
+              g_assert_cmpint (pixels[4 * x], <, 215);
+            }
+          g_assert_cmpint (ABS ((int) pixels[4 * x + 3] - 128), <=, 1);
+        }
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
+}
+
+static void
 unreal_bloom (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -632,6 +690,9 @@ main (int argc, char **argv)
               hdr_composer, teardown);
   g_test_add ("/postprocessing/output-alpha", Fixture, NULL, setup, output_alpha, teardown);
   g_test_add ("/postprocessing/fxaa", Fixture, NULL, setup, fxaa, teardown);
+  g_test_add ("/postprocessing/bokeh-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, bokeh,
+              teardown);
+  g_test_add ("/postprocessing/bokeh-orthographic", Fixture, NULL, setup, bokeh, teardown);
   g_test_add ("/postprocessing/unreal-bloom", Fixture, NULL, setup, unreal_bloom, teardown);
   g_test_add ("/postprocessing/gtao-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, gtao,
               teardown);

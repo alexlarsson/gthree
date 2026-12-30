@@ -37,6 +37,7 @@ gthree_sources = [
     'gthreeoutput.c',
     'gthreeunrealbloompass.c',
     'gthreegtaopass.c',
+    'gthreebokehpass.c',
     'gthreeoutlinepass.c',
     'gthreemeshdepthmaterial.c',
     'gthreemeshdistancematerial.c',
