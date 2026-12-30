@@ -410,6 +410,73 @@ bokeh (Fixture *fixture, gconstpointer data)
 }
 
 static void
+ssr (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const int width = 64, height = 48;
+  gboolean perspective = GPOINTER_TO_INT (data);
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = perspective
+      ? GTHREE_CAMERA (gthree_perspective_camera_new (50, (float) width / height, 0.1, 50))
+      : GTHREE_CAMERA (gthree_orthographic_camera_new (-4, 4, 3, -3, 0.1, 50));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 3, 6);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (30, 30, 1, 1);
+  g_autoptr(GthreeGeometry) cube = gthree_geometry_new_box (1.5, 1.5, 1.5, 1, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) blue = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMeshBasicMaterial) red = gthree_mesh_basic_material_new ();
+  gthree_mesh_basic_material_set_color (blue, graphene_vec3_z_axis ());
+  gthree_mesh_basic_material_set_color (red, graphene_vec3_x_axis ());
+  g_autoptr(GthreeMesh) floor = gthree_mesh_new (plane, GTHREE_MATERIAL (blue));
+  g_autoptr(GthreeMesh) box = gthree_mesh_new (cube, GTHREE_MATERIAL (red));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (floor), 0, -1, 0);
+  gthree_object_set_rotation_xyz (GTHREE_OBJECT (floor), -90, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (floor));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (box));
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (width, height);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (width, height);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, source, 0, 0, NULL));
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+  guint8 original[width * height * 4], output[width * height * 4];
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, original);
+
+  g_autoptr(GthreePass) effect = gthree_ssr_pass_new (scene, camera);
+  GthreeSsrPass *pass = GTHREE_SSR_PASS (effect);
+  gthree_ssr_pass_set_max_distance (pass, 10);
+  gthree_ssr_pass_add_reflector (pass, floor);
+  gthree_ssr_pass_add_reflector (pass, floor);
+  gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, output);
+  int reflected = 0;
+  for (int i = 0; i < width * height; i++)
+    {
+      guint8 *before = original + 4 * i;
+      guint8 *after = output + 4 * i;
+      if (before[2] == 255)
+        reflected += after[0] > 45 && after[2] < 210;
+      else
+        g_assert_cmpmem (before, 4, after, 4);
+      g_assert_cmpint (before[3], ==, after[3]);
+    }
+  g_assert_cmpint (reflected, >, 10);
+
+  gthree_ssr_pass_remove_reflector (pass, floor);
+  gthree_ssr_pass_add_reflector (pass, box);
+  gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, output);
+  for (int i = 0; i < width * height; i++)
+    if (original[4 * i + 2] == 255)
+      g_assert_cmpmem (original + 4 * i, 4, output + 4 * i, 4);
+  gthree_ssr_pass_clear_reflectors (pass);
+  gthree_ssr_pass_set_opacity (pass, 0);
+  gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, output);
+  g_assert_cmpmem (original, sizeof original, output, sizeof output);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 unreal_bloom (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -693,6 +760,9 @@ main (int argc, char **argv)
   g_test_add ("/postprocessing/bokeh-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, bokeh,
               teardown);
   g_test_add ("/postprocessing/bokeh-orthographic", Fixture, NULL, setup, bokeh, teardown);
+  g_test_add ("/postprocessing/ssr-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, ssr,
+              teardown);
+  g_test_add ("/postprocessing/ssr-orthographic", Fixture, NULL, setup, ssr, teardown);
   g_test_add ("/postprocessing/unreal-bloom", Fixture, NULL, setup, unreal_bloom, teardown);
   g_test_add ("/postprocessing/gtao-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, gtao,
               teardown);

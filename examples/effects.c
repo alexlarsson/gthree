@@ -15,8 +15,8 @@ GthreeMesh *wire;
 GthreeMesh *mesh2;
 GthreeScene *scene2;
 GthreePerspectiveCamera *camera2;
-GthreeMesh *glow_mesh, *occluder;
-GtkWidget *ao_check, *outline_check, *bokeh_check;
+GthreeMesh *glow_mesh, *occluder, *reflective_floor;
+GtkWidget *ao_check, *outline_check, *bokeh_check, *ssr_check;
 gboolean animate = TRUE;
 float exposure = 1;
 GthreeToneMapping tone_mapping = GTHREE_TONE_MAPPING_AGX;
@@ -40,6 +40,7 @@ GthreePass *bloom_pass;
 GthreePass *greyscale_pass;
 GthreePass *fxaa_pass;
 GthreePass *bokeh_pass;
+GthreePass *ssr_pass;
 
 static GthreeMesh *
 add_surface (GthreeGeometry *geometry, const graphene_vec3_t *color, float x, float y, float z)
@@ -87,6 +88,7 @@ init_scene (void)
   g_autoptr(GthreeMesh) floor = add_surface (
       floor_geometry, graphene_vec3_init (&color, 0.35, 0.4, 0.48), 0, -40, 0);
   gthree_object_set_rotation_xyz (GTHREE_OBJECT (floor), -90, 0, 0);
+  reflective_floor = floor;
   g_autoptr(GthreeGeometry) block_geometry = gthree_geometry_new_box (30, 50, 30, 1, 1, 1);
   occluder =
       add_surface (block_geometry, graphene_vec3_init (&color, 0.06, 0.22, 0.3), -25, -15, 65);
@@ -241,6 +243,9 @@ init_effects (void)
   gthree_pass_set_enabled (render2_pass, FALSE);
   bokeh_pass = gthree_bokeh_pass_new (scene, GTHREE_CAMERA (camera), 490, 0.25, 16);
   gthree_pass_set_enabled (bokeh_pass, FALSE);
+  ssr_pass = gthree_ssr_pass_new (scene, GTHREE_CAMERA (camera));
+  gthree_ssr_pass_add_reflector (GTHREE_SSR_PASS (ssr_pass), reflective_floor);
+  gthree_pass_set_enabled (ssr_pass, FALSE);
   unreal_bloom_pass = gthree_unreal_bloom_pass_new (0.25, 0.3, 1.2);
   gtao_pass = gthree_gtao_pass_new (scene, GTHREE_CAMERA (camera));
   outline_pass = gthree_outline_pass_new (scene, GTHREE_CAMERA (camera));
@@ -255,6 +260,7 @@ init_effects (void)
   g_ptr_array_add (effects, clear_depth_pass);
   g_ptr_array_add (effects, render_pass);
   g_ptr_array_add (effects, gtao_pass);
+  g_ptr_array_add (effects, ssr_pass);
   g_ptr_array_add (effects, outline_pass);
   g_ptr_array_add (effects, bokeh_pass);
   g_ptr_array_add (effects, bloom_pass);
@@ -369,6 +375,7 @@ scene_toggled (GtkWidget *check, gpointer data)
   gthree_pass_set_enabled (gtao_pass, enabled && check_active (ao_check));
   gthree_pass_set_enabled (outline_pass, enabled && check_active (outline_check));
   gthree_pass_set_enabled (bokeh_pass, enabled && check_active (bokeh_check));
+  gthree_pass_set_enabled (ssr_pass, enabled && check_active (ssr_check));
 }
 
 static void
@@ -387,6 +394,12 @@ static void
 bokeh_toggled (GtkWidget *check, gpointer data)
 {
   gthree_pass_set_enabled (bokeh_pass, check_active (check) && render_pass->enabled);
+}
+
+static void
+ssr_toggled (GtkWidget *check, gpointer data)
+{
+  gthree_pass_set_enabled (ssr_pass, check_active (check) && render_pass->enabled);
 }
 
 static void
@@ -425,7 +438,10 @@ typedef enum {
   OUTLINE_PULSE,
   BOKEH_FOCUS,
   BOKEH_APERTURE,
-  BOKEH_MAX_BLUR
+  BOKEH_MAX_BLUR,
+  SSR_OPACITY,
+  SSR_DISTANCE,
+  SSR_THICKNESS
 } Control;
 
 static void
@@ -481,6 +497,15 @@ value_changed (GtkRange *range, gpointer data)
       break;
     case BOKEH_MAX_BLUR:
       gthree_bokeh_pass_set_max_blur (GTHREE_BOKEH_PASS (bokeh_pass), value);
+      break;
+    case SSR_OPACITY:
+      gthree_ssr_pass_set_opacity (GTHREE_SSR_PASS (ssr_pass), value);
+      break;
+    case SSR_DISTANCE:
+      gthree_ssr_pass_set_max_distance (GTHREE_SSR_PASS (ssr_pass), value);
+      break;
+    case SSR_THICKNESS:
+      gthree_ssr_pass_set_thickness (GTHREE_SSR_PASS (ssr_pass), value);
       break;
     }
 }
@@ -636,6 +661,12 @@ main (int argc, char *argv[])
   add_slider (settings, "Focus", BOKEH_FOCUS, 250, 750, 1, 490);
   add_slider (settings, "Aperture", BOKEH_APERTURE, 0, 0.7, 0.01, 0.25);
   add_slider (settings, "Blur limit", BOKEH_MAX_BLUR, 0, 32, 1, 16);
+
+  settings = add_section (sidebar, "Screen-space reflections");
+  ssr_check = add_check (settings, "Reflect on floor", FALSE, G_CALLBACK (ssr_toggled), NULL);
+  add_slider (settings, "Opacity", SSR_OPACITY, 0, 1, 0.05, 0.7);
+  add_slider (settings, "Distance", SSR_DISTANCE, 50, 800, 1, 550);
+  add_slider (settings, "Thickness", SSR_THICKNESS, 1, 30, 0.5, 6);
 
   GtkWidget *expander = gtk_expander_new ("Other passes");
   settings = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);

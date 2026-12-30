@@ -7,6 +7,7 @@
 
 #include <gio/gio.h>
 #include <gthree/gthreeenums.h>
+#include <gthree/gthreemesh.h>
 #include <gthree/gthreeobject.h>
 #include <gthree/gthreerendertarget.h>
 #include <gthree/gthreeshader.h>
@@ -161,6 +162,34 @@ GTHREE_API
 float gthree_bokeh_pass_get_max_blur (GthreeBokehPass *pass);
 GTHREE_API
 void gthree_bokeh_pass_set_max_blur (GthreeBokehPass *pass, float max_blur);
+
+typedef struct _GthreeSsrPass GthreeSsrPass;
+#define GTHREE_TYPE_SSR_PASS (gthree_ssr_pass_get_type ())
+#define GTHREE_SSR_PASS(inst)                                                                      \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_SSR_PASS, GthreeSsrPass))
+#define GTHREE_IS_SSR_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_SSR_PASS))
+GTHREE_API
+GType gthree_ssr_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_ssr_pass_new (GthreeScene *scene, GthreeCamera *camera);
+GTHREE_API
+float gthree_ssr_pass_get_opacity (GthreeSsrPass *pass);
+GTHREE_API
+void gthree_ssr_pass_set_opacity (GthreeSsrPass *pass, float opacity);
+GTHREE_API
+float gthree_ssr_pass_get_max_distance (GthreeSsrPass *pass);
+GTHREE_API
+void gthree_ssr_pass_set_max_distance (GthreeSsrPass *pass, float distance);
+GTHREE_API
+float gthree_ssr_pass_get_thickness (GthreeSsrPass *pass);
+GTHREE_API
+void gthree_ssr_pass_set_thickness (GthreeSsrPass *pass, float thickness);
+GTHREE_API
+void gthree_ssr_pass_add_reflector (GthreeSsrPass *pass, GthreeMesh *mesh);
+GTHREE_API
+void gthree_ssr_pass_remove_reflector (GthreeSsrPass *pass, GthreeMesh *mesh);
+GTHREE_API
+void gthree_ssr_pass_clear_reflectors (GthreeSsrPass *pass);
 
 typedef struct _GthreeRenderPass GthreeRenderPass;
 
