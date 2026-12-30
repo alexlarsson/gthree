@@ -12,7 +12,11 @@ typedef struct {
 void gthree_lights_init (GthreeLights *lighting);
 void gthree_lights_end (GthreeLights *lighting);
 void gthree_lights_clear (GthreeLights *lighting);
-void gthree_lights_setup (GthreeLights *lighting, GList *collected, GthreeCamera *camera);
+void gthree_lights_setup (GthreeLights *lighting,
+                          GList *collected,
+                          GthreeCamera *camera,
+                          GthreeRenderer *shadow_renderer,
+                          gboolean preparing);
 void gthree_lights_apply_uniforms (GthreeLights *lighting,
                                    GthreeUniforms *uniforms,
                                    gboolean update_only);

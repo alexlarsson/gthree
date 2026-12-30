@@ -3,6 +3,7 @@
 
 #include "gthreelightshadow.h"
 #include "gthreecamera.h"
+#include "gthreeperspectivecamera.h"
 #include "gthreepointlight.h"
 #include "gthreeprivate.h"
 
@@ -12,11 +13,15 @@ typedef struct {
   float normal_bias;
   float radius;
   float intensity;
+  gboolean auto_update;
+  gboolean needs_update;
 
   int map_width;
   int map_height;
 
   GthreeRenderTarget *map;
+  float map_camera_near;
+  float map_camera_far;
 
   graphene_matrix_t matrix;
 } GthreeLightShadowPrivate;
@@ -25,26 +30,22 @@ G_DEFINE_TYPE_WITH_PRIVATE (GthreeLightShadow, gthree_light_shadow, G_TYPE_OBJEC
 
 void
 gthree_light_setup_add_shadow (GthreeLight *light,
+                               GthreeLightSetup *setup,
                                GthreeUniforms *light_uniforms,
                                GPtrArray *maps,
                                GArray *matrices,
                                GPtrArray *shadows)
 {
-  gboolean casts_shadow = gthree_object_get_cast_shadow (GTHREE_OBJECT (light));
-  gthree_uniforms_setq_int (light_uniforms, GTHREE_QUARK (shadow), casts_shadow);
-  if (!casts_shadow)
+  gthree_uniforms_setq_int (light_uniforms, GTHREE_QUARK (shadow), setup->light_has_shadow);
+  if (!setup->light_has_shadow)
     return;
 
   GthreeLightShadow *shadow = gthree_light_get_shadow (light);
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
   GthreeRenderTarget *map = priv->map;
   gboolean point = GTHREE_IS_POINT_LIGHT (light);
-  float size[] = { priv->map_width, point ? priv->map_width : priv->map_height };
-  if (point && map)
-    {
-      size[0] = gthree_render_target_get_width (map);
-      size[1] = gthree_render_target_get_height (map);
-    }
+  float size[] = { map ? gthree_render_target_get_width (map) : priv->map_width,
+                   map ? gthree_render_target_get_height (map) : priv->map_height };
 
   GthreeUniformsDefinition fields[] = {
     { "shadowIntensity", GTHREE_UNIFORM_TYPE_FLOAT, &priv->intensity },
@@ -61,8 +62,8 @@ gthree_light_setup_add_shadow (GthreeLight *light,
   gthree_uniforms_setq_float (light_uniforms, GTHREE_QUARK (shadowRadius), priv->radius);
   if (point)
     {
-      float near = gthree_camera_get_near (priv->camera);
-      float far = gthree_camera_get_far (priv->camera);
+      float near = map ? priv->map_camera_near : gthree_camera_get_near (priv->camera);
+      float far = map ? priv->map_camera_far : gthree_camera_get_far (priv->camera);
       GthreeUniformsDefinition camera_fields[] = {
         { "shadowCameraNear", GTHREE_UNIFORM_TYPE_FLOAT, &near },
         { "shadowCameraFar", GTHREE_UNIFORM_TYPE_FLOAT, &far },
@@ -73,8 +74,6 @@ gthree_light_setup_add_shadow (GthreeLight *light,
     }
 
   GthreeTexture *texture = map ? gthree_render_target_get_depth_texture (map) : NULL;
-  if (map && !texture)
-    texture = gthree_render_target_get_texture (map);
   g_ptr_array_add (maps, texture);
   g_array_append_val (matrices, priv->matrix);
   g_ptr_array_add (shadows, uniforms);
@@ -89,6 +88,7 @@ gthree_light_shadow_init (GthreeLightShadow *light_shadow)
   priv->normal_bias = 0;
   priv->radius = 1;
   priv->intensity = 1;
+  priv->auto_update = TRUE;
 
   priv->map_width = 512;
   priv->map_height = 512;
@@ -141,11 +141,28 @@ gthree_light_shadow_get_camera (GthreeLightShadow *shadow)
   return priv->camera;
 }
 
+/**
+ * gthree_light_shadow_set_camera:
+ * @shadow: a light shadow
+ * @camera: the camera used to render the shadow map
+ *
+ * Sets the camera for the next shadow update. Use an unparented perspective
+ * camera for spot and point lights. Point shadow cube faces require a
+ * 90-degree field of view and a square aspect ratio.
+ */
 void
 gthree_light_shadow_set_camera (GthreeLightShadow *shadow, GthreeCamera *camera)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
+  g_return_if_fail (GTHREE_IS_CAMERA (camera));
+  g_return_if_fail (!GTHREE_IS_SPOT_LIGHT_SHADOW (shadow) || GTHREE_IS_PERSPECTIVE_CAMERA (camera));
+
+  if (priv->camera == camera)
+    return;
+
+  if (priv->camera)
+    priv->needs_update = TRUE;
   g_set_object (&priv->camera, camera);
 }
 
@@ -170,10 +187,18 @@ gthree_light_shadow_set_map_size (GthreeLightShadow *shadow, int width, int heig
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
+  g_return_if_fail (width > 0 && height > 0);
+
   priv->map_width = width;
   priv->map_height = height;
 }
 
+/**
+ * gthree_light_shadow_get_map:
+ * @shadow: a light shadow
+ *
+ * Returns: (transfer none) (nullable): the most recently rendered shadow target
+ */
 GthreeRenderTarget *
 gthree_light_shadow_get_map (GthreeLightShadow *shadow)
 {
@@ -187,6 +212,11 @@ gthree_light_shadow_set_map (GthreeLightShadow *shadow, GthreeRenderTarget *map)
 {
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
+  if (map)
+    {
+      priv->map_camera_near = gthree_camera_get_near (priv->camera);
+      priv->map_camera_far = gthree_camera_get_far (priv->camera);
+    }
   g_set_object (&priv->map, map);
 }
 
@@ -260,4 +290,52 @@ gthree_light_shadow_set_intensity (GthreeLightShadow *shadow, float intensity)
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
   priv->intensity = intensity;
+}
+
+gboolean
+gthree_light_shadow_get_auto_update (GthreeLightShadow *shadow)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+
+  return priv->auto_update;
+}
+
+/**
+ * gthree_light_shadow_set_auto_update:
+ * @shadow: a light shadow
+ * @auto_update: whether to regenerate this light's shadow on every eligible render
+ *
+ * Disable automatic updates to reuse this light's shadow. Request an individual
+ * update with gthree_light_shadow_set_needs_update().
+ */
+void
+gthree_light_shadow_set_auto_update (GthreeLightShadow *shadow, gboolean auto_update)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+
+  priv->auto_update = !!auto_update;
+}
+
+gboolean
+gthree_light_shadow_get_needs_update (GthreeLightShadow *shadow)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+
+  return priv->needs_update;
+}
+
+/**
+ * gthree_light_shadow_set_needs_update:
+ * @shadow: a light shadow
+ * @needs_update: whether this light's shadow needs to be regenerated
+ *
+ * Requests a one-time update. The renderer must have shadow mapping enabled
+ * and must be allowed to update shadow maps on the next render.
+ */
+void
+gthree_light_shadow_set_needs_update (GthreeLightShadow *shadow, gboolean needs_update)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+
+  priv->needs_update = !!needs_update;
 }

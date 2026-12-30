@@ -145,7 +145,7 @@ gthree_spot_light_real_setup (GthreeLight *light, GthreeCamera *camera, GthreeLi
   gthree_uniforms_setq_float (priv->uniforms, GTHREE_QUARK (penumbraCos),
                               cosf (priv->angle * (1 - priv->penumbra)));
 
-  gthree_light_setup_add_shadow (light, priv->uniforms, setup->spot_shadow_map,
+  gthree_light_setup_add_shadow (light, setup, priv->uniforms, setup->spot_shadow_map,
                                  setup->spot_shadow_map_matrix, setup->spot_light_shadows);
 
   g_ptr_array_add (setup->spot, priv->uniforms);

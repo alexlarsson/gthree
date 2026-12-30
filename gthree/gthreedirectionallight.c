@@ -144,7 +144,7 @@ gthree_directional_light_real_setup (GthreeLight *light,
   graphene_matrix_transform_vec3 (view_matrix, &direction, &direction); //transformDirection()
   gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (direction), &direction);
 
-  gthree_light_setup_add_shadow (light, priv->uniforms, setup->directional_shadow_map,
+  gthree_light_setup_add_shadow (light, setup, priv->uniforms, setup->directional_shadow_map,
                                  setup->directional_shadow_map_matrix,
                                  setup->directional_light_shadows);
 

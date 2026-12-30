@@ -114,7 +114,7 @@ gthree_point_light_real_setup (GthreeLight *light, GthreeCamera *camera, GthreeL
   gthree_uniforms_setq_float (priv->uniforms, GTHREE_QUARK (distance), priv->distance);
   gthree_uniforms_setq_float (priv->uniforms, GTHREE_QUARK (decay), priv->decay);
 
-  gthree_light_setup_add_shadow (light, priv->uniforms, setup->point_shadow_map,
+  gthree_light_setup_add_shadow (light, setup, priv->uniforms, setup->point_shadow_map,
                                  setup->point_shadow_map_matrix, setup->point_light_shadows);
 
   g_ptr_array_add (setup->point, priv->uniforms);

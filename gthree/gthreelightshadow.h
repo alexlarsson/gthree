@@ -8,6 +8,7 @@
 #include <graphene.h>
 
 #include <gthree/gthreeobject.h>
+#include <gthree/gthreerendertarget.h>
 
 G_BEGIN_DECLS
 
@@ -39,13 +40,15 @@ void gthree_light_shadow_set_map_size (GthreeLightShadow *shadow, int width, int
 GTHREE_API
 GthreeCamera *gthree_light_shadow_get_camera (GthreeLightShadow *shadow);
 GTHREE_API
+void gthree_light_shadow_set_camera (GthreeLightShadow *shadow, GthreeCamera *camera);
+GTHREE_API
 float gthree_light_shadow_get_bias (GthreeLightShadow *shadow);
 GTHREE_API
 void gthree_light_shadow_set_bias (GthreeLightShadow *shadow, float bias);
 GTHREE_API
 float gthree_light_shadow_get_radius (GthreeLightShadow *shadow);
 GTHREE_API
-void gthree_light_shadow_set_radius (GthreeLightShadow *shadow, float radiuso);
+void gthree_light_shadow_set_radius (GthreeLightShadow *shadow, float radius);
 GTHREE_API
 float gthree_light_shadow_get_normal_bias (GthreeLightShadow *shadow);
 GTHREE_API
@@ -54,6 +57,17 @@ GTHREE_API
 float gthree_light_shadow_get_intensity (GthreeLightShadow *shadow);
 GTHREE_API
 void gthree_light_shadow_set_intensity (GthreeLightShadow *shadow, float intensity);
+
+GTHREE_API
+gboolean gthree_light_shadow_get_auto_update (GthreeLightShadow *shadow);
+GTHREE_API
+void gthree_light_shadow_set_auto_update (GthreeLightShadow *shadow, gboolean auto_update);
+GTHREE_API
+gboolean gthree_light_shadow_get_needs_update (GthreeLightShadow *shadow);
+GTHREE_API
+void gthree_light_shadow_set_needs_update (GthreeLightShadow *shadow, gboolean needs_update);
+GTHREE_API
+GthreeRenderTarget *gthree_light_shadow_get_map (GthreeLightShadow *shadow);
 
 G_END_DECLS
 

@@ -1830,9 +1830,10 @@ init_material (GthreeRenderer *renderer,
   parameters.num_clipping_planes = priv->render_state->clipping.num_planes;
   parameters.num_clip_intersection = priv->render_state->clipping.num_intersections;
 
-  parameters.shadow_map_enabled = priv->shadow_map.enabled &&
-                                  gthree_object_get_receive_shadow (object) &&
-                                  priv->render_state->shadows != NULL;
+  parameters.shadow_map_enabled =
+      gthree_object_get_receive_shadow (object) &&
+      (parameters.num_dir_light_shadows > 0 || parameters.num_point_light_shadows > 0 ||
+       parameters.num_spot_light_shadows > 0);
   parameters.shadow_map_type = priv->shadow_map.type;
   parameters.tone_mapping =
       priv->current_render_target == NULL && gthree_material_get_tone_mapped (material)
@@ -2897,7 +2898,10 @@ render_scene (GthreeRenderer *renderer,
     gthree_shadow_map_render (&priv->shadow_map, scene, camera, priv->render_state->shadows,
                               priv->current_render_target, priv->current_active_cube_face,
                               priv->current_active_mipmap_level);
-  gthree_lights_setup (&priv->render_state->lighting, priv->render_state->lights, camera);
+  if (priv->render_state->error)
+    goto out;
+  gthree_lights_setup (&priv->render_state->lighting, priv->render_state->lights, camera,
+                       priv->shadow_map.enabled ? renderer : NULL, preparing);
   if (priv->render_state->clipping.enabled)
     gthree_clipping_set_shadows (&priv->render_state->clipping, FALSE);
 
