@@ -295,20 +295,9 @@ gthree_render_pass_render (GthreePass *pass,
   GthreeRenderPass *render_pass = GTHREE_RENDER_PASS (pass);
   gboolean old_auto_clear = gthree_renderer_get_autoclear (renderer);
   g_autoptr(GArray) old_clipping_planes = NULL;
+  g_autoptr(GthreeMaterial) old_override_material = NULL;
 
   gthree_renderer_set_autoclear (renderer, FALSE);
-
-  //TODO: this.scene.overrideMaterial = this.overrideMaterial;
-
-#ifdef TODO
-  var oldClearColor, oldClearAlpha;
-  if (this.clearColor)
-    {
-      oldClearColor = renderer.getClearColor ().getHex ();
-      oldClearAlpha = renderer.getClearAlpha ();
-      renderer.setClearColor (this.clearColor, this.clearAlpha);
-    }
-#endif
 
   if (!gthree_renderer_set_render_target (renderer, render_to_screen ? NULL : read_buffer, 0, 0,
                                           NULL))
@@ -331,7 +320,18 @@ gthree_render_pass_render (GthreePass *pass,
                            gthree_renderer_get_autoclear_depth (renderer),
                            gthree_renderer_get_autoclear_stencil (renderer));
 
+  if (render_pass->override_material)
+    {
+      old_override_material = gthree_scene_get_override_material (render_pass->scene);
+      if (old_override_material)
+        g_object_ref (old_override_material);
+      gthree_scene_set_override_material (render_pass->scene, render_pass->override_material);
+    }
+
   gthree_renderer_render (renderer, render_pass->scene, render_pass->camera, NULL);
+
+  if (render_pass->override_material)
+    gthree_scene_set_override_material (render_pass->scene, old_override_material);
 
   if (old_clipping_planes)
     gthree_renderer_set_clipping_planes (renderer, old_clipping_planes);

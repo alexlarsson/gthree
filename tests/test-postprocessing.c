@@ -66,6 +66,39 @@ srgb (float value)
 }
 
 static void
+render_pass_override (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 3);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMeshBasicMaterial) override = gthree_mesh_basic_material_new ();
+  graphene_vec3_t color;
+  gthree_mesh_basic_material_set_color (override, graphene_vec3_init (&color, 1, 0, 0));
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  g_autoptr(GthreePass) pass = gthree_render_pass_new (scene, camera, GTHREE_MATERIAL (override));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+
+  for (int i = 0; i < 2; i++)
+    {
+      GthreeMaterial *previous = i ? GTHREE_MATERIAL (material) : NULL;
+      gthree_scene_set_override_material (scene, previous);
+      gthree_pass_render (pass, fixture->renderer, NULL, target, 0, FALSE, FALSE);
+      g_assert_true (gthree_scene_get_override_material (scene) == previous);
+      guint8 pixel[4];
+      const guint8 red[] = { 255, 0, 0, 255 };
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpmem (pixel, sizeof pixel, red, sizeof red);
+    }
+}
+
+static void
 hdr_composer (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -561,6 +594,8 @@ int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add ("/postprocessing/render-pass-override", Fixture, NULL, setup, render_pass_override,
+              teardown);
   g_test_add ("/postprocessing/hdr-composer", Fixture, NULL, setup, hdr_composer, teardown);
   g_test_add ("/postprocessing/hdr-composer-msaa", Fixture, GINT_TO_POINTER (4), setup,
               hdr_composer, teardown);
