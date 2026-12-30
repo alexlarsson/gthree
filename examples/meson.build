@@ -7,6 +7,7 @@ examples = [
   'dashed-lines',
   'lod',
   'envmap',
+  'geometry',
   'gtklogo',
   'interactive',
   'materials',
