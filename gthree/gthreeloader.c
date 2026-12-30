@@ -10,6 +10,8 @@
 #include "gthreepointlight.h"
 #include "gthreespotlight.h"
 #include "gthreemeshbasicmaterial.h"
+#include "gthreelinebasicmaterial.h"
+#include "gthreepointsmaterial.h"
 #include "gthreemesh.h"
 #include "gthreeskinnedmesh.h"
 #include "gthreescene.h"
@@ -169,10 +171,7 @@ gthree_loader_options_set_animation_pointer_resolver (GthreeLoaderOptions *optio
     animation_pointer_resolver_unref (previous);
 }
 
-/* TODO:
- * Group compatible glTF primitives to reduce scene objects.
- * Use dedicated line and points materials for glTF non-triangle primitives.
- */
+/* TODO: Group compatible glTF primitives to reduce scene objects. */
 
 typedef struct {
   gboolean is_bone;
@@ -391,6 +390,7 @@ load_uri (const char *uri, GFile *base_path, GError **error)
 
 typedef struct {
   GthreeMaterial *orig_material;
+  GType primitive_material_type;
   gboolean use_vertex_tangents;
   gboolean use_vertex_colors;
   gboolean use_skinning;
@@ -408,7 +408,9 @@ material_cache_key_free (MaterialCacheKey *cache_key)
 static gboolean
 material_cache_key_equal (MaterialCacheKey *a, MaterialCacheKey *b)
 {
-  return a->orig_material == b->orig_material && a->use_vertex_tangents == b->use_vertex_tangents &&
+  return a->orig_material == b->orig_material &&
+         a->primitive_material_type == b->primitive_material_type &&
+         a->use_vertex_tangents == b->use_vertex_tangents &&
          a->use_vertex_colors == b->use_vertex_colors && a->use_skinning == b->use_skinning &&
          a->use_morph_targets == b->use_morph_targets &&
          a->use_morph_normals == b->use_morph_normals;
@@ -427,12 +429,41 @@ material_cache_key_clone (MaterialCacheKey *cache_key)
 static guint
 material_cache_key_hash (MaterialCacheKey *key)
 {
-  return g_direct_hash (key->orig_material) | key->use_vertex_tangents ? 0x0001
-         : 0 | key->use_vertex_colors                                  ? 0x0002
-         : 0 | key->use_skinning                                       ? 0x0004
-         : 0 | key->use_morph_targets                                  ? 0x0008
-         : 0 | key->use_morph_normals                                  ? 0x0010
-                                                                       : 0;
+  guint flags = (key->use_vertex_tangents ? 0x01 : 0) | (key->use_vertex_colors ? 0x02 : 0) |
+                (key->use_skinning ? 0x04 : 0) | (key->use_morph_targets ? 0x08 : 0) |
+                (key->use_morph_normals ? 0x10 : 0);
+  return g_direct_hash (key->orig_material) ^
+         g_direct_hash (GSIZE_TO_POINTER (key->primitive_material_type)) ^ flags;
+}
+
+static GthreeMaterial *
+create_primitive_material (GthreeMaterial *source, GType material_type)
+{
+  const graphene_vec3_t *color;
+  GthreeTexture *map;
+
+  if (GTHREE_IS_MESH_BASIC_MATERIAL (source))
+    {
+      color = gthree_mesh_basic_material_get_color (GTHREE_MESH_BASIC_MATERIAL (source));
+      map = gthree_mesh_basic_material_get_map (GTHREE_MESH_BASIC_MATERIAL (source));
+    }
+  else
+    {
+      color = gthree_mesh_standard_material_get_color (GTHREE_MESH_STANDARD_MATERIAL (source));
+      map = gthree_mesh_standard_material_get_map (GTHREE_MESH_STANDARD_MATERIAL (source));
+    }
+
+  GthreeMaterial *material = g_object_new (
+      material_type, "name", gthree_material_get_name (source), "color", color, "map", map,
+      "opacity", gthree_material_get_opacity (source), "transparent",
+      gthree_material_get_is_transparent (source), "alpha-test",
+      gthree_material_get_alpha_test (source), "side", gthree_material_get_side (source),
+      "force-single-pass", TRUE, NULL);
+
+  if (GTHREE_IS_POINTS_MATERIAL (material))
+    gthree_points_material_set_size_attenuation (GTHREE_POINTS_MATERIAL (material), FALSE);
+
+  return material;
 }
 
 typedef struct {
@@ -3013,28 +3044,37 @@ parse_nodes (GthreeLoader *loader, JsonObject *root, GPtrArray *nodes, GError **
               Primitive *primitive = g_ptr_array_index (mesh_info->primitives, j);
               GthreeMaterial *base_material = primitive->material;
               GthreeMaterial *material;
-              MaterialCacheKey cache_key = { base_material };
+              MaterialCacheKey cache_key = { .orig_material = base_material };
               g_autoptr(GthreeMesh) mesh = NULL;
 
-              cache_key.use_skinning = skin != NULL;
-
-              cache_key.use_vertex_tangents =
-                  gthree_geometry_has_attribute (primitive->geometry, "tangent");
               cache_key.use_vertex_colors =
                   gthree_geometry_has_attribute (primitive->geometry, "color");
 
-              cache_key.use_morph_targets =
-                  gthree_geometry_has_morph_attributes (primitive->geometry);
-              cache_key.use_morph_normals =
-                  cache_key.use_morph_targets &&
-                  (gthree_geometry_get_morph_attributes (primitive->geometry, "normal") != NULL);
+              if (primitive->mode == GTHREE_DRAW_MODE_POINTS)
+                cache_key.primitive_material_type = GTHREE_TYPE_POINTS_MATERIAL;
+              else if (primitive->mode >= GTHREE_DRAW_MODE_LINES)
+                cache_key.primitive_material_type = GTHREE_TYPE_LINE_BASIC_MATERIAL;
+              else
+                {
+                  cache_key.use_skinning = skin != NULL;
+                  cache_key.use_vertex_tangents =
+                      gthree_geometry_has_attribute (primitive->geometry, "tangent");
+                  cache_key.use_morph_targets =
+                      gthree_geometry_has_morph_attributes (primitive->geometry);
+                  cache_key.use_morph_normals =
+                      cache_key.use_morph_targets &&
+                      gthree_geometry_get_morph_attributes (primitive->geometry, "normal") != NULL;
+                }
 
               material = g_hash_table_lookup (priv->final_materials_hash, &cache_key);
               if (material == NULL)
                 {
                   MaterialCacheKey *cache_key_copy = material_cache_key_clone (&cache_key);
 
-                  material = gthree_material_clone (base_material);
+                  material = cache_key.primitive_material_type
+                                 ? create_primitive_material (base_material,
+                                                              cache_key.primitive_material_type)
+                                 : gthree_material_clone (base_material);
                   if (cache_key.use_vertex_colors)
                     gthree_material_set_vertex_colors (material, TRUE);
                   if (cache_key.use_skinning)

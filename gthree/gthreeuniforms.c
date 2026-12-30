@@ -1357,6 +1357,7 @@ static GthreeUniformsDefinition points_lib[] = {
   { "size", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
   { "scale", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
   { "map", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  { "mapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
   { "alphaMap", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
   { "alphaMapTransform", GTHREE_UNIFORM_TYPE_MATRIX3, &one_matrix3 },
   { "alphaTest", GTHREE_UNIFORM_TYPE_FLOAT, &f0 },

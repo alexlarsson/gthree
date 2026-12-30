@@ -275,12 +275,15 @@ primitive_modes (void)
 {
   static const char json[] =
       "{\"asset\":{\"version\":\"2.0\"},"
-      "\"accessors\":[{\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"}],"
+      "\"accessors\":[{\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"},"
+      "{\"componentType\":5126,\"count\":4,\"type\":\"VEC4\"}],"
+      "\"materials\":[{\"name\":\"shared\",\"alphaMode\":\"MASK\",\"alphaCutoff\":0.25,"
+      "\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.125,0.5,0.75,0.875]}}],"
       "\"meshes\":[{\"primitives\":["
-      "{\"attributes\":{\"POSITION\":0},\"mode\":0},"
-      "{\"attributes\":{\"POSITION\":0},\"mode\":1},"
-      "{\"attributes\":{\"POSITION\":0},\"mode\":2},"
-      "{\"attributes\":{\"POSITION\":0},\"mode\":3}]}],"
+      "{\"attributes\":{\"POSITION\":0,\"COLOR_0\":1},\"mode\":0,\"material\":0},"
+      "{\"attributes\":{\"POSITION\":0},\"mode\":1,\"material\":0},"
+      "{\"attributes\":{\"POSITION\":0},\"mode\":2,\"material\":0},"
+      "{\"attributes\":{\"POSITION\":0},\"mode\":3,\"material\":0}]}],"
       "\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}]}";
   g_autoptr(GBytes) bytes = g_bytes_new_static (json, sizeof json - 1);
   g_autoptr(GError) error = NULL;
@@ -291,12 +294,39 @@ primitive_modes (void)
   const GthreeDrawMode modes[] = { GTHREE_DRAW_MODE_POINTS, GTHREE_DRAW_MODE_LINES,
                                    GTHREE_DRAW_MODE_LINE_LOOP, GTHREE_DRAW_MODE_LINE_STRIP };
   g_assert_cmpuint (g_list_length (meshes), ==, G_N_ELEMENTS (modes));
+  g_assert_cmpint (gthree_loader_get_n_materials (loader), ==, 2);
   guint seen = 0;
+  GthreeMaterial *cached_line = NULL;
   for (GList *l = meshes; l; l = l->next)
     {
       GthreeMesh *mesh = l->data;
+      GthreeMaterial *material = gthree_mesh_get_material (mesh, 0);
+      GthreeDrawMode mode = gthree_mesh_get_draw_mode (mesh);
+      const graphene_vec3_t *color;
+      if (mode == GTHREE_DRAW_MODE_POINTS)
+        {
+          g_assert_true (GTHREE_IS_POINTS_MATERIAL (material));
+          GthreePointsMaterial *points = GTHREE_POINTS_MATERIAL (material);
+          g_assert_false (gthree_points_material_get_size_attenuation (points));
+          g_assert_cmpfloat (gthree_points_material_get_size (points), ==, 1);
+          g_assert_true (gthree_material_get_vertex_colors (material));
+          color = gthree_points_material_get_color (points);
+        }
+      else
+        {
+          g_assert_true (GTHREE_IS_LINE_BASIC_MATERIAL (material));
+          if (!cached_line)
+            cached_line = material;
+          g_assert_true (material == cached_line);
+          g_assert_false (gthree_material_get_vertex_colors (material));
+          color = gthree_line_basic_material_get_color (GTHREE_LINE_BASIC_MATERIAL (material));
+        }
+      g_assert_cmpstr (gthree_material_get_name (material), ==, "shared");
+      g_assert_cmpfloat (graphene_vec3_get_y (color), ==, 0.5);
+      g_assert_cmpfloat (gthree_material_get_opacity (material), ==, 0.875);
+      g_assert_cmpfloat (gthree_material_get_alpha_test (material), ==, 0.25);
       for (guint i = 0; i < G_N_ELEMENTS (modes); i++)
-        if (gthree_mesh_get_draw_mode (mesh) == modes[i])
+        if (mode == modes[i])
           seen |= 1U << i;
     }
 

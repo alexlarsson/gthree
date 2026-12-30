@@ -28,6 +28,7 @@
 #include "gthreeattribute.h"
 #include "gthreesprite.h"
 #include "gthreepoints.h"
+#include "gthreepointsmaterial.h"
 #include "gthreefog.h"
 #include "gthreescene.h"
 #include "gthreemeshstandardmaterial.h"
@@ -1794,8 +1795,8 @@ init_material (GthreeRenderer *renderer,
   parameters.num_point_light_shadows = priv->render_state->lighting.setup.point_light_shadows->len;
   parameters.num_spot_light_shadows = priv->render_state->lighting.setup.spot_light_shadows->len;
 
-  parameters.skinning = GTHREE_IS_SKINNED_MESH (object) && GTHREE_IS_MESH_MATERIAL (material) &&
-                        gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
+  parameters.skinning =
+      GTHREE_IS_SKINNED_MESH (object) && gthree_material_uses_skinning (material);
   parameters.instancing = GTHREE_IS_INSTANCED_MESH (object);
   parameters.instancing_color =
       GTHREE_IS_INSTANCED_MESH (object) &&
@@ -1805,8 +1806,7 @@ init_material (GthreeRenderer *renderer,
       gthree_instanced_mesh_get_morph_texture (GTHREE_INSTANCED_MESH (object)) != NULL;
 
   parameters.morph_targets =
-      GTHREE_IS_MESH_MATERIAL (material) &&
-      gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material));
+      GTHREE_IS_MESH (object) && gthree_material_uses_morph_targets (material);
   parameters.morph_normals =
       GTHREE_IS_MESH_MATERIAL (material) &&
       gthree_mesh_material_get_morph_normals (GTHREE_MESH_MATERIAL (material));
@@ -1844,8 +1844,7 @@ init_material (GthreeRenderer *renderer,
   parameters.vertex_tangents =
       !parameters.flat_shading && gthree_geometry_get_attribute (geometry, "tangent") != NULL &&
       (parameters.normal_map || parameters.clearcoat_normal_map || parameters.anisotropy);
-  parameters.points_uvs = GTHREE_IS_POINTS (object) &&
-                          gthree_geometry_get_attribute (geometry, "uv") != NULL &&
+  parameters.points_uvs = parameters.mesh_points && GTHREE_IS_POINTS_MATERIAL (material) &&
                           (parameters.map || parameters.alpha_map);
 
   GPtrArray *morph_pos = gthree_geometry_get_morph_attributes (geometry, "position");
@@ -2133,8 +2132,7 @@ set_program (GthreeRenderer *renderer,
   // auto-setting of texture unit for bone texture must go before other textures
   // not sure why, but otherwise weird things happen
 
-  if (GTHREE_IS_MESH_MATERIAL (material) &&
-      gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material)))
+  if (material_properties->parameters.skinning)
     {
       GthreeSkeleton *skeleton = NULL;
       gint bind_matrix_location = gthree_program_lookup_uniform_location (program, q_bindMatrix);
@@ -2309,7 +2307,6 @@ update_morphtargets (GthreeRenderer *renderer,
                      GthreeObject *object,
                      GthreeMesh *mesh,
                      GthreeGeometry *geometry,
-                     GthreeMeshMaterial *material,
                      GthreeProgram *program)
 {
   GArray *object_influences = gthree_mesh_get_morph_targets (mesh);
@@ -2460,11 +2457,8 @@ render_item_side (GthreeRenderer *renderer,
   gthree_gl_state_set_side (&priv->gl_state, side, mirrored);
 
   if (GTHREE_IS_MESH (object) && gthree_mesh_has_morph_targets (GTHREE_MESH (object)) &&
-      GTHREE_IS_MESH_MATERIAL (material))
-    {
-      update_morphtargets (renderer, object, GTHREE_MESH (object), geometry,
-                           GTHREE_MESH_MATERIAL (material), program);
-    }
+      gthree_material_uses_morph_targets (material))
+    update_morphtargets (renderer, object, GTHREE_MESH (object), geometry, program);
 
   index = gthree_geometry_get_index (geometry);
   position = gthree_geometry_get_position (geometry);
@@ -2547,7 +2541,13 @@ render_item_side (GthreeRenderer *renderer,
               break;
             }
           if (draw_mode == GL_LINES || draw_mode == GL_LINE_LOOP || draw_mode == GL_LINE_STRIP)
-            gthree_gl_state_set_line_width (&priv->gl_state, 1);
+            {
+              float width = GTHREE_IS_LINE_BASIC_MATERIAL (material)
+                                ? gthree_line_basic_material_get_line_width (
+                                      GTHREE_LINE_BASIC_MATERIAL (material))
+                                : 1.0f;
+              gthree_gl_state_set_line_width (&priv->gl_state, width);
+            }
         }
     }
   else if (GTHREE_IS_LINE (object))

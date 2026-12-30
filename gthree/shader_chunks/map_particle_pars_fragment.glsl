@@ -1,6 +1,6 @@
 #if defined( USE_POINTS_UV )
 
-	varying vec2 vUv;
+	#include <uv_pars_fragment>
 
 #else
 

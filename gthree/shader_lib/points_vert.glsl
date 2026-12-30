@@ -5,13 +5,13 @@ uniform float scale;
 #include <color_pars_vertex>
 #include <fog_pars_vertex>
 #include <morphtarget_pars_vertex>
+#include <skinning_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 #include <clipping_planes_pars_vertex>
 
 #ifdef USE_POINTS_UV
 
-	varying vec2 vUv;
-	uniform mat3 uvTransform;
+	#include <uv_pars_vertex>
 
 #endif
 
@@ -19,7 +19,7 @@ void main() {
 
 	#ifdef USE_POINTS_UV
 
-		vUv = ( uvTransform * vec3( uv, 1 ) ).xy;
+		#include <uv_vertex>
 
 	#endif
 
@@ -28,6 +28,8 @@ void main() {
 	#include <morphcolor_vertex>
 	#include <begin_vertex>
 	#include <morphtarget_vertex>
+	#include <skinbase_vertex>
+	#include <skinning_vertex>
 	#include <project_vertex>
 
 	gl_PointSize = size;

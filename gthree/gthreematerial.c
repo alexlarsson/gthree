@@ -3,6 +3,9 @@
 #include <epoxy/gl.h>
 
 #include "gthreematerial.h"
+#include "gthreelinebasicmaterial.h"
+#include "gthreemeshmaterial.h"
+#include "gthreepointsmaterial.h"
 #include "gthreematerialaccessorsprivate.h"
 #include "gthreeprivate.h"
 #include "gthreetypebuiltins.h"
@@ -172,6 +175,22 @@ gthree_material_real_copy (GthreeMaterial *clone, GthreeMaterial *material)
   for (guint i = 0; i < priv->clipping_planes->len; i++)
     gthree_material_set_clipping_plane (
         clone, -1, &g_array_index (priv->clipping_planes, graphene_plane_t, i));
+}
+
+gboolean
+gthree_material_uses_skinning (GthreeMaterial *material)
+{
+  if (GTHREE_IS_MESH_MATERIAL (material))
+    return gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
+  return GTHREE_IS_LINE_BASIC_MATERIAL (material) || GTHREE_IS_POINTS_MATERIAL (material);
+}
+
+gboolean
+gthree_material_uses_morph_targets (GthreeMaterial *material)
+{
+  if (GTHREE_IS_MESH_MATERIAL (material))
+    return gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material));
+  return GTHREE_IS_LINE_BASIC_MATERIAL (material) || GTHREE_IS_POINTS_MATERIAL (material);
 }
 
 static void

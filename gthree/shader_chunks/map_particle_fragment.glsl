@@ -1,25 +1,22 @@
-#if defined( USE_MAP ) || defined( USE_ALPHAMAP )
+#ifdef USE_POINTS_UV
 
-	#if defined( USE_POINTS_UV )
+	#include <map_fragment>
+	#include <alphamap_fragment>
 
-		vec2 uv = vUv;
+#elif defined( USE_MAP ) || defined( USE_ALPHAMAP )
 
-	#else
+	vec2 uv = ( uvTransform * vec3( gl_PointCoord.x, 1.0 - gl_PointCoord.y, 1 ) ).xy;
 
-		vec2 uv = ( uvTransform * vec3( gl_PointCoord.x, 1.0 - gl_PointCoord.y, 1 ) ).xy;
+	#ifdef USE_MAP
+
+		diffuseColor *= texture2D( map, uv );
 
 	#endif
 
-#endif
+	#ifdef USE_ALPHAMAP
 
-#ifdef USE_MAP
+		diffuseColor.a *= texture2D( alphaMap, uv ).g;
 
-	diffuseColor *= texture2D( map, uv );
-
-#endif
-
-#ifdef USE_ALPHAMAP
-
-	diffuseColor.a *= texture2D( alphaMap, uv ).g;
+	#endif
 
 #endif

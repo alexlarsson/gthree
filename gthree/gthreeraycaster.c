@@ -401,12 +401,11 @@ gthree_raycaster_intersect_primitives (GthreeRaycaster *raycaster,
   GthreeMesh *mesh = GTHREE_IS_MESH (object) ? GTHREE_MESH (object) : NULL;
   GthreeSkinnedMesh *skinned = NULL;
   GPtrArray *morphs = NULL;
-  if (mesh && GTHREE_IS_MESH_MATERIAL (material))
+  if (mesh)
     {
-      GthreeMeshMaterial *mesh_material = GTHREE_MESH_MATERIAL (material);
-      if (gthree_mesh_material_get_morph_targets (mesh_material))
+      if (gthree_material_uses_morph_targets (material))
         morphs = gthree_geometry_get_morph_attributes (geometry, "position");
-      if (GTHREE_IS_SKINNED_MESH (mesh) && gthree_mesh_material_get_skinning (mesh_material))
+      if (GTHREE_IS_SKINNED_MESH (mesh) && gthree_material_uses_skinning (material))
         skinned = GTHREE_SKINNED_MESH (mesh);
     }
 

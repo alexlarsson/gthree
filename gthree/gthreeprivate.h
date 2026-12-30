@@ -88,6 +88,8 @@ float gthree_ray_get_segment_distance (const graphene_ray_t *ray,
 #define GTHREE_PARAM_ALIAS ((GParamFlags) (1 << G_PARAM_USER_SHIFT))
 
 GthreeShader *gthree_material_get_shader (GthreeMaterial *material);
+gboolean gthree_material_uses_skinning (GthreeMaterial *material);
+gboolean gthree_material_uses_morph_targets (GthreeMaterial *material);
 void gthree_material_set_params (GthreeMaterial *material, GthreeProgramParameters *params);
 void gthree_material_set_uniforms (GthreeMaterial *material,
                                    GthreeUniforms *uniforms,

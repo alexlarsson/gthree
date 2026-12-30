@@ -193,6 +193,74 @@ mesh_primitive_modes (Fixture *f, gconstpointer data)
 }
 
 static void
+textured_skinned_primitives (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  gboolean points = GPOINTER_TO_INT (data);
+  const float positions[] = { -0.34375, -0.28125, 0, -0.09375, -0.28125, 0 };
+  const float offsets[] = { 0.5, 0, 0, 0.5, 0, 0 };
+  const float uvs[] = { 0.25, 0.5, 0.25, 0.5 };
+  const float joints[8] = { 0 };
+  const float weights[] = { 1, 0, 0, 0, 1, 0, 0, 0 };
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position =
+                gthree_attribute_new_from_float ("position", positions, 2, 3);
+  g_autoptr(GthreeAttribute) morph = gthree_attribute_new_from_float ("shift", offsets, 2, 3);
+  g_autoptr(GthreeAttribute) uv = gthree_attribute_new_from_float ("uv1", uvs, 2, 2);
+  g_autoptr(GthreeAttribute) skin_index = gthree_attribute_new_from_float ("skinIndex", joints, 2, 4);
+  g_autoptr(GthreeAttribute) skin_weight =
+                gthree_attribute_new_from_float ("skinWeight", weights, 2, 4);
+  gthree_geometry_add_attribute (geometry, "position", position);
+  gthree_geometry_add_attribute (geometry, "uv1", uv);
+  gthree_geometry_add_attribute (geometry, "skinIndex", skin_index);
+  gthree_geometry_add_attribute (geometry, "skinWeight", skin_weight);
+  gthree_geometry_add_morph_attribute (geometry, "position", morph);
+  gthree_geometry_set_morph_targets_relative (geometry, TRUE);
+
+  const guint8 texels[] = { 255, 0, 0, 255, 0, 255, 0, 255 };
+  g_autoptr(GthreeTexture) texture = gthree_texture_new_from_memory (
+      texels, 2, 1, 8, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
+  gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
+  gthree_texture_set_generate_mipmaps (texture, FALSE);
+  gthree_texture_set_channel (texture, 1);
+  graphene_vec2_t offset;
+  gthree_texture_set_offset (texture, graphene_vec2_init (&offset, 0.5, 0));
+  g_autoptr(GthreeMaterial) material = points
+      ? g_object_new (GTHREE_TYPE_POINTS_MATERIAL, "map", texture, "size-attenuation", FALSE, NULL)
+      : g_object_new (GTHREE_TYPE_LINE_BASIC_MATERIAL, "map", texture, NULL);
+  g_autoptr(GthreeSkinnedMesh) mesh = gthree_skinned_mesh_new (geometry, material);
+  gthree_mesh_set_draw_mode (GTHREE_MESH (mesh), points ? GTHREE_DRAW_MODE_POINTS
+                                                      : GTHREE_DRAW_MODE_LINES);
+  g_array_index (gthree_mesh_get_morph_targets (GTHREE_MESH (mesh)), float, 0) = 1;
+  g_autoptr(GthreeBone) bone = gthree_bone_new ();
+  GthreeBone *bones[] = { bone };
+  g_autoptr(GthreeSkeleton) skeleton = gthree_skeleton_new (bones, 1, NULL);
+  gthree_skinned_mesh_bind (mesh, skeleton, NULL);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (bone), 0, 0.5, 0);
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (bone));
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (32, 32);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+  g_autoptr(GError) error = NULL;
+  gboolean rendered = gthree_renderer_render (fixture->renderer, scene, camera, &error);
+  g_assert_no_error (error);
+  g_assert_true (rendered);
+
+  guint8 pixel[4];
+  const guint8 green[] = { 0, 255, 0, 255 };
+  glReadPixels (points ? 18 : 20, 19, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, sizeof pixel, green, sizeof green);
+}
+
+static void
 infinite_perspective (Fixture *f, gconstpointer data)
 {
   if (!f->renderer)
@@ -829,6 +897,10 @@ main (int argc, char **argv)
   g_test_add ("/render-regressions/morph-tangents", Fixture, NULL, setup, morph_tangents, teardown);
   g_test_add ("/render-regressions/mesh-primitive-modes", Fixture, NULL, setup,
               mesh_primitive_modes, teardown);
+  g_test_add ("/render-regressions/textured-skinned-lines", Fixture, NULL, setup,
+              textured_skinned_primitives, teardown);
+  g_test_add ("/render-regressions/textured-skinned-points", Fixture, GINT_TO_POINTER (TRUE), setup,
+              textured_skinned_primitives, teardown);
   g_test_add ("/render-regressions/infinite-perspective", Fixture, NULL, setup,
               infinite_perspective, teardown);
   g_test_add ("/render-regressions/target-pixel-ratio", Fixture, NULL, setup, target_pixel_ratio,

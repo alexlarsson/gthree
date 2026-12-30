@@ -880,6 +880,8 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (fragment, "#define USE_UV2\n");
       if (active_channels[2])
         g_string_append (fragment, "#define USE_UV3\n");
+      if (parameters->points_uvs)
+        g_string_append (fragment, "#define USE_POINTS_UV\n");
 
       if (parameters->gradient_map)
         g_string_append (fragment, "#define USE_GRADIENTMAP\n");

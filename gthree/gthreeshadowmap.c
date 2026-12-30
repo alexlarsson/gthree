@@ -107,17 +107,16 @@ get_depth_material (GthreeShadowMap *shadows,
     {
       ensure_depth_materials (shadows);
       int variant = 0;
-      if (GTHREE_IS_MESH_MATERIAL (material))
+      if (GTHREE_IS_MESH (object))
         {
-          GthreeMeshMaterial *mesh_material = GTHREE_MESH_MATERIAL (material);
           GPtrArray *morphs = gthree_geometry_get_morph_attributes (geometry, "position");
-          if (gthree_mesh_material_get_morph_targets (mesh_material) && morphs && morphs->len > 0)
+          if (gthree_material_uses_morph_targets (material) && morphs && morphs->len > 0)
             variant |= SHADER_MAP_MORPHING_FLAG;
           if (GTHREE_IS_SKINNED_MESH (object))
             {
-              if (gthree_mesh_material_get_skinning (mesh_material))
+              if (gthree_material_uses_skinning (material))
                 variant |= SHADER_MAP_SKINNING_FLAG;
-              else
+              else if (GTHREE_IS_MESH_MATERIAL (material))
                 g_warning ("GthreeSkinnedMesh with material.skinning set to false: %p", object);
             }
         }
