@@ -1,5 +1,6 @@
 #include "gthreeprivate.h"
 #include "gthreelightsprivate.h"
+#include "gthreepointlight.h"
 
 void
 gthree_lights_init (GthreeLights *lighting)
@@ -104,7 +105,7 @@ light_has_shadow (GthreeLight *light,
     return FALSE;
 
   GthreeLightShadow *shadow = gthree_light_get_shadow (light);
-  if (!shadow)
+  if (!shadow || (type == GTHREE_SHADOW_MAP_TYPE_VSM && GTHREE_IS_POINT_LIGHT (light)))
     return FALSE;
   if (preparing)
     return TRUE;

@@ -1155,13 +1155,15 @@ gthree_renderer_get_shadow_map_type (GthreeRenderer *renderer)
  * @type: the shadow map filtering algorithm
  *
  * Selects the shadow map type for subsequent renders. The default is
- * %GTHREE_SHADOW_MAP_TYPE_PCF.
+ * %GTHREE_SHADOW_MAP_TYPE_PCF. Variance shadow maps are available for
+ * directional and spot lights.
  */
 void
 gthree_renderer_set_shadow_map_type (GthreeRenderer *renderer, GthreeShadowMapType type)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  g_return_if_fail (type == GTHREE_SHADOW_MAP_TYPE_BASIC || type == GTHREE_SHADOW_MAP_TYPE_PCF);
+  g_return_if_fail (type == GTHREE_SHADOW_MAP_TYPE_BASIC || type == GTHREE_SHADOW_MAP_TYPE_PCF ||
+                    type == GTHREE_SHADOW_MAP_TYPE_VSM);
 
   if (priv->shadow_map.type == type)
     return;

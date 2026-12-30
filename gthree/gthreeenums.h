@@ -244,10 +244,12 @@ typedef enum {
  * GthreeShadowMapType:
  * @GTHREE_SHADOW_MAP_TYPE_BASIC: a single depth comparison
  * @GTHREE_SHADOW_MAP_TYPE_PCF: percentage-closer filtering
+ * @GTHREE_SHADOW_MAP_TYPE_VSM: variance shadow mapping for directional and spot lights
  */
 typedef enum {
   GTHREE_SHADOW_MAP_TYPE_BASIC = 0,
   GTHREE_SHADOW_MAP_TYPE_PCF = 1,
+  GTHREE_SHADOW_MAP_TYPE_VSM = 3,
 } GthreeShadowMapType;
 
 typedef enum {

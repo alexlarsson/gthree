@@ -111,6 +111,7 @@
     <file>shader_chunks/shadowmap_pars_vertex.glsl</file>
     <file>shader_chunks/shadowmap_vertex.glsl</file>
     <file>shader_chunks/shadowmask_pars_fragment.glsl</file>
+    <file>shader_chunks/vsm_packing.glsl</file>
     <file>shader_chunks/skinbase_vertex.glsl</file>
     <file>shader_chunks/skinning_pars_vertex.glsl</file>
     <file>shader_chunks/skinning_vertex.glsl</file>
@@ -168,6 +169,7 @@
     <file>shader_lib/sky_vert.glsl</file>
     <file>shader_lib/shadow_frag.glsl</file>
     <file>shader_lib/shadow_vert.glsl</file>
+    <file>shader_lib/vsm_blur_frag.glsl</file>
     <file>shader_lib/sprite_frag.glsl</file>
     <file>shader_lib/sprite_vert.glsl</file>
     <file>shader_lib/vsm_frag.glsl</file>

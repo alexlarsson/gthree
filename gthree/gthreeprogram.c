@@ -428,6 +428,10 @@ gthree_program_new (GthreeShader *shader,
     {
       shadow_map_type_define = "SHADOWMAP_TYPE_PCF";
     }
+  else if (parameters->shadow_map_type == GTHREE_SHADOW_MAP_TYPE_VSM)
+    {
+      shadow_map_type_define = "SHADOWMAP_TYPE_VSM";
+    }
 
   env_map_type_define = "ENVMAP_TYPE_CUBE";
   env_map_mode_define = "ENVMAP_MODE_REFLECTION";

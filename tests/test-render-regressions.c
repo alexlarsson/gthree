@@ -388,9 +388,13 @@ point_shadows (Fixture *fixture, gconstpointer data)
   const char *vertex = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
   const char *chunks[] = { "common", "shadowmap_pars_fragment", NULL };
   const char *body =
-      "uniform vec3 probeCoord; void main() { PointLightShadow s = pointLightShadows[0];"
-      "float v = getPointShadow(pointShadowMap[0], s.shadowMapSize, s.shadowIntensity,"
-      "s.shadowBias, s.shadowRadius, vec4(probeCoord, 1.0), s.shadowCameraNear, s.shadowCameraFar);"
+      "uniform vec3 probeCoord; void main() {\n"
+      "float v = 1.0;\n"
+      "#if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 0 && !defined(SHADOWMAP_TYPE_VSM)\n"
+      "PointLightShadow s = pointLightShadows[0];\n"
+      "v = getPointShadow(pointShadowMap[0], s.shadowMapSize, s.shadowIntensity,"
+      "s.shadowBias, s.shadowRadius, vec4(probeCoord, 1.0), s.shadowCameraNear, s.shadowCameraFar);\n"
+      "#endif\n"
       "gl_FragColor = vec4(vec3(v), 1.0); }";
   g_autofree char *fragment = shader_chunks (chunks, body);
   g_autoptr(GthreeShader) standard = gthree_clone_shader_from_library ("standard");
@@ -469,7 +473,179 @@ point_shadows (Fixture *fixture, gconstpointer data)
   g_assert_no_error (error);
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmpint (pixel[0], ==, 0);
+
+  gthree_renderer_set_shadow_map_type (fixture->renderer, GTHREE_SHADOW_MAP_TYPE_VSM);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (pixel[0], ==, 255);
+  g_assert_null (gthree_light_shadow_get_map (shadow));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+read_shadow_row (GthreeRenderer *renderer, GthreeScene *scene, GthreeCamera *camera, guint8 *row)
+{
+  g_autoptr(GError) error = NULL;
+  gboolean rendered = gthree_renderer_render (renderer, scene, camera, &error);
+  g_assert_no_error (error);
+  g_assert_true (rendered);
+  glReadPixels (0, 32, 64, 1, GL_RGBA, GL_UNSIGNED_BYTE, row);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static int
+partial_shadow_pixels (const guint8 *row)
+{
+  int partial = 0;
+  for (int i = 0; i < 64; i++)
+    if (row[4 * i] > 4 && row[4 * i] < 251)
+      partial++;
+  return partial;
+}
+
+static void
+variance_shadows (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  gboolean spot = GPOINTER_TO_INT (data);
+  GthreeRenderer *renderer = fixture->renderer;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeLight) light =
+                spot ? GTHREE_LIGHT (gthree_spot_light_new (graphene_vec3_one (), 1, 10, 0.6, 0))
+                     : GTHREE_LIGHT (gthree_directional_light_new (graphene_vec3_one (), 1));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (light), 0, 0, 5);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (light), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
+  GthreeLightShadow *shadow = gthree_light_get_shadow (light);
+  GthreeCamera *light_camera = gthree_light_shadow_get_camera (shadow);
+  gthree_light_shadow_set_map_size (shadow, 64, 48);
+  gthree_camera_set_near (light_camera, 1.5);
+  gthree_camera_set_far (light_camera, 10);
+  if (spot)
+    {
+      gthree_spot_light_shadow_set_focus (GTHREE_SPOT_LIGHT_SHADOW (shadow), 0.8);
+      gthree_spot_light_shadow_set_aspect (GTHREE_SPOT_LIGHT_SHADOW (shadow), 1.25);
+    }
+  else
+    {
+      GthreeOrthographicCamera *ortho = GTHREE_ORTHOGRAPHIC_CAMERA (light_camera);
+      gthree_orthographic_camera_set_left (ortho, -2);
+      gthree_orthographic_camera_set_right (ortho, 2);
+      gthree_orthographic_camera_set_top (ortho, 2);
+      gthree_orthographic_camera_set_bottom (ortho, -2);
+    }
+
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (1.6, 1.6, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) caster_material = gthree_mesh_basic_material_new ();
+  gthree_material_set_side (GTHREE_MATERIAL (caster_material), GTHREE_SIDE_DOUBLE);
+  g_autoptr(GthreeMesh) caster = gthree_mesh_new (plane, GTHREE_MATERIAL (caster_material));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (caster), 0, 0, 2);
+  gthree_object_set_receive_shadow (GTHREE_OBJECT (caster), TRUE);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (caster));
+
+  const char *vertex = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  const char *chunks[] = { "common", "shadowmap_pars_fragment", NULL };
+  const char *body =
+      "void main() {\n"
+      "  vec4 coord = vec4(gl_FragCoord.xy / 64.0, 0.90, 1.0);\n"
+      "  float v = 1.0;\n"
+      "#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0\n"
+      "  DirectionalLightShadow s = directionalLightShadows[0];\n"
+      "  v = getShadow(directionalShadowMap[0], s.shadowMapSize, s.shadowIntensity,\n"
+      "                s.shadowBias, s.shadowRadius, coord);\n"
+      "#elif defined(USE_SHADOWMAP) && NUM_SPOT_LIGHT_SHADOWS > 0\n"
+      "  SpotLightShadow s = spotLightShadows[0];\n"
+      "  v = getShadow(spotShadowMap[0], s.shadowMapSize, s.shadowIntensity,\n"
+      "                s.shadowBias, s.shadowRadius, coord);\n"
+      "#endif\n"
+      "  gl_FragColor = vec4(vec3(v), 1.0);\n"
+      "}";
+  g_autofree char *fragment = shader_chunks (chunks, body);
+  g_autoptr(GthreeShader) standard = gthree_clone_shader_from_library ("standard");
+  g_autoptr(GthreeShader) shader =
+                gthree_shader_new (NULL, gthree_shader_get_uniforms (standard), vertex, fragment);
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  gthree_shader_material_set_use_lights (material, TRUE);
+  gthree_material_set_depth_test (GTHREE_MATERIAL (material), FALSE);
+  g_autoptr(GthreeGeometry) screen = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMesh) probe = gthree_mesh_new (screen, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeShader) discard_shader =
+                gthree_shader_new (NULL, NULL, vertex, "void main() { discard; }");
+  g_autoptr(GthreeShaderMaterial) discard = gthree_shader_material_new (discard_shader);
+  gthree_object_set_custom_depth_material (GTHREE_OBJECT (probe), GTHREE_MATERIAL (discard));
+  gthree_object_set_receive_shadow (GTHREE_OBJECT (probe), TRUE);
+  gthree_object_set_is_frustum_culled (GTHREE_OBJECT (probe), FALSE);
+  gthree_object_set_render_order (GTHREE_OBJECT (probe), 100);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (probe));
+
+  g_autoptr(GthreeCamera) camera = GTHREE_CAMERA (gthree_perspective_camera_new (60, 1, 0.1, 100));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 8);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (64, 64);
+  g_assert_true (gthree_renderer_set_render_target (renderer, target, 0, 0, NULL));
+  gthree_renderer_set_shadow_map_enabled (renderer, TRUE);
+  g_object_set (renderer, "shadow-map-type", GTHREE_SHADOW_MAP_TYPE_VSM, NULL);
+  g_assert_cmpint (gthree_renderer_get_shadow_map_type (renderer), ==, GTHREE_SHADOW_MAP_TYPE_VSM);
+  gthree_light_shadow_set_blur_samples (shadow, 1);
+  gthree_light_shadow_set_radius (shadow, 0);
+
+  g_autoptr(GError) compile_error = NULL;
+  g_assert_true (gthree_renderer_compile (renderer, scene, camera, &compile_error));
+  g_assert_no_error (compile_error);
+  g_assert_null (gthree_light_shadow_get_map (shadow));
+
+  guint8 row[64 * 4];
+  read_shadow_row (renderer, scene, camera, row);
+  GthreeRenderTarget *vsm = gthree_light_shadow_get_map (shadow);
+  g_assert_nonnull (vsm);
+  g_assert_false (gthree_texture_get_depth_compare (gthree_render_target_get_depth_texture (vsm)));
+  g_assert_cmpint (row[4 * 32], <, 5);
+  g_assert_cmpint (row[4 * 4], >, 250);
+  if (spot)
+    {
+      GthreePerspectiveCamera *perspective = GTHREE_PERSPECTIVE_CAMERA (light_camera);
+      g_assert_cmpfloat_with_epsilon (gthree_perspective_camera_get_fov (perspective),
+                                      360 / G_PI * 0.6 * 0.8, 0.001);
+      g_assert_cmpfloat_with_epsilon (gthree_perspective_camera_get_aspect (perspective),
+                                      64.0 / 48 * 1.25, 0.001);
+    }
+
+  int sharp = partial_shadow_pixels (row);
+  gthree_light_shadow_set_blur_samples (shadow, 8);
+  gthree_light_shadow_set_radius (shadow, 4);
+  gthree_light_shadow_set_map_size (shadow, 48, 32);
+  read_shadow_row (renderer, scene, camera, row);
+  g_assert_cmpint (gthree_render_target_get_width (vsm), ==, 48);
+  g_assert_cmpint (gthree_render_target_get_height (vsm), ==, 32);
+  g_assert_cmpint (partial_shadow_pixels (row), >, sharp);
+
+  gthree_light_shadow_set_auto_update (shadow, FALSE);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (caster), 1.5, 0, 2);
+  read_shadow_row (renderer, scene, camera, row);
+  g_assert_cmpint (row[4 * 32], <, 5);
+  gthree_renderer_set_shadow_map_auto_update (renderer, FALSE);
+  gthree_light_shadow_set_needs_update (shadow, TRUE);
+  read_shadow_row (renderer, scene, camera, row);
+  g_assert_true (gthree_light_shadow_get_needs_update (shadow));
+  g_assert_cmpint (row[4 * 32], <, 5);
+  gthree_renderer_set_shadow_map_needs_update (renderer, TRUE);
+  read_shadow_row (renderer, scene, camera, row);
+  g_assert_false (gthree_light_shadow_get_needs_update (shadow));
+  g_assert_false (gthree_renderer_get_shadow_map_needs_update (renderer));
+  g_assert_cmpint (row[4 * 32], >, 250);
+
+  gthree_object_set_position_xyz (GTHREE_OBJECT (caster), 0, 0, 2);
+  gthree_renderer_set_shadow_map_type (renderer, GTHREE_SHADOW_MAP_TYPE_BASIC);
+  read_shadow_row (renderer, scene, camera, row);
+  g_assert_cmpint (row[4 * 32], >, 250);
+  gthree_object_set_cast_shadow (GTHREE_OBJECT (caster), TRUE);
+  gthree_renderer_set_shadow_map_type (renderer, GTHREE_SHADOW_MAP_TYPE_PCF);
+  read_shadow_row (renderer, scene, camera, row);
+  GthreeRenderTarget *pcf = gthree_light_shadow_get_map (shadow);
+  g_assert_true (gthree_texture_get_depth_compare (gthree_render_target_get_depth_texture (pcf)));
+  g_assert_cmpint (row[4 * 32], <, 5);
 }
 
 static void
@@ -632,6 +808,10 @@ main (int argc, char **argv)
               GINT_TO_POINTER (GTHREE_SHADOW_MAP_TYPE_PCF), setup, point_shadows, teardown);
   g_test_add ("/render-regressions/point-shadows/basic", Fixture,
               GINT_TO_POINTER (GTHREE_SHADOW_MAP_TYPE_BASIC), setup, point_shadows, teardown);
+  g_test_add ("/render-regressions/variance-shadows/directional", Fixture, GINT_TO_POINTER (FALSE),
+              setup, variance_shadows, teardown);
+  g_test_add ("/render-regressions/variance-shadows/spot", Fixture, GINT_TO_POINTER (TRUE), setup,
+              variance_shadows, teardown);
   g_test_add ("/render-regressions/target-regions", Fixture, NULL, setup, target_regions, teardown);
   g_test_add ("/render-regressions/array-camera/window", Fixture, GINT_TO_POINTER (0), setup,
               array_camera_views, teardown);

@@ -59,6 +59,10 @@ GTHREE_API
 void gthree_light_shadow_set_intensity (GthreeLightShadow *shadow, float intensity);
 
 GTHREE_API
+int gthree_light_shadow_get_blur_samples (GthreeLightShadow *shadow);
+GTHREE_API
+void gthree_light_shadow_set_blur_samples (GthreeLightShadow *shadow, int samples);
+GTHREE_API
 gboolean gthree_light_shadow_get_auto_update (GthreeLightShadow *shadow);
 GTHREE_API
 void gthree_light_shadow_set_auto_update (GthreeLightShadow *shadow, gboolean auto_update);

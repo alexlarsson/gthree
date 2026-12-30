@@ -149,6 +149,8 @@
 
 	#elif defined( SHADOWMAP_TYPE_VSM )
 
+		#include <vsm_packing>
+
 		float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
 
 			float shadow = 1.0;
@@ -170,7 +172,7 @@
 
 			if ( frustumTest ) {
 
-				vec2 distribution = texture2D( shadowMap, shadowCoord.xy ).rg;
+				vec2 distribution = unpackShadowDistribution( texture2D( shadowMap, shadowCoord.xy ) );
 
 				float mean = distribution.x;
 				float variance = distribution.y * distribution.y;

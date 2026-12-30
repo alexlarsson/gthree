@@ -1,5 +1,6 @@
 #include "gthreeshadowmapprivate.h"
 #include "gthreeprivate.h"
+#include "gthreepostprocessingprivate.h"
 #include "gthreeobjectprivate.h"
 #include "gthreedebugprivate.h"
 #include "gthreeskinnedmesh.h"
@@ -50,6 +51,9 @@ gthree_shadow_map_clear (GthreeShadowMap *shadows)
 {
   g_clear_pointer (&shadows->depth_materials, g_ptr_array_unref);
   g_clear_pointer (&shadows->distance_materials, g_ptr_array_unref);
+  g_clear_object (&shadows->vsm_quad);
+  g_clear_object (&shadows->vsm_material);
+  g_clear_object (&shadows->vsm_target);
 }
 
 #define SHADER_MAP_MORPHING_FLAG (1 << 0)
@@ -88,6 +92,7 @@ get_depth_material (GthreeShadowMap *shadows,
                     GthreeObject *object,
                     GthreeGeometry *geometry,
                     GthreeMaterial *material,
+                    GthreeShadowMapType type,
                     gboolean point,
                     const graphene_vec3_t *light_position,
                     GthreeCamera *camera)
@@ -166,7 +171,7 @@ get_depth_material (GthreeShadowMap *shadows,
   GthreeSide side = gthree_material_get_side (material);
   if (shadow_side != GTHREE_SHADOW_SIDE_AUTO)
     side = (GthreeSide) shadow_side;
-  else if (side != GTHREE_SIDE_DOUBLE)
+  else if (type != GTHREE_SHADOW_MAP_TYPE_VSM && side != GTHREE_SIDE_DOUBLE)
     side = side == GTHREE_SIDE_FRONT ? GTHREE_SIDE_BACK : GTHREE_SIDE_FRONT;
   if (gthree_material_get_side (result) != side)
     gthree_material_set_side (result, side);
@@ -203,6 +208,7 @@ static void
 draw_shadow_caster (GthreeShadowMap *shadows,
                     GthreeObject *object,
                     GthreeCamera *shadow_camera,
+                    GthreeShadowMapType type,
                     gboolean point,
                     const graphene_vec3_t *light_position)
 {
@@ -244,7 +250,7 @@ draw_shadow_caster (GthreeShadowMap *shadows,
         continue;
 
       g_autoptr(GthreeMaterial) depth = get_depth_material (
-          shadows, object, geometry, material, point, light_position, shadow_camera);
+          shadows, object, geometry, material, type, point, light_position, shadow_camera);
       GthreeRenderListItem item = { object, geometry, depth, group };
       shadows->draw_item (shadows->renderer, shadow_camera, NULL, depth, &item);
     }
@@ -257,6 +263,7 @@ shadow_map_render_object (GthreeShadowMap *shadows,
                           graphene_frustum_t *frustum,
                           GthreeCamera *shadow_camera,
                           const graphene_vec3_t *light_position,
+                          GthreeShadowMapType type,
                           gboolean point)
 {
   if (!gthree_object_get_visible (object))
@@ -264,17 +271,18 @@ shadow_map_render_object (GthreeShadowMap *shadows,
 
   if (gthree_object_check_layer (object, camera_layers) &&
       (GTHREE_IS_MESH (object) || GTHREE_IS_LINE (object) || GTHREE_IS_POINTS (object)) &&
-      gthree_object_get_cast_shadow (object) &&
+      (gthree_object_get_cast_shadow (object) ||
+       (type == GTHREE_SHADOW_MAP_TYPE_VSM && gthree_object_get_receive_shadow (object))) &&
       (!gthree_object_get_is_frustum_culled (object) ||
        gthree_object_is_in_frustum (object, frustum)))
-    draw_shadow_caster (shadows, object, shadow_camera, point, light_position);
+    draw_shadow_caster (shadows, object, shadow_camera, type, point, light_position);
 
   GthreeObject *child;
   GthreeObjectIter iter;
   gthree_object_iter_init (&iter, object);
   while (gthree_object_iter_next (&iter, &child))
     shadow_map_render_object (shadows, child, camera_layers, frustum, shadow_camera, light_position,
-                              point);
+                              type, point);
 }
 
 static GthreeRenderTarget *
@@ -285,7 +293,8 @@ new_shadow_target (GthreeShadowMapType type, gboolean point, int width, int heig
   gboolean pcf = type == GTHREE_SHADOW_MAP_TYPE_PCF;
   GthreeFilter filter = pcf ? GTHREE_FILTER_LINEAR : GTHREE_FILTER_NEAREST;
   GthreeTexture *color = gthree_render_target_get_texture (target);
-  gthree_texture_set_mag_filter (color, GTHREE_FILTER_NEAREST);
+  gthree_texture_set_mag_filter (color, type == GTHREE_SHADOW_MAP_TYPE_VSM ? GTHREE_FILTER_LINEAR
+                                                                           : GTHREE_FILTER_NEAREST);
   gthree_texture_set_min_filter (color, gthree_texture_get_mag_filter (color));
 
   g_autoptr(GthreeTexture) depth = gthree_texture_new_empty (0, 0, GTHREE_MEMORY_FORMAT_R8G8B8A8);
@@ -295,6 +304,58 @@ new_shadow_target (GthreeShadowMapType type, gboolean point, int width, int heig
   gthree_render_target_set_depth_texture (target, depth);
   gthree_render_target_set_stencil_buffer (target, FALSE);
   return target;
+}
+
+static gboolean
+blur_variance_map (GthreeShadowMap *shadows,
+                   GthreeLightShadow *shadow,
+                   GthreeRenderTarget *map,
+                   int width,
+                   int height)
+{
+  if (!shadows->vsm_quad)
+    {
+      GthreeUniformsDefinition uniforms[] = {
+        { "shadowPass", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+        { "blurRadius", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
+        { "blurSamples", GTHREE_UNIFORM_TYPE_INT, NULL },
+        { "horizontalPass", GTHREE_UNIFORM_TYPE_INT, NULL },
+      };
+      shadows->vsm_material = gthree_postprocessing_material ("VSM blur", "vsm_blur_frag.glsl",
+                                                              uniforms, G_N_ELEMENTS (uniforms));
+      shadows->vsm_quad = gthree_fullscreen_quad_pass_new (GTHREE_MATERIAL (shadows->vsm_material));
+      shadows->vsm_target = gthree_render_target_new (width, height);
+      gthree_render_target_set_depth_buffer (shadows->vsm_target, FALSE);
+      gthree_render_target_set_stencil_buffer (shadows->vsm_target, FALSE);
+    }
+  else if (gthree_render_target_get_width (shadows->vsm_target) != width ||
+           gthree_render_target_get_height (shadows->vsm_target) != height)
+    gthree_render_target_set_size (shadows->vsm_target, width, height);
+
+  GthreeUniforms *uniforms = gthree_postprocessing_uniforms (shadows->vsm_material);
+  gthree_uniforms_set_float (uniforms, "blurRadius", gthree_light_shadow_get_radius (shadow));
+  gthree_uniforms_set_int (uniforms, "blurSamples", gthree_light_shadow_get_blur_samples (shadow));
+
+  GthreeRenderTarget *outputs[] = { shadows->vsm_target, map };
+  GthreeTexture *inputs[] = { gthree_render_target_get_depth_texture (map),
+                              gthree_render_target_get_texture (shadows->vsm_target) };
+
+  gboolean dither = glIsEnabled (GL_DITHER);
+  glDisable (GL_DITHER);
+  gboolean success = TRUE;
+  for (int pass = 0; pass < 2 && success; pass++)
+    {
+      gthree_uniforms_set_int (uniforms, "horizontalPass", pass);
+      gthree_uniforms_set_texture (uniforms, "shadowPass", inputs[pass]);
+      success = gthree_postprocessing_draw (shadows->vsm_quad, shadows->vsm_material,
+                                            shadows->renderer, outputs[pass]) &&
+                !gthree_renderer_has_render_error (shadows->renderer);
+    }
+  gthree_uniforms_set_texture (uniforms, "shadowPass", NULL);
+  if (dither)
+    glEnable (GL_DITHER);
+
+  return success;
 }
 
 void
@@ -328,9 +389,17 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
         continue;
 
       GthreeRenderTarget *old_map = gthree_light_shadow_get_map (shadow);
+      if (point && type == GTHREE_SHADOW_MAP_TYPE_VSM)
+        {
+          if (old_map)
+            gthree_light_shadow_set_map (shadow, NULL);
+          continue;
+        }
+
+      gboolean incompatible = old_map && gthree_light_shadow_get_map_type (shadow) != type;
       gboolean needs_storage =
           old_map && !gthree_resource_is_realized_for (GTHREE_RESOURCE (old_map), renderer);
-      if (!needs_storage &&
+      if (!incompatible && !needs_storage &&
           (!update || (!gthree_light_shadow_get_auto_update (shadow) &&
                        !gthree_light_shadow_get_needs_update (shadow))))
         continue;
@@ -340,7 +409,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
       if (point)
         width = height = MIN (width, shadows->max_cube_map_size);
 
-      g_autoptr(GthreeRenderTarget) map = old_map
+      g_autoptr(GthreeRenderTarget) map = old_map && !incompatible
                                               ? g_object_ref (old_map)
                                               : new_shadow_target (type, point, width, height);
       if (gthree_render_target_get_width (map) != width ||
@@ -430,9 +499,12 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
           gthree_camera_get_proj_screen_matrix (shadow_camera, &projection);
           graphene_frustum_init_from_matrix (&frustum, &projection);
           shadow_map_render_object (shadows, GTHREE_OBJECT (scene), camera_layers, &frustum,
-                                    shadow_camera, &_lightPositionWorld, point);
+                                    shadow_camera, &_lightPositionWorld, type, point);
           success = !gthree_renderer_has_render_error (renderer);
         }
+
+      if (success && type == GTHREE_SHADOW_MAP_TYPE_VSM)
+        success = blur_variance_map (shadows, shadow, map, width, height);
 
       gthree_debug_pop ();
       if (!success)

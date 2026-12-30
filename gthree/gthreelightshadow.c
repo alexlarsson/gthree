@@ -13,6 +13,7 @@ typedef struct {
   float normal_bias;
   float radius;
   float intensity;
+  int blur_samples;
   gboolean auto_update;
   gboolean needs_update;
 
@@ -74,7 +75,11 @@ gthree_light_setup_add_shadow (GthreeLight *light,
       gthree_uniforms_setq_float (light_uniforms, GTHREE_QUARK (shadowCameraFar), far);
     }
 
-  GthreeTexture *texture = map ? gthree_render_target_get_depth_texture (map) : NULL;
+  GthreeTexture *texture = NULL;
+  if (map)
+    texture = priv->map_type == GTHREE_SHADOW_MAP_TYPE_VSM
+                  ? gthree_render_target_get_texture (map)
+                  : gthree_render_target_get_depth_texture (map);
   g_ptr_array_add (maps, texture);
   g_array_append_val (matrices, priv->matrix);
   g_ptr_array_add (shadows, uniforms);
@@ -89,6 +94,7 @@ gthree_light_shadow_init (GthreeLightShadow *light_shadow)
   priv->normal_bias = 0;
   priv->radius = 1;
   priv->intensity = 1;
+  priv->blur_samples = 8;
   priv->auto_update = TRUE;
 
   priv->map_width = 512;
@@ -307,6 +313,30 @@ gthree_light_shadow_set_intensity (GthreeLightShadow *shadow, float intensity)
   GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
 
   priv->intensity = intensity;
+}
+
+int
+gthree_light_shadow_get_blur_samples (GthreeLightShadow *shadow)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+
+  return priv->blur_samples;
+}
+
+/**
+ * gthree_light_shadow_set_blur_samples:
+ * @shadow: a light shadow
+ * @samples: a positive number of samples per blur pass
+ *
+ * Sets the sample count for variance shadow mapping. The default is eight.
+ */
+void
+gthree_light_shadow_set_blur_samples (GthreeLightShadow *shadow, int samples)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+  g_return_if_fail (samples > 0);
+
+  priv->blur_samples = samples;
 }
 
 gboolean

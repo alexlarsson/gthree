@@ -4,6 +4,7 @@
 #include "gthreebindingstatesprivate.h"
 #include "gthreerenderlistprivate.h"
 #include "gthreerendertarget.h"
+#include "gthreepass.h"
 
 typedef void (*GthreeShadowDrawFunc) (GthreeRenderer *renderer,
                                       GthreeCamera *camera,
@@ -24,6 +25,9 @@ typedef struct {
   GthreeShadowMapType type;
   GPtrArray *depth_materials;
   GPtrArray *distance_materials;
+  GthreePass *vsm_quad;
+  GthreeShaderMaterial *vsm_material;
+  GthreeRenderTarget *vsm_target;
   graphene_vec3_t cube_directions[6];
   graphene_vec3_t cube_ups[6];
 } GthreeShadowMap;
