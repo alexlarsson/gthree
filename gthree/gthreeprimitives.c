@@ -873,6 +873,84 @@ gthree_geometry_new_capsule_full (float radius,
   return geometry;
 }
 
+/**
+ * gthree_geometry_new_lathe:
+ * @points: (array length=n_points): profile points, from bottom to top
+ * @n_points: number of points in the profile
+ * @segments: segments around the axis
+ * @phi_start: start angle in radians
+ * @phi_length: sweep angle in radians
+ *
+ * Rotates a profile around the Y axis. Each point's X coordinate is its
+ * distance from the axis.
+ *
+ * Returns: (transfer full) (nullable): the surface of revolution
+ */
+GthreeGeometry *
+gthree_geometry_new_lathe (const graphene_point_t *points,
+                           int n_points,
+                           int segments,
+                           float phi_start,
+                           float phi_length)
+{
+  segments = MAX (segments, 3);
+  g_return_val_if_fail (points != NULL && n_points >= 2, NULL);
+  g_return_val_if_fail (isfinite (phi_start) && isfinite (phi_length), NULL);
+  g_return_val_if_fail (grid_fits ((guint64) segments + 1, n_points), NULL);
+  phi_length = CLAMP (phi_length, 0, (float) (2 * G_PI));
+
+  g_autofree graphene_point_t *profile_normals = g_new (graphene_point_t, n_points);
+  for (int i = 0; i < n_points; i++)
+    {
+      g_return_val_if_fail (isfinite (points[i].x) && points[i].x >= 0 && isfinite (points[i].y),
+                            NULL);
+      const graphene_point_t *prev = &points[MAX (0, i - 1)];
+      const graphene_point_t *next = &points[MIN (n_points - 1, i + 1)];
+      float nx = next->y - prev->y;
+      float ny = prev->x - next->x;
+      float length = hypotf (nx, ny);
+      profile_normals[i] =
+          length > 0 ? GRAPHENE_POINT_INIT (nx / length, ny / length) : GRAPHENE_POINT_INIT (1, 0);
+    }
+
+  GthreeGeometry *geometry = gthree_geometry_new ();
+  GArray *positions = g_array_new (FALSE, FALSE, sizeof (float));
+  GArray *normals = g_array_new (FALSE, FALSE, sizeof (float));
+  GArray *uvs = g_array_new (FALSE, FALSE, sizeof (float));
+  g_autoptr(GArray) index = g_array_new (FALSE, FALSE, sizeof (guint32));
+
+  for (int i = 0; i <= segments; i++)
+    {
+      float u = (float) i / segments;
+      double phi =
+          phi_start + (i == segments && phi_length == (float) (2 * G_PI) ? 0 : u * phi_length);
+      float sin_phi = sin (phi);
+      float cos_phi = cos (phi);
+      for (int j = 0; j < n_points; j++)
+        {
+          push3 (positions, points[j].x * sin_phi, points[j].y, points[j].x * cos_phi);
+          push3 (normals, profile_normals[j].x * sin_phi, profile_normals[j].y,
+                 profile_normals[j].x * cos_phi);
+          push2 (uvs, u, (float) j / (n_points - 1));
+          if (i > 0 && j < n_points - 1)
+            {
+              guint b = i * n_points + j;
+              guint a = b - n_points;
+              if (points[j].x != 0)
+                push_triangle (index, a, b, a + 1);
+              if (points[j + 1].x != 0)
+                push_triangle (index, b + 1, a + 1, b);
+            }
+        }
+    }
+
+  add_mesh_index (geometry, index, positions->len / 3);
+  add_positionv (geometry, positions);
+  add_normalv (geometry, normals);
+  add_uvv (geometry, uvs);
+  return geometry;
+}
+
 static void
 polyhedron_getVertexByIndex (float *vertices, int n_vertices, int index, graphene_vec3_t *vertex)
 {

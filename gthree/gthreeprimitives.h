@@ -85,6 +85,12 @@ GthreeGeometry *gthree_geometry_new_capsule_full (float radius,
                                                   int cap_segments,
                                                   int radial_segments,
                                                   int height_segments);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_lathe (const graphene_point_t *points,
+                                           int n_points,
+                                           int segments,
+                                           float phi_start,
+                                           float phi_length);
 
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_dodecahedron (float radius, int detail);

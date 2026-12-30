@@ -1226,6 +1226,17 @@ capsule_geometry (void)
   g_assert_cmpfloat (max.y, ==, 4);
 }
 
+static void
+lathe_geometry (void)
+{
+  graphene_vec3_t n;
+  const graphene_point_t profile[] = { { 1, -1 }, { 1, 1 } };
+  g_autoptr(GthreeGeometry) lathe = gthree_geometry_new_lathe (profile, 2, 8, 0, 2 * G_PI);
+  g_assert_cmpint (gthree_geometry_get_position_count (lathe), ==, 18);
+  gthree_attribute_get_vec3 (gthree_geometry_get_normal (lathe), 1, &n);
+  g_assert_cmpfloat (graphene_vec3_get_z (&n), ==, 1);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1239,6 +1250,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/cone", cone_geometry);
   g_test_add_func ("/geometry/ring", ring_geometry);
   g_test_add_func ("/geometry/capsule", capsule_geometry);
+  g_test_add_func ("/geometry/lathe", lathe_geometry);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",
