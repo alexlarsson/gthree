@@ -200,68 +200,81 @@ get_depth_material (GthreeShadowMap *shadows,
 }
 
 static void
+draw_shadow_caster (GthreeShadowMap *shadows,
+                    GthreeObject *object,
+                    GthreeCamera *shadow_camera,
+                    gboolean point,
+                    const graphene_vec3_t *light_position)
+{
+  GthreeGeometry *geometry;
+  GthreeMaterial *material = NULL;
+  GthreeMesh *mesh = NULL;
+
+  if (GTHREE_IS_MESH (object))
+    {
+      mesh = GTHREE_MESH (object);
+      geometry = gthree_mesh_get_geometry (mesh);
+    }
+  else if (GTHREE_IS_LINE (object))
+    {
+      geometry = gthree_line_get_geometry (GTHREE_LINE (object));
+      material = gthree_line_get_material (GTHREE_LINE (object));
+    }
+  else
+    {
+      geometry = gthree_points_get_geometry (GTHREE_POINTS (object));
+      material = gthree_points_get_material (GTHREE_POINTS (object));
+    }
+
+  if (geometry == NULL)
+    return;
+
+  gthree_object_update_matrix_view (object, gthree_camera_get_world_inverse_matrix (shadow_camera));
+  gthree_binding_states_reset (shadows->bindings);
+  gthree_object_update (object, shadows->renderer);
+
+  gboolean uses_groups = mesh && gthree_mesh_get_n_materials (mesh) > 1;
+  int draws = uses_groups ? gthree_geometry_get_n_groups (geometry) : 1;
+  for (int i = 0; i < draws; i++)
+    {
+      GthreeGeometryGroup *group = uses_groups ? gthree_geometry_get_group (geometry, i) : NULL;
+      if (mesh)
+        material = gthree_mesh_get_material (mesh, group ? group->material_index : 0);
+      if (!material || !gthree_material_get_is_visible (material))
+        continue;
+
+      g_autoptr(GthreeMaterial) depth = get_depth_material (
+          shadows, object, geometry, material, point, light_position, shadow_camera);
+      GthreeRenderListItem item = { object, geometry, depth, group };
+      shadows->draw_item (shadows->renderer, shadow_camera, NULL, depth, &item);
+    }
+}
+
+static void
 shadow_map_render_object (GthreeShadowMap *shadows,
                           GthreeObject *object,
-                          GthreeCamera *camera,
+                          guint32 camera_layers,
                           graphene_frustum_t *frustum,
                           GthreeCamera *shadow_camera,
-                          const graphene_vec3_t *_lightPositionWorld,
-                          gboolean is_point_light)
+                          const graphene_vec3_t *light_position,
+                          gboolean point)
 {
-  GthreeRenderer *renderer = shadows->renderer;
-  GthreeObject *child;
-  GthreeObjectIter iter;
-
   if (!gthree_object_get_visible (object))
     return;
 
-  if (gthree_object_check_layer (object, gthree_object_get_layer_mask (GTHREE_OBJECT (camera))) &&
-      (GTHREE_IS_MESH (object) || GTHREE_IS_LINE (object) || GTHREE_IS_POINTS (object)))
-    {
-      if (gthree_object_get_cast_shadow (object) &&
-          (!gthree_object_get_is_frustum_culled (object) ||
-           gthree_object_is_in_frustum (object, frustum)))
-        {
-          GthreeGeometry *geometry = NULL;
-          GthreeMaterial *material = NULL;
-          gboolean uses_groups = FALSE;
+  if (gthree_object_check_layer (object, camera_layers) &&
+      (GTHREE_IS_MESH (object) || GTHREE_IS_LINE (object) || GTHREE_IS_POINTS (object)) &&
+      gthree_object_get_cast_shadow (object) &&
+      (!gthree_object_get_is_frustum_culled (object) ||
+       gthree_object_is_in_frustum (object, frustum)))
+    draw_shadow_caster (shadows, object, shadow_camera, point, light_position);
 
-          gthree_object_update_matrix_view (object,
-                                            gthree_camera_get_world_inverse_matrix (shadow_camera));
-          gthree_binding_states_reset (shadows->bindings);
-          gthree_object_update (object, renderer);
-
-          if (GTHREE_IS_MESH (object))
-            {
-              GthreeMesh *mesh = GTHREE_MESH (object);
-              geometry = gthree_mesh_get_geometry (mesh);
-              uses_groups = gthree_mesh_get_n_materials (mesh) > 1;
-              int draws = uses_groups && geometry ? gthree_geometry_get_n_groups (geometry) : 1;
-
-              for (int i = 0; geometry && i < draws; i++)
-                {
-                  GthreeGeometryGroup *group =
-                      uses_groups ? gthree_geometry_get_group (geometry, i) : NULL;
-                  material = gthree_mesh_get_material (mesh, group ? group->material_index : 0);
-                  if (!material || !gthree_material_get_is_visible (material))
-                    continue;
-
-                  g_autoptr(GthreeMaterial) depth_material = get_depth_material (
-                      shadows, object, geometry, material, is_point_light, _lightPositionWorld,
-                      shadow_camera);
-                  GthreeRenderListItem item = { object, geometry, depth_material, group };
-                  shadows->draw_item (renderer, shadow_camera, NULL, depth_material, &item);
-                }
-            }
-          else
-            g_warning ("Unsupported object type for shadows: %s", G_OBJECT_TYPE_NAME (object));
-        }
-    }
-
+  GthreeObject *child;
+  GthreeObjectIter iter;
   gthree_object_iter_init (&iter, object);
   while (gthree_object_iter_next (&iter, &child))
-    shadow_map_render_object (shadows, child, camera, frustum, shadow_camera, _lightPositionWorld,
-                              is_point_light);
+    shadow_map_render_object (shadows, child, camera_layers, frustum, shadow_camera, light_position,
+                              point);
 }
 
 void
@@ -445,8 +458,9 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
           graphene_frustum_init_from_matrix (&frustum, &_projScreenMatrix);
 
           // set object matrices & frustum culling
-          shadow_map_render_object (shadows, GTHREE_OBJECT (scene), camera, &frustum, shadow_camera,
-                                    &_lightPositionWorld, GTHREE_IS_POINT_LIGHT (light));
+          shadow_map_render_object (shadows, GTHREE_OBJECT (scene),
+                                    gthree_object_get_layer_mask (GTHREE_OBJECT (camera)),
+                                    &frustum, shadow_camera, &_lightPositionWorld, is_point_light);
         }
 
       gthree_debug_pop ();

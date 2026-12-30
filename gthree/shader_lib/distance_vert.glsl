@@ -32,6 +32,7 @@ void main() {
 	#include <skinning_vertex>
 	#include <displacementmap_vertex>
 	#include <project_vertex>
+	gl_PointSize = 1.0;
 	#include <worldpos_vertex>
 	#include <clipping_planes_vertex>
 

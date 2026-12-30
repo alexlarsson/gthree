@@ -52,7 +52,7 @@ background_pixels (Fixture *fixture, gconstpointer data)
 }
 
 static void
-unsupported_shadow_casters (Fixture *fixture, gconstpointer data)
+primitive_shadow_casters (Fixture *fixture, gconstpointer data)
 {
   g_autoptr(GthreeScene) scene = NULL;
   g_autoptr(GthreeCamera) camera = NULL;
@@ -64,11 +64,10 @@ unsupported_shadow_casters (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeLineSegments) line = NULL;
   g_autoptr(GthreePoints) points = NULL;
   g_autoptr(GthreeDirectionalLight) light = NULL;
-  GthreeObject *parents[2];
+  GthreeObject *parents[2], *children[2];
   GthreeLightShadow *shadow;
   guint8 pixels[32 * 32 * 4];
   graphene_vec3_t white;
-  gboolean written = FALSE;
 
   if (!fixture->renderer)
     return;
@@ -89,10 +88,9 @@ unsupported_shadow_casters (Fixture *fixture, gconstpointer data)
     {
       g_autoptr(GthreeMesh) child = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
       gthree_object_set_position_xyz (parents[i], i - 0.5, 0, 0);
-      gthree_object_set_cast_shadow (parents[i], TRUE);
       gthree_object_set_is_frustum_culled (parents[i], FALSE);
-      gthree_object_set_cast_shadow (GTHREE_OBJECT (child), TRUE);
-      gthree_object_add_child (parents[i], GTHREE_OBJECT (child));
+      children[i] = GTHREE_OBJECT (child);
+      gthree_object_add_child (parents[i], children[i]);
       gthree_object_add_child (GTHREE_OBJECT (scene), parents[i]);
     }
   light = gthree_directional_light_new (graphene_vec3_init (&white, 1, 1, 1), 1);
@@ -101,22 +99,29 @@ unsupported_shadow_casters (Fixture *fixture, gconstpointer data)
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (light));
   shadow = gthree_light_get_shadow (GTHREE_LIGHT (light));
   gthree_light_shadow_set_map_size (shadow, 32, 32);
-  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
-  gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
-  g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
-                         "Unsupported object type for shadows: GthreeLineSegments");
-  g_test_expect_message (NULL, G_LOG_LEVEL_WARNING,
-                         "Unsupported object type for shadows: GthreePoints");
-  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
-  g_test_assert_expected_messages ();
-  g_assert_nonnull (gthree_light_shadow_get_map (shadow));
-  g_assert_true (gthree_renderer_set_render_target (
-      fixture->renderer, gthree_light_shadow_get_map (shadow), 0, 0, NULL));
-  glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-  for (guint i = 0; i < sizeof pixels; i++)
-    written |= pixels[i] != 255;
-  g_assert_true (written);
-  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+  GthreeRenderer *renderer = fixture->renderer;
+  gthree_renderer_set_clear_color (renderer, &white);
+  gthree_renderer_set_clear_alpha (renderer, 1);
+  gthree_renderer_set_shadow_map_enabled (renderer, TRUE);
+  for (int caster = 0; caster < 3; caster++)
+    {
+      gthree_object_set_cast_shadow (parents[0], caster == 0);
+      gthree_object_set_cast_shadow (parents[1], caster == 1);
+      gthree_object_set_cast_shadow (children[0], caster == 2);
+      gthree_object_set_cast_shadow (children[1], caster == 2);
+      g_assert_true (gthree_renderer_set_render_target (renderer, target, 0, 0, NULL));
+      g_assert_true (gthree_renderer_render (renderer, scene, camera, NULL));
+
+      GthreeRenderTarget *map = gthree_light_shadow_get_map (shadow);
+      g_assert_nonnull (map);
+      g_assert_true (gthree_renderer_set_render_target (renderer, map, 0, 0, NULL));
+      glReadPixels (0, 0, 32, 32, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+      gboolean written = FALSE;
+      for (guint i = 0; i < sizeof pixels; i++)
+        written |= pixels[i] != 255;
+      g_assert_true (written);
+      g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+    }
 }
 
 static void
@@ -331,8 +336,8 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/render-services/background/pixels", Fixture, NULL, setup, background_pixels,
               teardown);
-  g_test_add ("/render-services/shadows/unsupported-casters", Fixture, NULL, setup,
-              unsupported_shadow_casters, teardown);
+  g_test_add ("/render-services/shadows/primitive-casters", Fixture, NULL, setup,
+              primitive_shadow_casters, teardown);
   g_test_add ("/render-services/materials/groups", Fixture, NULL, setup, grouped_material_pixels,
               teardown);
   g_test_add ("/render-services/targets/depth-pixels", Fixture, NULL, setup, target_depth_pixels,
