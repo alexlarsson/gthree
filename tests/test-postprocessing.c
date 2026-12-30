@@ -321,6 +321,37 @@ output_alpha (Fixture *fixture, gconstpointer data)
 }
 
 static void
+fxaa (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  const int width = 32, height = 24;
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (width, height);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (width, height);
+  g_autoptr(GthreeUniforms) uniforms = gthree_uniforms_new ();
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, uniforms,
+      "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }",
+      "varying vec2 vUv; void main() { gl_FragColor = vec4(vec3(step(vUv.x, 0.7 * vUv.y + 0.1)), 0.5); }");
+  g_autoptr(GthreePass) draw = gthree_shader_pass_new (shader, NULL);
+  g_autoptr(GthreePass) effect = gthree_fxaa_pass_new ();
+  gthree_pass_render (draw, fixture->renderer, source, source, 0, FALSE, FALSE);
+  gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  guint8 pixels[width * height * 4];
+  glReadPixels (0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  int smoothed = 0;
+  for (int i = 0; i < width * height; i++)
+    {
+      smoothed += pixels[4 * i] > 0 && pixels[4 * i] < 255;
+      g_assert_cmpint (ABS ((int) pixels[4 * i + 3] - 128), <=, 1);
+    }
+  g_assert_cmpint (smoothed, >, height / 2);
+  g_assert_cmpint (pixels[0], ==, 255);
+  g_assert_cmpint (pixels[4 * (width - 1)], ==, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
 unreal_bloom (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -600,6 +631,7 @@ main (int argc, char **argv)
   g_test_add ("/postprocessing/hdr-composer-msaa", Fixture, GINT_TO_POINTER (4), setup,
               hdr_composer, teardown);
   g_test_add ("/postprocessing/output-alpha", Fixture, NULL, setup, output_alpha, teardown);
+  g_test_add ("/postprocessing/fxaa", Fixture, NULL, setup, fxaa, teardown);
   g_test_add ("/postprocessing/unreal-bloom", Fixture, NULL, setup, unreal_bloom, teardown);
   g_test_add ("/postprocessing/gtao-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, gtao,
               teardown);

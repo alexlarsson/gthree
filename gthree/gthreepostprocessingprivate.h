@@ -10,6 +10,10 @@ gthree_postprocessing_uniforms (GthreeShaderMaterial *material)
   return gthree_shader_get_uniforms (gthree_shader_material_get_shader (material));
 }
 
+GthreeShader *gthree_postprocessing_shader (const char *name,
+                                           const char *fragment,
+                                           GthreeUniformsDefinition *definitions,
+                                           int n_definitions);
 GthreeShaderMaterial *gthree_postprocessing_material (const char *name,
                                                       const char *fragment,
                                                       GthreeUniformsDefinition *definitions,

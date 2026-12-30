@@ -8,27 +8,59 @@
 #include "gthreesprite.h"
 #include "gthreeprivate.h"
 
-GthreeShaderMaterial *
-gthree_postprocessing_material (const char *name,
-                                const char *fragment,
-                                GthreeUniformsDefinition *definitions,
-                                int n_definitions)
+GthreeShader *
+gthree_postprocessing_shader (const char *name,
+                              const char *fragment,
+                              GthreeUniformsDefinition *definitions,
+                              int n_definitions)
 {
   gthree_register_resource ();
   g_autofree char *path = g_strdup_printf ("/org/gnome/gthree/shader_lib/%s", fragment);
   g_autoptr(GBytes) source = g_resources_lookup_data (path, 0, NULL);
   g_autoptr(GthreeUniforms) uniforms =
                 gthree_uniforms_new_from_definitions (definitions, n_definitions);
-  g_autoptr(GthreeShader) shader = gthree_shader_new (
+  GthreeShader *shader = gthree_shader_new (
       NULL, uniforms,
       "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }",
       g_bytes_get_data (source, NULL));
   gthree_shader_set_name (shader, name);
+  return shader;
+}
+
+GthreeShaderMaterial *
+gthree_postprocessing_material (const char *name,
+                                const char *fragment,
+                                GthreeUniformsDefinition *definitions,
+                                int n_definitions)
+{
+  g_autoptr(GthreeShader) shader =
+      gthree_postprocessing_shader (name, fragment, definitions, n_definitions);
   GthreeShaderMaterial *material = gthree_shader_material_new (shader);
   gthree_material_set_depth_test (GTHREE_MATERIAL (material), FALSE);
   gthree_material_set_depth_write (GTHREE_MATERIAL (material), FALSE);
   gthree_material_set_blend_mode (GTHREE_MATERIAL (material), GTHREE_BLEND_NO, 0, 0, 0);
   return material;
+}
+
+/**
+ * gthree_fxaa_pass_new:
+ *
+ * Creates a fast approximate anti-aliasing pass. In an effect composer,
+ * place it after the output pass to detect edges in the display colors.
+ * The renderer's effects list can also apply it to the linear image.
+ *
+ * Returns: (transfer full): an FXAA pass
+ */
+GthreePass *
+gthree_fxaa_pass_new (void)
+{
+  GthreeUniformsDefinition definitions[] = {
+    { "tDiffuse", GTHREE_UNIFORM_TYPE_TEXTURE, NULL },
+  };
+  g_autoptr(GthreeShader) shader =
+      gthree_postprocessing_shader ("fxaa", "fxaa_frag.glsl", definitions,
+                                    G_N_ELEMENTS (definitions));
+  return gthree_shader_pass_new (shader, NULL);
 }
 
 GthreeRenderTarget *

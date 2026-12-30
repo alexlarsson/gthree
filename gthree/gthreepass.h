@@ -133,6 +133,9 @@ GType gthree_shader_pass_get_type (void) G_GNUC_CONST;
 GTHREE_API
 GthreePass *gthree_shader_pass_new (GthreeShader *shader, const char *texture_id);
 
+GTHREE_API
+GthreePass *gthree_fxaa_pass_new (void);
+
 typedef struct _GthreeRenderPass GthreeRenderPass;
 
 #define GTHREE_TYPE_RENDER_PASS (gthree_render_pass_get_type ())

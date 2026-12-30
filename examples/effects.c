@@ -38,6 +38,7 @@ GthreePass *render_pass;
 GthreePass *render2_pass;
 GthreePass *bloom_pass;
 GthreePass *greyscale_pass;
+GthreePass *fxaa_pass;
 
 static GthreeMesh *
 add_surface (GthreeGeometry *geometry, const graphene_vec3_t *color, float x, float y, float z)
@@ -256,6 +257,9 @@ init_effects (void)
   g_ptr_array_add (effects, render2_pass);
   g_ptr_array_add (effects, unreal_bloom_pass);
   g_ptr_array_add (effects, greyscale_pass);
+  fxaa_pass = gthree_fxaa_pass_new ();
+  gthree_pass_set_enabled (fxaa_pass, FALSE);
+  g_ptr_array_add (effects, fxaa_pass);
   g_object_unref (psycho_shader);
   g_object_unref (shader2);
 }
@@ -551,14 +555,15 @@ main (int argc, char *argv[])
 #endif
   gtk_box_append (GTK_BOX (content), scroll);
   add_check (sidebar, "Animate", TRUE, G_CALLBACK (animate_toggled), NULL);
-  GtkWidget *settings = add_section (sidebar, "Antialiasing (MSAA)");
+  GtkWidget *settings = add_section (sidebar, "Antialiasing");
   GtkWidget *combo = gtk_combo_box_text_new ();
-  const char *samples[] = { "Off", "2×", "4×", "8×" };
+  const char *samples[] = { "MSAA off", "MSAA 2×", "MSAA 4×", "MSAA 8×" };
   for (int i = 0; i < G_N_ELEMENTS (samples); i++)
     gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), samples[i]);
   gtk_combo_box_set_active (GTK_COMBO_BOX (combo), 0);
   g_signal_connect (combo, "changed", G_CALLBACK (samples_changed), area);
   gtk_box_append (GTK_BOX (settings), combo);
+  add_check (settings, "FXAA", FALSE, G_CALLBACK (pass_toggled), fxaa_pass);
   settings = add_section (sidebar, "HDR output");
   combo = gtk_combo_box_text_new ();
   for (int i = 0; i < G_N_ELEMENTS (tone_mappings); i++)
