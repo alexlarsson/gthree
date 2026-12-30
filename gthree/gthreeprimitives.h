@@ -128,6 +128,11 @@ GthreeGeometry *gthree_geometry_new_torus_knot (float radius,
                                                 int p,
                                                 int q);
 
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_edges (GthreeGeometry *source, float threshold_angle);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_wireframe (GthreeGeometry *source);
+
 G_END_DECLS
 
 #endif /* __GTHREE_PRIMITIVES_H__ */

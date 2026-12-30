@@ -1250,6 +1250,25 @@ polyhedron_geometry (void)
   g_assert_cmpfloat_with_epsilon (graphene_vec3_length (&n), 3, 0.00001);
 }
 
+static void
+geometry_outlines (void)
+{
+  g_autoptr(GthreeGeometry) box = gthree_geometry_new_box (2, 2, 2, 1, 1, 1);
+  g_autoptr(GthreeGeometry) edges = gthree_geometry_new_edges (box, 1);
+  g_autoptr(GthreeGeometry) wire = gthree_geometry_new_wireframe (box);
+  g_assert_cmpint (gthree_geometry_get_position_count (edges), ==, 24);
+  g_assert_cmpint (gthree_geometry_get_position_count (wire), ==, 36);
+
+  const float plane[] = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0 };
+  g_autoptr(GthreeGeometry) triangles = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) position = gthree_attribute_new_from_float ("position", plane, 6, 3);
+  gthree_geometry_add_attribute (triangles, "position", position);
+  g_autoptr(GthreeGeometry) perimeter = gthree_geometry_new_edges (triangles, 1);
+  g_autoptr(GthreeGeometry) triangulated = gthree_geometry_new_wireframe (triangles);
+  g_assert_cmpint (gthree_geometry_get_position_count (perimeter), ==, 8);
+  g_assert_cmpint (gthree_geometry_get_position_count (triangulated), ==, 10);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1265,6 +1284,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/capsule", capsule_geometry);
   g_test_add_func ("/geometry/lathe", lathe_geometry);
   g_test_add_func ("/geometry/polyhedron", polyhedron_geometry);
+  g_test_add_func ("/geometry/outlines", geometry_outlines);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",
