@@ -20,4 +20,6 @@ void gthree_object_call_before_render_callback (GthreeObject *object,
 
 G_END_DECLS
 
+gboolean gthree_object_get_updated_world_matrix (GthreeObject *object, graphene_matrix_t *matrix);
+
 #endif /* __GTHREE_OBJECT_PRIVATE_H__ */

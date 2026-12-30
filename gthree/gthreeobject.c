@@ -659,8 +659,8 @@ quaternion_init_from_rotation_matrix (graphene_quaternion_t *q, const graphene_m
     }
 }
 
-static gboolean
-get_updated_world_matrix (GthreeObject *object, graphene_matrix_t *matrix)
+gboolean
+gthree_object_get_updated_world_matrix (GthreeObject *object, graphene_matrix_t *matrix)
 {
   GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
   graphene_matrix_t parent_matrix;
@@ -669,7 +669,7 @@ get_updated_world_matrix (GthreeObject *object, graphene_matrix_t *matrix)
   if (priv->matrix_auto_update)
     gthree_object_update_matrix (object);
   if (priv->parent)
-    parent_changed = get_updated_world_matrix (priv->parent, &parent_matrix);
+    parent_changed = gthree_object_get_updated_world_matrix (priv->parent, &parent_matrix);
 
   if (!priv->world_matrix_need_update && !parent_changed)
     {
@@ -709,7 +709,7 @@ gthree_object_look_at (GthreeObject *object, const graphene_vec3_t *pos)
     {
       graphene_point3d_t point;
       /* look_at() can run inside update_matrix_world overrides. */
-      get_updated_world_matrix (priv->parent, &parent_matrix);
+      gthree_object_get_updated_world_matrix (priv->parent, &parent_matrix);
       graphene_point3d_init_from_vec3 (&point, &position);
       graphene_matrix_transform_point3d (&parent_matrix, &point, &point);
       graphene_point3d_to_vec3 (&point, &position);

@@ -1154,6 +1154,44 @@ material_extended_property_ranges (void)
   g_assert_cmpfloat (thickness, ==, 15000);
 }
 
+static void
+stereo_camera_projection (void)
+{
+  g_autoptr(GthreePerspectiveCamera) camera = gthree_perspective_camera_new (50, 2, 0.1, INFINITY);
+  g_autoptr(GthreeGroup) parent = gthree_group_new ();
+  gthree_object_add_child (GTHREE_OBJECT (parent), GTHREE_OBJECT (camera));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (parent), 2, 4, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 1, 0, 5);
+  gthree_camera_set_zoom (GTHREE_CAMERA (camera), 2);
+
+  g_autoptr(GthreeStereoCamera) stereo = gthree_stereo_camera_new ();
+  gthree_stereo_camera_set_aspect (stereo, 0.5);
+  gthree_stereo_camera_set_eye_separation (stereo, 0.2);
+  gthree_stereo_camera_set_focus (stereo, 6);
+  gthree_stereo_camera_update (stereo, camera);
+
+  GthreePerspectiveCamera *eyes[] = {
+    gthree_stereo_camera_get_left (stereo),
+    gthree_stereo_camera_get_right (stereo),
+  };
+  for (int i = 0; i < 2; i++)
+    {
+      GthreeCamera *eye = GTHREE_CAMERA (eyes[i]);
+      const graphene_matrix_t *world = gthree_object_get_world_matrix (GTHREE_OBJECT (eye));
+      g_assert_cmpfloat_with_epsilon (graphene_matrix_get_value (world, 3, 0), i == 0 ? 2.9 : 3.1,
+                                      0.00001);
+      g_assert_cmpfloat (gthree_perspective_camera_get_aspect (eyes[i]), ==, 1);
+
+      graphene_matrix_t view_projection;
+      gthree_camera_get_proj_screen_matrix (eye, &view_projection);
+      graphene_vec4_t focus, projected;
+      graphene_matrix_transform_vec4 (&view_projection, graphene_vec4_init (&focus, 3, 4, -1, 1),
+                                      &projected);
+      g_assert_cmpfloat_with_epsilon (graphene_vec4_get_x (&projected), 0, 0.00001);
+      g_assert_cmpfloat_with_epsilon (graphene_vec4_get_y (&projected), 0, 0.00001);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1163,6 +1201,7 @@ main (int argc, char **argv)
   g_test_add_func ("/attribute/integer-reads", integer_attribute_reads);
   g_test_add_func ("/geometry/integer-attributes", integer_geometry);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
+  g_test_add_func ("/camera/stereo-projection", stereo_camera_projection);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",

@@ -442,6 +442,8 @@ guint64 gthree_uniforms_get_version (GthreeUniforms *uniforms);
 GthreeUniforms *gthree_uniforms_new_overlay (GthreeUniforms *source);
 void gthree_uniforms_update_locations (GthreeUniforms *uniforms, GthreeProgram *program);
 
+void gthree_perspective_camera_set_projection_offset (GthreePerspectiveCamera *perspective,
+                                                      float offset);
 graphene_matrix_t *gthree_camera_get_projection_matrix_for_write (GthreeCamera *camera);
 
 void gthree_object_print_tree (GthreeObject *object, int depth);

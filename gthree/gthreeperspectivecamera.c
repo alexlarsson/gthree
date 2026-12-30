@@ -14,6 +14,7 @@
 typedef struct {
   float fov;
   float aspect;
+  float projection_offset;
 } GthreePerspectiveCameraPrivate;
 
 enum {
@@ -55,6 +56,14 @@ gthree_perspective_camera_update (GthreeCamera *camera)
     }
   else
     graphene_matrix_init_perspective (m, priv->fov, priv->aspect, near, far);
+
+  if (priv->projection_offset != 0)
+    {
+      float elements[16];
+      graphene_matrix_to_float (m, elements);
+      elements[8] = priv->projection_offset;
+      graphene_matrix_init_from_float (m, elements);
+    }
 }
 
 static void
@@ -222,4 +231,13 @@ gthree_perspective_camera_get_aspect (GthreePerspectiveCamera *perspective)
       gthree_perspective_camera_get_instance_private (perspective);
 
   return priv->aspect;
+}
+
+void
+gthree_perspective_camera_set_projection_offset (GthreePerspectiveCamera *perspective, float offset)
+{
+  GthreePerspectiveCameraPrivate *priv =
+      gthree_perspective_camera_get_instance_private (perspective);
+  priv->projection_offset = offset;
+  gthree_camera_update (GTHREE_CAMERA (perspective));
 }
