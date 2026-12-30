@@ -354,6 +354,37 @@ texture_transform (Fixture *fixture, gconstpointer data)
 }
 
 static void
+background_texture_transform (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  const guint8 pixels[][4] = { { 255, 0, 0, 255 }, { 0, 255, 0, 255 } };
+  g_autoptr(GthreeTexture) texture = gthree_texture_new_from_memory (
+      &pixels[0][0], 2, 1, 8, GTHREE_MEMORY_FORMAT_R8G8B8A8, 0, NULL, NULL);
+  gthree_texture_set_min_filter (texture, GTHREE_FILTER_NEAREST);
+  gthree_texture_set_mag_filter (texture, GTHREE_FILTER_NEAREST);
+  gthree_texture_set_generate_mipmaps (texture, FALSE);
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_scene_set_background_texture (scene, texture);
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0, 1));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+
+  for (int i = 0; i < 2; i++)
+    {
+      graphene_vec2_t offset;
+      gthree_texture_set_offset (texture, graphene_vec2_init (&offset, i * 0.5f, 0));
+      g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, NULL));
+      guint8 actual[4];
+      glReadPixels (1, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, actual);
+      g_assert_cmpmem (actual, sizeof actual, pixels[i], sizeof pixels[i]);
+    }
+}
+
+static void
 point_shadows (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -804,6 +835,8 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/render-regressions/texture-transform", Fixture, NULL, setup, texture_transform,
               teardown);
+  g_test_add ("/render-regressions/background-texture-transform", Fixture, NULL, setup,
+              background_texture_transform, teardown);
   g_test_add ("/render-regressions/point-shadows/pcf", Fixture,
               GINT_TO_POINTER (GTHREE_SHADOW_MAP_TYPE_PCF), setup, point_shadows, teardown);
   g_test_add ("/render-regressions/point-shadows/basic", Fixture,

@@ -144,22 +144,19 @@ gthree_background_update (GthreeBackground *background, GthreeScene *scene, Gthr
           background->plane = plane_mesh;
         }
 
+      GthreeMaterial *material = gthree_mesh_get_material (background->plane, 0);
+      GthreeUniforms *uniforms = gthree_shader_get_uniforms (gthree_material_get_shader (material));
+      graphene_matrix_t transform;
+
       if (background->texture != bg_texture)
         {
-          GthreeMaterial *material = gthree_mesh_get_material (background->plane, 0);
-          GthreeShader *shader = gthree_material_get_shader (material);
-          GthreeUniforms *uniforms = gthree_shader_get_uniforms (shader);
-          GthreeUniform *uni = gthree_uniforms_lookup (uniforms, GTHREE_QUARK (t2D));
-          g_assert (uni != NULL);
-
-          gthree_uniform_set_texture (uni, bg_texture);
-          g_clear_object (&background->texture);
-          background->texture = g_object_ref (bg_texture);
-
-          /* TODO: Handle uvTransform for texture */
-
+          gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (t2D), bg_texture);
+          g_set_object (&background->texture, bg_texture);
           gthree_material_set_needs_update (material);
         }
+
+      gthree_texture_get_uv_transform (bg_texture, &transform);
+      gthree_uniforms_setq_matrix3 (uniforms, GTHREE_QUARK (uvTransform), &transform);
 
       bg_mesh = background->plane;
     }
