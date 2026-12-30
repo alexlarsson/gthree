@@ -76,6 +76,8 @@ typedef struct {
   gboolean visible;
   gboolean cast_shadow;
   gboolean receive_shadow;
+  GthreeMaterial *custom_depth_material;
+  GthreeMaterial *custom_distance_material;
   guint32 layer_mask;
 
   BeforeRenderCallback *before_render_cb;
@@ -210,6 +212,9 @@ gthree_object_dispose (GObject *obj)
 
   if (priv->parent != NULL)
     gthree_object_remove_child (priv->parent, object);
+
+  g_clear_object (&priv->custom_depth_material);
+  g_clear_object (&priv->custom_distance_material);
 
   /* parent must be gone at this point */
   g_assert (priv->parent == NULL);
@@ -453,6 +458,65 @@ gthree_object_set_cast_shadow (GthreeObject *object, gboolean cast_shadow)
     return;
 
   priv->cast_shadow = cast_shadow;
+}
+
+/**
+ * gthree_object_get_custom_depth_material:
+ * @object: a scene object
+ *
+ * Returns: (transfer none) (nullable): the material override for directional and spot shadows
+ */
+GthreeMaterial *
+gthree_object_get_custom_depth_material (GthreeObject *object)
+{
+  GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
+
+  return priv->custom_depth_material;
+}
+
+/**
+ * gthree_object_set_custom_depth_material:
+ * @object: a scene object
+ * @material: (nullable): a material for directional and spot shadow passes
+ *
+ * Use this to reproduce vertex deformation or alpha testing from a custom
+ * visible shader in the shadow pass. %NULL restores the generated material.
+ */
+void
+gthree_object_set_custom_depth_material (GthreeObject *object, GthreeMaterial *material)
+{
+  GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
+
+  g_set_object (&priv->custom_depth_material, material);
+}
+
+/**
+ * gthree_object_get_custom_distance_material:
+ * @object: a scene object
+ *
+ * Returns: (transfer none) (nullable): the material override for point shadows
+ */
+GthreeMaterial *
+gthree_object_get_custom_distance_material (GthreeObject *object)
+{
+  GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
+
+  return priv->custom_distance_material;
+}
+
+/**
+ * gthree_object_set_custom_distance_material:
+ * @object: a scene object
+ * @material: (nullable): a material for point light shadow passes
+ *
+ * %NULL restores the generated material.
+ */
+void
+gthree_object_set_custom_distance_material (GthreeObject *object, GthreeMaterial *material)
+{
+  GthreeObjectPrivate *priv = gthree_object_get_instance_private (object);
+
+  g_set_object (&priv->custom_distance_material, material);
 }
 
 gboolean

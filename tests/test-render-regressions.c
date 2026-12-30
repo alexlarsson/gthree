@@ -445,6 +445,30 @@ point_shadows (Fixture *fixture, gconstpointer data)
                        gthree_render_target_get_width (map));
       g_assert_cmpfloat (gthree_camera_get_far (gthree_light_shadow_get_camera (shadow)), ==, 10);
     }
+
+  g_autoptr(GthreeShader) discard_shader =
+                gthree_shader_new (NULL, NULL, vertex, "void main() { discard; }");
+  g_autoptr(GthreeShaderMaterial) discard = gthree_shader_material_new (discard_shader);
+  GthreeObject *caster = g_ptr_array_index (casters, 0);
+  gthree_object_set_cast_shadow (caster, TRUE);
+  gthree_object_set_custom_distance_material (caster, GTHREE_MATERIAL (discard));
+  graphene_vec3_t coordinate;
+  graphene_vec3_init_from_float (&coordinate, directions[0]);
+  graphene_vec3_scale (&coordinate, 3, &coordinate);
+  gthree_uniforms_set_vec3 (uniforms, "probeCoord", &coordinate);
+  guint8 pixel[4];
+  g_autoptr(GError) error = NULL;
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (pixel[0], ==, 255);
+
+  gthree_object_set_custom_distance_material (caster, NULL);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (pixel[0], ==, 0);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
 static void

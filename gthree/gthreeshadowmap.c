@@ -55,87 +55,70 @@ gthree_shadow_map_clear (GthreeShadowMap *shadows)
 #define SHADER_MAP_MORPHING_FLAG (1 << 0)
 #define SHADER_MAP_SKINNING_FLAG (1 << 1)
 
+static void
+ensure_depth_materials (GthreeShadowMap *shadows)
+{
+  if (shadows->depth_materials)
+    return;
+
+  shadows->depth_materials = g_ptr_array_new_with_free_func (g_object_unref);
+  shadows->distance_materials = g_ptr_array_new_with_free_func (g_object_unref);
+
+  for (int i = 0; i < 4; i++)
+    {
+      gboolean useMorphing = (i & SHADER_MAP_MORPHING_FLAG) != 0;
+      gboolean useSkinning = (i & SHADER_MAP_SKINNING_FLAG) != 0;
+
+      GthreeMeshDepthMaterial *m = gthree_mesh_depth_material_new ();
+      gthree_mesh_depth_material_set_depth_packing_format (m, GTHREE_DEPTH_PACKING_FORMAT_RGBA);
+
+      gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (m), useMorphing);
+      gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (m), useSkinning);
+      g_ptr_array_add (shadows->depth_materials, m);
+
+      GthreeMeshDistanceMaterial *m2 = gthree_mesh_distance_material_new ();
+      gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (m2), useMorphing);
+      gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (m2), useSkinning);
+      g_ptr_array_add (shadows->distance_materials, m2);
+    }
+}
+
 static GthreeMaterial *
 get_depth_material (GthreeShadowMap *shadows,
                     GthreeObject *object,
                     GthreeGeometry *geometry,
                     GthreeMaterial *material,
-                    gboolean isPointLight,
-                    const graphene_vec3_t *lightPositionWorld,
-                    float shadowCameraNear,
-                    float shadowCameraFar)
+                    gboolean point,
+                    const graphene_vec3_t *light_position,
+                    GthreeCamera *camera)
 {
-  GthreeMaterial *result = NULL;
-  GthreeMaterial *customMaterial = NULL;
-  GPtrArray *materialVariants = NULL;
+  GthreeMaterial *custom = point ? gthree_object_get_custom_distance_material (object)
+                                 : gthree_object_get_custom_depth_material (object);
+  g_autoptr(GthreeMaterial) result = NULL;
 
-  if (shadows->depth_materials == NULL)
-    {
-      shadows->depth_materials = g_ptr_array_new_with_free_func (g_object_unref);
-      shadows->distance_materials = g_ptr_array_new_with_free_func (g_object_unref);
-
-      for (int i = 0; i < 4; i++)
-        {
-          gboolean useMorphing = (i & SHADER_MAP_MORPHING_FLAG) != 0;
-          gboolean useSkinning = (i & SHADER_MAP_SKINNING_FLAG) != 0;
-
-          GthreeMeshDepthMaterial *m = gthree_mesh_depth_material_new ();
-          gthree_mesh_depth_material_set_depth_packing_format (m, GTHREE_DEPTH_PACKING_FORMAT_RGBA);
-
-          gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (m), useMorphing);
-          gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (m), useSkinning);
-          g_ptr_array_add (shadows->depth_materials, m);
-
-          GthreeMeshDistanceMaterial *m2 = gthree_mesh_distance_material_new ();
-          gthree_mesh_material_set_morph_targets (GTHREE_MESH_MATERIAL (m2), useMorphing);
-          gthree_mesh_material_set_skinning (GTHREE_MESH_MATERIAL (m2), useSkinning);
-          g_ptr_array_add (shadows->distance_materials, m2);
-        }
-    }
-
-  materialVariants = shadows->depth_materials;
-#ifdef TODO
-  var customMaterial = object.customDepthMaterial;
-#endif
-
-  if (isPointLight)
-    {
-      materialVariants = shadows->distance_materials;
-#ifdef TODO
-      customMaterial = object.customDistanceMaterial;
-#endif
-    }
-
-  if (!customMaterial)
-    {
-      gboolean useMorphing = FALSE;
-      gboolean useSkinning = FALSE;
-      int variantIndex = 0;
-
-      if (GTHREE_IS_MESH_MATERIAL (material) &&
-          gthree_mesh_material_get_morph_targets (GTHREE_MESH_MATERIAL (material)))
-        {
-          GPtrArray *morphPosition = gthree_geometry_get_morph_attributes (geometry, "position");
-          useMorphing = morphPosition != NULL && morphPosition->len > 0;
-        }
-
-      if (GTHREE_IS_SKINNED_MESH (object) && GTHREE_IS_MESH_MATERIAL (material) &&
-          !gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material)))
-        g_warning ("GThreeSkinnedMesh with material.skinning set to false: %p", object);
-
-      useSkinning = GTHREE_IS_SKINNED_MESH (object) && GTHREE_IS_MESH_MATERIAL (material) &&
-                    gthree_mesh_material_get_skinning (GTHREE_MESH_MATERIAL (material));
-
-      if (useMorphing)
-        variantIndex |= SHADER_MAP_MORPHING_FLAG;
-      if (useSkinning)
-        variantIndex |= SHADER_MAP_SKINNING_FLAG;
-
-      result = g_ptr_array_index (materialVariants, variantIndex);
-    }
+  if (custom)
+    result = g_object_ref (custom);
   else
     {
-      result = customMaterial;
+      ensure_depth_materials (shadows);
+      int variant = 0;
+      if (GTHREE_IS_MESH_MATERIAL (material))
+        {
+          GthreeMeshMaterial *mesh_material = GTHREE_MESH_MATERIAL (material);
+          GPtrArray *morphs = gthree_geometry_get_morph_attributes (geometry, "position");
+          if (gthree_mesh_material_get_morph_targets (mesh_material) && morphs && morphs->len > 0)
+            variant |= SHADER_MAP_MORPHING_FLAG;
+          if (GTHREE_IS_SKINNED_MESH (object))
+            {
+              if (gthree_mesh_material_get_skinning (mesh_material))
+                variant |= SHADER_MAP_SKINNING_FLAG;
+              else
+                g_warning ("GthreeSkinnedMesh with material.skinning set to false: %p", object);
+            }
+        }
+
+      GPtrArray *variants = point ? shadows->distance_materials : shadows->depth_materials;
+      result = g_object_ref (g_ptr_array_index (variants, variant));
     }
 
   gthree_material_set_is_visible (result, gthree_material_get_is_visible (material));
@@ -157,19 +140,27 @@ get_depth_material (GthreeShadowMap *shadows,
   if (g_object_class_find_property (klass, "displacement-map"))
     g_object_get (material, "displacement-map", &displacement_map, "displacement-scale",
                   &displacement_scale, "displacement-bias", &displacement_bias, NULL);
-  g_object_set (result, "map", map, "alpha-map", alpha_map, "displacement-map", displacement_map,
-                "displacement-scale", displacement_scale, "displacement-bias", displacement_bias,
-                NULL);
+  GObjectClass *result_class = G_OBJECT_GET_CLASS (result);
+  if (g_object_class_find_property (result_class, "map"))
+    g_object_set (result, "map", map, NULL);
+  if (g_object_class_find_property (result_class, "alpha-map"))
+    g_object_set (result, "alpha-map", alpha_map, NULL);
+  if (g_object_class_find_property (result_class, "displacement-map"))
+    g_object_set (result, "displacement-map", displacement_map, "displacement-scale",
+                  displacement_scale, "displacement-bias", displacement_bias, NULL);
   if (alpha_test != gthree_material_get_alpha_test (result))
     gthree_material_set_alpha_test (result, alpha_test);
 
   gboolean wireframe = GTHREE_IS_MESH_MATERIAL (material) &&
                        gthree_mesh_material_get_is_wireframe (GTHREE_MESH_MATERIAL (material));
-  gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (result), wireframe);
-  if (wireframe)
-    gthree_mesh_material_set_wireframe_line_width (
-        GTHREE_MESH_MATERIAL (result),
-        gthree_mesh_material_get_wireframe_line_width (GTHREE_MESH_MATERIAL (material)));
+  if (GTHREE_IS_MESH_MATERIAL (result))
+    {
+      gthree_mesh_material_set_is_wireframe (GTHREE_MESH_MATERIAL (result), wireframe);
+      if (wireframe)
+        gthree_mesh_material_set_wireframe_line_width (
+            GTHREE_MESH_MATERIAL (result),
+            gthree_mesh_material_get_wireframe_line_width (GTHREE_MESH_MATERIAL (material)));
+    }
 
   GthreeShadowSide shadow_side = gthree_material_get_shadow_side (material);
   GthreeSide side = gthree_material_get_side (material);
@@ -183,26 +174,29 @@ get_depth_material (GthreeShadowMap *shadows,
   gboolean clip = gthree_material_get_clip_shadows (material);
   gthree_material_set_clip_shadows (result, clip);
   GArray *planes = gthree_material_get_clipping_planes (result);
-  g_array_set_size (planes, 0);
-  if (clip)
+  if (result != material)
     {
-      GArray *source = gthree_material_get_clipping_planes (material);
-      g_array_append_vals (planes, source->data, source->len);
-      gthree_material_set_clip_intersection (result,
-                                             gthree_material_get_clip_intersection (material));
+      g_array_set_size (planes, 0);
+      if (clip)
+        {
+          GArray *source = gthree_material_get_clipping_planes (material);
+          g_array_append_vals (planes, source->data, source->len);
+          gthree_material_set_clip_intersection (result,
+                                                 gthree_material_get_clip_intersection (material));
+        }
     }
 
-  if (isPointLight && GTHREE_IS_MESH_DISTANCE_MATERIAL (result))
+  if (point && GTHREE_IS_MESH_DISTANCE_MATERIAL (result))
     {
       gthree_mesh_distance_material_set_reference_point (GTHREE_MESH_DISTANCE_MATERIAL (result),
-                                                         lightPositionWorld);
+                                                         light_position);
       gthree_mesh_distance_material_set_near_distance (GTHREE_MESH_DISTANCE_MATERIAL (result),
-                                                       shadowCameraNear);
+                                                       gthree_camera_get_near (camera));
       gthree_mesh_distance_material_set_far_distance (GTHREE_MESH_DISTANCE_MATERIAL (result),
-                                                      shadowCameraFar);
+                                                      gthree_camera_get_far (camera));
     }
 
-  return result;
+  return g_steal_pointer (&result);
 }
 
 static void
@@ -252,10 +246,9 @@ shadow_map_render_object (GthreeShadowMap *shadows,
                   if (!material || !gthree_material_get_is_visible (material))
                     continue;
 
-                  GthreeMaterial *depth_material = get_depth_material (
+                  g_autoptr(GthreeMaterial) depth_material = get_depth_material (
                       shadows, object, geometry, material, is_point_light, _lightPositionWorld,
-                      gthree_camera_get_near (shadow_camera),
-                      gthree_camera_get_far (shadow_camera));
+                      shadow_camera);
                   GthreeRenderListItem item = { object, geometry, depth_material, group };
                   shadows->draw_item (renderer, shadow_camera, NULL, depth_material, &item);
                 }
