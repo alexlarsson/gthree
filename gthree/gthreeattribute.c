@@ -4,6 +4,7 @@
 #include "gthreeattribute.h"
 #include "gthreeprivate.h"
 #include "gthreeenums.h"
+#include "gthreeloader.h"
 
 /**
  * GthreeAttribute:
@@ -1769,43 +1770,61 @@ static struct {
 } attribute_type_names[] = {
   { "Int8Array", GTHREE_ATTRIBUTE_TYPE_INT8 },     { "Uint8Array", GTHREE_ATTRIBUTE_TYPE_UINT8 },
   { "Int16Array", GTHREE_ATTRIBUTE_TYPE_INT16 },   { "Uint16Array", GTHREE_ATTRIBUTE_TYPE_UINT16 },
+  { "Int32Array", GTHREE_ATTRIBUTE_TYPE_INT32 },   { "Uint32Array", GTHREE_ATTRIBUTE_TYPE_UINT32 },
   { "Int132rray", GTHREE_ATTRIBUTE_TYPE_INT32 },   { "Uint132rray", GTHREE_ATTRIBUTE_TYPE_UINT32 },
   { "Float32Array", GTHREE_ATTRIBUTE_TYPE_FLOAT }, { "Float64Array", GTHREE_ATTRIBUTE_TYPE_DOUBLE },
 };
 
 GthreeAttribute *
-gthree_attribute_parse_json (JsonObject *attr, const char *name)
+gthree_attribute_parse_json (JsonObject *attr, const char *name, int default_item_size,
+                             GError **error)
 {
+  if (!attr)
+    {
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                   "Missing BufferGeometry attribute '%s'", name);
+      return NULL;
+    }
+
   gint64 item_size;
   const gchar *typename;
   int type = -1;
   g_autoptr(GthreeAttribute) attribute = NULL;
-  JsonArray *array;
   gboolean normalized = FALSE;
-  int i, len;
 
-  item_size = json_object_get_int_member (attr, "itemSize");
-
-  typename = json_object_get_string_member (attr, "type");
-  for (i = 0; i < G_N_ELEMENTS (attribute_type_names); i++)
+  JsonNode *type_node = json_object_get_member (attr, "type");
+  typename = type_node && json_node_get_value_type (type_node) == G_TYPE_STRING
+                 ? json_node_get_string (type_node)
+                 : NULL;
+  for (guint i = 0; i < G_N_ELEMENTS (attribute_type_names); i++)
     {
-      if (strcmp (typename, attribute_type_names[i].name) == 0)
+      if (g_strcmp0 (typename, attribute_type_names[i].name) == 0)
         {
           type = attribute_type_names[i].type;
           break;
         }
     }
-  g_assert (type != -1);
+  JsonNode *array_node = json_object_get_member (attr, "array");
+  JsonArray *array =
+      array_node && JSON_NODE_HOLDS_ARRAY (array_node) ? json_node_get_array (array_node) : NULL;
+  guint len = array ? json_array_get_length (array) : 0;
+  item_size = json_object_has_member (attr, "itemSize")
+                  ? json_object_get_int_member (attr, "itemSize")
+                  : default_item_size;
+  if (type == -1 || !array || item_size <= 0 || item_size > G_MAXINT ||
+      len > G_MAXINT || len % item_size != 0)
+    {
+      g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                   "Invalid or unsupported BufferGeometry attribute '%s'", name);
+      return NULL;
+    }
 
-  item_size = json_object_get_int_member (attr, "itemSize");
   if (json_object_has_member (attr, "normalized"))
     normalized = json_object_get_boolean_member (attr, "normalized");
 
-  array = json_object_get_array_member (attr, "array");
-  len = json_array_get_length (array);
-
   attribute = gthree_attribute_new (name, type, len / item_size, item_size, normalized);
 
+  guint i;
   switch (type)
     {
       case GTHREE_ATTRIBUTE_TYPE_INT8: {

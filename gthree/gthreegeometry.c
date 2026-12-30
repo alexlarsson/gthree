@@ -4,6 +4,7 @@
 #include "gthreegeometry.h"
 #include "gthreeprivate.h"
 #include "gthreelinebasicmaterial.h"
+#include "gthreeloader.h"
 #include "gthreeobjectprivate.h"
 #include "gthreeattribute.h"
 #include "gthreerawtexture.h"
@@ -1166,7 +1167,7 @@ parse_sphere (JsonObject *obj, graphene_sphere_t *sphere)
 }
 
 GthreeGeometry *
-gthree_geometry_parse_json (JsonObject *root)
+gthree_geometry_parse_json (JsonObject *root, GError **error)
 {
   JsonObject *data, *attributes = NULL;
   JsonArray *groups = NULL;
@@ -1187,7 +1188,9 @@ gthree_geometry_parse_json (JsonObject *root)
 
   if (index_j != NULL)
     {
-      g_autoptr(GthreeAttribute) index = gthree_attribute_parse_json (index_j, "index");
+      g_autoptr(GthreeAttribute) index = gthree_attribute_parse_json (index_j, "index", 1, error);
+      if (!index)
+        return NULL;
       gthree_geometry_set_index (geometry, index);
     }
 
@@ -1205,12 +1208,73 @@ gthree_geometry_parse_json (JsonObject *root)
         {
           const char *name = l->data;
           JsonObject *attribute_j = json_object_get_object_member (attributes, name);
-          g_autoptr(GthreeAttribute) attribute = gthree_attribute_parse_json (attribute_j, name);
+          g_autoptr(GthreeAttribute) attribute =
+              gthree_attribute_parse_json (attribute_j, name, 0, error);
+          if (!attribute)
+            return NULL;
           gthree_geometry_add_attribute (geometry, name, attribute);
         }
     }
 
-  // TODO: Handle json.data.morphAttributes
+  JsonNode *morph_node = json_object_get_member (data, "morphAttributes");
+  if (morph_node)
+    {
+      if (!JSON_NODE_HOLDS_OBJECT (morph_node))
+        {
+          g_set_error_literal (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                               "Invalid BufferGeometry morphAttributes");
+          return NULL;
+        }
+
+      JsonObject *morph_attributes = json_node_get_object (morph_node);
+      g_autoptr(GList) members = json_object_get_members (morph_attributes);
+
+      for (GList *l = members; l != NULL; l = l->next)
+        {
+          const char *semantic = l->data;
+          JsonNode *list = json_object_get_member (morph_attributes, semantic);
+
+          if (!JSON_NODE_HOLDS_ARRAY (list))
+            {
+              g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                           "Invalid BufferGeometry morph attribute list '%s'", semantic);
+              return NULL;
+            }
+
+          JsonArray *targets = json_node_get_array (list);
+          for (guint i = 0; i < json_array_get_length (targets); i++)
+            {
+              JsonNode *entry = json_array_get_element (targets, i);
+              if (!JSON_NODE_HOLDS_OBJECT (entry))
+                {
+                  g_set_error (error, GTHREE_LOADER_ERROR, GTHREE_LOADER_ERROR_INVALID_DATA,
+                               "Invalid BufferGeometry morph attribute '%s' at index %u", semantic,
+                               i);
+                  return NULL;
+                }
+
+              JsonObject *target = json_node_get_object (entry);
+              JsonNode *name_node = json_object_get_member (target, "name");
+              const char *name = name_node && json_node_get_value_type (name_node) == G_TYPE_STRING
+                                     ? json_node_get_string (name_node) : NULL;
+              g_autofree char *index_name = NULL;
+              if (!name || !*name)
+                {
+                  index_name = g_strdup_printf ("%u", i);
+                  name = index_name;
+                }
+              g_autoptr(GthreeAttribute) attribute =
+                  gthree_attribute_parse_json (target, name, 0, error);
+              if (!attribute)
+                return NULL;
+              gthree_geometry_add_morph_attribute (geometry, semantic, attribute);
+            }
+        }
+    }
+
+  if (json_object_has_member (data, "morphTargetsRelative"))
+    gthree_geometry_set_morph_targets_relative (
+        geometry, json_object_get_boolean_member (data, "morphTargetsRelative"));
 
   if (json_object_has_member (data, "groups"))
     groups = json_object_get_array_member (data, "groups");

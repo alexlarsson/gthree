@@ -4471,5 +4471,5 @@ gthree_load_geometry_from_json (const char *data, GError **error)
       return NULL;
     }
 
-  return gthree_geometry_parse_json (root_obj);
+  return gthree_geometry_parse_json (root_obj, error);
 }

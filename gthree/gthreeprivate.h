@@ -400,7 +400,7 @@ int gthree_geometry_get_morph_texture_height (GthreeGeometry *geometry);
 int gthree_geometry_get_morph_target_count (GthreeGeometry *geometry);
 int gthree_geometry_get_morph_texture_stride (GthreeGeometry *geometry);
 
-GthreeGeometry *gthree_geometry_parse_json (JsonObject *object);
+GthreeGeometry *gthree_geometry_parse_json (JsonObject *object, GError **error);
 void gthree_geometry_update (GthreeGeometry *geometry, GthreeRenderer *renderer);
 void gthree_geometry_fill_render_list (GthreeGeometry *geometry,
                                        GthreeRenderList *list,
@@ -453,7 +453,10 @@ graphene_matrix_t *gthree_camera_get_projection_matrix_for_write (GthreeCamera *
 
 void gthree_object_print_tree (GthreeObject *object, int depth);
 
-GthreeAttribute *gthree_attribute_parse_json (JsonObject *root, const char *name);
+GthreeAttribute *gthree_attribute_parse_json (JsonObject *root,
+                                              const char *name,
+                                              int default_item_size,
+                                              GError **error);
 
 /* These are valid when realized */
 int gthree_attribute_get_gl_buffer (GthreeAttribute *attribute, GthreeRenderer *renderer);

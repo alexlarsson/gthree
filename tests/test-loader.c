@@ -32,6 +32,33 @@ parse_fixture (JsonParser *parser)
 }
 
 static void
+morph_geometry_json (void)
+{
+  const char *json =
+      "{\"metadata\":{\"type\":\"BufferGeometry\"},\"data\":{"
+      "\"index\":{\"type\":\"Uint32Array\",\"array\":[0,1,2]},"
+      "\"attributes\":{\"position\":{\"itemSize\":3,\"type\":\"Float32Array\","
+      "\"array\":[0,0,0,1,0,0,0,1,0]}},"
+      "\"morphTargetsRelative\":true,\"morphAttributes\":{\"position\":["
+      "{\"itemSize\":3,\"type\":\"Float32Array\",\"array\":[1,0,0,1,0,0,1,0,0],\"name\":\"slide\"},"
+      "{\"itemSize\":3,\"type\":\"Float32Array\",\"array\":[0,1,0,0,1,0,0,1,0]}]}}}";
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeGeometry) geometry = gthree_load_geometry_from_json (json, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (geometry);
+  g_assert_cmpuint (gthree_attribute_peek_uint32 (gthree_geometry_get_index (geometry))[2], ==, 2);
+  g_assert_true (gthree_geometry_get_morph_targets_relative (geometry));
+  GPtrArray *targets = gthree_geometry_get_morph_attributes (geometry, "position");
+  g_assert_nonnull (targets);
+  g_assert_cmpuint (targets->len, ==, 2);
+  GthreeAttribute *first = g_ptr_array_index (targets, 0);
+  GthreeAttribute *second = g_ptr_array_index (targets, 1);
+  g_assert_cmpstr (gthree_attribute_get_name (first), ==, "slide");
+  g_assert_cmpstr (gthree_attribute_get_name (second), ==, "1");
+  g_assert_cmpfloat (gthree_attribute_peek_float (first)[0], ==, 1);
+}
+
+static void
 morph_hierarchy (gconstpointer data)
 {
   gboolean multiple_primitives = GPOINTER_TO_INT (data);
@@ -1653,6 +1680,7 @@ main (int argc, char **argv)
   g_test_add_func ("/loader/texture-names", texture_names);
   g_test_add_func ("/loader/webp-texture", webp_texture);
   g_test_add_func ("/loader/texture-transform", texture_transform);
+  g_test_add_func ("/loader/morph-geometry-json", morph_geometry_json);
   g_test_add_func ("/loader/hdr/decode", hdr_decode);
   g_test_add_func ("/loader/hdr/invalid", hdr_invalid);
   g_test_add_data_func ("/loader/morph-hierarchy", GINT_TO_POINTER (FALSE), morph_hierarchy);
