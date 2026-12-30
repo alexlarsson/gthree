@@ -174,11 +174,6 @@ gthree_skeleton_pose (GthreeSkeleton *skeleton)
         {
           gthree_object_set_matrix (GTHREE_OBJECT (bone), bone_matrix_world);
         }
-
-      //TODO:
-      // bone.matrix.decompose( bone.position, bone.quaternion, bone.scale );
-      // This should happen in gthree_object_set_world_matrix ()
-      g_warning ("not supporting matrix decomposition");
     }
 }
 
