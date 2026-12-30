@@ -1297,6 +1297,42 @@ closed_tube_seam (void)
     }
 }
 
+static GthreeShape *
+new_test_shape (void)
+{
+  const graphene_point_t outer[] = {
+    { 0, 0 }, { 8, 0 }, { 8, 6 }, { 5, 6 }, { 5, 3 }, { 3, 3 }, { 3, 6 }, { 0, 6 }, { 0, 0 },
+  };
+  const graphene_point_t hole1[] = { { 1, 1 }, { 2, 1 }, { 2, 2 }, { 1, 2 } };
+  const graphene_point_t hole2[] = { { 5, 1 }, { 7, 1 }, { 7, 2 }, { 5, 2 } };
+  GthreeShape *shape = gthree_shape_new (outer, G_N_ELEMENTS (outer));
+  g_assert_true (gthree_shape_add_hole (shape, hole1, G_N_ELEMENTS (hole1)));
+  g_assert_true (gthree_shape_add_hole (shape, hole2, G_N_ELEMENTS (hole2)));
+  return shape;
+}
+
+static void
+shape_triangulation (void)
+{
+  g_autoptr(GthreeShape) shape = new_test_shape ();
+  g_autoptr(GthreeGeometry) flat = gthree_geometry_new_shape (shape);
+  g_assert_nonnull (flat);
+  GthreeAttribute *positions = gthree_geometry_get_position (flat);
+  GthreeAttribute *indices = gthree_geometry_get_index (flat);
+  float area = 0;
+  for (int i = 0; i < gthree_attribute_get_count (indices); i += 3)
+    {
+      graphene_point3d_t a, b, c;
+      gthree_attribute_get_point3d (positions, gthree_attribute_get_uint (indices, i), &a);
+      gthree_attribute_get_point3d (positions, gthree_attribute_get_uint (indices, i + 1), &b);
+      gthree_attribute_get_point3d (positions, gthree_attribute_get_uint (indices, i + 2), &c);
+      float triangle = ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2;
+      g_assert_cmpfloat (triangle, >, 0);
+      area += triangle;
+    }
+  g_assert_cmpfloat (area, ==, 39);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1314,6 +1350,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/polyhedron", polyhedron_geometry);
   g_test_add_func ("/geometry/outlines", geometry_outlines);
   g_test_add_func ("/geometry/closed-tube-seam", closed_tube_seam);
+  g_test_add_func ("/geometry/shape-triangulation", shape_triangulation);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",

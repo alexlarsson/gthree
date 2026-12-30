@@ -128,6 +128,27 @@ GthreeGeometry *gthree_geometry_new_torus_knot (float radius,
                                                 int p,
                                                 int q);
 
+typedef struct _GthreeShape GthreeShape;
+
+#define GTHREE_TYPE_SHAPE (gthree_shape_get_type ())
+
+GTHREE_API
+GType gthree_shape_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreeShape *gthree_shape_new (const graphene_point_t *points, int n_points);
+GTHREE_API
+GthreeShape *gthree_shape_copy (const GthreeShape *shape);
+GTHREE_API
+void gthree_shape_free (GthreeShape *shape);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeShape, gthree_shape_free)
+
+GTHREE_API
+gboolean gthree_shape_add_hole (GthreeShape *shape, const graphene_point_t *points, int n_points);
+
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_shape (GthreeShape *shape);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_shape_full (GthreeShape *const *shapes, int n_shapes);
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_tube (const graphene_point3d_t *points,
                                           int n_points,
