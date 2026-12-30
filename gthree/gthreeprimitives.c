@@ -952,7 +952,7 @@ gthree_geometry_new_lathe (const graphene_point_t *points,
 }
 
 static void
-polyhedron_getVertexByIndex (float *vertices, int n_vertices, int index, graphene_vec3_t *vertex)
+polyhedron_getVertexByIndex (const float *vertices, int index, graphene_vec3_t *vertex)
 {
   int stride = index * 3;
 
@@ -964,9 +964,8 @@ polyhedron_subdivideFace (GArray *positions,
                           const graphene_vec3_t *a,
                           const graphene_vec3_t *b,
                           const graphene_vec3_t *c,
-                          int detail)
+                          int cols)
 {
-  int cols = 1 << detail;
   int size = cols + 1;
   // we use this multidimensional array as a data structure for creating the subdivision
   g_autofree graphene_vec3_t *v = g_new0 (graphene_vec3_t, size * size);
@@ -1018,12 +1017,11 @@ polyhedron_subdivideFace (GArray *positions,
 }
 
 static void
-polyhedron_subdivide (float *vertices,
-                      int n_vertices,
-                      int *indices,
+polyhedron_subdivide (const float *vertices,
+                      const int *indices,
                       int n_indices,
                       GArray *positions,
-                      int detail)
+                      int cols)
 {
   graphene_vec3_t a, b, c;
 
@@ -1031,12 +1029,12 @@ polyhedron_subdivide (float *vertices,
   for (int i = 0; i < n_indices; i += 3)
     {
       // get the vertices of the face
-      polyhedron_getVertexByIndex (vertices, n_vertices, indices[i + 0], &a);
-      polyhedron_getVertexByIndex (vertices, n_vertices, indices[i + 1], &b);
-      polyhedron_getVertexByIndex (vertices, n_vertices, indices[i + 2], &c);
+      polyhedron_getVertexByIndex (vertices, indices[i + 0], &a);
+      polyhedron_getVertexByIndex (vertices, indices[i + 1], &b);
+      polyhedron_getVertexByIndex (vertices, indices[i + 2], &c);
 
       // perform subdivision
-      polyhedron_subdivideFace (positions, &a, &b, &c, detail);
+      polyhedron_subdivideFace (positions, &a, &b, &c, cols);
     }
 }
 
@@ -1180,25 +1178,21 @@ polyhedron_generateUVs (GArray *points, GArray *uvs)
 }
 
 static GthreeGeometry *
-gthree_geometry_new_polyhedron (float *vertices,
-                                int n_vertices,
-                                int *indices,
-                                int n_indices,
-                                float radius,
-                                int detail)
+build_polyhedron (const float *vertices, const int *indices, int n_indices, float radius, int cols)
 {
   GthreeGeometry *geometry;
   GArray *positions, *uvs;
 
+  g_return_val_if_fail (
+      cols > 0 && cols < G_MAXINT && (guint64) cols * cols <= G_MAXINT / 3 / n_indices, NULL);
+
   positions = g_array_new (FALSE, FALSE, sizeof (float));
   uvs = g_array_new (FALSE, FALSE, sizeof (float));
 
-  geometry = g_object_new (gthree_geometry_get_type (), NULL);
-
-  // default buffer data
+  geometry = gthree_geometry_new ();
 
   // the subdivision creates the vertex buffer data
-  polyhedron_subdivide (vertices, n_vertices, indices, n_indices, positions, detail);
+  polyhedron_subdivide (vertices, indices, n_indices, positions, cols);
 
   // all vertices should lie on a conceptual sphere with a given radius
   polyhedron_appplyRadius (positions, radius);
@@ -1210,7 +1204,7 @@ gthree_geometry_new_polyhedron (float *vertices,
   add_positionv (geometry, positions);
   add_uvv (geometry, uvs);
 
-  if (detail == 0)
+  if (cols == 1)
     {
       gthree_geometry_compute_vertex_normals (geometry);
       g_array_unref (positions); // Don't reuse
@@ -1222,7 +1216,39 @@ gthree_geometry_new_polyhedron (float *vertices,
     }
 
   return geometry;
-};
+}
+
+/**
+ * gthree_geometry_new_polyhedron:
+ * @vertices: (array length=n_coordinates): packed XYZ vertex coordinates
+ * @n_coordinates: the number of floats in @vertices
+ * @indices: (array length=n_indices): vertex indices in groups of three
+ * @n_indices: the number of indices
+ * @radius: radius of the circumscribed sphere
+ * @detail: number of subdivisions along each triangle edge
+ *
+ * Projects a subdivided triangle mesh onto a sphere. Each input triangle
+ * becomes (detail + 1)² triangles.
+ *
+ * Returns: (transfer full) (nullable): the polyhedron, or %NULL for invalid input
+ */
+GthreeGeometry *
+gthree_geometry_new_polyhedron (const float *vertices,
+                                int n_coordinates,
+                                const int *indices,
+                                int n_indices,
+                                float radius,
+                                int detail)
+{
+  g_return_val_if_fail (vertices != NULL && n_coordinates >= 3 && n_coordinates % 3 == 0, NULL);
+  g_return_val_if_fail (indices != NULL && n_indices >= 3 && n_indices % 3 == 0, NULL);
+  g_return_val_if_fail (detail >= 0 && detail < G_MAXINT - 1, NULL);
+
+  for (int i = 0; i < n_indices; i++)
+    g_return_val_if_fail (indices[i] >= 0 && indices[i] < n_coordinates / 3, NULL);
+
+  return build_polyhedron (vertices, indices, n_indices, radius, detail + 1);
+}
 
 GthreeGeometry *
 gthree_geometry_new_dodecahedron (float radius, int detail)
@@ -1251,8 +1277,8 @@ gthree_geometry_new_dodecahedron (float radius, int detail)
                     4,  14, 12, 4,  12, 0,  4,  0,  8,  11, 9,  5,  11, 5,  19, 11, 19, 7,
                     19, 5,  14, 19, 14, 4,  19, 4,  17, 1,  12, 14, 1,  14, 5,  1,  5,  9 };
 
-  return gthree_geometry_new_polyhedron (vertices, G_N_ELEMENTS (vertices), indices,
-                                         G_N_ELEMENTS (indices), radius, detail);
+  g_return_val_if_fail (detail >= 0 && detail < 30, NULL);
+  return build_polyhedron (vertices, indices, G_N_ELEMENTS (indices), radius, 1 << detail);
 }
 
 GthreeGeometry *
@@ -1267,8 +1293,8 @@ gthree_geometry_new_icosahedron (float radius, int detail)
                     4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3,  9,  4, 3,  4,  2, 3, 2, 6, 3,
                     6, 8,  3,  8, 9,  4, 9, 5, 2, 4, 11, 6,  2, 10, 8,  6, 7, 9, 8, 1 };
 
-  return gthree_geometry_new_polyhedron (vertices, G_N_ELEMENTS (vertices), indices,
-                                         G_N_ELEMENTS (indices), radius, detail);
+  g_return_val_if_fail (detail >= 0 && detail < 30, NULL);
+  return build_polyhedron (vertices, indices, G_N_ELEMENTS (indices), radius, 1 << detail);
 }
 
 GthreeGeometry *
@@ -1278,8 +1304,8 @@ gthree_geometry_new_octahedron (float radius, int detail)
 
   int indices[] = { 0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 3, 1, 3, 4, 1, 4, 2 };
 
-  return gthree_geometry_new_polyhedron (vertices, G_N_ELEMENTS (vertices), indices,
-                                         G_N_ELEMENTS (indices), radius, detail);
+  g_return_val_if_fail (detail >= 0 && detail < 30, NULL);
+  return build_polyhedron (vertices, indices, G_N_ELEMENTS (indices), radius, 1 << detail);
 }
 
 GthreeGeometry *
@@ -1289,8 +1315,8 @@ gthree_geometry_new_tetrahedron (float radius, int detail)
 
   int indices[] = { 2, 1, 0, 0, 3, 2, 1, 3, 0, 2, 3, 1 };
 
-  return gthree_geometry_new_polyhedron (vertices, G_N_ELEMENTS (vertices), indices,
-                                         G_N_ELEMENTS (indices), radius, detail);
+  g_return_val_if_fail (detail >= 0 && detail < 30, NULL);
+  return build_polyhedron (vertices, indices, G_N_ELEMENTS (indices), radius, 1 << detail);
 }
 
 graphene_vec3_t *

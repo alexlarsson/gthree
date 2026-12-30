@@ -91,6 +91,13 @@ GthreeGeometry *gthree_geometry_new_lathe (const graphene_point_t *points,
                                            int segments,
                                            float phi_start,
                                            float phi_length);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_polyhedron (const float *vertices,
+                                                int n_coordinates,
+                                                const int *indices,
+                                                int n_indices,
+                                                float radius,
+                                                int detail);
 
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_dodecahedron (float radius, int detail);

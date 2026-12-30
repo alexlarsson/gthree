@@ -1237,6 +1237,19 @@ lathe_geometry (void)
   g_assert_cmpfloat (graphene_vec3_get_z (&n), ==, 1);
 }
 
+static void
+polyhedron_geometry (void)
+{
+  graphene_vec3_t n;
+  const float vertices[] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+  const int face[] = { 0, 1, 2 };
+  g_autoptr(GthreeGeometry) polyhedron =
+                gthree_geometry_new_polyhedron (vertices, G_N_ELEMENTS (vertices), face, 3, 3, 2);
+  g_assert_cmpint (gthree_geometry_get_position_count (polyhedron), ==, 27);
+  gthree_attribute_get_vec3 (gthree_geometry_get_position (polyhedron), 0, &n);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_length (&n), 3, 0.00001);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1251,6 +1264,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/ring", ring_geometry);
   g_test_add_func ("/geometry/capsule", capsule_geometry);
   g_test_add_func ("/geometry/lathe", lathe_geometry);
+  g_test_add_func ("/geometry/polyhedron", polyhedron_geometry);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",
