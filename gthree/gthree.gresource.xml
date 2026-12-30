@@ -9,6 +9,7 @@
     <file>shader_lib/fxaa_frag.glsl</file>
     <file>shader_lib/bokeh_frag.glsl</file>
     <file>shader_lib/ssr_frag.glsl</file>
+    <file>shader_lib/lut_frag.glsl</file>
     <file>shader_lib/wideline_vert.glsl</file>
     <file>shader_lib/wideline_frag.glsl</file>
     <file>shader_lib/unreal_bloom_high_frag.glsl</file>

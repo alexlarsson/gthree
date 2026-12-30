@@ -41,6 +41,7 @@ GthreePass *greyscale_pass;
 GthreePass *fxaa_pass;
 GthreePass *bokeh_pass;
 GthreePass *ssr_pass;
+GthreePass *lut_pass;
 
 static GthreeMesh *
 add_surface (GthreeGeometry *geometry, const graphene_vec3_t *color, float x, float y, float z)
@@ -267,6 +268,25 @@ init_effects (void)
   g_ptr_array_add (effects, render2_pass);
   g_ptr_array_add (effects, unreal_bloom_pass);
   g_ptr_array_add (effects, greyscale_pass);
+  static const char warm_lut[] =
+      "TITLE \"Warm\"\n"
+      "LUT_3D_SIZE 2\n"
+      "LUT_3D_INPUT_RANGE 0 4\n"
+      "0.01 0.004 0.001\n"
+      "4.6 0.15 0.03\n"
+      "0.25 3.9 0.01\n"
+      "4.8 4.05 0.04\n"
+      "0.08 0.04 2.9\n"
+      "4.65 0.19 2.93\n"
+      "0.3 3.95 2.91\n"
+      "5 4.1 3\n";
+  g_autoptr(GBytes) lut_data = g_bytes_new_static (warm_lut, sizeof warm_lut - 1);
+  g_autoptr(GError) error = NULL;
+  lut_pass = gthree_lut_pass_new_from_cube (lut_data, 0.8, &error);
+  if (!lut_pass)
+    g_error ("%s", error->message);
+  gthree_pass_set_enabled (lut_pass, FALSE);
+  g_ptr_array_add (effects, lut_pass);
   fxaa_pass = gthree_fxaa_pass_new ();
   gthree_pass_set_enabled (fxaa_pass, FALSE);
   g_ptr_array_add (effects, fxaa_pass);
@@ -441,7 +461,8 @@ typedef enum {
   BOKEH_MAX_BLUR,
   SSR_OPACITY,
   SSR_DISTANCE,
-  SSR_THICKNESS
+  SSR_THICKNESS,
+  LUT_INTENSITY
 } Control;
 
 static void
@@ -506,6 +527,9 @@ value_changed (GtkRange *range, gpointer data)
       break;
     case SSR_THICKNESS:
       gthree_ssr_pass_set_thickness (GTHREE_SSR_PASS (ssr_pass), value);
+      break;
+    case LUT_INTENSITY:
+      gthree_lut_pass_set_intensity (GTHREE_LUT_PASS (lut_pass), value);
       break;
     }
 }
@@ -667,6 +691,10 @@ main (int argc, char *argv[])
   add_slider (settings, "Opacity", SSR_OPACITY, 0, 1, 0.05, 0.7);
   add_slider (settings, "Distance", SSR_DISTANCE, 50, 800, 1, 550);
   add_slider (settings, "Thickness", SSR_THICKNESS, 1, 30, 0.5, 6);
+
+  settings = add_section (sidebar, "Color grading");
+  add_check (settings, "Warm LUT", FALSE, G_CALLBACK (pass_toggled), lut_pass);
+  add_slider (settings, "Intensity", LUT_INTENSITY, 0, 1, 0.05, 0.8);
 
   GtkWidget *expander = gtk_expander_new ("Other passes");
   settings = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);

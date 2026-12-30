@@ -477,6 +477,78 @@ ssr (Fixture *fixture, gconstpointer data)
 }
 
 static void
+lut (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+  static const char cube[] =
+      "# red runs fastest\n"
+      "TITLE \"Test LUT\"\r\n"
+      "LUT_3D_SIZE 2\n"
+      "DOMAIN_MAX 2 1 1\n"
+      "0 0 0\n"
+      "0 2 0\n"
+      "0 0 1.25\n"
+      "0 2 1.25\n"
+      "2 0 0\n"
+      "2 2 0\n"
+      "2 0 1.25\n"
+      "3   2\t1.25 # last entry\n";
+  g_autoptr(GBytes) bytes = g_bytes_new_static (cube, sizeof cube - 1);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreePass) effect = gthree_lut_pass_new_from_cube (bytes, 1, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (effect);
+  g_autoptr(GthreeRenderTarget) source = gthree_render_target_new (8, 8);
+  g_autoptr(GthreeRenderTarget) dest = gthree_render_target_new (8, 8);
+  gthree_render_target_set_texture_format (source, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  gthree_render_target_set_texture_format (dest, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  const float input[] = { 0.5, 0.5, 0.75, 0.25 };
+  const float graded[] = { 1.59375, 0.5, 0.625, 0.25 };
+  graphene_vec3_t color;
+  gthree_renderer_set_clear_color (fixture->renderer,
+                                   graphene_vec3_init (&color, input[0], input[1], input[2]));
+  gthree_renderer_set_clear_alpha (fixture->renderer, input[3]);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, source, 0, 0, NULL));
+  gthree_renderer_clear (fixture->renderer, TRUE, TRUE, TRUE);
+  for (int step = 0; step < 3; step++)
+    {
+      float intensity = step * 0.5;
+      gthree_lut_pass_set_intensity (GTHREE_LUT_PASS (effect), intensity);
+      gthree_pass_render (effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+      float pixel[4];
+      glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+      for (int c = 0; c < 4; c++)
+        g_assert_cmpfloat_with_epsilon (pixel[c], input[c] + (graded[c] - input[c]) * intensity,
+                                        0.002);
+    }
+
+  static const guint8 atlas[] = {
+    0, 0, 0,     0, 255, 0,
+    0, 0, 255,   0, 255, 255,
+    255, 0, 0,   255, 255, 0,
+    255, 0, 255, 255, 255, 255,
+  };
+  g_autoptr(GBytes) atlas_data = g_bytes_new_static (atlas, sizeof atlas);
+  g_autoptr(GthreeTexture) texture = gthree_texture_new_from_bytes (
+      atlas_data, 2, 4, 6, GTHREE_MEMORY_FORMAT_R8G8B8, 0);
+  g_autoptr(GthreePass) atlas_effect = gthree_lut_pass_new (texture, 2, 1);
+  gthree_pass_render (atlas_effect, fixture->renderer, dest, source, 0, FALSE, FALSE);
+  float pixel[4];
+  glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], input[2], 0.002);
+  g_assert_cmpfloat_with_epsilon (pixel[1], input[0], 0.002);
+  g_assert_cmpfloat_with_epsilon (pixel[2], input[1], 0.002);
+  g_assert_cmpfloat_with_epsilon (pixel[3], input[3], 0.002);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  static const char malformed[] = "LUT_3D_SIZE 2\n0 0 0\n";
+  g_autoptr(GBytes) invalid = g_bytes_new_static (malformed, sizeof malformed - 1);
+  g_assert_null (gthree_lut_pass_new_from_cube (invalid, 1, &error));
+  g_assert_error (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA);
+}
+
+static void
 unreal_bloom (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -763,6 +835,7 @@ main (int argc, char **argv)
   g_test_add ("/postprocessing/ssr-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, ssr,
               teardown);
   g_test_add ("/postprocessing/ssr-orthographic", Fixture, NULL, setup, ssr, teardown);
+  g_test_add ("/postprocessing/lut", Fixture, NULL, setup, lut, teardown);
   g_test_add ("/postprocessing/unreal-bloom", Fixture, NULL, setup, unreal_bloom, teardown);
   g_test_add ("/postprocessing/gtao-perspective", Fixture, GINT_TO_POINTER (TRUE), setup, gtao,
               teardown);

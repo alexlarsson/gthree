@@ -191,6 +191,22 @@ void gthree_ssr_pass_remove_reflector (GthreeSsrPass *pass, GthreeMesh *mesh);
 GTHREE_API
 void gthree_ssr_pass_clear_reflectors (GthreeSsrPass *pass);
 
+typedef struct _GthreeLutPass GthreeLutPass;
+#define GTHREE_TYPE_LUT_PASS (gthree_lut_pass_get_type ())
+#define GTHREE_LUT_PASS(inst)                                                                      \
+  (G_TYPE_CHECK_INSTANCE_CAST ((inst), GTHREE_TYPE_LUT_PASS, GthreeLutPass))
+#define GTHREE_IS_LUT_PASS(inst) (G_TYPE_CHECK_INSTANCE_TYPE ((inst), GTHREE_TYPE_LUT_PASS))
+GTHREE_API
+GType gthree_lut_pass_get_type (void) G_GNUC_CONST;
+GTHREE_API
+GthreePass *gthree_lut_pass_new (GthreeTexture *atlas, int size, float intensity);
+GTHREE_API
+GthreePass *gthree_lut_pass_new_from_cube (GBytes *data, float intensity, GError **error);
+GTHREE_API
+float gthree_lut_pass_get_intensity (GthreeLutPass *pass);
+GTHREE_API
+void gthree_lut_pass_set_intensity (GthreeLutPass *pass, float intensity);
+
 typedef struct _GthreeRenderPass GthreeRenderPass;
 
 #define GTHREE_TYPE_RENDER_PASS (gthree_render_pass_get_type ())
