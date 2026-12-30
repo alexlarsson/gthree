@@ -141,6 +141,7 @@ enum {
   PROP_RESOURCE_GROUP,
   PROP_OUTPUT_BUFFER_TYPE,
   PROP_OUTPUT_BUFFER_SAMPLES,
+  PROP_SHADOW_MAP_TYPE,
   N_PROPS
 };
 
@@ -270,6 +271,9 @@ gthree_renderer_set_property (GObject *object,
     case PROP_OUTPUT_BUFFER_SAMPLES:
       gthree_renderer_set_output_buffer_samples (GTHREE_RENDERER (object), g_value_get_int (value));
       break;
+    case PROP_SHADOW_MAP_TYPE:
+      gthree_renderer_set_shadow_map_type (GTHREE_RENDERER (object), g_value_get_enum (value));
+      break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
     }
@@ -289,6 +293,9 @@ gthree_renderer_get_property (GObject *object, guint prop_id, GValue *value, GPa
       break;
     case PROP_OUTPUT_BUFFER_SAMPLES:
       g_value_set_int (value, priv->output_buffer_samples);
+      break;
+    case PROP_SHADOW_MAP_TYPE:
+      g_value_set_enum (value, priv->shadow_map.type);
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -427,6 +434,10 @@ gthree_renderer_class_init (GthreeRendererClass *klass)
   obj_props[PROP_OUTPUT_BUFFER_SAMPLES] = g_param_spec_int (
       "output-buffer-samples", "Output buffer samples", "MSAA samples for the HDR scene buffer", 0,
       G_MAXINT, 0, G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SHADOW_MAP_TYPE] = g_param_spec_enum (
+      "shadow-map-type", "Shadow map type", "Filtering algorithm for shadow maps",
+      GTHREE_TYPE_SHADOW_MAP_TYPE, GTHREE_SHADOW_MAP_TYPE_PCF,
+      G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   g_object_class_install_properties (G_OBJECT_CLASS (klass), N_PROPS, obj_props);
 
 #define INIT_QUARK(name) q_##name = g_quark_from_static_string (#name)
@@ -1128,6 +1139,36 @@ gthree_renderer_set_shadow_map_enabled (GthreeRenderer *renderer, gboolean enabl
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
 
   priv->shadow_map.enabled = enabled;
+}
+
+GthreeShadowMapType
+gthree_renderer_get_shadow_map_type (GthreeRenderer *renderer)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+
+  return priv->shadow_map.type;
+}
+
+/**
+ * gthree_renderer_set_shadow_map_type:
+ * @renderer: a renderer
+ * @type: the shadow map filtering algorithm
+ *
+ * Selects the shadow map type for subsequent renders. The default is
+ * %GTHREE_SHADOW_MAP_TYPE_PCF.
+ */
+void
+gthree_renderer_set_shadow_map_type (GthreeRenderer *renderer, GthreeShadowMapType type)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  g_return_if_fail (type == GTHREE_SHADOW_MAP_TYPE_BASIC || type == GTHREE_SHADOW_MAP_TYPE_PCF);
+
+  if (priv->shadow_map.type == type)
+    return;
+
+  priv->shadow_map.type = type;
+  priv->shadow_map.needs_update = TRUE;
+  g_object_notify_by_pspec (G_OBJECT (renderer), obj_props[PROP_SHADOW_MAP_TYPE]);
 }
 
 gboolean
@@ -1834,7 +1875,7 @@ init_material (GthreeRenderer *renderer,
       gthree_object_get_receive_shadow (object) &&
       (parameters.num_dir_light_shadows > 0 || parameters.num_point_light_shadows > 0 ||
        parameters.num_spot_light_shadows > 0);
-  parameters.shadow_map_type = priv->shadow_map.type;
+  parameters.shadow_map_type = priv->render_state->shadow_map_type;
   parameters.tone_mapping =
       priv->current_render_target == NULL && gthree_material_get_tone_mapped (material)
           ? priv->tone_mapping
@@ -2821,6 +2862,7 @@ render_scene (GthreeRenderer *renderer,
   priv->render_state = g_ptr_array_index (priv->render_states, priv->render_nesting_depth++);
   gthree_render_state_begin (priv->render_state, scene);
   priv->render_state->preparing = preparing;
+  priv->render_state->shadow_map_type = priv->shadow_map.type;
   priv->gl_state.material = NULL;
   priv->gl_state.camera = NULL;
 
@@ -2896,12 +2938,13 @@ render_scene (GthreeRenderer *renderer,
     gthree_clipping_set_shadows (&priv->render_state->clipping, TRUE);
   if (!preparing)
     gthree_shadow_map_render (&priv->shadow_map, scene, camera, priv->render_state->shadows,
-                              priv->current_render_target, priv->current_active_cube_face,
-                              priv->current_active_mipmap_level);
+                              priv->render_state->shadow_map_type, priv->current_render_target,
+                              priv->current_active_cube_face, priv->current_active_mipmap_level);
   if (priv->render_state->error)
     goto out;
   gthree_lights_setup (&priv->render_state->lighting, priv->render_state->lights, camera,
-                       priv->shadow_map.enabled ? renderer : NULL, preparing);
+                       priv->shadow_map.enabled ? renderer : NULL,
+                       priv->render_state->shadow_map_type, preparing);
   if (priv->render_state->clipping.enabled)
     gthree_clipping_set_shadows (&priv->render_state->clipping, FALSE);
 

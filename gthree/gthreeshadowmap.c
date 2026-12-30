@@ -278,17 +278,20 @@ shadow_map_render_object (GthreeShadowMap *shadows,
 }
 
 static GthreeRenderTarget *
-new_shadow_target (gboolean point, int width, int height)
+new_shadow_target (GthreeShadowMapType type, gboolean point, int width, int height)
 {
   GthreeRenderTarget *target =
       point ? gthree_render_target_new_cube (width) : gthree_render_target_new (width, height);
+  gboolean pcf = type == GTHREE_SHADOW_MAP_TYPE_PCF;
+  GthreeFilter filter = pcf ? GTHREE_FILTER_LINEAR : GTHREE_FILTER_NEAREST;
   GthreeTexture *color = gthree_render_target_get_texture (target);
   gthree_texture_set_mag_filter (color, GTHREE_FILTER_NEAREST);
   gthree_texture_set_min_filter (color, gthree_texture_get_mag_filter (color));
 
   g_autoptr(GthreeTexture) depth = gthree_texture_new_empty (0, 0, GTHREE_MEMORY_FORMAT_R8G8B8A8);
-  gthree_texture_set_mag_filter (depth, GTHREE_FILTER_LINEAR);
-  gthree_texture_set_min_filter (depth, GTHREE_FILTER_LINEAR);
+  gthree_texture_set_mag_filter (depth, filter);
+  gthree_texture_set_min_filter (depth, filter);
+  gthree_texture_set_depth_compare (depth, pcf);
   gthree_render_target_set_depth_texture (target, depth);
   gthree_render_target_set_stencil_buffer (target, FALSE);
   return target;
@@ -299,6 +302,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
                           GthreeScene *scene,
                           GthreeCamera *camera,
                           GList *shadow_lights,
+                          GthreeShadowMapType type,
                           GthreeRenderTarget *saved_target,
                           int current_active_cube_face,
                           int current_active_mipmap_level)
@@ -338,7 +342,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
 
       g_autoptr(GthreeRenderTarget) map = old_map
                                               ? g_object_ref (old_map)
-                                              : new_shadow_target (point, width, height);
+                                              : new_shadow_target (type, point, width, height);
       if (gthree_render_target_get_width (map) != width ||
           gthree_render_target_get_height (map) != height)
         gthree_render_target_set_size (map, width, height);
@@ -435,10 +439,11 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
         break;
 
       gthree_light_shadow_set_map (shadow, map);
+      gthree_light_shadow_set_map_type (shadow, type);
       gthree_light_shadow_set_needs_update (shadow, FALSE);
     }
 
-  if (!gthree_renderer_has_render_error (renderer))
+  if (shadows->type == type && !gthree_renderer_has_render_error (renderer))
     shadows->needs_update = FALSE;
 
   gthree_renderer_set_render_target (renderer, current_render_target, current_active_cube_face,

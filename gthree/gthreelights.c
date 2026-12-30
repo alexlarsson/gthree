@@ -97,6 +97,7 @@ snapshot_lights (GthreeLights *lighting)
 static gboolean
 light_has_shadow (GthreeLight *light,
                   GthreeRenderer *renderer,
+                  GthreeShadowMapType type,
                   gboolean preparing)
 {
   if (renderer == NULL || !gthree_object_get_cast_shadow (GTHREE_OBJECT (light)))
@@ -107,6 +108,8 @@ light_has_shadow (GthreeLight *light,
     return FALSE;
   if (preparing)
     return TRUE;
+  if (gthree_light_shadow_get_map_type (shadow) != type)
+    return FALSE;
 
   GthreeRenderTarget *map = gthree_light_shadow_get_map (shadow);
   return map != NULL && gthree_resource_is_realized_for (GTHREE_RESOURCE (map), renderer);
@@ -117,6 +120,7 @@ gthree_lights_setup (GthreeLights *lighting,
                      GList *collected,
                      GthreeCamera *camera,
                      GthreeRenderer *shadow_renderer,
+                     GthreeShadowMapType shadow_map_type,
                      gboolean preparing)
 {
   GthreeLightSetup *setup = &lighting->setup;
@@ -143,7 +147,7 @@ gthree_lights_setup (GthreeLights *lighting,
   for (l = collected; l != NULL; l = l->next)
     {
       GthreeLight *light = l->data;
-      if (light_has_shadow (light, shadow_renderer, preparing))
+      if (light_has_shadow (light, shadow_renderer, shadow_map_type, preparing))
         gthree_light_setup (light, camera, setup);
     }
 
@@ -151,7 +155,7 @@ gthree_lights_setup (GthreeLights *lighting,
   for (l = collected; l != NULL; l = l->next)
     {
       GthreeLight *light = l->data;
-      if (!light_has_shadow (light, shadow_renderer, preparing))
+      if (!light_has_shadow (light, shadow_renderer, shadow_map_type, preparing))
         gthree_light_setup (light, camera, setup);
     }
 

@@ -39,6 +39,7 @@ void gthree_shadow_map_render (GthreeShadowMap *shadows,
                                GthreeScene *scene,
                                GthreeCamera *camera,
                                GList *shadow_lights,
+                               GthreeShadowMapType type,
                                GthreeRenderTarget *saved_target,
                                int current_active_cube_face,
                                int current_active_mipmap_level);

@@ -148,6 +148,10 @@ gboolean gthree_renderer_get_shadow_map_enabled (GthreeRenderer *renderer);
 GTHREE_API
 void gthree_renderer_set_shadow_map_enabled (GthreeRenderer *renderer, gboolean enabled);
 GTHREE_API
+GthreeShadowMapType gthree_renderer_get_shadow_map_type (GthreeRenderer *renderer);
+GTHREE_API
+void gthree_renderer_set_shadow_map_type (GthreeRenderer *renderer, GthreeShadowMapType type);
+GTHREE_API
 gboolean gthree_renderer_get_shadow_map_auto_update (GthreeRenderer *renderer);
 GTHREE_API
 void gthree_renderer_set_shadow_map_auto_update (GthreeRenderer *renderer, gboolean auto_update);

@@ -26,6 +26,7 @@ typedef struct {
   GError *error;
   GthreeSide material_side;
   gboolean preparing;
+  GthreeShadowMapType shadow_map_type;
 } GthreeRenderState;
 
 GthreeRenderState *gthree_render_state_new (GthreeRenderer *renderer,

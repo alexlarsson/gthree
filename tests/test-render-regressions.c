@@ -412,6 +412,7 @@ point_shadows (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
   g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
+  gthree_renderer_set_shadow_map_type (fixture->renderer, GPOINTER_TO_INT (data));
   for (int iteration = 0; iteration < 3; iteration++)
     {
       if (iteration == 1)
@@ -627,7 +628,10 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/render-regressions/texture-transform", Fixture, NULL, setup, texture_transform,
               teardown);
-  g_test_add ("/render-regressions/point-shadows", Fixture, NULL, setup, point_shadows, teardown);
+  g_test_add ("/render-regressions/point-shadows/pcf", Fixture,
+              GINT_TO_POINTER (GTHREE_SHADOW_MAP_TYPE_PCF), setup, point_shadows, teardown);
+  g_test_add ("/render-regressions/point-shadows/basic", Fixture,
+              GINT_TO_POINTER (GTHREE_SHADOW_MAP_TYPE_BASIC), setup, point_shadows, teardown);
   g_test_add ("/render-regressions/target-regions", Fixture, NULL, setup, target_regions, teardown);
   g_test_add ("/render-regressions/array-camera/window", Fixture, GINT_TO_POINTER (0), setup,
               array_camera_views, teardown);

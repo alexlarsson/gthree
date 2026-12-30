@@ -240,10 +240,14 @@ typedef enum {
   GTHREE_DRAW_MODE_LINE_STRIP,
 } GthreeDrawMode;
 
+/**
+ * GthreeShadowMapType:
+ * @GTHREE_SHADOW_MAP_TYPE_BASIC: a single depth comparison
+ * @GTHREE_SHADOW_MAP_TYPE_PCF: percentage-closer filtering
+ */
 typedef enum {
-  GTHREE_SHADOW_MAP_TYPE_BASIC,
-  GTHREE_SHADOW_MAP_TYPE_PCF,
-  GTHREE_SHADOW_MAP_TYPE_PCF_SOFT,
+  GTHREE_SHADOW_MAP_TYPE_BASIC = 0,
+  GTHREE_SHADOW_MAP_TYPE_PCF = 1,
 } GthreeShadowMapType;
 
 typedef enum {

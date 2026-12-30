@@ -16,6 +16,7 @@ void gthree_lights_setup (GthreeLights *lighting,
                           GList *collected,
                           GthreeCamera *camera,
                           GthreeRenderer *shadow_renderer,
+                          GthreeShadowMapType shadow_map_type,
                           gboolean preparing);
 void gthree_lights_apply_uniforms (GthreeLights *lighting,
                                    GthreeUniforms *uniforms,

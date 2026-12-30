@@ -20,6 +20,7 @@ typedef struct {
   int map_height;
 
   GthreeRenderTarget *map;
+  GthreeShadowMapType map_type;
   float map_camera_near;
   float map_camera_far;
 
@@ -218,6 +219,22 @@ gthree_light_shadow_set_map (GthreeLightShadow *shadow, GthreeRenderTarget *map)
       priv->map_camera_far = gthree_camera_get_far (priv->camera);
     }
   g_set_object (&priv->map, map);
+}
+
+GthreeShadowMapType
+gthree_light_shadow_get_map_type (GthreeLightShadow *shadow)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+
+  return priv->map_type;
+}
+
+void
+gthree_light_shadow_set_map_type (GthreeLightShadow *shadow, GthreeShadowMapType type)
+{
+  GthreeLightShadowPrivate *priv = gthree_light_shadow_get_instance_private (shadow);
+
+  priv->map_type = type;
 }
 
 graphene_matrix_t *

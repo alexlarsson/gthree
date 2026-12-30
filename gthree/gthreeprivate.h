@@ -423,6 +423,8 @@ void gthree_light_setup (GthreeLight *light, GthreeCamera *camera, GthreeLightSe
 
 GthreeLightShadow *gthree_light_shadow_new (GthreeCamera *camera);
 void gthree_light_shadow_set_map (GthreeLightShadow *shadow, GthreeRenderTarget *map);
+GthreeShadowMapType gthree_light_shadow_get_map_type (GthreeLightShadow *shadow);
+void gthree_light_shadow_set_map_type (GthreeLightShadow *shadow, GthreeShadowMapType type);
 graphene_matrix_t *gthree_light_shadow_get_matrix (GthreeLightShadow *shadow);
 
 GthreeDirectionalLightShadow *gthree_directional_light_shadow_new (void);
