@@ -3,6 +3,7 @@
 
 #include "gthreerenderer.h"
 #include "gthreeorthographiccamera.h"
+#include "gthreearraycamera.h"
 #include "gthreelinematerial.h"
 #include "gthreeglstateprivate.h"
 #include "gthreecapabilitiesprivate.h"
@@ -2648,6 +2649,9 @@ render_transmission_pass (GthreeRenderer *renderer,
       gthree_texture_set_min_filter (tex, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
     }
 
+  graphene_rect_t saved_viewport = priv->gl_state.viewport;
+  graphene_rect_t saved_scissor = priv->gl_state.scissor;
+  gboolean saved_scissor_test = priv->gl_state.scissor_test;
   GthreeRenderTarget *saved_target = priv->current_render_target;
   int saved_face = priv->current_active_cube_face;
   int saved_mip = priv->current_active_mipmap_level;
@@ -2667,9 +2671,15 @@ render_transmission_pass (GthreeRenderer *renderer,
 
   gthree_render_target_update_mipmap (priv->render_state->transmission_render_target, renderer);
 
-  gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_mip, NULL);
+  gboolean restored =
+      gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_mip, NULL);
   g_clear_object (&saved_target);
+  if (!restored)
+    return;
 
+  gthree_gl_state_set_viewport (&priv->gl_state, &saved_viewport, 1);
+  gthree_gl_state_set_scissor_rect (&priv->gl_state, &saved_scissor);
+  gthree_gl_state_set_scissor_test (&priv->gl_state, saved_scissor_test);
   render_objects (renderer, scene, priv->render_state->render_list->transmissive, camera, fog,
                   NULL);
 }
@@ -2764,11 +2774,18 @@ gthree_renderer_update_window_framebuffer (GthreeRenderer *renderer)
   priv->window_framebuffer = current_fbo;
 }
 
+typedef struct {
+  GthreeCamera *camera;
+  graphene_rect_t viewport;
+  graphene_rect_t scissor;
+} RenderView;
+
 static gboolean
 render_scene (GthreeRenderer *renderer,
               GthreeScene *scene,
               GthreeCamera *camera,
               gboolean preparing,
+              const RenderView *target_view,
               GError **error)
 {
   GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
@@ -2889,6 +2906,13 @@ render_scene (GthreeRenderer *renderer,
                                           priv->current_active_mipmap_level, NULL))
     goto out;
 
+  if (target_view)
+    {
+      gthree_gl_state_set_viewport (&priv->gl_state, &target_view->viewport, 1);
+      gthree_gl_state_set_scissor_rect (&priv->gl_state, &target_view->scissor);
+      gthree_gl_state_set_scissor_test (&priv->gl_state, TRUE);
+    }
+
 #ifdef DEBUG_GROUPS
   if (preparing)
     gthree_debug_push ("Gthree prepare scene");
@@ -2975,6 +2999,73 @@ out:
   return TRUE;
 }
 
+static void
+render_view_clear (gpointer data)
+{
+  RenderView *view = data;
+  g_object_unref (view->camera);
+}
+
+static gboolean
+render_camera (GthreeRenderer *renderer,
+               GthreeScene *scene,
+               GthreeCamera *camera,
+               gboolean preparing,
+               GError **error)
+{
+  if (!GTHREE_IS_ARRAY_CAMERA (camera) || !gthree_renderer_is_active (renderer))
+    return render_scene (renderer, scene, camera, preparing, NULL, error);
+
+  g_return_val_if_fail (error == NULL || *error == NULL, FALSE);
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  GthreeArrayCamera *array = GTHREE_ARRAY_CAMERA (camera);
+  gboolean offscreen = priv->current_render_target != NULL;
+  graphene_rect_t viewport = priv->viewport;
+  graphene_rect_t scissor = priv->scissor;
+  gboolean scissor_test = priv->scissor_test;
+  graphene_rect_t gl_viewport = priv->gl_state.viewport;
+  graphene_rect_t gl_scissor = priv->gl_state.scissor;
+  gboolean gl_scissor_test = priv->gl_state.scissor_test;
+  guint count = gthree_array_camera_get_n_cameras (array);
+  g_autoptr(GArray) views = g_array_sized_new (FALSE, FALSE, sizeof (RenderView), count);
+  g_array_set_clear_func (views, render_view_clear);
+
+  /* Snapshot the views before scene callbacks can change the camera array. */
+  for (guint i = 0; i < count; i++)
+    {
+      const graphene_rect_t *rect = gthree_array_camera_get_viewport (array, i);
+      RenderView view = { .viewport = *rect, .scissor = *rect };
+      if ((offscreen ? gl_scissor_test : scissor_test) &&
+          !graphene_rect_intersection (rect, offscreen ? &gl_scissor : &scissor, &view.scissor))
+        continue;
+
+      view.camera = g_object_ref (GTHREE_CAMERA (gthree_array_camera_get_camera (array, i)));
+      g_array_append_val (views, view);
+    }
+
+  gboolean success = TRUE;
+  for (guint i = 0; i < views->len && success; i++)
+    {
+      RenderView *view = &g_array_index (views, RenderView, i);
+      if (!offscreen)
+        {
+          priv->viewport = view->viewport;
+          priv->scissor = view->scissor;
+          priv->scissor_test = TRUE;
+        }
+      success =
+          render_scene (renderer, scene, view->camera, preparing, offscreen ? view : NULL, error);
+    }
+
+  priv->viewport = viewport;
+  priv->scissor = scissor;
+  priv->scissor_test = scissor_test;
+  gthree_gl_state_set_viewport (&priv->gl_state, &gl_viewport, 1);
+  gthree_gl_state_set_scissor_rect (&priv->gl_state, &gl_scissor);
+  gthree_gl_state_set_scissor_test (&priv->gl_state, gl_scissor_test);
+  return success;
+}
+
 /**
  * gthree_renderer_render:
  * @renderer: an active renderer with its context current
@@ -2990,7 +3081,7 @@ gthree_renderer_render (GthreeRenderer *renderer,
                         GthreeCamera *camera,
                         GError **error)
 {
-  return render_scene (renderer, scene, camera, FALSE, error);
+  return render_camera (renderer, scene, camera, FALSE, error);
 }
 
 /**
@@ -3013,7 +3104,7 @@ gthree_renderer_compile (GthreeRenderer *renderer,
                          GthreeCamera *camera,
                          GError **error)
 {
-  return render_scene (renderer, scene, camera, TRUE, error);
+  return render_camera (renderer, scene, camera, TRUE, error);
 }
 
 guint

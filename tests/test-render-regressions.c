@@ -501,6 +501,90 @@ target_regions (Fixture *fixture, gconstpointer data)
       }
 }
 
+static void
+array_camera_views (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  GthreeRenderer *renderer = fixture->renderer;
+  gboolean offscreen = GPOINTER_TO_INT (data) == 1;
+  gboolean managed = GPOINTER_TO_INT (data) == 2;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeArrayCamera) array = gthree_array_camera_new ();
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (1.5, 1.5, 1, 1);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (64, 64);
+  int scale = offscreen ? 1 : 2;
+
+  gthree_renderer_set_pixel_ratio (renderer, 2);
+  gthree_renderer_set_viewport (renderer, 0, 0, 32, 32);
+  if (offscreen)
+    g_assert_true (gthree_renderer_set_render_target (renderer, target, 0, 0, NULL));
+  if (managed)
+    gthree_renderer_set_output_buffer_samples (renderer, 4);
+  else
+    gthree_renderer_set_output_buffer_type (renderer, GTHREE_OUTPUT_BUFFER_TYPE_UNSIGNED_BYTE);
+
+  for (int i = 0; i < 2; i++)
+    {
+      float x = i == 0 ? -3 : 3;
+      g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+      graphene_vec3_t color;
+      gthree_mesh_basic_material_set_color (material,
+                                            graphene_vec3_init (&color, i == 0, i == 1, 0));
+      g_autoptr(GthreeMesh) mesh = gthree_mesh_new (plane, GTHREE_MATERIAL (material));
+      gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), x, 0, 0);
+      gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+
+      g_autoptr(GthreePerspectiveCamera) eye = gthree_perspective_camera_new (50, 1, 0.1, 10);
+      gthree_object_set_position_xyz (GTHREE_OBJECT (eye), x, 0, 2);
+      graphene_rect_t viewport =
+          GRAPHENE_RECT_INIT ((4 + 32 * i) / scale, 4 / scale, 24 / scale, 24 / scale);
+      gthree_array_camera_add_camera (array, eye, &viewport);
+    }
+
+  gthree_renderer_set_clear_color (renderer, graphene_vec3_z_axis ());
+  gthree_renderer_clear (renderer, TRUE, TRUE, TRUE);
+  gthree_renderer_set_clear_color (renderer, graphene_vec3_zero ());
+  if (offscreen)
+    {
+      gthree_render_target_set_scissor (target, 6, 4, 50, 24);
+      gthree_render_target_set_scissor_test (target, TRUE);
+      g_assert_true (gthree_renderer_set_render_target (renderer, target, 0, 0, NULL));
+    }
+  else
+    {
+      gthree_renderer_set_scissor (renderer, 3, 2, 25, 12);
+      gthree_renderer_set_scissor_test (renderer, TRUE);
+    }
+
+  g_autoptr(GError) error = NULL;
+  gboolean rendered = gthree_renderer_render (renderer, scene, GTHREE_CAMERA (array), &error);
+  g_assert_no_error (error);
+  g_assert_true (rendered);
+
+  const int samples[] = { 16, 48, 32, 5, 58 };
+  const guint8 expected[][3] = {
+    { 255, 0, 0 }, { 0, 255, 0 }, { 0, 0, 255 }, { 0, 0, 255 }, { 0, 0, 255 }
+  };
+  for (guint i = 0; i < G_N_ELEMENTS (samples); i++)
+    {
+      guint8 pixel[4];
+      glReadPixels (samples[i], 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+      g_assert_cmpmem (pixel, 3, expected[i], 3);
+    }
+
+  GLint viewport[4], scissor[4];
+  const GLint expected_viewport[] = { 0, 0, 64, 64 };
+  const GLint expected_scissor[] = { 6, 4, 50, 24 };
+  glGetIntegerv (GL_VIEWPORT, viewport);
+  glGetIntegerv (GL_SCISSOR_BOX, scissor);
+  g_assert_cmpmem (viewport, sizeof viewport, expected_viewport, sizeof expected_viewport);
+  g_assert_cmpmem (scissor, sizeof scissor, expected_scissor, sizeof expected_scissor);
+  g_assert_true (glIsEnabled (GL_SCISSOR_TEST));
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -521,5 +605,11 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/render-regressions/point-shadows", Fixture, NULL, setup, point_shadows, teardown);
   g_test_add ("/render-regressions/target-regions", Fixture, NULL, setup, target_regions, teardown);
+  g_test_add ("/render-regressions/array-camera/window", Fixture, GINT_TO_POINTER (0), setup,
+              array_camera_views, teardown);
+  g_test_add ("/render-regressions/array-camera/target", Fixture, GINT_TO_POINTER (1), setup,
+              array_camera_views, teardown);
+  g_test_add ("/render-regressions/array-camera/managed", Fixture, GINT_TO_POINTER (2), setup,
+              array_camera_views, teardown);
   return g_test_run ();
 }
