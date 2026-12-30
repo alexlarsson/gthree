@@ -29,6 +29,15 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeSpotLightShadow, g_object_unref)
 GTHREE_API
 GType gthree_spot_light_shadow_get_type (void) G_GNUC_CONST;
 
+GTHREE_API
+float gthree_spot_light_shadow_get_focus (GthreeSpotLightShadow *shadow);
+GTHREE_API
+void gthree_spot_light_shadow_set_focus (GthreeSpotLightShadow *shadow, float focus);
+GTHREE_API
+float gthree_spot_light_shadow_get_aspect (GthreeSpotLightShadow *shadow);
+GTHREE_API
+void gthree_spot_light_shadow_set_aspect (GthreeSpotLightShadow *shadow, float aspect);
+
 G_END_DECLS
 
 #endif /* __GTHREE_SPOTLIGHT_H__ */

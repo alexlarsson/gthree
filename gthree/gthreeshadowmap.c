@@ -349,7 +349,7 @@ gthree_shadow_map_render (GthreeShadowMap *shadows,
                                gthree_point_light_get_distance (GTHREE_POINT_LIGHT (light)));
       if (GTHREE_IS_SPOT_LIGHT_SHADOW (shadow))
         gthree_spot_light_shadow_update (GTHREE_SPOT_LIGHT_SHADOW (shadow),
-                                         GTHREE_SPOT_LIGHT (light));
+                                         GTHREE_SPOT_LIGHT (light), width, height);
 
       gthree_debug_push ("shadow maps light %p", light);
 

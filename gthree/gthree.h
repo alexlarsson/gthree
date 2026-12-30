@@ -44,6 +44,7 @@
 #include <gthree/gthreepointlight.h>
 #include <gthree/gthreerectarealight.h>
 #include <gthree/gthreespotlight.h>
+#include <gthree/gthreespotlightshadow.h>
 #include <gthree/gthreedirectionallight.h>
 #include <gthree/gthreehemispherelight.h>
 #include <gthree/gthreemeshlambertmaterial.h>

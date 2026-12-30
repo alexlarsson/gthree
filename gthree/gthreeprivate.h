@@ -428,7 +428,10 @@ graphene_matrix_t *gthree_light_shadow_get_matrix (GthreeLightShadow *shadow);
 GthreeDirectionalLightShadow *gthree_directional_light_shadow_new (void);
 
 GthreeSpotLightShadow *gthree_spot_light_shadow_new (void);
-void gthree_spot_light_shadow_update (GthreeSpotLightShadow *shadow, GthreeSpotLight *light);
+void gthree_spot_light_shadow_update (GthreeSpotLightShadow *shadow,
+                                      GthreeSpotLight *light,
+                                      int width,
+                                      int height);
 
 typedef struct _GthreeMaterialCache GthreeMaterialCache;
 GthreeMaterialCache *gthree_material_cache_new (void);
