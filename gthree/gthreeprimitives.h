@@ -145,10 +145,33 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (GthreeShape, gthree_shape_free)
 GTHREE_API
 gboolean gthree_shape_add_hole (GthreeShape *shape, const graphene_point_t *points, int n_points);
 
+typedef struct {
+  float depth;
+  int steps;
+  int bevel_segments;
+  float bevel_thickness;
+  float bevel_size;
+  float bevel_offset;
+} GthreeExtrudeOptions;
+
+GTHREE_API
+void gthree_extrude_options_init (GthreeExtrudeOptions *options);
+
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_shape (GthreeShape *shape);
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_shape_full (GthreeShape *const *shapes, int n_shapes);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_extrude (GthreeShape *shape,
+                                             const GthreeExtrudeOptions *options);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_extrude_full (GthreeShape *const *shapes,
+                                                  int n_shapes,
+                                                  const GthreeExtrudeOptions *options);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_extrude_path (GthreeShape *shape,
+                                                  const graphene_point3d_t *points,
+                                                  int n_points);
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_tube (const graphene_point3d_t *points,
                                           int n_points,

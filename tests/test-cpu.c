@@ -1333,6 +1333,32 @@ shape_triangulation (void)
   g_assert_cmpfloat (area, ==, 39);
 }
 
+static void
+shape_extrusion (void)
+{
+  g_autoptr(GthreeShape) shape = new_test_shape ();
+
+  GthreeExtrudeOptions options;
+  gthree_extrude_options_init (&options);
+  options.depth = 2;
+  g_autoptr(GthreeGeometry) solid = gthree_geometry_new_extrude (shape, &options);
+  g_assert_nonnull (solid);
+  g_assert_cmpint (gthree_geometry_get_n_groups (solid), ==, 2);
+  g_assert_cmpint (gthree_geometry_get_group (solid, 0)->material_index, ==, 0);
+  g_assert_cmpint (gthree_geometry_get_group (solid, 1)->material_index, ==, 1);
+  graphene_point3d_t min, max;
+  graphene_box_get_min (gthree_geometry_get_bounding_box (solid), &min);
+  graphene_box_get_max (gthree_geometry_get_bounding_box (solid), &max);
+  g_assert_cmpfloat_with_epsilon (min.z, -0.2, 0.00001);
+  g_assert_cmpfloat_with_epsilon (max.z, 2.2, 0.00001);
+
+  const graphene_point3d_t path[] = { { 0, 0, 0 }, { 0, 0, 3 }, { 0, 0, 5 } };
+  g_autoptr(GthreeGeometry) swept = gthree_geometry_new_extrude_path (shape, path, 3);
+  g_assert_nonnull (swept);
+  graphene_box_get_max (gthree_geometry_get_bounding_box (swept), &max);
+  g_assert_cmpfloat (max.z, ==, 5);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1351,6 +1377,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/outlines", geometry_outlines);
   g_test_add_func ("/geometry/closed-tube-seam", closed_tube_seam);
   g_test_add_func ("/geometry/shape-triangulation", shape_triangulation);
+  g_test_add_func ("/geometry/shape-extrusion", shape_extrusion);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",

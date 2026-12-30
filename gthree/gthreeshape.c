@@ -2,6 +2,7 @@
 
 #include "gthreeprimitives.h"
 #include "gthreeattribute.h"
+#include "gthreesweepprivate.h"
 
 struct _GthreeShape {
   GPtrArray *rings;
@@ -439,4 +440,304 @@ GthreeGeometry *
 gthree_geometry_new_shape (GthreeShape *shape)
 {
   return gthree_geometry_new_shape_full (&shape, 1);
+}
+
+/**
+ * gthree_extrude_options_init:
+ * @options: (out caller-allocates): extrusion options to initialize
+ *
+ * Sets a depth of one, one straight step, and three bevel segments.
+ * Set bevel_segments to zero to disable the bevel.
+ */
+void
+gthree_extrude_options_init (GthreeExtrudeOptions *options)
+{
+  *options = (GthreeExtrudeOptions){
+    .depth = 1,
+    .steps = 1,
+    .bevel_segments = 3,
+    .bevel_thickness = 0.2f,
+    .bevel_size = 0.1f,
+  };
+}
+
+static void
+contour_bevel (const graphene_point_t *points, const Contour *ring, graphene_point_t *move)
+{
+  for (guint i = 0; i < ring->count; i++)
+    {
+      guint prev = i == 0 ? ring->count - 1 : i - 1;
+      guint next = (i + 1) % ring->count;
+      const graphene_point_t *a = &points[ring->start + prev];
+      const graphene_point_t *b = &points[ring->start + i];
+      const graphene_point_t *c = &points[ring->start + next];
+      double dx = (double) b->x - a->x, dy = (double) b->y - a->y;
+      double ex = (double) c->x - b->x, ey = (double) c->y - b->y;
+      double mag_d = hypot (dx, dy), mag_e = hypot (ex, ey);
+      dx /= mag_d;
+      dy /= mag_d;
+      ex /= mag_e;
+      ey /= mag_e;
+      double x = dy + ey, y = -dx - ex;
+      double scale = MAX (1 + dx * ex + dy * ey, hypot (x, y) / G_SQRT2);
+      move[ring->start + i] =
+          scale > 0 ? GRAPHENE_POINT_INIT (x / scale, y / scale) : GRAPHENE_POINT_INIT (dy, -dx);
+    }
+}
+
+static void
+add_caps (MeshData *mesh,
+          const graphene_vec3_t *layers,
+          const graphene_point_t *points,
+          guint top,
+          GArray *triangles)
+{
+  for (guint i = 0; i < triangles->len; i += 3)
+    {
+      for (int j = 2; j >= 0; j--)
+        {
+          guint v = g_array_index (triangles, guint, i + j);
+          add_vertex (mesh, &layers[v], points[v].x, points[v].y);
+        }
+      for (int j = 0; j < 3; j++)
+        {
+          guint v = g_array_index (triangles, guint, i + j);
+          add_vertex (mesh, &layers[top + v], points[v].x, points[v].y);
+        }
+    }
+}
+
+static void
+add_walls (MeshData *mesh,
+           const graphene_vec3_t *layers,
+           const graphene_point_t *points,
+           guint stride,
+           guint steps,
+           const Contour *ring,
+           const float *progress)
+{
+  g_autofree double *distances = g_new (double, ring->count + 1);
+  distances[0] = 0;
+  for (guint j = 0; j < ring->count; j++)
+    {
+      const graphene_point_t *a = &points[ring->start + j];
+      const graphene_point_t *b = &points[ring->start + (j + 1) % ring->count];
+      distances[j + 1] = distances[j] + hypot ((double) b->x - a->x, (double) b->y - a->y);
+    }
+  for (guint j = 0; j < ring->count; j++)
+    {
+      float u0 = distances[j] / distances[ring->count];
+      float u1 = distances[j + 1] / distances[ring->count];
+      for (guint i = 0; i < steps; i++)
+        {
+          guint a = i * stride + ring->start + j;
+          guint b = i * stride + ring->start + (j + 1) % ring->count;
+          add_vertex (mesh, &layers[a], u0, progress[i]);
+          add_vertex (mesh, &layers[b], u1, progress[i]);
+          add_vertex (mesh, &layers[a + stride], u0, progress[i + 1]);
+          add_vertex (mesh, &layers[b], u1, progress[i]);
+          add_vertex (mesh, &layers[b + stride], u1, progress[i + 1]);
+          add_vertex (mesh, &layers[a + stride], u0, progress[i + 1]);
+        }
+    }
+}
+
+static gboolean
+add_extrusion (GthreeGeometry *geometry,
+               MeshData *mesh,
+               const GthreeShape *shape,
+               const GthreeExtrudeOptions *options,
+               GArray *frames)
+{
+  g_autoptr(GArray) points = g_array_new (FALSE, FALSE, sizeof (graphene_point_t));
+  g_autoptr(GArray) contours = g_array_new (FALSE, FALSE, sizeof (Contour));
+  g_autoptr(GArray) triangles = g_array_new (FALSE, FALSE, sizeof (guint));
+  flatten_shape (shape, points, contours);
+  const graphene_point_t *p = (const graphene_point_t *) points->data;
+  const Contour *rings = (const Contour *) contours->data;
+
+  guint bevel = frames ? 0 : options->bevel_segments;
+  guint straight_steps = frames ? frames->len - 1 : options->steps;
+  guint64 steps = straight_steps + 2 * (guint64) bevel;
+  if (steps > G_MAXINT / 18 / points->len)
+    return FALSE;
+
+  g_autofree graphene_point_t *movement = NULL;
+  g_autofree graphene_point_t *offset_points = NULL;
+  const graphene_point_t *cap_points = p;
+  if (bevel > 0)
+    {
+      movement = g_new (graphene_point_t, points->len);
+      for (guint i = 0; i < contours->len; i++)
+        contour_bevel (p, &rings[i], movement);
+      if (options->bevel_offset != 0)
+        {
+          offset_points = g_new (graphene_point_t, points->len);
+          for (guint i = 0; i < points->len; i++)
+            offset_points[i] = GRAPHENE_POINT_INIT (p[i].x + movement[i].x * options->bevel_offset,
+                                                    p[i].y + movement[i].y * options->bevel_offset);
+          cap_points = offset_points;
+        }
+    }
+
+  if (!triangulate (cap_points, contours, triangles))
+    return FALSE;
+
+  guint64 vertices = 6 * steps * points->len + 2 * (guint64) triangles->len;
+  if (vertices > (G_MAXINT - mesh->positions->len) / 3)
+    return FALSE;
+
+  g_autofree graphene_vec3_t *layers = g_new (graphene_vec3_t, (steps + 1) * points->len);
+  g_autofree float *progress = g_new (float, steps + 1);
+  if (frames)
+    {
+      double length = g_array_index (frames, GthreeSweepFrame, steps).distance;
+      for (guint i = 0; i <= steps; i++)
+        {
+          const GthreeSweepFrame *frame = &g_array_index (frames, GthreeSweepFrame, i);
+          for (guint j = 0; j < points->len; j++)
+            gthree_sweep_frame_transform (frame, p[j].x, p[j].y, &layers[i * points->len + j]);
+          progress[i] = frame->distance / length;
+        }
+    }
+  else
+    {
+      float thickness = bevel > 0 ? options->bevel_thickness : 0;
+      double length = (double) options->depth + 2 * thickness;
+      for (guint i = 0; i <= steps; i++)
+        {
+          float z, offset = 0;
+          if (i < bevel || i > bevel + straight_steps)
+            {
+              gboolean back = i < bevel;
+              double angle = (back ? i : steps - i) * (G_PI_2 / bevel);
+              z = back ? -thickness * cos (angle) : options->depth + thickness * cos (angle);
+              offset = options->bevel_offset + options->bevel_size * sin (angle);
+            }
+          else
+            {
+              z = options->depth * ((float) (i - bevel) / straight_steps);
+              if (bevel > 0)
+                offset = options->bevel_offset + options->bevel_size;
+            }
+
+          for (guint j = 0; j < points->len; j++)
+            {
+              float x = p[j].x, y = p[j].y;
+              if (movement)
+                {
+                  x += offset * movement[j].x;
+                  y += offset * movement[j].y;
+                }
+              graphene_vec3_init (&layers[i * points->len + j], x, y, z);
+            }
+          progress[i] = length > 0 ? (z + thickness) / length : (float) i / steps;
+        }
+    }
+
+  guint start = mesh->positions->len / 3;
+  add_caps (mesh, layers, cap_points, steps * points->len, triangles);
+  gthree_geometry_add_group (geometry, start, mesh->positions->len / 3 - start, 0);
+
+  start = mesh->positions->len / 3;
+  for (guint i = 0; i < contours->len; i++)
+    add_walls (mesh, layers, p, points->len, steps, &rings[i], progress);
+  gthree_geometry_add_group (geometry, start, mesh->positions->len / 3 - start, 1);
+
+  return TRUE;
+}
+
+static GthreeGeometry *
+build_extrusion (GthreeShape *const *shapes,
+                 int n_shapes,
+                 const GthreeExtrudeOptions *options,
+                 GArray *frames)
+{
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new ();
+  g_autoptr(GArray) positions = g_array_new (FALSE, FALSE, sizeof (float));
+  g_autoptr(GArray) uvs = g_array_new (FALSE, FALSE, sizeof (float));
+  MeshData mesh = { positions, uvs };
+
+  for (int i = 0; i < n_shapes; i++)
+    {
+      g_return_val_if_fail (shapes[i] != NULL, NULL);
+      if (!add_extrusion (geometry, &mesh, shapes[i], options, frames))
+        return NULL;
+    }
+
+  add_attribute (geometry, "position", positions, 3);
+  add_attribute (geometry, "uv", uvs, 2);
+  gthree_geometry_compute_vertex_normals (geometry);
+  return g_steal_pointer (&geometry);
+}
+
+/**
+ * gthree_geometry_new_extrude_full:
+ * @shapes: (array length=n_shapes): shapes to extrude
+ * @n_shapes: number of shapes
+ * @options: (nullable): extrusion settings, or %NULL for defaults
+ *
+ * Extrudes shapes along positive Z. Caps use material index 0 and side walls
+ * including any bevels use material index 1. Bevel dimensions must keep the
+ * contour and holes disjoint.
+ *
+ * Returns: (transfer full) (nullable): the extruded shapes
+ */
+GthreeGeometry *
+gthree_geometry_new_extrude_full (GthreeShape *const *shapes,
+                                  int n_shapes,
+                                  const GthreeExtrudeOptions *options)
+{
+  g_return_val_if_fail (shapes != NULL && n_shapes > 0, NULL);
+  GthreeExtrudeOptions defaults;
+  if (!options)
+    {
+      gthree_extrude_options_init (&defaults);
+      options = &defaults;
+    }
+
+  g_return_val_if_fail (isfinite (options->depth) && options->depth >= 0 && options->steps > 0 &&
+                            options->bevel_segments >= 0,
+                        NULL);
+  g_return_val_if_fail (options->bevel_segments == 0 ||
+                            (isfinite (options->bevel_thickness) && options->bevel_thickness >= 0 &&
+                             isfinite (options->bevel_size) && isfinite (options->bevel_offset)),
+                        NULL);
+  return build_extrusion (shapes, n_shapes, options, NULL);
+}
+
+/**
+ * gthree_geometry_new_extrude:
+ * @shape: a shape to extrude
+ * @options: (nullable): extrusion settings, or %NULL for defaults
+ *
+ * Returns: (transfer full) (nullable): the extruded shape
+ */
+GthreeGeometry *
+gthree_geometry_new_extrude (GthreeShape *shape, const GthreeExtrudeOptions *options)
+{
+  return gthree_geometry_new_extrude_full (&shape, 1, options);
+}
+
+/**
+ * gthree_geometry_new_extrude_path:
+ * @shape: a shape to extrude
+ * @points: (array length=n_points): ordered samples along an open path
+ * @n_points: number of path samples
+ *
+ * Sweeps the shape along a path with one cross section at each distinct sample.
+ * The two ends are capped and the extrusion has no bevel.
+ *
+ * Returns: (transfer full) (nullable): the extruded shape
+ */
+GthreeGeometry *
+gthree_geometry_new_extrude_path (GthreeShape *shape,
+                                  const graphene_point3d_t *points,
+                                  int n_points)
+{
+  g_return_val_if_fail (shape != NULL, NULL);
+  g_autoptr(GArray) frames = gthree_sweep_frames_new (points, n_points, FALSE);
+  if (!frames)
+    return NULL;
+  return build_extrusion (&shape, 1, NULL, frames);
 }
