@@ -241,12 +241,13 @@ gthree_orbit_controls_pan (GthreeOrbitControls *orbit, float deltaX, float delta
       int height = gtk_widget_get_height (orbit->darea);
       float targetDistance;
       float fov = gthree_perspective_camera_get_fov (GTHREE_PERSPECTIVE_CAMERA (orbit->object));
+      float zoom = gthree_camera_get_zoom (GTHREE_CAMERA (orbit->object));
 
       graphene_vec3_subtract (position, &orbit->target, &offset);
       targetDistance = graphene_vec3_length (&offset);
 
       // half of the fov is center to top of screen
-      targetDistance *= tanf ((fov / 2) * G_PI / 180.0);
+      targetDistance *= tanf ((fov / 2) * G_PI / 180.0) / zoom;
 
       // we use only clientHeight here so aspect ratio does not distort speed
       gthree_orbit_controls_pan_left (orbit, 2 * deltaX * targetDistance / height,
@@ -259,19 +260,19 @@ gthree_orbit_controls_pan (GthreeOrbitControls *orbit, float deltaX, float delta
       GthreeOrthographicCamera *orthographic = GTHREE_ORTHOGRAPHIC_CAMERA (orbit->object);
       int width = gtk_widget_get_width (orbit->darea);
       int height = gtk_widget_get_height (orbit->darea);
-      float object_zoom = 1.0; // TODO: orbit->object.zoom
+      float object_zoom = gthree_camera_get_zoom (GTHREE_CAMERA (orbit->object));
       gthree_orbit_controls_pan_left (orbit,
                                       deltaX *
                                           (gthree_orthographic_camera_get_right (orthographic) -
                                            gthree_orthographic_camera_get_left (orthographic)) /
                                           object_zoom / width,
                                       gthree_object_get_matrix (orbit->object));
-      gthree_orbit_controls_pan_left (orbit,
-                                      deltaY *
-                                          (gthree_orthographic_camera_get_top (orthographic) -
-                                           gthree_orthographic_camera_get_bottom (orthographic)) /
-                                          object_zoom / height,
-                                      gthree_object_get_matrix (orbit->object));
+      gthree_orbit_controls_pan_up (orbit,
+                                    deltaY *
+                                        (gthree_orthographic_camera_get_top (orthographic) -
+                                         gthree_orthographic_camera_get_bottom (orthographic)) /
+                                        object_zoom / height,
+                                    gthree_object_get_matrix (orbit->object));
     }
   else
     {
@@ -290,12 +291,16 @@ gthree_orbit_controls_dolly_in (GthreeOrbitControls *orbit, float dollyScale)
     }
   else if (GTHREE_IS_ORTHOGRAPHIC_CAMERA (orbit->object))
     {
-      g_warning ("WARNING: GthreeOrbitControls dolly not supported for orthographic cameras yet.");
-      orbit->enableZoom = FALSE;
-      // TODO: Handle
-      //scope.object.zoom = Math.max( scope.minZoom, Math.min( scope.maxZoom, scope.object.zoom * dollyScale ) );
-      //scope.object.updateProjectionMatrix();
-      //zoomChanged = true;
+      GthreeCamera *camera = GTHREE_CAMERA (orbit->object);
+      float old_zoom = gthree_camera_get_zoom (camera);
+      float zoom = MAX (MAX (G_MINFLOAT, orbit->minZoom),
+                        MIN (orbit->maxZoom, old_zoom * dollyScale));
+
+      if (zoom != old_zoom)
+        {
+          gthree_camera_set_zoom (camera, zoom);
+          orbit->zoomChanged = TRUE;
+        }
     }
   else
     {
