@@ -79,6 +79,7 @@ gthree_sources = [
     'gthreespotlightshadow.c',
     'gthreeprimitives.c',
     'gthreeoutline.c',
+    'gthreesweep.c',
     'gthreehelpers.c',
     'gthreeprogram.c',
     'gthreeresourcegroup.c',

@@ -1269,6 +1269,34 @@ geometry_outlines (void)
   g_assert_cmpint (gthree_geometry_get_position_count (triangulated), ==, 10);
 }
 
+static void
+closed_tube_seam (void)
+{
+  const graphene_point3d_t path[] = {
+    { 1, 0, 0 }, { 0, 1, 1 }, { -1, 0, 0 }, { 0, -1, 1 }, { 1, 0, 0 },
+  };
+  g_autoptr(GthreeGeometry) tube =
+                gthree_geometry_new_tube (path, G_N_ELEMENTS (path), 0.1, 8, TRUE);
+  GthreeAttribute *position = gthree_geometry_get_position (tube);
+  GthreeAttribute *normal = gthree_geometry_get_normal (tube);
+  GthreeAttribute *uv = gthree_geometry_get_uv (tube);
+  g_assert_cmpint (gthree_attribute_get_count (position), ==, 45);
+  for (int i = 0; i < 9; i++)
+    {
+      graphene_vec3_t a, b;
+      gthree_attribute_get_vec3 (position, i, &a);
+      gthree_attribute_get_vec3 (position, 36 + i, &b);
+      g_assert_true (graphene_vec3_equal (&a, &b));
+      gthree_attribute_get_vec3 (normal, i, &a);
+      gthree_attribute_get_vec3 (normal, 36 + i, &b);
+      g_assert_true (graphene_vec3_equal (&a, &b));
+      g_assert_cmpfloat_with_epsilon (graphene_vec3_length (&a), 1, 0.00001);
+      graphene_vec2_t coord;
+      gthree_attribute_get_vec2 (uv, 36 + i, &coord);
+      g_assert_cmpfloat (graphene_vec2_get_x (&coord), ==, 1);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1285,6 +1313,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/lathe", lathe_geometry);
   g_test_add_func ("/geometry/polyhedron", polyhedron_geometry);
   g_test_add_func ("/geometry/outlines", geometry_outlines);
+  g_test_add_func ("/geometry/closed-tube-seam", closed_tube_seam);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",

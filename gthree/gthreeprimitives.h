@@ -129,6 +129,13 @@ GthreeGeometry *gthree_geometry_new_torus_knot (float radius,
                                                 int q);
 
 GTHREE_API
+GthreeGeometry *gthree_geometry_new_tube (const graphene_point3d_t *points,
+                                          int n_points,
+                                          float radius,
+                                          int radial_segments,
+                                          gboolean closed);
+
+GTHREE_API
 GthreeGeometry *gthree_geometry_new_edges (GthreeGeometry *source, float threshold_angle);
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_wireframe (GthreeGeometry *source);
