@@ -1204,6 +1204,16 @@ cone_geometry (void)
   g_assert_cmpint (gthree_attribute_get_count (gthree_geometry_get_index (cone)), ==, 48);
 }
 
+static void
+ring_geometry (void)
+{
+  g_autoptr(GthreeGeometry) ring = gthree_geometry_new_ring_full (0.25, 1, 256, 256, 0, G_PI);
+  GthreeAttribute *indices = gthree_geometry_get_index (ring);
+  g_assert_cmpint (gthree_attribute_get_attribute_type (indices), ==, GTHREE_ATTRIBUTE_TYPE_UINT32);
+  g_assert_cmpuint (gthree_attribute_get_uint (indices, gthree_attribute_get_count (indices) - 2),
+                    ==, gthree_geometry_get_position_count (ring) - 1);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1215,6 +1225,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/camera/stereo-projection", stereo_camera_projection);
   g_test_add_func ("/geometry/cone", cone_geometry);
+  g_test_add_func ("/geometry/ring", ring_geometry);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",

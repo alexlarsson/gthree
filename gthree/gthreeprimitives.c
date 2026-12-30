@@ -702,6 +702,80 @@ gthree_geometry_new_circle (float radius, int segments)
   return gthree_geometry_new_circle_full (radius, segments, 0, 2 * G_PI);
 }
 
+static gboolean
+grid_fits (guint64 rows, guint64 columns)
+{
+  return rows <= G_MAXINT / 6 / columns;
+}
+
+GthreeGeometry *
+gthree_geometry_new_ring (float inner_radius, float outer_radius, int theta_segments)
+{
+  return gthree_geometry_new_ring_full (inner_radius, outer_radius, theta_segments, 1, 0, 2 * G_PI);
+}
+
+GthreeGeometry *
+gthree_geometry_new_ring_full (float inner_radius,
+                               float outer_radius,
+                               int theta_segments,
+                               int phi_segments,
+                               float theta_start,
+                               float theta_length)
+{
+  theta_segments = MAX (theta_segments, 3);
+  phi_segments = MAX (phi_segments, 1);
+  g_return_val_if_fail (isfinite (outer_radius) && outer_radius > 0 && inner_radius >= 0 &&
+                            inner_radius <= outer_radius,
+                        NULL);
+  g_return_val_if_fail (isfinite (theta_start) && isfinite (theta_length), NULL);
+  g_return_val_if_fail (grid_fits ((guint64) phi_segments + 1, (guint64) theta_segments + 1), NULL);
+
+  GthreeGeometry *geometry = gthree_geometry_new ();
+  GArray *positions = g_array_new (FALSE, FALSE, sizeof (float));
+  GArray *normals = g_array_new (FALSE, FALSE, sizeof (float));
+  GArray *uvs = g_array_new (FALSE, FALSE, sizeof (float));
+  g_autoptr(GArray) index = g_array_new (FALSE, FALSE, sizeof (guint32));
+
+  for (int j = 0; j <= phi_segments; j++)
+    {
+      float radius = inner_radius + (outer_radius - inner_radius) * ((float) j / phi_segments);
+      gboolean center = j == 1 && inner_radius == 0;
+      for (int i = 0; i <= theta_segments; i++)
+        {
+          double angle = theta_start + theta_length * ((double) i / theta_segments);
+          float x = radius * cos (angle);
+          float y = radius * sin (angle);
+          push3 (positions, x, y, 0);
+          push3 (normals, 0, 0, 1);
+          push2 (uvs, (x / outer_radius + 1) / 2, (y / outer_radius + 1) / 2);
+
+          if (j > 0 && i < theta_segments)
+            {
+              guint b = j * (theta_segments + 1) + i;
+              guint a = b - theta_segments - 1;
+              if (theta_length >= 0)
+                {
+                  push_triangle (index, a, b, b + 1);
+                  if (!center)
+                    push_triangle (index, a, b + 1, a + 1);
+                }
+              else
+                {
+                  push_triangle (index, a, b + 1, b);
+                  if (!center)
+                    push_triangle (index, a, a + 1, b + 1);
+                }
+            }
+        }
+    }
+
+  add_mesh_index (geometry, index, positions->len / 3);
+  add_positionv (geometry, positions);
+  add_normalv (geometry, normals);
+  add_uvv (geometry, uvs);
+  return geometry;
+}
+
 static void
 polyhedron_getVertexByIndex (float *vertices, int n_vertices, int index, graphene_vec3_t *vertex)
 {

@@ -67,6 +67,17 @@ GTHREE_API
 GthreeGeometry *gthree_geometry_new_circle (float radius, int segments);
 
 GTHREE_API
+GthreeGeometry *
+gthree_geometry_new_ring (float inner_radius, float outer_radius, int theta_segments);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_ring_full (float inner_radius,
+                                               float outer_radius,
+                                               int theta_segments,
+                                               int phi_segments,
+                                               float theta_start,
+                                               float theta_length);
+
+GTHREE_API
 GthreeGeometry *gthree_geometry_new_dodecahedron (float radius, int detail);
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_icosahedron (float radius, int detail);
