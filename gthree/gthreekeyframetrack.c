@@ -548,7 +548,7 @@ gthree_keyframe_track_create (GType type,
   track = g_object_new (type, NULL);
   priv = gthree_keyframe_track_get_instance_private (track);
 
-  /* TODO: Convert arrays to right types */
+  /* TODO: Convert non-float time and numeric sample arrays before interpolation. */
   priv->name = g_strdup (name);
   priv->times = gthree_attribute_array_ref (times);
   priv->values = values ? gthree_attribute_array_ref (values) : NULL;

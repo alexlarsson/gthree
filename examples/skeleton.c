@@ -123,9 +123,6 @@ init_scene (void)
 
   gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (dir_light));
 
-  // TODO:
-  // scene.add( new THREE.CameraHelper( light.shadow.camera ) );
-
   // ground
   ground_geometry = gthree_geometry_new_plane (100, 100, 1, 1);
   ground_material = gthree_mesh_phong_material_new ();

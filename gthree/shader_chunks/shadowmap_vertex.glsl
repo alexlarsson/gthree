@@ -34,14 +34,6 @@
 
 	#endif
 
-	/*
-	#if NUM_RECT_AREA_LIGHTS > 0
-
-		// TODO (abelnation): update vAreaShadowCoord with area light info
-
-	#endif
-	*/
-
 #endif
 
 // spot lights can be evaluated without active shadow mapping (when SpotLight.map is used)

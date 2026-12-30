@@ -1318,14 +1318,9 @@ static GthreeUniformsDefinition fog_lib[] = { { "fogDensity", GTHREE_UNIFORM_TYP
                                               { "fogFar", GTHREE_UNIFORM_TYPE_FLOAT, &f2000 },
                                               { "fogColor", GTHREE_UNIFORM_TYPE_VECTOR3, &white } };
 
-/* TODO: Convert this to the structures above */
 static GthreeUniforms *lights;
 static GthreeUniformsDefinition lights_lib[] = {
   { "ambientLightColor", GTHREE_UNIFORM_TYPE_VECTOR3, NULL },
-
-#ifdef TODO
-  lightProbe : { value : [] },
-#endif
 
   { "directionalLights", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL },
   { "directionalShadowMap", GTHREE_UNIFORM_TYPE_TEXTURE_ARRAY, NULL },

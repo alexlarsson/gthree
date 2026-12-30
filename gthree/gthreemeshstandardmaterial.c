@@ -253,8 +253,6 @@ gthree_mesh_standard_material_real_set_uniforms (GthreeMaterial *material,
       gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (aoMapIntensity), priv->ao_map_intensity);
     }
 
-  // TODO: Apply uv scale from first material that has one
-
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (roughness), priv->roughness);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (metalness), priv->metalness);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (roughnessMap), priv->roughness_map);

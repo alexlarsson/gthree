@@ -917,7 +917,6 @@ gthree_attribute_new_with_array_interleaved (const char *name,
 {
   GthreeAttribute *attr;
 
-  /* TODO: Make this properties */
   attr = g_object_new (gthree_attribute_get_type (), NULL);
 
   attr->name_intern = g_intern_string (name);

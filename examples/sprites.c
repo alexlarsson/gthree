@@ -52,8 +52,6 @@ init_scene (GtkWidget *window)
   gthree_sprite_material_set_color (materialC, white ());
   gthree_sprite_material_set_map (materialC, sprite2_texture);
 
-  // TODO: Set fog == TRUE for materials
-
   group = GTHREE_OBJECT (gthree_group_new ());
 
   for (int a = 0; a < amount; a++)

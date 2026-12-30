@@ -5,11 +5,6 @@
  * Instructions for use:
  * - Ensure that both RE_Direct, RE_IndirectDiffuse and RE_IndirectSpecular are defined
  * - Create a material parameter that is to be passed as the third parameter to your lighting functions.
- *
- * TODO:
- * - Add area light support.
- * - Add sphere light support.
- * - Add diffuse light probe (irradiance cubemap) support.
  */
 
 vec3 geometryPosition = - vViewPosition;

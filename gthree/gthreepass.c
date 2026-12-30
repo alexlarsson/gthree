@@ -541,13 +541,6 @@ gthree_bloom_pass_render (GthreePass *pass,
   graphene_vec2_init (&blurX, 0.001953125, 0.0);
   graphene_vec2_init (&blurY, 0.0, 0.001953125);
 
-  if (mask_active)
-    {
-#ifdef TODO
-      renderer.context.disable (renderer.context.STENCIL_TEST);
-#endif
-    }
-
   // Render quad with blured scene into texture (convolution pass 1)
   gthree_fullscreen_quad_pass_set_material (GTHREE_FULLSCREEN_QUAD_PASS (bloom_pass->fs_quad),
                                             GTHREE_MATERIAL (bloom_pass->convolution_material));
@@ -581,13 +574,6 @@ gthree_bloom_pass_render (GthreePass *pass,
                                             GTHREE_MATERIAL (bloom_pass->copy_material));
   gthree_uniforms_setq_texture (bloom_pass->copy_uniforms, GTHREE_QUARK (tDiffuse),
                                 gthree_render_target_get_texture (bloom_pass->render_target_y));
-
-  if (mask_active)
-    {
-#ifdef TODO
-      renderer.context.enable (renderer.context.STENCIL_TEST);
-#endif
-    }
 
   // Always render to read buffer, needs a final copy to screen because
   // we need to overdraw the last rendered thing

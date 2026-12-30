@@ -197,7 +197,6 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
 {
   GthreeEffectComposerPrivate *priv = gthree_effect_composer_get_instance_private (composer);
   g_autoptr(GthreeRenderTarget) current_render_target = NULL;
-  gboolean mask_active;
   gboolean should_render_to_screen = FALSE;
   gboolean rendered_to_screen = FALSE;
   gboolean last_pass_rendered_to_buffer = FALSE;
@@ -220,7 +219,6 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
   if (current_render_target)
     g_object_ref (current_render_target);
 
-  mask_active = FALSE;
   for (i = 0; i < priv->passes->len; i++)
     {
       GthreePass *pass = g_ptr_array_index (priv->passes, i);
@@ -242,41 +240,16 @@ gthree_effect_composer_render (GthreeEffectComposer *composer,
       last_pass_rendered_to_buffer = !rendered_to_screen;
 
       gthree_pass_render (pass, renderer, priv->write_buffer, priv->read_buffer, delta_time,
-                          rendered_to_screen, mask_active);
+                          rendered_to_screen, FALSE);
 
       if (pass->need_swap)
-        {
-          if (mask_active)
-            {
-#ifdef TODO
-              var context = this.renderer.context;
-              context.stencilFunc (context.NOTEQUAL, 1, 0xffffffff);
-              this.copyPass.render (this.renderer, this.writeBuffer, this.readBuffer, deltaTime);
-              context.stencilFunc (context.EQUAL, 1, 0xffffffff);
-#endif
-            }
-          swap_buffers (composer);
-
-#ifdef TODO
-          if (THREE.MaskPass != = undefined)
-            {
-              if (pass instanceof THREE.MaskPass)
-                {
-                  mask_active = TRUE;
-                }
-              else if (pass instanceof THREE.ClearMaskPass)
-                {
-                  mask_active = FALSE;
-                }
-            }
-#endif
-        }
+        swap_buffers (composer);
     }
 
   if (!rendered_to_screen && priv->render_to_screen)
     {
       gthree_pass_render (priv->copy_pass, renderer, priv->write_buffer, priv->read_buffer,
-                          delta_time, TRUE, mask_active);
+                          delta_time, TRUE, FALSE);
     }
 
   gthree_renderer_set_tone_mapping (renderer, tone_mapping);

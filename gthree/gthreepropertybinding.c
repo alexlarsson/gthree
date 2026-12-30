@@ -227,28 +227,19 @@ gthree_property_binding_new (GthreeObject *root, const char *path)
   GthreePropertyBinding *binding;
   GthreePropertyBindingPrivate *priv;
   GthreeObject *node;
-#ifdef TODO
-  if (root != NULL && GTHREE_IS_ANIMATION_OBJECT_GROUP (root))
-    {
-      //return new PropertyBinding.Composite( root, path, parsedPath );
-    }
-  else
-#endif
-    {
-      binding = g_object_new (GTHREE_TYPE_PROPERTY_BINDING, NULL);
-      priv = gthree_property_binding_get_instance_private (binding);
+  binding = g_object_new (GTHREE_TYPE_PROPERTY_BINDING, NULL);
+  priv = gthree_property_binding_get_instance_private (binding);
 
-      priv->path = g_strdup (path);
-      priv->parsed_path = gthree_parsed_path_parse (path);
+  priv->path = g_strdup (path);
+  priv->parsed_path = gthree_parsed_path_parse (path);
 
-      if (priv->parsed_path)
-        {
-          node = ghtree_property_binding_find_node (root, priv->parsed_path->node_name);
-          if (node)
-            priv->node = g_object_ref (node);
-        }
-      priv->root = g_object_ref (root);
+  if (priv->parsed_path)
+    {
+      node = ghtree_property_binding_find_node (root, priv->parsed_path->node_name);
+      if (node)
+        priv->node = g_object_ref (node);
     }
+  priv->root = g_object_ref (root);
 
   return binding;
 }
@@ -738,7 +729,7 @@ ghtree_property_binding_bind (GthreePropertyBinding *binding)
 
   if (object_name)
     {
-      // TODO: Animate materials and bones
+      // TODO: Resolve legacy nested paths such as .material.opacity and .bones[Bone].position.
       g_warning ("Non-supported object_name binding for property %s\n", property_name);
       return;
     }

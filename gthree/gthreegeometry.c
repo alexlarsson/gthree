@@ -1101,10 +1101,7 @@ gthree_geometry_update (GthreeGeometry *geometry, GthreeRenderer *renderer)
 
   g_hash_table_iter_init (&iter, priv->attributes);
   while (g_hash_table_iter_next (&iter, NULL, (gpointer *) &attribute))
-    {
-      // TODO: Only do this once per frame
-      gthree_attribute_update (attribute, renderer, GL_ARRAY_BUFFER);
-    }
+    gthree_attribute_update (attribute, renderer, GL_ARRAY_BUFFER);
 }
 
 void
@@ -1307,7 +1304,7 @@ gthree_geometry_parse_json (JsonObject *root, GError **error)
       priv->bounding_sphere_set = TRUE;
     }
 
-  // TODO parse root.name
+  // TODO: Preserve the JSON name when geometry has a name API.
 
   return g_steal_pointer (&geometry);
 }

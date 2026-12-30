@@ -170,9 +170,8 @@ gthree_loader_options_set_animation_pointer_resolver (GthreeLoaderOptions *optio
 }
 
 /* TODO:
- * object.set_matrix need to decompose position, etc. or we can't expect e.g. get_position to work.
- * Try grouping primitives into geometry groups if possible
- * Handle line materials
+ * Group compatible glTF primitives to reduce scene objects.
+ * Use dedicated line and points materials for glTF non-triangle primitives.
  */
 
 typedef struct {

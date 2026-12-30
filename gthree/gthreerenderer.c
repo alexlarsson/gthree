@@ -2078,12 +2078,6 @@ set_program (GthreeRenderer *renderer,
       if (orthographic_location >= 0)
         glUniform1i (orthographic_location, GTHREE_IS_ORTHOGRAPHIC_CAMERA (camera));
 
-#ifdef TODO
-      if (_logarithmicDepthBuffer)
-        glUniform1f (uniform_locations.logDepthBufFC,
-                     2.0 / (Math.log (camera.far + 1.0) / Math.LN2));
-
-#endif
       if (camera != priv->gl_state.camera)
         {
           priv->gl_state.camera = camera;
@@ -2098,11 +2092,7 @@ set_program (GthreeRenderer *renderer,
       // load material specific uniforms
       // (shader material also gets them for the sake of genericity)
 
-      if (gthree_material_needs_camera_pos (material)
-#if TODO
-          || material.envMap
-#endif
-      )
+      if (gthree_material_needs_camera_pos (material))
         {
           gint camera_position_location =
               gthree_program_lookup_uniform_location (program, q_cameraPosition);
@@ -2270,29 +2260,6 @@ set_program (GthreeRenderer *renderer,
       // refresh uniforms common to several materials
       if (fog != NULL && gthree_material_get_fog (material))
         refresh_uniforms_fog (renderer, m_uniforms, fog);
-
-      // refresh single material specific uniforms
-
-#if TODO
-      if (material instanceof THREE.LineBasicMaterial)
-        {
-          refreshUniformsLine (m_uniforms, material);
-        }
-      else if (material instanceof THREE.LineDashedMaterial)
-        {
-          refreshUniformsLine (m_uniforms, material);
-          refreshUniformsDash (m_uniforms, material);
-        }
-      else if (material instanceof THREE.PointCloudMaterial)
-        {
-          refreshUniformsParticle (m_uniforms, material);
-        }
-
-      if (object.receiveShadow && !material._shadowPass)
-        {
-          refreshUniformsShadow (m_uniforms, lights);
-        }
-#endif
     }
 
   if (!GTHREE_IS_SHADER_MATERIAL (material))

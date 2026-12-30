@@ -175,8 +175,6 @@ gthree_mesh_toon_material_real_set_uniforms (GthreeMaterial *material,
   gthree_uniforms_setq_vec3 (uniforms, GTHREE_QUARK (diffuse), &priv->color);
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (map), priv->map);
 
-  // TODO: Apply uv scale from first material that has one
-
   if (priv->gradient_map)
     gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (gradientMap), priv->gradient_map);
 

@@ -812,9 +812,6 @@ _gthree_animation_mixer_deactivate_action (GthreeAnimationMixer *mixer,
     }
 }
 
-//TODO:
-//_controlInterpolantsResultBuffer: new Float32Array( 1 ),
-
 // return an action for a clip optionally using a custom root target
 // object (this method allocates a lot of dynamic memory in case a
 // previously unknown clip/root combination is specified)

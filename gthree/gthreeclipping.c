@@ -155,7 +155,7 @@ gthree_clipping_set_material (GthreeClipping *clipping,
       int n_global = clipping->rendering_shadows ? 0 : clipping->num_global_planes;
       int l_global = n_global * 4;
 
-      /* TODO: We're not using the caching of materials clipping planes from three.js */
+      /* TODO: Cache projected material planes for repeated draws using the same camera. */
 
       project_planes (clipping, (const graphene_plane_t *) material_planes->data,
                       material_planes->len, camera, l_global, FALSE);

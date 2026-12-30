@@ -562,7 +562,6 @@ gthree_orbit_controls_new (GthreeObject *object, GtkWidget *darea)
   orbit->scroll = scroll = scroll_controller_for (GTK_WIDGET (darea));
   g_signal_connect (scroll, "scroll", (GCallback) scroll_cb, orbit);
 #else
-  /* TODO: For whatever reason the scroll controller doesn't seem to work for gtk3 */
   gtk_widget_add_events (orbit->darea, GDK_SCROLL_MASK | GDK_BUTTON_PRESS_MASK |
                                            GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
 
