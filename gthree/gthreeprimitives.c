@@ -776,6 +776,103 @@ gthree_geometry_new_ring_full (float inner_radius,
   return geometry;
 }
 
+GthreeGeometry *
+gthree_geometry_new_capsule (float radius, float height, int cap_segments, int radial_segments)
+{
+  return gthree_geometry_new_capsule_full (radius, height, cap_segments, radial_segments, 1);
+}
+
+/**
+ * gthree_geometry_new_capsule_full:
+ * @radius: radius of the cylinder and end caps
+ * @height: height of the straight section, excluding the caps
+ * @cap_segments: rows in each hemispherical cap
+ * @radial_segments: segments around the circumference
+ * @height_segments: rows in the straight section
+ *
+ * Returns: (transfer full) (nullable): a capsule centered on the Y axis
+ */
+GthreeGeometry *
+gthree_geometry_new_capsule_full (float radius,
+                                  float height,
+                                  int cap_segments,
+                                  int radial_segments,
+                                  int height_segments)
+{
+  g_return_val_if_fail (radius > 0 && isfinite (radius) && isfinite (height), NULL);
+  height = MAX (height, 0);
+  cap_segments = MAX (cap_segments, 1);
+  radial_segments = MAX (radial_segments, 3);
+  height_segments = height > 0 ? MAX (height_segments, 1) : 0;
+  guint64 rows = 2 * (guint64) cap_segments + height_segments + 1;
+  g_return_val_if_fail (grid_fits (rows, (guint64) radial_segments + 1), NULL);
+  int segments = rows - 1;
+  double cap_length = radius * G_PI_2;
+  double total_length = 2 * cap_length + height;
+
+  GthreeGeometry *geometry = gthree_geometry_new ();
+  GArray *positions = g_array_new (FALSE, FALSE, sizeof (float));
+  GArray *normals = g_array_new (FALSE, FALSE, sizeof (float));
+  GArray *uvs = g_array_new (FALSE, FALSE, sizeof (float));
+  g_autoptr(GArray) index = g_array_new (FALSE, FALSE, sizeof (guint32));
+
+  for (int j = 0; j <= segments; j++)
+    {
+      double y, radial, normal_y, distance;
+      if (j <= cap_segments)
+        {
+          double t = (double) j / cap_segments;
+          radial = sin (t * G_PI_2);
+          normal_y = -cos (t * G_PI_2);
+          y = -height / 2 + radius * normal_y;
+          distance = t * cap_length;
+        }
+      else if (j <= cap_segments + height_segments)
+        {
+          double t = (double) (j - cap_segments) / height_segments;
+          radial = 1;
+          normal_y = 0;
+          y = (t - 0.5) * height;
+          distance = cap_length + t * height;
+        }
+      else
+        {
+          double t = (double) (j - cap_segments - height_segments) / cap_segments;
+          radial = j == segments ? 0 : cos (t * G_PI_2);
+          normal_y = sin (t * G_PI_2);
+          y = height / 2 + radius * normal_y;
+          distance = (1 + t) * cap_length + height;
+        }
+
+      float u_offset = j == 0 ? 0.5f : j == segments ? -0.5f : 0;
+      for (int i = 0; i <= radial_segments; i++)
+        {
+          double theta = (i % radial_segments) * (2 * G_PI / radial_segments);
+          float nx = -radial * cos (theta);
+          float nz = radial * sin (theta);
+          push3 (positions, radius * nx, y, radius * nz);
+          push3 (normals, nx, normal_y, nz);
+          push2 (uvs, (i + u_offset) / radial_segments, distance / total_length);
+
+          if (j > 0 && i < radial_segments)
+            {
+              guint b = j * (radial_segments + 1) + i;
+              guint a = b - radial_segments - 1;
+              if (j > 1)
+                push_triangle (index, a, a + 1, b);
+              if (j < segments)
+                push_triangle (index, a + 1, b + 1, b);
+            }
+        }
+    }
+
+  add_mesh_index (geometry, index, positions->len / 3);
+  add_positionv (geometry, positions);
+  add_normalv (geometry, normals);
+  add_uvv (geometry, uvs);
+  return geometry;
+}
+
 static void
 polyhedron_getVertexByIndex (float *vertices, int n_vertices, int index, graphene_vec3_t *vertex)
 {

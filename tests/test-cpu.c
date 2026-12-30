@@ -1214,6 +1214,18 @@ ring_geometry (void)
                     ==, gthree_geometry_get_position_count (ring) - 1);
 }
 
+static void
+capsule_geometry (void)
+{
+  g_autoptr(GthreeGeometry) capsule = gthree_geometry_new_capsule_full (2, 4, 4, 16, 2);
+  graphene_point3d_t min, max;
+  const graphene_box_t *bounds = gthree_geometry_get_bounding_box (capsule);
+  graphene_box_get_min (bounds, &min);
+  graphene_box_get_max (bounds, &max);
+  g_assert_cmpfloat (min.y, ==, -4);
+  g_assert_cmpfloat (max.y, ==, 4);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1226,6 +1238,7 @@ main (int argc, char **argv)
   g_test_add_func ("/camera/stereo-projection", stereo_camera_projection);
   g_test_add_func ("/geometry/cone", cone_geometry);
   g_test_add_func ("/geometry/ring", ring_geometry);
+  g_test_add_func ("/geometry/capsule", capsule_geometry);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",

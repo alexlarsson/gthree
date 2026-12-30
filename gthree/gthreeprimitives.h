@@ -76,6 +76,15 @@ GthreeGeometry *gthree_geometry_new_ring_full (float inner_radius,
                                                int phi_segments,
                                                float theta_start,
                                                float theta_length);
+GTHREE_API
+GthreeGeometry *
+gthree_geometry_new_capsule (float radius, float height, int cap_segments, int radial_segments);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_capsule_full (float radius,
+                                                  float height,
+                                                  int cap_segments,
+                                                  int radial_segments,
+                                                  int height_segments);
 
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_dodecahedron (float radius, int detail);
