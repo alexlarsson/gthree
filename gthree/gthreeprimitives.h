@@ -39,6 +39,16 @@ GthreeGeometry *gthree_geometry_new_cylinder_full (float radiusTop,
                                                    float thetaStart,
                                                    float thetaLength);
 GTHREE_API
+GthreeGeometry *gthree_geometry_new_cone (float radius, float height);
+GTHREE_API
+GthreeGeometry *gthree_geometry_new_cone_full (float radius,
+                                               float height,
+                                               int radial_segments,
+                                               int height_segments,
+                                               gboolean open_ended,
+                                               float theta_start,
+                                               float theta_length);
+GTHREE_API
 GthreeGeometry *gthree_geometry_new_torus (float radius, float tube);
 GTHREE_API
 GthreeGeometry *gthree_geometry_new_torus_full (float radius,

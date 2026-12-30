@@ -1192,6 +1192,18 @@ stereo_camera_projection (void)
     }
 }
 
+static void
+cone_geometry (void)
+{
+  g_autoptr(GthreeGeometry) cone = gthree_geometry_new_cone (1, 2);
+  GthreeAttribute *normal = gthree_geometry_get_normal (cone);
+  graphene_vec3_t n;
+  gthree_attribute_get_vec3 (normal, 0, &n);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_length (&n), 1, 0.00001);
+  g_assert_cmpfloat (graphene_vec3_get_y (&n), >, 0);
+  g_assert_cmpint (gthree_attribute_get_count (gthree_geometry_get_index (cone)), ==, 48);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1202,6 +1214,7 @@ main (int argc, char **argv)
   g_test_add_func ("/geometry/integer-attributes", integer_geometry);
   g_test_add_func ("/geometry/resized-normals", resized_normals);
   g_test_add_func ("/camera/stereo-projection", stereo_camera_projection);
+  g_test_add_func ("/geometry/cone", cone_geometry);
   g_test_add_func ("/animation/reverse-ping-pong", reverse_ping_pong);
   g_test_add_func ("/animation/clamp-when-finished", clamp_animation);
   g_test_add_data_func ("/animation/optimize/linear",

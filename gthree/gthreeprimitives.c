@@ -19,6 +19,31 @@ push3i (GArray *array, guint16 a, guint16 b, guint16 c)
 }
 
 static void
+push_triangle (GArray *index, guint32 a, guint32 b, guint32 c)
+{
+  const guint32 triangle[] = { a, b, c };
+  g_array_append_vals (index, triangle, G_N_ELEMENTS (triangle));
+}
+
+static void
+add_mesh_index (GthreeGeometry *geometry, GArray *index, guint n_vertices)
+{
+  g_autoptr(GthreeAttribute) attribute = NULL;
+
+  if (n_vertices <= G_MAXUINT16 + 1)
+    {
+      g_autofree guint16 *compact = g_new (guint16, index->len);
+      for (guint i = 0; i < index->len; i++)
+        compact[i] = g_array_index (index, guint32, i);
+      attribute = gthree_attribute_new_from_uint16 ("index", compact, index->len, 1);
+    }
+  else
+    attribute = gthree_attribute_new_from_uint32 ("index", (guint32 *) index->data, index->len, 1);
+
+  gthree_geometry_set_index (geometry, attribute);
+}
+
+static void
 push3 (GArray *array, float f1, float f2, float f3)
 {
   g_array_append_val (array, f1);
@@ -418,9 +443,9 @@ generate_cylinder_cap (gboolean top,
       int i = center_index_end + x;
 
       if (top)
-        push3i (index, i, i + 1, c);
+        push_triangle (index, i, i + 1, c);
       else
-        push3i (index, i + 1, i, c);
+        push_triangle (index, i + 1, i, c);
     }
 
   gthree_geometry_add_group (geometry, group_start, index->len - group_start, top ? 1 : 2);
@@ -440,25 +465,27 @@ gthree_geometry_new_cylinder_full (float radiusTop,
   int x, y;
   float tanTheta;
   gboolean has_top, has_bottom;
-  graphene_vec3_t *the_normals;
+  g_autofree graphene_vec3_t *the_normals = NULL;
   GArray *positions, *normals, *uvs, *index;
   int group_start;
+
+  radialSegments = MAX (radialSegments, 3);
+  heightSegments = MAX (heightSegments, 1);
+  g_return_val_if_fail ((guint64) radialSegments * ((guint64) heightSegments + 3) <= G_MAXINT / 12,
+                        NULL);
 
   positions = g_array_new (FALSE, FALSE, sizeof (float));
   normals = g_array_new (FALSE, FALSE, sizeof (float));
   uvs = g_array_new (FALSE, FALSE, sizeof (float));
-  index = g_array_new (FALSE, FALSE, sizeof (guint16));
+  index = g_array_new (FALSE, FALSE, sizeof (guint32));
 
-  geometry = g_object_new (gthree_geometry_get_type (), NULL);
-
-  radialSegments = MAX (radialSegments, 3);
-  heightSegments = MAX (heightSegments, 1);
+  geometry = gthree_geometry_new ();
 
   has_top = !openEnded && radiusTop > 0;
   has_bottom = !openEnded && radiusBottom > 0;
 
-  the_normals = g_newa (graphene_vec3_t, radialSegments + 1);
-  tanTheta = (radiusBottom - radiusTop) / height;
+  the_normals = g_new (graphene_vec3_t, radialSegments + 1);
+  tanTheta = height != 0 ? (radiusBottom - radiusTop) / height : 0;
 
   for (y = 0; y <= heightSegments; y++)
     {
@@ -471,7 +498,6 @@ gthree_geometry_new_cylinder_full (float radiusTop,
           float u = x * 1.0 / radialSegments;
           float angle = u * thetaLength + thetaStart;
           float vx, vz;
-          float nx, ny, nz;
 
           vx = radius * sin (angle);
           vz = radius * cos (angle);
@@ -480,10 +506,7 @@ gthree_geometry_new_cylinder_full (float radiusTop,
 
           if (y == 0)
             {
-              nx = vx;
-              nz = vz;
-              ny = sqrt (nx * nx + nz * nz) * tanTheta;
-              graphene_vec3_init (&the_normals[x], nx, ny, nz);
+              graphene_vec3_init (&the_normals[x], sin (angle), tanTheta, cos (angle));
               graphene_vec3_normalize (&the_normals[x], &the_normals[x]);
             }
           push_vec3 (normals, &the_normals[x]);
@@ -502,8 +525,10 @@ gthree_geometry_new_cylinder_full (float radiusTop,
           int c = x + 1 + (y + 1) * (radialSegments + 1);
           int d = x + 1 + y * (radialSegments + 1);
 
-          push3i (index, a, b, d);
-          push3i (index, b, c, d);
+          if (y != 0 || radiusTop != 0)
+            push_triangle (index, a, b, d);
+          if (y != heightSegments - 1 || radiusBottom != 0)
+            push_triangle (index, b, c, d);
         }
     }
 
@@ -517,7 +542,8 @@ gthree_geometry_new_cylinder_full (float radiusTop,
     generate_cylinder_cap (FALSE, geometry, height, radiusBottom, radialSegments, thetaStart,
                            thetaLength, positions, normals, uvs, index);
 
-  add_indexv (geometry, index);
+  add_mesh_index (geometry, index, positions->len / 3);
+  g_array_unref (index);
   add_positionv (geometry, positions);
   add_normalv (geometry, normals);
   add_uvv (geometry, uvs);
@@ -529,6 +555,25 @@ GthreeGeometry *
 gthree_geometry_new_cylinder (float radius, float height)
 {
   return gthree_geometry_new_cylinder_full (radius, radius, height, 8, 1, FALSE, 0, 2 * G_PI);
+}
+
+GthreeGeometry *
+gthree_geometry_new_cone_full (float radius,
+                               float height,
+                               int radial_segments,
+                               int height_segments,
+                               gboolean open_ended,
+                               float theta_start,
+                               float theta_length)
+{
+  return gthree_geometry_new_cylinder_full (0, radius, height, radial_segments, height_segments,
+                                            open_ended, theta_start, theta_length);
+}
+
+GthreeGeometry *
+gthree_geometry_new_cone (float radius, float height)
+{
+  return gthree_geometry_new_cone_full (radius, height, 8, 1, FALSE, 0, 2 * G_PI);
 }
 
 GthreeGeometry *
