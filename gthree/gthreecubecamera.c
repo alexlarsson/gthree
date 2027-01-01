@@ -22,6 +22,8 @@ gthree_cube_camera_finalize (GObject *obj)
   GthreeCubeCameraPrivate *priv = gthree_cube_camera_get_instance_private (cube_camera);
 
   g_clear_object (&priv->render_target);
+  for (int face = 0; face < 6; face++)
+    g_clear_object (&priv->cameras[face]);
 
   G_OBJECT_CLASS (gthree_cube_camera_parent_class)->finalize (obj);
 }
