@@ -254,6 +254,76 @@ probe_grid_lighting (Fixture *fixture, gconstpointer data)
     g_assert_cmpfloat_with_epsilon (pixel[c], 1.5 * weight, 0.002);
 }
 
+static void
+probe_grid_bake (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeRenderTarget) saved = gthree_render_target_new (9, 9);
+  g_autoptr(GthreeGeometry) box = gthree_geometry_new_box (0.3f, 0.3f, 0.3f, 1, 1, 1);
+  g_autoptr(GthreeMeshBasicMaterial) red = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMeshBasicMaterial) blue = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeMesh) left = gthree_mesh_new (box, GTHREE_MATERIAL (red));
+  g_autoptr(GthreeMesh) right = gthree_mesh_new (box, GTHREE_MATERIAL (blue));
+  g_autoptr(GError) error = NULL;
+  graphene_box_t bounds;
+  graphene_point3d_t minimum = { -1, -0.5f, -0.5f };
+  graphene_point3d_t maximum = { 1, 0.5f, 0.5f };
+  graphene_vec3_t color, previous, baked;
+  g_autoptr(GthreeLightProbeGrid) grid = gthree_light_probe_grid_new (
+      graphene_box_init (&bounds, &minimum, &maximum), 2, 1, 1, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (grid);
+
+  g_autoptr(GthreeGroup) parent = gthree_group_new ();
+  gthree_object_set_position_xyz (GTHREE_OBJECT (parent), 4, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (parent));
+  gthree_object_add_child (GTHREE_OBJECT (parent), GTHREE_OBJECT (grid));
+  gthree_mesh_basic_material_set_color (red, graphene_vec3_init (&color, 4, 0, 0));
+  gthree_mesh_basic_material_set_color (blue, graphene_vec3_init (&color, 0, 0, 4));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (left), 2.55f, 0, 0);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (right), 5.45f, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (left));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (right));
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, saved, 0, 0, &error));
+  g_assert_no_error (error);
+
+  g_assert_true (
+      gthree_light_probe_grid_bake (grid, fixture->renderer, scene, 0.1, 0.8, 8, &error));
+  g_assert_no_error (error);
+  gthree_light_probe_grid_get_probe_coefficient (grid, 0, 0, 0, 0, &previous);
+  g_assert_cmpfloat (graphene_vec3_get_x (&previous), >, 0.1);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_z (&previous), 0, 0.0001);
+  gthree_light_probe_grid_get_probe_coefficient (grid, 1, 0, 0, 0, &baked);
+  g_assert_cmpfloat (graphene_vec3_get_z (&baked), >, 0.1);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&baked), 0, 0.0001);
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == saved);
+
+  g_autoptr(GthreeShader) shader =
+                gthree_shader_new (NULL, NULL, NULL, "void main() { invalid_fragment; }");
+  g_autoptr(GthreeShaderMaterial) invalid = gthree_shader_material_new (shader);
+  gthree_mesh_set_material (right, 0, GTHREE_MATERIAL (invalid));
+  gthree_mesh_basic_material_set_color (red, graphene_vec3_init (&color, 0, 4, 0));
+  g_assert_false (
+      gthree_light_probe_grid_bake (grid, fixture->renderer, scene, 0.1, 0.8, 8, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER);
+  g_clear_error (&error);
+  gthree_light_probe_grid_get_probe_coefficient (grid, 0, 0, 0, 0, &baked);
+  g_assert_true (graphene_vec3_equal (&baked, &previous));
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == saved);
+
+  gthree_mesh_set_material (right, 0, GTHREE_MATERIAL (blue));
+  g_assert_true (
+      gthree_light_probe_grid_bake (grid, fixture->renderer, scene, 0.1, 0.8, 8, &error));
+  g_assert_no_error (error);
+  gthree_light_probe_grid_get_probe_coefficient (grid, 0, 0, 0, 0, &baked);
+  g_assert_cmpfloat (graphene_vec3_get_y (&baked), >, 0.1);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&baked), 0, 0.0001);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -268,5 +338,6 @@ main (int argc, char **argv)
               cube_target_projection, teardown);
   g_test_add ("/light-probes/scene", Fixture, NULL, setup, scene_projection, teardown);
   g_test_add ("/light-probes/grid", Fixture, NULL, setup, probe_grid_lighting, teardown);
+  g_test_add ("/light-probes/grid-bake", Fixture, NULL, setup, probe_grid_bake, teardown);
   return g_test_run ();
 }

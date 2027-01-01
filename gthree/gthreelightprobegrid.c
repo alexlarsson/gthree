@@ -2,6 +2,7 @@
 #include <gio/gio.h>
 
 #include "gthreecamera.h"
+#include "gthreecubecamera.h"
 #include "gthreelightprobegrid.h"
 #include "gthreeobjectprivate.h"
 #include "gthreeprivate.h"
@@ -25,6 +26,7 @@ typedef struct {
   GthreeTexture *texture;
   GthreeUniforms *uniforms;
   gboolean has_data;
+  gboolean baking;
 } GthreeLightProbeGridPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeLightProbeGrid, gthree_light_probe_grid, GTHREE_TYPE_LIGHT)
@@ -50,7 +52,7 @@ gthree_light_probe_grid_setup (GthreeLight *light, GthreeCamera *camera, GthreeL
   GthreeLightProbeGridPrivate *priv =
       gthree_light_probe_grid_get_instance_private (GTHREE_LIGHT_PROBE_GRID (light));
   float intensity = gthree_light_get_intensity (light);
-  if (!priv->has_data || intensity == 0)
+  if (!priv->has_data || priv->baking || intensity == 0)
     return;
 
   graphene_matrix_t inverse, view_to_grid;
@@ -164,6 +166,13 @@ probe_offset (GthreeLightProbeGridPrivate *priv, int x, int y, int z)
   return (((gsize) z * priv->ny + y) * priv->nx + x) * GTHREE_LIGHT_PROBE_N_COEFFICIENTS * 4;
 }
 
+static void
+write_coefficients (float *pixels, const graphene_vec3_t *coefficients)
+{
+  for (int i = 0; i < GTHREE_LIGHT_PROBE_N_COEFFICIENTS; i++)
+    graphene_vec3_to_float (&coefficients[i], pixels + 4 * i);
+}
+
 static float
 sample_coordinate (float minimum, float maximum, int count, int index)
 {
@@ -238,9 +247,7 @@ gthree_light_probe_grid_set_probe_coefficients (GthreeLightProbeGrid *grid,
   GthreeLightProbeGridPrivate *priv = gthree_light_probe_grid_get_instance_private (grid);
   g_return_if_fail (valid_probe (priv, x, y, z));
 
-  float *pixels = priv->pixels + probe_offset (priv, x, y, z);
-  for (int i = 0; i < GTHREE_LIGHT_PROBE_N_COEFFICIENTS; i++)
-    graphene_vec3_to_float (&coefficients[i], pixels + 4 * i);
+  write_coefficients (priv->pixels + probe_offset (priv, x, y, z), coefficients);
   priv->has_data = TRUE;
   gthree_texture_set_needs_update (priv->texture);
 }
@@ -282,4 +289,91 @@ gthree_light_probe_grid_get_priority (GthreeLightProbeGrid *grid)
 {
   GthreeLightProbeGridPrivate *priv = gthree_light_probe_grid_get_instance_private (grid);
   return priv->priority;
+}
+
+/**
+ * gthree_light_probe_grid_bake:
+ * @grid: the grid whose samples will be replaced
+ * @renderer: an active renderer with its OpenGL context current
+ * @scene: the scene to capture
+ * @near: positive near clipping distance
+ * @far: far clipping distance greater than @near, or infinity
+ * @size: cube face size, or zero for 32 pixels
+ * @error: return location for a baking failure
+ *
+ * Captures a linear HDR cubemap at each grid position and synchronously
+ * projects it into spherical harmonics. The grid is excluded from its own
+ * captures. The previous samples stay available until every capture and
+ * projection succeeds.
+ *
+ * Returns: whether all samples were baked
+ */
+gboolean
+gthree_light_probe_grid_bake (GthreeLightProbeGrid *grid,
+                              GthreeRenderer *renderer,
+                              GthreeScene *scene,
+                              float near,
+                              float far,
+                              int size,
+                              GError **error)
+{
+  g_return_val_if_fail (GTHREE_IS_LIGHT_PROBE_GRID (grid), FALSE);
+  g_return_val_if_fail (GTHREE_IS_RENDERER (renderer), FALSE);
+  g_return_val_if_fail (GTHREE_IS_SCENE (scene), FALSE);
+  g_return_val_if_fail (error == NULL || *error == NULL, FALSE);
+
+  GthreeLightProbeGridPrivate *priv = gthree_light_probe_grid_get_instance_private (grid);
+  if (priv->baking)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_PENDING, "The grid is already baking");
+      return FALSE;
+    }
+
+  g_autoptr(GthreeCubeCamera) camera = gthree_renderer_new_hdr_cube_camera (
+      renderer, near, far, size == 0 ? 32 : size, error);
+  if (!camera)
+    return FALSE;
+
+  gsize bytes = (gsize) gthree_texture_get_width (priv->texture) *
+                gthree_texture_get_height (priv->texture) * 4 * sizeof (float);
+  g_autofree float *samples = g_try_malloc0 (bytes);
+  if (!samples)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_NO_SPACE,
+                           "Unable to allocate the baked light probe samples");
+      return FALSE;
+    }
+
+  GthreeObject *root = GTHREE_OBJECT (grid);
+  while (gthree_object_get_parent (root))
+    root = gthree_object_get_parent (root);
+  gthree_object_update_matrix_world (root, FALSE);
+  graphene_matrix_t world = *gthree_object_get_world_matrix (GTHREE_OBJECT (grid));
+
+  GthreeRenderTarget *capture = gthree_cube_camera_get_render_target (camera);
+  gboolean baked = FALSE;
+  priv->baking = TRUE;
+  for (int z = 0; z < priv->nz; z++)
+    for (int y = 0; y < priv->ny; y++)
+      for (int x = 0; x < priv->nx; x++)
+        {
+          graphene_point3d_t position;
+          graphene_vec3_t coefficients[GTHREE_LIGHT_PROBE_N_COEFFICIENTS];
+          gthree_light_probe_grid_get_probe_position (grid, x, y, z, &position);
+          graphene_matrix_transform_point3d (&world, &position, &position);
+          gthree_object_set_position_point3d (GTHREE_OBJECT (camera), &position);
+          if (!gthree_renderer_capture_cube (renderer, camera, scene, error) ||
+              !gthree_light_probe_project_render_target (renderer, capture, coefficients, error))
+            goto out;
+          write_coefficients (samples + probe_offset (priv, x, y, z), coefficients);
+        }
+
+  memcpy (priv->pixels, samples, bytes);
+  priv->has_data = TRUE;
+  gthree_texture_set_needs_update (priv->texture);
+  baked = TRUE;
+
+out:
+  priv->baking = FALSE;
+  return baked;
 }

@@ -59,6 +59,14 @@ GTHREE_API
 void gthree_light_probe_grid_set_priority (GthreeLightProbeGrid *grid, float priority);
 GTHREE_API
 float gthree_light_probe_grid_get_priority (GthreeLightProbeGrid *grid);
+GTHREE_API
+gboolean gthree_light_probe_grid_bake (GthreeLightProbeGrid *grid,
+                                       GthreeRenderer *renderer,
+                                       GthreeScene *scene,
+                                       float near,
+                                       float far,
+                                       int size,
+                                       GError **error);
 
 G_END_DECLS
 
