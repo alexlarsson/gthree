@@ -29,7 +29,7 @@ G_BEGIN_DECLS
  * @face: the hit triangle in object coordinates, for mesh face hits
  * @uv: the interpolated primary UV coordinates, when provided by the object
  * @uv2: storage for secondary UV coordinates
- * @instance_id: the instance index for an instanced mesh hit, or -1 otherwise
+ * @instance_id: the instance ID for an instanced or batched mesh hit, or -1 otherwise
  *
  * A hit returned by the raycaster. The hit holds a reference to @object.
  */

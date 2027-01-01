@@ -681,6 +681,8 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (vertex, "#define USE_INSTANCING_COLOR\n");
       if (parameters->instancing_morph)
         g_string_append (vertex, "#define USE_INSTANCING_MORPH\n");
+      if (parameters->batching)
+        g_string_append (vertex, "#define USE_BATCHING\n#define USE_BATCHING_COLOR\n");
 
       if (parameters->morph_targets)
         {
@@ -872,6 +874,8 @@ gthree_program_new (GthreeShader *shader,
         g_string_append (fragment, "#define USE_COLOR\n");
       if (parameters->instancing_color)
         g_string_append (fragment, "#define USE_INSTANCING_COLOR\n");
+      if (parameters->batching)
+        g_string_append (fragment, "#define USE_BATCHING_COLOR\n");
       if (parameters->vertex_alphas)
         g_string_append (fragment, "#define USE_COLOR_ALPHA\n");
       if (active_channels[0])

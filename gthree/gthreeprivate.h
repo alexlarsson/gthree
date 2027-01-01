@@ -191,6 +191,7 @@ struct _GthreeProgramParameters {
   guint instancing : 1;
   guint instancing_color : 1;
   guint instancing_morph : 1;
+  guint batching : 1;
   guint morph_targets : 1;
   guint morph_normals : 1;
   guint morph_tangents : 1;
@@ -409,6 +410,7 @@ int gthree_geometry_get_morph_texture_stride (GthreeGeometry *geometry);
 
 GthreeGeometry *gthree_geometry_parse_json (JsonObject *object, GError **error);
 void gthree_geometry_update (GthreeGeometry *geometry, GthreeRenderer *renderer);
+GList *gthree_geometry_get_attribute_names (GthreeGeometry *geometry);
 void gthree_geometry_fill_render_list (GthreeGeometry *geometry,
                                        GthreeRenderList *list,
                                        GthreeMaterial *material,

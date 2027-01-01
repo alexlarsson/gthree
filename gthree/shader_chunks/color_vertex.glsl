@@ -22,6 +22,6 @@
 
 #ifdef USE_BATCHING_COLOR
 
-	vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );
+	vColor *= getBatchingColor();
 
 #endif

@@ -15,6 +15,7 @@
 #include "gthreemesh.h"
 #include "gthreeskinnedmesh.h"
 #include "gthreeinstancedmesh.h"
+#include "gthreebatchedmeshprivate.h"
 #include "gthreelinesegments.h"
 #include "gthreeshader.h"
 #include "gthreematerial.h"
@@ -1565,6 +1566,8 @@ get_sort_position (GthreeObject *object, graphene_vec4_t *position)
 
   if (GTHREE_IS_INSTANCED_MESH (object))
     sphere = gthree_instanced_mesh_get_bounding_sphere (GTHREE_INSTANCED_MESH (object));
+  else if (GTHREE_IS_BATCHED_MESH (object))
+    sphere = gthree_batched_mesh_get_bounding_sphere (GTHREE_BATCHED_MESH (object));
   else if (GTHREE_IS_MESH (object))
     geometry = gthree_mesh_get_geometry (GTHREE_MESH (object));
   else if (GTHREE_IS_LINE (object))
@@ -1807,6 +1810,7 @@ init_material (GthreeRenderer *renderer,
   parameters.instancing_morph =
       GTHREE_IS_INSTANCED_MESH (object) &&
       gthree_instanced_mesh_get_morph_texture (GTHREE_INSTANCED_MESH (object)) != NULL;
+  parameters.batching = GTHREE_IS_BATCHED_MESH (object);
 
   parameters.morph_targets =
       GTHREE_IS_MESH (object) && gthree_material_uses_morph_targets (material);
@@ -2573,7 +2577,11 @@ render_item_side (GthreeRenderer *renderer,
       draw_mode = GL_POINTS;
     }
 
-  if (GTHREE_IS_INSTANCED_MESH (object) || gthree_geometry_get_instance_count (geometry) >= 0)
+  if (GTHREE_IS_BATCHED_MESH (object))
+    gthree_batched_mesh_draw (GTHREE_BATCHED_MESH (object), camera, program, &priv->gl_state,
+                              side, mirrored, wireframe,
+                              gthree_material_get_is_transparent (material));
+  else if (GTHREE_IS_INSTANCED_MESH (object) || gthree_geometry_get_instance_count (geometry) >= 0)
     {
       int instance_count = GTHREE_IS_INSTANCED_MESH (object)
                                ? gthree_instanced_mesh_get_count (GTHREE_INSTANCED_MESH (object))

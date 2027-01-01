@@ -453,7 +453,7 @@ background_texture_transform (Fixture *fixture, gconstpointer data)
 }
 
 static void
-point_shadows (Fixture *fixture, gconstpointer data)
+check_point_shadows (Fixture *fixture, GthreeShadowMapType type, gboolean use_batch)
 {
   if (!fixture->renderer)
     return;
@@ -473,15 +473,42 @@ point_shadows (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeGeometry) box = gthree_geometry_new_box (0.5, 0.5, 0.5, 1, 1, 1);
   g_autoptr(GthreeMeshBasicMaterial) caster_material = gthree_mesh_basic_material_new ();
   g_autoptr(GPtrArray) casters = g_ptr_array_new_with_free_func (g_object_unref);
+  g_autoptr(GthreeBatchedMesh) batch = NULL;
+  int geometry_id = -1;
+  if (use_batch)
+    {
+      batch = gthree_batched_mesh_new (6, gthree_geometry_get_position_count (box),
+                                      gthree_geometry_get_vertex_count (box),
+                                      GTHREE_MATERIAL (caster_material));
+      geometry_id = gthree_batched_mesh_add_geometry (batch, box, -1, -1, NULL);
+      g_assert_cmpint (geometry_id, >=, 0);
+      gthree_object_set_cast_shadow (GTHREE_OBJECT (batch), TRUE);
+      gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (batch));
+      g_ptr_array_add (casters, g_object_ref (batch));
+    }
   for (int i = 0; i < 6; i++)
     {
-      GthreeMesh *caster = gthree_mesh_new (box, GTHREE_MATERIAL (caster_material));
-      gthree_object_set_position_xyz (
-          GTHREE_OBJECT (caster), light_position[0] + directions[i][0] * 2,
-          light_position[1] + directions[i][1] * 2, light_position[2] + directions[i][2] * 2);
-      gthree_object_set_cast_shadow (GTHREE_OBJECT (caster), TRUE);
-      gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (caster));
-      g_ptr_array_add (casters, caster);
+      graphene_point3d_t position = {
+        light_position[0] + directions[i][0] * 2,
+        light_position[1] + directions[i][1] * 2,
+        light_position[2] + directions[i][2] * 2
+      };
+      if (batch)
+        {
+          int id = gthree_batched_mesh_add_instance (batch, geometry_id, NULL);
+          g_assert_cmpint (id, >=, 0);
+          graphene_matrix_t matrix;
+          graphene_matrix_init_translate (&matrix, &position);
+          gthree_batched_mesh_set_matrix_at (batch, id, &matrix);
+        }
+      else
+        {
+          GthreeMesh *caster = gthree_mesh_new (box, GTHREE_MATERIAL (caster_material));
+          gthree_object_set_position_point3d (GTHREE_OBJECT (caster), &position);
+          gthree_object_set_cast_shadow (GTHREE_OBJECT (caster), TRUE);
+          gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (caster));
+          g_ptr_array_add (casters, caster);
+        }
     }
 
   const char *vertex = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -515,7 +542,7 @@ point_shadows (Fixture *fixture, gconstpointer data)
   g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (8, 8);
   g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
   gthree_renderer_set_shadow_map_enabled (fixture->renderer, TRUE);
-  gthree_renderer_set_shadow_map_type (fixture->renderer, GPOINTER_TO_INT (data));
+  gthree_renderer_set_shadow_map_type (fixture->renderer, type);
   for (int iteration = 0; iteration < 3; iteration++)
     {
       if (iteration == 1)
@@ -580,6 +607,18 @@ point_shadows (Fixture *fixture, gconstpointer data)
   g_assert_cmpint (pixel[0], ==, 255);
   g_assert_null (gthree_light_shadow_get_map (shadow));
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+point_shadows (Fixture *fixture, gconstpointer data)
+{
+  check_point_shadows (fixture, GPOINTER_TO_INT (data), FALSE);
+}
+
+static void
+batched_point_shadows (Fixture *fixture, gconstpointer data)
+{
+  check_point_shadows (fixture, GTHREE_SHADOW_MAP_TYPE_PCF, TRUE);
 }
 
 static void
@@ -885,10 +924,149 @@ array_camera_views (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+batched_mesh (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  const float triangle[] = { -0.3f, -0.3f, 0, 0.3f, -0.3f, 0, 0, 0.3f, 0 };
+  const float quad[] = {
+    -0.3f, -0.3f, 0, 0.3f, -0.3f, 0, 0.3f, 0.3f, 0,
+    -0.3f, -0.3f, 0, 0.3f, 0.3f, 0, -0.3f, 0.3f, 0
+  };
+  const guint16 indices[] = { 0, 1, 2 };
+  const guint8 red[] = { 255, 0, 0 }, green[] = { 0, 255, 0 }, black[] = { 0, 0, 0 };
+
+  g_autoptr(GthreeGeometry) indexed = gthree_geometry_new ();
+  g_autoptr(GthreeGeometry) plain = gthree_geometry_new ();
+  g_autoptr(GthreeAttribute) triangle_positions =
+      gthree_attribute_new_from_float ("position", triangle, 3, 3);
+  g_autoptr(GthreeAttribute) quad_positions =
+      gthree_attribute_new_from_float ("position", quad, 6, 3);
+  g_autoptr(GthreeAttribute) index = gthree_attribute_new_from_uint16 ("index", indices, 3, 1);
+  gthree_geometry_add_attribute (indexed, "position", triangle_positions);
+  gthree_geometry_set_index (indexed, index);
+  gthree_geometry_add_attribute (plain, "position", quad_positions);
+
+  g_autoptr(GthreeMeshBasicMaterial) material = gthree_mesh_basic_material_new ();
+  g_autoptr(GthreeBatchedMesh) batch =
+      gthree_batched_mesh_new (4, 12, 12, GTHREE_MATERIAL (material));
+  g_autoptr(GError) error = NULL;
+  int triangle_id = gthree_batched_mesh_add_geometry (batch, indexed, 6, 6, &error);
+  g_assert_no_error (error);
+  int quad_id = gthree_batched_mesh_add_geometry (batch, plain, -1, -1, &error);
+  g_assert_no_error (error);
+  int left = gthree_batched_mesh_add_instance (batch, triangle_id, &error);
+  g_assert_no_error (error);
+  int top = gthree_batched_mesh_add_instance (batch, triangle_id, &error);
+  g_assert_no_error (error);
+  int right = gthree_batched_mesh_add_instance (batch, quad_id, &error);
+  g_assert_no_error (error);
+  int center = gthree_batched_mesh_add_instance (batch, quad_id, &error);
+  g_assert_no_error (error);
+  gthree_batched_mesh_set_visible_at (batch, center, FALSE);
+  graphene_matrix_t matrix;
+  graphene_vec3_t color;
+  graphene_point3d_t offset = GRAPHENE_POINT3D_INIT (-0.5f, 0, 0);
+  graphene_matrix_init_translate (&matrix, &offset);
+  gthree_batched_mesh_set_matrix_at (batch, left, &matrix);
+  gthree_batched_mesh_set_color_at (batch, left, graphene_vec3_init (&color, 1, 0, 0));
+  graphene_matrix_init_translate (&matrix, &GRAPHENE_POINT3D_INIT (0, 0.6f, 0));
+  gthree_batched_mesh_set_matrix_at (batch, top, &matrix);
+  gthree_batched_mesh_set_color_at (batch, top, graphene_vec3_init (&color, 0, 0, 1));
+  offset.x = 0.5f;
+  graphene_matrix_init_scale (&matrix, -1, 1, 1);
+  graphene_matrix_translate (&matrix, &offset);
+  gthree_batched_mesh_set_matrix_at (batch, right, &matrix);
+  gthree_batched_mesh_set_color_at (batch, right, graphene_vec3_init (&color, 0, 1, 0));
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (batch));
+
+  g_autoptr(GthreeCamera) camera =
+      GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 2);
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (64, 64);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, &error));
+  g_assert_no_error (error);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+
+  guint8 pixel[4];
+  glReadPixels (16, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 3, red, 3);
+  glReadPixels (48, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 3, green, 3);
+  glReadPixels (32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 3, black, 3);
+  const guint8 blue[] = { 0, 0, 255 };
+  glReadPixels (32, 51, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 3, blue, 3);
+
+  gthree_batched_mesh_delete_geometry (batch, triangle_id);
+  gthree_batched_mesh_optimize (batch);
+  g_assert_true (gthree_batched_mesh_set_geometry_size (batch, 6, 6, &error));
+  g_assert_no_error (error);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  glReadPixels (16, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 3, black, 3);
+  glReadPixels (48, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 3, green, 3);
+
+  gthree_batched_mesh_set_visible_at (batch, center, TRUE);
+  g_assert_true (gthree_batched_mesh_set_geometry_at (batch, quad_id, indexed, &error));
+  g_assert_no_error (error);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  const guint8 white[] = { 255, 255, 255 };
+  glReadPixels (32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpmem (pixel, 3, white, 3);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  g_autoptr(GthreeRaycaster) raycaster = gthree_raycaster_new ();
+  gthree_raycaster_set_from_camera (raycaster, camera, 0.5f, 0);
+  g_autoptr(GPtrArray) hits =
+      gthree_raycaster_intersect_object (raycaster, GTHREE_OBJECT (batch), FALSE, NULL);
+  g_assert_cmpuint (hits->len, ==, 1);
+  GthreeRayIntersection *hit = g_ptr_array_index (hits, 0);
+  g_assert_true (hit->object == GTHREE_OBJECT (batch));
+  g_assert_cmpint (hit->instance_id, ==, right);
+
+  graphene_matrix_init_translate (&matrix, &GRAPHENE_POINT3D_INIT (0, 0, 0.3f));
+  gthree_batched_mesh_set_matrix_at (batch, right, &matrix);
+  gthree_batched_mesh_set_color_at (batch, center, graphene_vec3_init (&color, 1, 0, 0));
+  gthree_material_set_is_transparent (GTHREE_MATERIAL (material), TRUE);
+  gthree_material_set_opacity (GTHREE_MATERIAL (material), 0.5);
+  gthree_material_set_depth_write (GTHREE_MATERIAL (material), FALSE);
+  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  g_assert_no_error (error);
+  glReadPixels (32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  g_assert_cmpint (pixel[0], >=, 63);
+  g_assert_cmpint (pixel[0], <=, 65);
+  g_assert_cmpint (pixel[1], >=, 127);
+  g_assert_cmpint (pixel[1], <=, 129);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+
+  g_assert_false (gthree_batched_mesh_set_instance_capacity (batch, 3, &error));
+  g_assert_error (error, G_IO_ERROR, G_IO_ERROR_NO_SPACE);
+  g_clear_error (&error);
+  gthree_batched_mesh_delete_instance (batch, center);
+  g_assert_true (gthree_batched_mesh_set_instance_capacity (batch, 3, &error));
+  g_assert_no_error (error);
+  int reused = gthree_batched_mesh_add_instance (batch, quad_id, &error);
+  g_assert_no_error (error);
+  g_assert_cmpint (reused, ==, top);
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  g_test_add ("/render-regressions/batched-mesh", Fixture, NULL, setup, batched_mesh, teardown);
+  g_test_add ("/render-regressions/point-shadows/batched", Fixture, NULL, setup,
+              batched_point_shadows, teardown);
   g_autoptr(GthreeShader) library_shader = gthree_clone_shader_from_library ("basic");
   g_test_add ("/render-regressions/morph-alpha", Fixture, NULL, setup, morph_alpha, teardown);
   g_test_add ("/render-regressions/relative-morph", Fixture, NULL, setup, relative_morph, teardown);

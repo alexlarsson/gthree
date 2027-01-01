@@ -230,6 +230,13 @@ gthree_geometry_has_attribute (GthreeGeometry *geometry, const char *name)
   return g_hash_table_lookup (priv->attributes, name) != NULL;
 }
 
+GList *
+gthree_geometry_get_attribute_names (GthreeGeometry *geometry)
+{
+  GthreeGeometryPrivate *priv = gthree_geometry_get_instance_private (geometry);
+  return g_hash_table_get_keys (priv->attributes);
+}
+
 /**
  * gthree_geometry_get_index:
  * @geometry: a geometry

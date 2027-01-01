@@ -63,6 +63,7 @@ gthree_sources = [
     'gthreemesh.c',
     'gthreeskinnedmesh.c',
     'gthreeinstancedmesh.c',
+    'gthreebatchedmesh.c',
     'gthreemeshmaterial.c',
     'gthreemeshnormalmaterial.c',
     'gthreerawshadermaterial.c',
@@ -173,6 +174,7 @@ gthree_headers = [
     'gthreemesh.h',
     'gthreeskinnedmesh.h',
     'gthreeinstancedmesh.h',
+    'gthreebatchedmesh.h',
     'gthreemeshmaterial.h',
     'gthreemeshnormalmaterial.h',
     'gthreerawshadermaterial.h',
@@ -227,6 +229,7 @@ gthree_headers = [
 ]
 
 gthree_private_headers = [
+    'gthreebatchedmeshprivate.h',
     'gthreepostprocessingprivate.h',
     'gthreeoutputprivate.h',
     'gthreeprogramprivate.h',

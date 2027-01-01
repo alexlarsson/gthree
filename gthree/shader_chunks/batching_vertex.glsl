@@ -1,3 +1,3 @@
 #ifdef USE_BATCHING
-	mat4 batchingMatrix = getBatchingMatrix( getIndirectIndex( gl_DrawID ) );
+	mat4 batchingMatrix = getBatchingMatrix();
 #endif
