@@ -51,6 +51,18 @@ gthree_cube_texture_get_size (GthreeCubeTexture *cube)
   return priv->size;
 }
 
+GBytes *
+gthree_cube_texture_get_face_bytes (GthreeCubeTexture *cube,
+                                   int face,
+                                   gsize *stride,
+                                   GthreeMemoryFormat *format)
+{
+  GthreeCubeTexturePrivate *priv = gthree_cube_texture_get_instance_private (cube);
+  *stride = priv->stride;
+  *format = priv->format;
+  return priv->face_bytes[face];
+}
+
 static void
 gthree_cube_texture_init (GthreeCubeTexture *cube)
 {

@@ -321,6 +321,23 @@ gboolean gthree_cube_camera_update_checked (GthreeCubeCamera *cube_camera,
                                             GthreeRenderer *renderer,
                                             GthreeScene *scene,
                                             GError **error);
+GthreeCubeCamera *gthree_renderer_new_hdr_cube_camera (GthreeRenderer *renderer,
+                                                       float near,
+                                                       float far,
+                                                       int size,
+                                                       GError **error);
+gboolean gthree_renderer_capture_cube (GthreeRenderer *renderer,
+                                       GthreeCubeCamera *camera,
+                                       GthreeScene *scene,
+                                       GError **error);
+GBytes *gthree_cube_texture_get_face_bytes (GthreeCubeTexture *cube,
+                                           int face,
+                                           gsize *stride,
+                                           GthreeMemoryFormat *format);
+gboolean gthree_light_probe_project_render_target (GthreeRenderer *renderer,
+                                                    GthreeRenderTarget *target,
+                                                    graphene_vec3_t *coefficients,
+                                                    GError **error);
 
 void gthree_renderer_update_window_framebuffer (GthreeRenderer *renderer);
 guint64 gthree_renderer_next_allocation_id (GthreeRenderer *renderer);

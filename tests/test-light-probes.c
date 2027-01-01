@@ -65,10 +65,126 @@ probe_lighting (Fixture *fixture, gconstpointer data)
   g_assert_cmpfloat (pixel[2], ==, 0);
 }
 
+static void
+cube_texture_projection (void)
+{
+  const int size = 4;
+  const gsize stride = size * 4;
+  GBytes *faces[6];
+  for (int face = 0; face < 6; face++)
+    {
+      guint8 pixels[4 * 4 * 4] = { 0 };
+      for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+          {
+            guint8 *pixel = pixels + y * stride + x * 3;
+            pixel[0] = face == 0 ? 255 : 0;
+            pixel[1] = 128;
+            pixel[2] = 0;
+          }
+      faces[face] = g_bytes_new (pixels, sizeof pixels);
+    }
+  g_autoptr(GthreeCubeTexture) texture = gthree_cube_texture_new_from_bytes (
+      faces, size, stride, GTHREE_MEMORY_FORMAT_R8G8B8);
+  for (int face = 0; face < 6; face++)
+    g_bytes_unref (faces[face]);
+  gthree_texture_set_encoding (GTHREE_TEXTURE (texture), GTHREE_ENCODING_FORMAT_SRGB);
+
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLightProbe) probe = gthree_light_probe_new_from_cube_texture (texture, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (probe);
+  graphene_vec3_t coefficient;
+  gthree_light_probe_get_coefficient (probe, 0, &coefficient);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&coefficient), sqrt (4 * G_PI) / 6, 0.0001);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_y (&coefficient), 0.2158605 * sqrt (4 * G_PI),
+                                  0.0001);
+  gthree_light_probe_get_coefficient (probe, 3, &coefficient);
+  g_assert_cmpfloat (graphene_vec3_get_x (&coefficient), <, -0.5);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_y (&coefficient), 0, 0.0001);
+}
+
+static void
+cube_target_projection (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeRenderTarget) capture = gthree_render_target_new_cube (4);
+  g_autoptr(GError) error = NULL;
+  GthreeMemoryFormat format = GPOINTER_TO_INT (data);
+  gthree_render_target_set_texture_format (capture, format);
+  for (int face = 0; face < 6; face++)
+    {
+      graphene_vec3_t color;
+      g_assert_true (
+          gthree_renderer_set_render_target (fixture->renderer, capture, face, 0, &error));
+      g_assert_no_error (error);
+      gthree_renderer_set_clear_color (fixture->renderer,
+                                       graphene_vec3_init (&color, face == 0 ? 1 : 0, 0, 0));
+      gthree_renderer_clear_color (fixture->renderer);
+    }
+
+  g_autoptr(GthreeLightProbe) probe =
+                gthree_light_probe_new_from_render_target (fixture->renderer, capture, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (probe);
+  graphene_vec3_t coefficient;
+  gthree_light_probe_get_coefficient (probe, 0, &coefficient);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&coefficient), sqrt (4 * G_PI) / 6, 0.0001);
+  gthree_light_probe_get_coefficient (probe, 3, &coefficient);
+  g_assert_cmpfloat (graphene_vec3_get_x (&coefficient), >, 0.5);
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == capture);
+  g_assert_cmpint (gthree_renderer_get_active_cube_face (fixture->renderer), ==, 5);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+scene_projection (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeRenderTarget) saved = gthree_render_target_new (9, 9);
+  g_autoptr(GError) error = NULL;
+  graphene_vec3_t color, coefficient;
+  gthree_scene_set_background_color (scene, graphene_vec3_init (&color, 4, 2, 1));
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, saved, 0, 0, NULL));
+  gthree_renderer_set_autoclear (fixture->renderer, FALSE);
+  GLint framebuffer, current;
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &framebuffer);
+
+  g_autoptr(GthreeLightProbe) probe = gthree_light_probe_new_from_scene (fixture->renderer, scene,
+                                                                         NULL, 0.1, 10, 0, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (probe);
+  gthree_light_probe_get_coefficient (probe, 0, &coefficient);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_x (&coefficient), 4 * sqrt (4 * G_PI), 0.0001);
+  g_assert_cmpfloat_with_epsilon (graphene_vec3_get_y (&coefficient), 2 * sqrt (4 * G_PI), 0.0001);
+  for (int i = 1; i < GTHREE_LIGHT_PROBE_N_COEFFICIENTS; i++)
+    {
+      gthree_light_probe_get_coefficient (probe, i, &coefficient);
+      g_assert_cmpfloat_with_epsilon (graphene_vec3_length (&coefficient), 0, 0.0001);
+    }
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &current);
+  g_assert_cmpint (current, ==, framebuffer);
+  g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == saved);
+  g_assert_false (gthree_renderer_get_autoclear (fixture->renderer));
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add ("/light-probes/lighting", Fixture, NULL, setup, probe_lighting, teardown);
+  g_test_add_func ("/light-probes/cube-texture", cube_texture_projection);
+  g_test_add ("/light-probes/cube-target/rgba8", Fixture,
+              GINT_TO_POINTER (GTHREE_MEMORY_FORMAT_R8G8B8A8), setup, cube_target_projection,
+              teardown);
+  g_test_add ("/light-probes/cube-target/rgba16f", Fixture,
+              GINT_TO_POINTER (GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT), setup,
+              cube_target_projection, teardown);
+  g_test_add ("/light-probes/scene", Fixture, NULL, setup, scene_projection, teardown);
   return g_test_run ();
 }

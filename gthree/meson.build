@@ -19,6 +19,7 @@ gthree_sources = [
     'gthreeattribute.c',
     'gthreeambientlight.c',
     'gthreelightprobe.c',
+    'gthreelightprobebake.c',
     'gthreemeshbasicmaterial.c',
     'gthreebone.c',
     'gthreeskeleton.c',

@@ -3179,6 +3179,74 @@ gthree_renderer_generate_pmrem (GthreeRenderer *renderer,
   return pmrem ? g_object_ref (pmrem) : NULL;
 }
 
+GthreeCubeCamera *
+gthree_renderer_new_hdr_cube_camera (GthreeRenderer *renderer,
+                                     float near,
+                                     float far,
+                                     int size,
+                                     GError **error)
+{
+  if (!gthree_renderer_is_active (renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
+                           "The renderer has been unrealized");
+      return NULL;
+    }
+
+  if (!(near > 0 && far > near))
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "Capture clipping distances must satisfy 0 < near < far");
+      return NULL;
+    }
+
+  GLint max_cube_size;
+  glGetIntegerv (GL_MAX_CUBE_MAP_TEXTURE_SIZE, &max_cube_size);
+  if (size <= 0 || size > max_cube_size)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "The capture size is outside the renderer's supported range");
+      return NULL;
+    }
+
+  g_autoptr(GthreeRenderTarget) capture = gthree_render_target_new_cube (size);
+  gthree_render_target_set_texture_format (capture, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  return gthree_cube_camera_new (near, far, capture);
+}
+
+gboolean
+gthree_renderer_capture_cube (GthreeRenderer *renderer,
+                              GthreeCubeCamera *camera,
+                              GthreeScene *scene,
+                              GError **error)
+{
+  if (!gthree_renderer_is_active (renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
+                           "The renderer has been unrealized");
+      return FALSE;
+    }
+
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  if (priv->current_render_target == NULL)
+    gthree_renderer_update_window_framebuffer (renderer);
+
+  gboolean auto_clear = priv->auto_clear;
+  gboolean clear_color = priv->auto_clear_color;
+  gboolean clear_depth = priv->auto_clear_depth;
+  gboolean clear_stencil = priv->auto_clear_stencil;
+  gboolean shadow_needs_update = priv->shadow_map.needs_update;
+  priv->auto_clear = priv->auto_clear_color = priv->auto_clear_depth = priv->auto_clear_stencil = TRUE;
+
+  gboolean captured = gthree_cube_camera_update_checked (camera, renderer, scene, error);
+  priv->auto_clear = auto_clear;
+  priv->auto_clear_color = clear_color;
+  priv->auto_clear_depth = clear_depth;
+  priv->auto_clear_stencil = clear_stencil;
+  priv->shadow_map.needs_update = shadow_needs_update;
+  return captured;
+}
+
 /**
  * gthree_renderer_generate_pmrem_from_scene:
  * @renderer: an active renderer with its context current
@@ -3212,56 +3280,18 @@ gthree_renderer_generate_pmrem_from_scene (GthreeRenderer *renderer,
   g_return_val_if_fail (GTHREE_IS_SCENE (scene), NULL);
   g_return_val_if_fail (error == NULL || *error == NULL, NULL);
 
-  if (!gthree_renderer_is_active (renderer))
-    {
-      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
-                           "The renderer has been unrealized");
-      return NULL;
-    }
-
-  if (!(near > 0 && far > near))
-    {
-      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
-                           "Capture clipping distances must satisfy 0 < near < far");
-      return NULL;
-    }
-
-  int cube_size = gthree_pmrem_generator_get_cube_size (size);
-  GLint max_cube_size;
-  glGetIntegerv (GL_MAX_CUBE_MAP_TEXTURE_SIZE, &max_cube_size);
-  if (size < 0 || cube_size > max_cube_size)
-    {
-      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
-                           "The capture size is outside the renderer's supported range");
-      return NULL;
-    }
-
-  g_autoptr(GthreeRenderTarget) capture = gthree_render_target_new_cube (cube_size);
-  gthree_render_target_set_texture_format (capture, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
-  g_autoptr(GthreeCubeCamera) camera = gthree_cube_camera_new (near, far, capture);
-  if (position)
-    gthree_object_set_position (GTHREE_OBJECT (camera), position);
-
-  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
-  if (priv->current_render_target == NULL)
-    gthree_renderer_update_window_framebuffer (renderer);
-
-  gboolean auto_clear = priv->auto_clear;
-  gboolean clear_color = priv->auto_clear_color;
-  gboolean clear_depth = priv->auto_clear_depth;
-  gboolean clear_stencil = priv->auto_clear_stencil;
-  gboolean shadow_needs_update = priv->shadow_map.needs_update;
-  priv->auto_clear = priv->auto_clear_color = priv->auto_clear_depth = priv->auto_clear_stencil = TRUE;
-
-  gboolean captured = gthree_cube_camera_update_checked (camera, renderer, scene, error);
-  priv->auto_clear = auto_clear;
-  priv->auto_clear_color = clear_color;
-  priv->auto_clear_depth = clear_depth;
-  priv->auto_clear_stencil = clear_stencil;
-  priv->shadow_map.needs_update = shadow_needs_update;
-  if (!captured)
+  int cube_size = size < 0 ? size : gthree_pmrem_generator_get_cube_size (size);
+  g_autoptr(GthreeCubeCamera) camera =
+      gthree_renderer_new_hdr_cube_camera (renderer, near, far, cube_size, error);
+  if (!camera)
     return NULL;
 
+  if (position)
+    gthree_object_set_position (GTHREE_OBJECT (camera), position);
+  if (!gthree_renderer_capture_cube (renderer, camera, scene, error))
+    return NULL;
+
+  GthreeRenderTarget *capture = gthree_cube_camera_get_render_target (camera);
   return gthree_renderer_generate_pmrem (renderer, gthree_render_target_get_texture (capture),
                                         error);
 }

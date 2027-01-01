@@ -6,6 +6,7 @@
 #endif
 
 #include <gthree/gthreelight.h>
+#include <gthree/gthreerendertarget.h>
 
 G_BEGIN_DECLS
 
@@ -30,6 +31,21 @@ GTHREE_API
 GType gthree_light_probe_get_type (void) G_GNUC_CONST;
 GTHREE_API
 GthreeLightProbe *gthree_light_probe_new (void);
+GTHREE_API
+GthreeLightProbe *gthree_light_probe_new_from_cube_texture (GthreeCubeTexture *texture,
+                                                            GError **error);
+GTHREE_API
+GthreeLightProbe *gthree_light_probe_new_from_render_target (GthreeRenderer *renderer,
+                                                             GthreeRenderTarget *target,
+                                                             GError **error);
+GTHREE_API
+GthreeLightProbe *gthree_light_probe_new_from_scene (GthreeRenderer *renderer,
+                                                     GthreeScene *scene,
+                                                     const graphene_vec3_t *position,
+                                                     float near,
+                                                     float far,
+                                                     int size,
+                                                     GError **error);
 GTHREE_API
 void gthree_light_probe_set_coefficients (GthreeLightProbe *probe,
                                           const graphene_vec3_t *coefficients);
