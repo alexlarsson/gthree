@@ -312,6 +312,11 @@ guint32 gthree_renderer_get_resource_id (GthreeRenderer *renderer);
 gboolean gthree_renderer_is_active (GthreeRenderer *renderer);
 const graphene_rect_t *gthree_renderer_get_current_viewport (GthreeRenderer *renderer);
 
+gboolean gthree_cube_camera_update_checked (GthreeCubeCamera *cube_camera,
+                                            GthreeRenderer *renderer,
+                                            GthreeScene *scene,
+                                            GError **error);
+
 void gthree_renderer_update_window_framebuffer (GthreeRenderer *renderer);
 guint64 gthree_renderer_next_allocation_id (GthreeRenderer *renderer);
 guint64 gthree_resource_get_allocation_id (GthreeResource *resource, GthreeRenderer *renderer);

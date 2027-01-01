@@ -124,10 +124,11 @@ gthree_cube_camera_set_active_mipmap_level (GthreeCubeCamera *cube_camera, int l
   priv->active_mipmap_level = level;
 }
 
-void
-gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
-                           GthreeRenderer *renderer,
-                           GthreeScene *scene)
+gboolean
+gthree_cube_camera_update_checked (GthreeCubeCamera *cube_camera,
+                                   GthreeRenderer *renderer,
+                                   GthreeScene *scene,
+                                   GError **error)
 {
   GthreeCubeCameraPrivate *priv = gthree_cube_camera_get_instance_private (cube_camera);
   GthreeTexture *texture = gthree_render_target_get_texture (priv->render_target);
@@ -136,7 +137,7 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
   int saved_level = gthree_renderer_get_active_mipmap_level (renderer);
   int level = priv->active_mipmap_level;
   gboolean mipmaps_auto_update;
-  int i;
+  gboolean success = TRUE;
 
   if (gthree_renderer_get_render_target (renderer))
     saved_target = g_object_ref (gthree_renderer_get_render_target (renderer));
@@ -150,21 +151,35 @@ gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
   /* Defer automatic mipmap updates until the last face. */
   gthree_texture_set_mipmaps_auto_update (texture, FALSE);
 
-  for (i = 0; i < 6; i++)
+  for (int face = 0; face < 6; face++)
     {
-      if (i == 5)
+      if (face == 5)
         gthree_texture_set_mipmaps_auto_update (texture, mipmaps_auto_update);
 
-      if (!gthree_renderer_set_render_target (renderer, priv->render_target, i, level, NULL) ||
-          !gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[i]), NULL))
-        break;
+      if (!gthree_renderer_set_render_target (renderer, priv->render_target, face, level, error) ||
+          !gthree_renderer_render (renderer, scene, GTHREE_CAMERA (priv->cameras[face]), error))
+        {
+          success = FALSE;
+          break;
+        }
     }
 
-  gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_level, NULL);
+  if (!gthree_renderer_set_render_target (renderer, saved_target, saved_face, saved_level,
+                                          success ? error : NULL))
+    success = FALSE;
   gthree_texture_set_mipmaps_auto_update (texture, mipmaps_auto_update);
 
-  if (i == 6)
+  if (success)
     gthree_texture_set_needs_pmrem_update (texture, renderer);
+  return success;
+}
+
+void
+gthree_cube_camera_update (GthreeCubeCamera *cube_camera,
+                           GthreeRenderer *renderer,
+                           GthreeScene *scene)
+{
+  gthree_cube_camera_update_checked (cube_camera, renderer, scene, NULL);
 }
 
 /**
