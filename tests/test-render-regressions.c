@@ -1004,6 +1004,16 @@ batched_mesh (Fixture *fixture, gconstpointer data)
   glReadPixels (32, 51, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   g_assert_cmpmem (pixel, 3, blue, 3);
 
+  if (epoxy_is_desktop_gl () && epoxy_has_gl_extension ("GL_ARB_shader_draw_parameters"))
+    {
+      GLint program, draw_offset;
+      glGetIntegerv (GL_CURRENT_PROGRAM, &program);
+      GLint loc = glGetUniformLocation (program, "batchingDrawOffset");
+      g_assert_cmpint (loc, >=, 0);
+      glGetUniformiv (program, loc, &draw_offset);
+      g_assert_cmpint (draw_offset, ==, 2);
+    }
+
   gthree_batched_mesh_delete_geometry (batch, triangle_id);
   gthree_batched_mesh_optimize (batch);
   g_assert_true (gthree_batched_mesh_set_geometry_size (batch, 6, 6, &error));

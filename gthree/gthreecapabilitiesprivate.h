@@ -8,6 +8,7 @@
 typedef struct {
   int max_textures;
   int max_texture_size;
+  gboolean batching_multi_draw;
 } GthreeCapabilities;
 
 void gthree_capabilities_init (GthreeCapabilities *capabilities);

@@ -492,6 +492,9 @@ gthree_program_new (GthreeShader *shader,
       gboolean is_gles = !epoxy_is_desktop_gl ();
 
       g_string_append (vertex, is_gles ? "#version 300 es\n" : "#version 330 core\n");
+      if (parameters->batching_multi_draw)
+        g_string_append (vertex, "#extension GL_ARB_shader_draw_parameters : require\n"
+                                 "#define USE_BATCHING_MULTI_DRAW\n");
       generate_precision (vertex, parameters->precision, is_gles);
       g_string_append (vertex, "#define attribute in\n"
                                "#define varying out\n"

@@ -1811,6 +1811,7 @@ init_material (GthreeRenderer *renderer,
       GTHREE_IS_INSTANCED_MESH (object) &&
       gthree_instanced_mesh_get_morph_texture (GTHREE_INSTANCED_MESH (object)) != NULL;
   parameters.batching = GTHREE_IS_BATCHED_MESH (object);
+  parameters.batching_multi_draw = parameters.batching && priv->capabilities.batching_multi_draw;
 
   parameters.morph_targets =
       GTHREE_IS_MESH (object) && gthree_material_uses_morph_targets (material);
@@ -2578,9 +2579,10 @@ render_item_side (GthreeRenderer *renderer,
     }
 
   if (GTHREE_IS_BATCHED_MESH (object))
-    gthree_batched_mesh_draw (GTHREE_BATCHED_MESH (object), camera, program, &priv->gl_state,
-                              side, mirrored, wireframe,
-                              gthree_material_get_is_transparent (material));
+    gthree_batched_mesh_draw (GTHREE_BATCHED_MESH (object), renderer, camera, program,
+                              &priv->gl_state, side, mirrored, wireframe,
+                              gthree_material_get_is_transparent (material),
+                              priv->capabilities.max_texture_size);
   else if (GTHREE_IS_INSTANCED_MESH (object) || gthree_geometry_get_instance_count (geometry) >= 0)
     {
       int instance_count = GTHREE_IS_INSTANCED_MESH (object)

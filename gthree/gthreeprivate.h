@@ -192,6 +192,7 @@ struct _GthreeProgramParameters {
   guint instancing_color : 1;
   guint instancing_morph : 1;
   guint batching : 1;
+  guint batching_multi_draw : 1;
   guint morph_targets : 1;
   guint morph_normals : 1;
   guint morph_tangents : 1;

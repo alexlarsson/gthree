@@ -55,6 +55,12 @@ typedef struct {
   gboolean has_bounds;
   gboolean per_object_frustum_culled;
   gboolean sort_objects;
+
+  GthreeRawTexture *draw_texture;
+  int draw_texture_width;
+  int draw_texture_height;
+  GArray *draw_counts;
+  GArray *draw_offsets;
 } GthreeBatchedMeshPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (GthreeBatchedMesh, gthree_batched_mesh, GTHREE_TYPE_MESH)
@@ -88,6 +94,8 @@ gthree_batched_mesh_init (GthreeBatchedMesh *mesh)
   priv->free_geometries = g_array_new (FALSE, FALSE, sizeof (int));
   priv->free_instances = g_array_new (FALSE, FALSE, sizeof (int));
   priv->draws = g_array_new (FALSE, FALSE, sizeof (BatchDraw));
+  priv->draw_counts = g_array_new (FALSE, FALSE, sizeof (GLsizei));
+  priv->draw_offsets = g_array_new (FALSE, FALSE, sizeof (gpointer));
   priv->per_object_frustum_culled = TRUE;
   priv->sort_objects = TRUE;
   priv->bounds_dirty = TRUE;
@@ -103,6 +111,9 @@ gthree_batched_mesh_finalize (GObject *object)
   g_array_unref (priv->free_geometries);
   g_array_unref (priv->free_instances);
   g_array_unref (priv->draws);
+  g_array_unref (priv->draw_counts);
+  g_array_unref (priv->draw_offsets);
+  g_clear_object (&priv->draw_texture);
   G_OBJECT_CLASS (gthree_batched_mesh_parent_class)->finalize (object);
 }
 
@@ -950,23 +961,108 @@ index_offset (BatchGeometry *range, int factor)
   return GSIZE_TO_POINTER ((gsize) range->index_start * factor * sizeof (guint32));
 }
 
+static gboolean
+draw_multi (GthreeBatchedMeshPrivate *priv,
+            GthreeRenderer *renderer,
+            GthreeGLState *state,
+            GthreeSide side,
+            gboolean mirrored,
+            gboolean wireframe,
+            int max_texture_size,
+            GLint sampler,
+            GLint draw_offset)
+{
+  int draws_per_row = MIN (128, priv->draws->len);
+  int width = draws_per_row * 5;
+  int height = (priv->draws->len - 1) / draws_per_row + 1;
+  if (height > max_texture_size || height > G_MAXINT / (width * 4))
+    return FALSE;
+
+  if (priv->draw_texture_width != width || priv->draw_texture_height < height)
+    {
+      g_clear_object (&priv->draw_texture);
+      priv->draw_texture = gthree_raw_texture_new_2d (width, height, GL_RGBA32F, GL_RGBA, NULL);
+      priv->draw_texture_width = width;
+      priv->draw_texture_height = height;
+    }
+
+  float *data = gthree_raw_texture_get_data (priv->draw_texture);
+  gboolean data_changed = FALSE;
+  int factor = wireframe ? 2 : 1;
+  g_array_set_size (priv->draw_counts, priv->draws->len);
+  g_array_set_size (priv->draw_offsets, priv->draws->len);
+  for (guint i = 0; i < priv->draws->len; i++)
+    {
+      BatchInstance *instance = get_draw_instance (priv, i);
+      BatchGeometry *range = get_geometry (priv, instance->geometry_id);
+      float *draw_data = data + i * 20;
+      if (memcmp (draw_data, instance->matrix, sizeof instance->matrix) != 0 ||
+          memcmp (draw_data + 16, instance->color, sizeof instance->color) != 0)
+        {
+          memcpy (draw_data, instance->matrix, sizeof instance->matrix);
+          memcpy (draw_data + 16, instance->color, sizeof instance->color);
+          data_changed = TRUE;
+        }
+      g_array_index (priv->draw_counts, GLsizei, i) = range->index_count * factor;
+      g_array_index (priv->draw_offsets, gpointer, i) = index_offset (range, factor);
+    }
+
+  guint unit = gthree_renderer_allocate_texture_unit (renderer);
+  glActiveTexture (GL_TEXTURE0 + unit);
+  if (data_changed)
+    gthree_resource_mark_dirty (GTHREE_RESOURCE (priv->draw_texture));
+  glBindTexture (GL_TEXTURE_2D, gthree_raw_texture_realize (priv->draw_texture, renderer));
+  glUniform1i (sampler, unit);
+
+  guint start = 0;
+  while (start < priv->draws->len)
+    {
+      gboolean instance_mirrored = get_draw_instance (priv, start)->mirrored;
+      guint end = start + 1;
+      while (end < priv->draws->len && get_draw_instance (priv, end)->mirrored == instance_mirrored)
+        end++;
+
+      gthree_gl_state_set_side (state, side, mirrored != instance_mirrored);
+      glUniform1i (draw_offset, start);
+      glMultiDrawElements (
+          wireframe ? GL_LINES : GL_TRIANGLES, &g_array_index (priv->draw_counts, GLsizei, start),
+          GL_UNSIGNED_INT,
+          (const void *const *) &g_array_index (priv->draw_offsets, gpointer, start), end - start);
+      start = end;
+    }
+  return TRUE;
+}
+
 void
 gthree_batched_mesh_draw (GthreeBatchedMesh *mesh,
+                          GthreeRenderer *renderer,
                           GthreeCamera *camera,
                           GthreeProgram *program,
                           GthreeGLState *state,
                           GthreeSide side,
                           gboolean mirrored,
                           gboolean wireframe,
-                          gboolean transparent)
+                          gboolean transparent,
+                          int max_texture_size)
 {
   GthreeBatchedMeshPrivate *priv = gthree_batched_mesh_get_instance_private (mesh);
   collect_draws (mesh, camera, transparent);
   if (priv->draws->len == 0)
     return;
 
+  GLint sampler = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (batchingDrawData));
+  GLint offset =
+      gthree_program_lookup_uniform_location (program, GTHREE_QUARK (batchingDrawOffset));
+  if (priv->draws->len > 1 && sampler >= 0 && offset >= 0 && epoxy_is_desktop_gl () &&
+      draw_multi (priv, renderer, state, side, mirrored, wireframe, max_texture_size, sampler,
+                  offset))
+    return;
+
   GLint matrix = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (batchingTransform));
   GLint color = gthree_program_lookup_uniform_location (program, GTHREE_QUARK (batchingColor));
+  if (sampler >= 0)
+    glUniform1i (sampler, gthree_renderer_allocate_texture_unit (renderer));
+  glUniform1i (offset, -1);
   int factor = wireframe ? 2 : 1;
   for (guint i = 0; i < priv->draws->len; i++)
     {
