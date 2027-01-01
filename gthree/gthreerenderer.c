@@ -2397,9 +2397,7 @@ world_matrix_is_mirrored (GthreeObject *object)
 {
   float m[16];
   gthree_object_get_world_matrix_floats (object, m);
-  float determinant = m[0] * (m[5] * m[10] - m[6] * m[9]) + m[1] * (m[6] * m[8] - m[4] * m[10]) +
-                      m[2] * (m[4] * m[9] - m[5] * m[8]);
-  return determinant < 0;
+  return gthree_matrix_floats_is_mirrored (m);
 }
 
 static void

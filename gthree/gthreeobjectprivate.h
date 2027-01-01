@@ -6,6 +6,14 @@
 
 G_BEGIN_DECLS
 
+static inline gboolean
+gthree_matrix_floats_is_mirrored (const float m[16])
+{
+  float determinant = m[0] * (m[5] * m[10] - m[6] * m[9]) + m[1] * (m[6] * m[8] - m[4] * m[10]) +
+                      m[2] * (m[4] * m[9] - m[5] * m[8]);
+  return determinant < 0;
+}
+
 guint gthree_object_get_id (GthreeObject *object);
 gboolean gthree_matrix_inverse_transform (const graphene_matrix_t *matrix,
                                           graphene_matrix_t *inverse);
