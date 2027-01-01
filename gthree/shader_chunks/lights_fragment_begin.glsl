@@ -191,6 +191,24 @@ IncidentLight directLight;
 
 	#endif
 
+	#if NUM_LIGHT_PROBE_GRIDS > 0
+
+		vec3 gridNormal = inverseTransformDirection( geometryNormal, viewMatrix );
+		vec3 gridIrradiance = vec3( 0.0 );
+		float gridPriority = 0.0;
+		bool foundGrid = false;
+
+		#pragma unroll_loop_start
+		for ( int i = 0; i < NUM_LIGHT_PROBE_GRIDS; i ++ ) {
+			applyLightProbeGrid( lightProbeGridMaps[ i ], lightProbeGrids[ i ], geometryPosition,
+				gridNormal, gridIrradiance, gridPriority, foundGrid );
+		}
+		#pragma unroll_loop_end
+
+		irradiance += gridIrradiance;
+
+	#endif
+
 	#if ( NUM_HEMI_LIGHTS > 0 )
 
 		#pragma unroll_loop_start

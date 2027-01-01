@@ -5,7 +5,7 @@
 
 typedef struct {
   GthreeLightSetup setup;
-  GPtrArray *uniforms[5];
+  GPtrArray *uniforms[6];
   GPtrArray *shadow_textures;
 } GthreeLights;
 

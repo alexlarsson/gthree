@@ -10,6 +10,8 @@ gthree_lights_init (GthreeLights *lighting)
   lighting->setup.light_probe =
       g_array_sized_new (FALSE, TRUE, sizeof (float), GTHREE_LIGHT_PROBE_N_COEFFICIENTS * 3);
   g_array_set_size (lighting->setup.light_probe, GTHREE_LIGHT_PROBE_N_COEFFICIENTS * 3);
+  lighting->setup.light_probe_grids = g_ptr_array_new ();
+  lighting->setup.light_probe_grid_maps = g_ptr_array_new_with_free_func (g_object_unref);
   lighting->setup.directional = g_ptr_array_new ();
   lighting->setup.directional_shadow_map = g_ptr_array_new ();
   lighting->setup.directional_shadow_map_matrix =
@@ -36,6 +38,7 @@ void
 gthree_lights_end (GthreeLights *lighting)
 {
   g_ptr_array_set_size (lighting->shadow_textures, 0);
+  g_ptr_array_set_size (lighting->setup.light_probe_grid_maps, 0);
 }
 
 void
@@ -43,6 +46,8 @@ gthree_lights_clear (GthreeLights *lighting)
 {
   gthree_lights_end (lighting);
   g_array_unref (lighting->setup.light_probe);
+  g_ptr_array_unref (lighting->setup.light_probe_grids);
+  g_ptr_array_unref (lighting->setup.light_probe_grid_maps);
   g_ptr_array_free (lighting->setup.directional, TRUE);
   g_ptr_array_free (lighting->setup.directional_shadow_map, TRUE);
   g_array_free (lighting->setup.directional_shadow_map_matrix, TRUE);
@@ -85,7 +90,7 @@ snapshot_lights (GthreeLights *lighting)
 {
   GthreeLightSetup *lights = &lighting->setup;
   GPtrArray *values[] = { lights->directional, lights->point, lights->spot, lights->hemi,
-                          lights->rect_area };
+                          lights->rect_area, lights->light_probe_grids };
   GPtrArray *maps[] = { lights->directional_shadow_map, lights->point_shadow_map,
                         lights->spot_shadow_map };
 
@@ -135,6 +140,8 @@ gthree_lights_setup (GthreeLights *lighting,
   graphene_vec3_init (&setup->ambient, 0, 0, 0);
   setup->hash.has_light_probe = FALSE;
   memset (setup->light_probe->data, 0, setup->light_probe->len * sizeof (float));
+  g_ptr_array_set_size (setup->light_probe_grids, 0);
+  g_ptr_array_set_size (setup->light_probe_grid_maps, 0);
 
   g_ptr_array_set_size (setup->directional, 0);
   g_ptr_array_set_size (setup->directional_shadow_map, 0);
@@ -172,6 +179,7 @@ gthree_lights_setup (GthreeLights *lighting,
   setup->hash.num_spot = setup->spot->len;
   setup->hash.num_hemi = setup->hemi->len;
   setup->hash.num_rect_area = setup->rect_area->len;
+  setup->hash.num_light_probe_grids = setup->light_probe_grids->len;
   setup->hash.num_shadow = setup->shadow->len;
   setup->hash.num_dir_shadows = setup->directional_light_shadows->len;
   setup->hash.num_spot_shadows = setup->spot_light_shadows->len;
@@ -187,6 +195,10 @@ gthree_lights_apply_uniforms (GthreeLights *lighting,
   GthreeLightSetup *light_setup = &lighting->setup;
   gthree_uniforms_setq_vec3 (m_uniforms, GTHREE_QUARK (ambientLightColor), &light_setup->ambient);
   gthree_uniforms_setq_float3_array (m_uniforms, GTHREE_QUARK (lightProbe), light_setup->light_probe);
+  gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (lightProbeGrids),
+                              light_setup->light_probe_grids, update_only);
+  gthree_uniforms_setq_texture_array (m_uniforms, GTHREE_QUARK (lightProbeGridMaps),
+                                      light_setup->light_probe_grid_maps);
 
   gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (directionalLights),
                                light_setup->directional, update_only);
@@ -227,6 +239,7 @@ void
 gthree_lights_mark_uniforms (GthreeUniforms *uniforms, gboolean needs_update)
 {
   const GQuark quarks[] = { GTHREE_QUARK (ambientLightColor), GTHREE_QUARK (lightProbe),
+                            GTHREE_QUARK (lightProbeGrids), GTHREE_QUARK (lightProbeGridMaps),
                             GTHREE_QUARK (directionalLights),
                             GTHREE_QUARK (pointLights),       GTHREE_QUARK (hemisphereLights),
                             GTHREE_QUARK (spotLights),        GTHREE_QUARK (rectAreaLights) };

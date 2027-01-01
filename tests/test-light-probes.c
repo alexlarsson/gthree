@@ -4,8 +4,9 @@ static void
 render_pixel (Fixture *fixture, GthreeScene *scene, GthreeCamera *camera, float pixel[4])
 {
   g_autoptr(GError) error = NULL;
-  g_assert_true (gthree_renderer_render (fixture->renderer, scene, camera, &error));
+  gboolean rendered = gthree_renderer_render (fixture->renderer, scene, camera, &error);
   g_assert_no_error (error);
+  g_assert_true (rendered);
   glReadPixels (4, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
@@ -173,6 +174,86 @@ scene_projection (Fixture *fixture, gconstpointer data)
   g_assert_false (gthree_renderer_get_autoclear (fixture->renderer));
 }
 
+static void
+probe_grid_lighting (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (4, 4, 1, 1);
+  g_autoptr(GthreeMeshLambertMaterial) material = gthree_mesh_lambert_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (plane, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (9, 9);
+  g_autoptr(GError) error = NULL;
+  graphene_box_t bounds;
+  graphene_point3d_t minimum = { -0.8f, -0.8f, -1 };
+  graphene_point3d_t maximum = { 0.8f, 0.8f, 1 };
+  graphene_vec3_t coefficients[GTHREE_LIGHT_PROBE_N_COEFFICIENTS] = { 0 };
+  float pixel[4];
+  float weight = 0.886227f / G_PI;
+
+  g_autoptr(GthreeLightProbeGrid) grid = gthree_light_probe_grid_new (
+      graphene_box_init (&bounds, &minimum, &maximum), 2, 2, 2, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (grid);
+
+  for (int z = 0; z < 2; z++)
+    for (int y = 0; y < 2; y++)
+      for (int x = 0; x < 2; x++)
+        {
+          graphene_vec3_init (&coefficients[0], 1 + x, 1 + y, 1 + z);
+          gthree_light_probe_grid_set_probe_coefficients (grid, x, y, z, coefficients);
+        }
+
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (grid));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 4);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+
+  render_pixel (fixture, scene, camera, pixel);
+  for (int c = 0; c < 3; c++)
+    g_assert_cmpfloat_with_epsilon (pixel[c], 1.5 * weight, 0.002);
+  glReadPixels (0, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat (pixel[0], ==, 0);
+
+  minimum = (graphene_point3d_t){ -0.2f, -0.2f, -1 };
+  maximum = (graphene_point3d_t){ 0.2f, 0.2f, 1 };
+  g_autoptr(GthreeLightProbeGrid) high = gthree_light_probe_grid_new (
+      graphene_box_init (&bounds, &minimum, &maximum), 1, 1, 1, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (high);
+  graphene_point3d_t position;
+  gthree_light_probe_grid_get_probe_position (high, 0, 0, 0, &position);
+  g_assert_cmpfloat (position.x, ==, 0);
+  graphene_vec3_init (&coefficients[0], 4, 0, 0);
+  gthree_light_probe_grid_set_probe_coefficients (high, 0, 0, 0, coefficients);
+  gthree_light_set_intensity (GTHREE_LIGHT (high), 0.5);
+  gthree_light_probe_grid_set_priority (high, 1);
+  gthree_object_set_position_xyz (GTHREE_OBJECT (high), 0.35f, 0, 0);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (high));
+
+  render_pixel (fixture, scene, camera, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 1.5 * weight, 0.002);
+  glReadPixels (6, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 2 * weight, 0.002);
+  g_assert_cmpfloat (pixel[1], ==, 0);
+
+  gthree_light_probe_grid_set_priority (high, -1);
+  render_pixel (fixture, scene, camera, pixel);
+  glReadPixels (6, 4, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[1], 1.5 * weight, 0.002);
+
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 2, 1, 4);
+  gthree_object_look_at_xyz (GTHREE_OBJECT (camera), 0, 0, 0);
+  render_pixel (fixture, scene, camera, pixel);
+  for (int c = 0; c < 3; c++)
+    g_assert_cmpfloat_with_epsilon (pixel[c], 1.5 * weight, 0.002);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -186,5 +267,6 @@ main (int argc, char **argv)
               GINT_TO_POINTER (GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT), setup,
               cube_target_projection, teardown);
   g_test_add ("/light-probes/scene", Fixture, NULL, setup, scene_projection, teardown);
+  g_test_add ("/light-probes/grid", Fixture, NULL, setup, probe_grid_lighting, teardown);
   return g_test_run ();
 }

@@ -43,6 +43,7 @@
 #include <gthree/gthreelightshadow.h>
 #include <gthree/gthreeambientlight.h>
 #include <gthree/gthreelightprobe.h>
+#include <gthree/gthreelightprobegrid.h>
 #include <gthree/gthreepointlight.h>
 #include <gthree/gthreerectarealight.h>
 #include <gthree/gthreespotlight.h>

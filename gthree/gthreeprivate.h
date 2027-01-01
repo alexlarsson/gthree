@@ -115,6 +115,7 @@ typedef struct {
   guint8 num_point_shadows;
   guint8 obj_receive_shadow;
   guint8 has_light_probe;
+  guint16 num_light_probe_grids;
 } GthreeLightSetupHash;
 
 void gthree_light_setup_add_shadow (GthreeLight *light,
@@ -127,6 +128,8 @@ void gthree_light_setup_add_shadow (GthreeLight *light,
 struct _GthreeLightSetup {
   graphene_vec3_t ambient;
   GArray *light_probe;
+  GPtrArray *light_probe_grids;
+  GPtrArray *light_probe_grid_maps;
   gboolean light_has_shadow;
 
   /* Uniforms */
@@ -271,6 +274,7 @@ struct _GthreeProgramParameters {
   guint16 num_spot_lights;
   guint16 num_hemi_lights;
   guint16 num_rect_area_lights;
+  guint16 num_light_probe_grids;
 
   guint16 num_dir_light_shadows;
   guint16 num_point_light_shadows;

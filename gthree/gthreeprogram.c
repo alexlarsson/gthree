@@ -145,6 +145,7 @@ replace_light_nums (GString *str, GthreeProgramParameters *parameters)
   string_replace_i (str, "NUM_POINT_LIGHT_SHADOWS", parameters->num_point_light_shadows);
   string_replace_i (str, "NUM_POINT_LIGHTS", parameters->num_point_lights);
   string_replace_i (str, "NUM_HEMI_LIGHTS", parameters->num_hemi_lights);
+  string_replace_i (str, "NUM_LIGHT_PROBE_GRIDS", parameters->num_light_probe_grids);
 }
 
 static void

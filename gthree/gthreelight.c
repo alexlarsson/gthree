@@ -22,6 +22,7 @@ gthree_light_setup_hash_equal (GthreeLightSetupHash *a, GthreeLightSetupHash *b)
          a->num_dir_shadows == b->num_dir_shadows && a->num_spot_shadows == b->num_spot_shadows &&
          a->num_point_shadows == b->num_point_shadows &&
          a->has_light_probe == b->has_light_probe &&
+         a->num_light_probe_grids == b->num_light_probe_grids &&
          a->obj_receive_shadow == b->obj_receive_shadow;
 }
 

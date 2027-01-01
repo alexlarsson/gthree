@@ -44,6 +44,65 @@ vec3 getLightProbeIrradiance( const in vec3 lightProbe[ 9 ], const in vec3 norma
 
 }
 
+#if NUM_LIGHT_PROBE_GRIDS > 0
+
+	struct LightProbeGrid {
+		vec3 boundsMin;
+		vec3 boundsMax;
+		vec3 resolution;
+		mat4 viewToGrid;
+		float intensity;
+		float priority;
+	};
+
+	uniform LightProbeGrid lightProbeGrids[ NUM_LIGHT_PROBE_GRIDS ];
+	uniform highp sampler2D lightProbeGridMaps[ NUM_LIGHT_PROBE_GRIDS ];
+
+	vec3 readProbeGridCoefficient( sampler2D atlas, ivec3 cell, ivec3 size, int band ) {
+		int address = ( ( cell.z * size.y + cell.y ) * size.x + cell.x ) * 9 + band;
+		int width = textureSize( atlas, 0 ).x;
+		return texelFetch( atlas, ivec2( address % width, address / width ), 0 ).rgb;
+	}
+
+	void applyLightProbeGrid( sampler2D atlas, LightProbeGrid grid, vec3 viewPosition, vec3 worldNormal,
+		inout vec3 irradiance, inout float priority, inout bool found ) {
+		if ( found && grid.priority < priority ) return;
+
+		vec3 position = ( grid.viewToGrid * vec4( viewPosition, 1.0 ) ).xyz;
+		vec3 fraction = ( position - grid.boundsMin ) / ( grid.boundsMax - grid.boundsMin );
+		if ( any( lessThan( fraction, vec3( 0.0 ) ) ) ||
+			any( greaterThan( fraction, vec3( 1.0 ) ) ) ) return;
+
+		vec3 coordinate = fraction * ( grid.resolution - 1.0 );
+		ivec3 size = ivec3( grid.resolution );
+		ivec3 lo = ivec3( floor( coordinate ) );
+		ivec3 hi = min( lo + 1, size - 1 );
+		vec3 t = fract( coordinate );
+		vec3 sh[ 9 ];
+
+		for ( int i = 0; i < 9; i ++ ) {
+			vec3 loYloZ = mix(
+				readProbeGridCoefficient( atlas, lo, size, i ),
+				readProbeGridCoefficient( atlas, ivec3( hi.x, lo.yz ), size, i ), t.x );
+			vec3 hiYloZ = mix(
+				readProbeGridCoefficient( atlas, ivec3( lo.x, hi.y, lo.z ), size, i ),
+				readProbeGridCoefficient( atlas, ivec3( hi.xy, lo.z ), size, i ), t.x );
+			vec3 loYhiZ = mix(
+				readProbeGridCoefficient( atlas, ivec3( lo.xy, hi.z ), size, i ),
+				readProbeGridCoefficient( atlas, ivec3( hi.x, lo.y, hi.z ), size, i ), t.x );
+			vec3 hiYhiZ = mix(
+				readProbeGridCoefficient( atlas, ivec3( lo.x, hi.yz ), size, i ),
+				readProbeGridCoefficient( atlas, hi, size, i ), t.x );
+			sh[ i ] = mix( mix( loYloZ, hiYloZ, t.y ), mix( loYhiZ, hiYhiZ, t.y ), t.z );
+		}
+
+		irradiance = shGetIrradianceAt( worldNormal, sh ) * grid.intensity;
+		priority = grid.priority;
+		found = true;
+	}
+
+#endif
+
 vec3 getAmbientLightIrradiance( const in vec3 ambientLightColor ) {
 
 	vec3 irradiance = ambientLightColor;
