@@ -1321,6 +1321,7 @@ static GthreeUniformsDefinition fog_lib[] = { { "fogDensity", GTHREE_UNIFORM_TYP
 static GthreeUniforms *lights;
 static GthreeUniformsDefinition lights_lib[] = {
   { "ambientLightColor", GTHREE_UNIFORM_TYPE_VECTOR3, NULL },
+  { "lightProbe", GTHREE_UNIFORM_TYPE_FLOAT3_ARRAY, NULL },
 
   { "directionalLights", GTHREE_UNIFORM_TYPE_UNIFORMS_ARRAY, NULL },
   { "directionalShadowMap", GTHREE_UNIFORM_TYPE_TEXTURE_ARRAY, NULL },

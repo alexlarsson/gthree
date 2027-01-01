@@ -1796,6 +1796,8 @@ init_material (GthreeRenderer *renderer,
   parameters.num_spot_lights = priv->render_state->lighting.setup.spot->len;
   parameters.num_hemi_lights = priv->render_state->lighting.setup.hemi->len;
   parameters.num_rect_area_lights = priv->render_state->lighting.setup.rect_area->len;
+  parameters.light_probe = gthree_material_needs_lights (material) &&
+                           priv->render_state->lighting.setup.hash.has_light_probe;
   parameters.num_dir_light_shadows =
       priv->render_state->lighting.setup.directional_light_shadows->len;
   parameters.num_point_light_shadows = priv->render_state->lighting.setup.point_light_shadows->len;
@@ -2122,7 +2124,8 @@ set_program (GthreeRenderer *renderer,
             glUniform1f (tone_mapping_exposure_location, priv->tone_mapping_exposure);
         }
 
-      if (gthree_material_needs_view_matrix (material) || material_properties->parameters.env_map)
+      if (gthree_material_needs_view_matrix (material) || material_properties->parameters.env_map ||
+          material_properties->parameters.light_probe)
         {
           gint view_matrix_location =
               gthree_program_lookup_uniform_location (program, q_viewMatrix);

@@ -909,6 +909,9 @@ gthree_program_new (GthreeShader *shader,
                                 "#define %s\n",
                                 shadow_map_type_define);
 
+      if (parameters->light_probe)
+        g_string_append (fragment, "#define USE_LIGHT_PROBES\n");
+
       if (parameters->premultiplied_alpha)
         g_string_append (fragment, "#define PREMULTIPLIED_ALPHA\n");
 

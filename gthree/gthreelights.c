@@ -1,11 +1,15 @@
 #include "gthreeprivate.h"
 #include "gthreelightsprivate.h"
+#include "gthreelightprobe.h"
 #include "gthreepointlight.h"
 
 void
 gthree_lights_init (GthreeLights *lighting)
 {
   *lighting = (GthreeLights){ 0 };
+  lighting->setup.light_probe =
+      g_array_sized_new (FALSE, TRUE, sizeof (float), GTHREE_LIGHT_PROBE_N_COEFFICIENTS * 3);
+  g_array_set_size (lighting->setup.light_probe, GTHREE_LIGHT_PROBE_N_COEFFICIENTS * 3);
   lighting->setup.directional = g_ptr_array_new ();
   lighting->setup.directional_shadow_map = g_ptr_array_new ();
   lighting->setup.directional_shadow_map_matrix =
@@ -38,6 +42,7 @@ void
 gthree_lights_clear (GthreeLights *lighting)
 {
   gthree_lights_end (lighting);
+  g_array_unref (lighting->setup.light_probe);
   g_ptr_array_free (lighting->setup.directional, TRUE);
   g_ptr_array_free (lighting->setup.directional_shadow_map, TRUE);
   g_array_free (lighting->setup.directional_shadow_map_matrix, TRUE);
@@ -128,6 +133,8 @@ gthree_lights_setup (GthreeLights *lighting,
   GList *l;
 
   graphene_vec3_init (&setup->ambient, 0, 0, 0);
+  setup->hash.has_light_probe = FALSE;
+  memset (setup->light_probe->data, 0, setup->light_probe->len * sizeof (float));
 
   g_ptr_array_set_size (setup->directional, 0);
   g_ptr_array_set_size (setup->directional_shadow_map, 0);
@@ -179,6 +186,7 @@ gthree_lights_apply_uniforms (GthreeLights *lighting,
 {
   GthreeLightSetup *light_setup = &lighting->setup;
   gthree_uniforms_setq_vec3 (m_uniforms, GTHREE_QUARK (ambientLightColor), &light_setup->ambient);
+  gthree_uniforms_setq_float3_array (m_uniforms, GTHREE_QUARK (lightProbe), light_setup->light_probe);
 
   gthree_uniforms_setq_uarray (m_uniforms, GTHREE_QUARK (directionalLights),
                                light_setup->directional, update_only);
@@ -218,7 +226,8 @@ gthree_lights_apply_uniforms (GthreeLights *lighting,
 void
 gthree_lights_mark_uniforms (GthreeUniforms *uniforms, gboolean needs_update)
 {
-  const GQuark quarks[] = { GTHREE_QUARK (ambientLightColor), GTHREE_QUARK (directionalLights),
+  const GQuark quarks[] = { GTHREE_QUARK (ambientLightColor), GTHREE_QUARK (lightProbe),
+                            GTHREE_QUARK (directionalLights),
                             GTHREE_QUARK (pointLights),       GTHREE_QUARK (hemisphereLights),
                             GTHREE_QUARK (spotLights),        GTHREE_QUARK (rectAreaLights) };
 
