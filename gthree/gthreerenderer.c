@@ -1669,7 +1669,7 @@ get_scene_environment_pmrem (GthreeRenderer *renderer)
   if (priv->render_state->scene_environment_pmrem == NULL)
     g_set_object (&priv->render_state->scene_environment_pmrem,
                   gthree_environment_get_pmrem (priv->environment,
-                                                priv->render_state->scene_environment, NULL));
+                                                priv->render_state->scene_environment));
 
   return priv->render_state->scene_environment_pmrem;
 }
@@ -1692,7 +1692,7 @@ resolve_environment (GthreeRenderer *renderer, GthreeMaterial *material)
   env.texture = klass->get_env_map (material);
   GthreeTexture *filtered = NULL;
   if (env.texture && klass->prefilter_env_map)
-    filtered = gthree_environment_get_pmrem (priv->environment, env.texture, NULL);
+    filtered = gthree_environment_get_pmrem (priv->environment, env.texture);
   else if (!env.texture && klass->use_scene_environment)
     {
       env.from_scene = TRUE;
@@ -3121,6 +3121,48 @@ gthree_renderer_compile (GthreeRenderer *renderer,
                          GError **error)
 {
   return render_camera (renderer, scene, camera, TRUE, error);
+}
+
+/**
+ * gthree_renderer_generate_pmrem:
+ * @renderer: an active renderer with its context current
+ * @texture: a cubemap or an equirectangular environment texture
+ * @error: return location for a generation failure
+ *
+ * Prefilters @texture for image-based lighting. Set an equirectangular
+ * texture's mapping to %GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION first.
+ * If the source was rendered on the GPU, finish writing it before calling.
+ *
+ * The result can be passed to gthree_scene_set_environment(). Its pixels
+ * are stored on the GPU for @renderer and are lost when it is unrealized.
+ * Each call reuses the cached result if the source image is unchanged.
+ *
+ * Returns: (transfer full) (nullable): the PMREM texture, or %NULL on failure
+ */
+GthreeTexture *
+gthree_renderer_generate_pmrem (GthreeRenderer *renderer,
+                                GthreeTexture *texture,
+                                GError **error)
+{
+  g_return_val_if_fail (GTHREE_IS_RENDERER (renderer), NULL);
+  g_return_val_if_fail (GTHREE_IS_TEXTURE (texture), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
+
+  if (!gthree_renderer_is_active (renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
+                           "The renderer has been unrealized");
+      return NULL;
+    }
+
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  if (priv->current_render_target == NULL)
+    gthree_renderer_update_window_framebuffer (renderer);
+
+  gthree_renderer_push_current (renderer);
+  GthreeTexture *pmrem = gthree_environment_prepare_pmrem (priv->environment, texture, error);
+  gthree_renderer_pop_current (renderer);
+  return pmrem ? g_object_ref (pmrem) : NULL;
 }
 
 guint

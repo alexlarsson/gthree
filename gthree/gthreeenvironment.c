@@ -1,4 +1,5 @@
 #include <epoxy/gl.h>
+#include <gio/gio.h>
 
 #include "gthreeenvironmentprivate.h"
 #include "gthreeprivate.h"
@@ -39,8 +40,6 @@ struct _GthreeEnvironment {
   GthreeTexture *dfg_lut;
   GthreeTexture *ltc[2];
 };
-
-static gboolean should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer);
 
 GthreeEnvironment *
 gthree_environment_new (GthreeRenderer *renderer, GthreeGLState *state)
@@ -172,48 +171,70 @@ get_cube_texture_size (GthreeTexture *texture)
   return gthree_texture_get_width (texture);
 }
 
-/* Returns the cached PMREM texture if up-to-date, or generates a new one.
-   Sets *was_regenerated to TRUE if a new PMREM was generated (caller may
-   need to invalidate materials). */
 GthreeTexture *
-gthree_environment_get_pmrem (GthreeEnvironment *environment,
-                              GthreeTexture *texture,
-                              gboolean *was_regenerated)
+gthree_environment_prepare_pmrem (GthreeEnvironment *environment,
+                                  GthreeTexture *texture,
+                                  GError **error)
 {
   GthreeRenderer *renderer = environment->renderer;
-  if (was_regenerated)
-    *was_regenerated = FALSE;
   if (gthree_texture_get_is_pmrem (texture))
-    return texture;
-  if (!should_pmrem_convert (texture, renderer))
-    return NULL;
-
-  PmremCacheEntry *entry = g_hash_table_lookup (environment->cache, texture);
-  if (gthree_texture_get_pmrem_update_in_progress (texture, renderer))
-    return entry ? entry->pmrem_texture : NULL;
-
-  gthree_texture_load (texture, renderer, 0);
-  guint64 current_version = gthree_texture_get_image_version (texture, renderer);
-  guint64 allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (texture), renderer);
-
-  if (entry && entry->source_image_version == current_version &&
-      entry->source_allocation == allocation)
     {
-      if (was_regenerated)
-        *was_regenerated = FALSE;
-      return entry->pmrem_texture;
+      if (gthree_texture_get_image_version (texture, renderer) > 0)
+        return texture;
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "The PMREM texture has no image for this renderer");
+      return NULL;
     }
+
+  gboolean equirectangular =
+      gthree_texture_get_mapping (texture) == GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION;
+  int width = gthree_texture_get_width (texture);
+  int height = gthree_texture_get_height (texture);
+  if (width <= 0 || height <= 0 ||
+      (equirectangular && GTHREE_IS_CUBE_TEXTURE (texture)) ||
+      (!equirectangular && (!gthree_texture_is_cube_mapping (texture) || width != height)))
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "PMREM generation requires a cubemap or equirectangular texture");
+      return NULL;
+    }
+  if (gthree_texture_get_pmrem_update_in_progress (texture, renderer))
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_PENDING,
+                           "The environment texture is still being updated");
+      return NULL;
+    }
+
+  guint64 current_version = gthree_texture_get_image_version (texture, renderer);
+  if (equirectangular || GTHREE_IS_CUBE_TEXTURE (texture) || current_version > 0)
+    {
+      gthree_texture_load (texture, renderer, 0);
+      current_version = gthree_texture_get_image_version (texture, renderer);
+    }
+  if (current_version == 0)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "The environment texture has no image for this renderer");
+      return NULL;
+    }
+
+  guint64 allocation = gthree_resource_get_allocation_id (GTHREE_RESOURCE (texture), renderer);
+  PmremCacheEntry *entry = g_hash_table_lookup (environment->cache, texture);
+  if (entry && entry->source_image_version == current_version &&
+      entry->source_allocation == allocation &&
+      gthree_texture_get_image_version (entry->pmrem_texture, renderer) > 0)
+    return entry->pmrem_texture;
 
   if (!environment->generator)
     environment->generator = gthree_pmrem_generator_new (renderer);
 
   GthreeProgram *saved_program = environment->state->program;
   GthreeTexture *pmrem;
-  if (gthree_texture_get_mapping (texture) == GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION)
-    pmrem = gthree_pmrem_generator_from_equirectangular (environment->generator, texture);
+  if (equirectangular)
+    pmrem = gthree_pmrem_generator_from_equirectangular (environment->generator, texture, error);
   else
     pmrem = gthree_pmrem_generator_from_cubemap (environment->generator, texture,
-                                                 get_cube_texture_size (texture));
+                                                 get_cube_texture_size (texture), error);
   gthree_gl_state_use_program (environment->state, saved_program);
   if (pmrem == NULL)
     return NULL;
@@ -234,9 +255,6 @@ gthree_environment_get_pmrem (GthreeEnvironment *environment,
       g_hash_table_insert (environment->cache, texture, entry);
     }
 
-  if (was_regenerated)
-    *was_regenerated = TRUE;
-
   return pmrem;
 }
 
@@ -255,4 +273,20 @@ should_pmrem_convert (GthreeTexture *texture, GthreeRenderer *renderer)
     return TRUE;
 
   return gthree_texture_get_pmrem_ready (texture, renderer);
+}
+
+GthreeTexture *
+gthree_environment_get_pmrem (GthreeEnvironment *environment, GthreeTexture *texture)
+{
+  if (gthree_texture_get_is_pmrem (texture))
+    return texture;
+  if (!should_pmrem_convert (texture, environment->renderer))
+    return NULL;
+  if (gthree_texture_get_pmrem_update_in_progress (texture, environment->renderer))
+    {
+      PmremCacheEntry *entry = g_hash_table_lookup (environment->cache, texture);
+      return entry ? entry->pmrem_texture : NULL;
+    }
+
+  return gthree_environment_prepare_pmrem (environment, texture, NULL);
 }

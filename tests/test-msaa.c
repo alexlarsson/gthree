@@ -1,5 +1,4 @@
 #include "resource-test-utils.h"
-#include "gthree/gthreepmremgeneratorprivate.h"
 #include <math.h>
 
 static GthreeCamera *
@@ -627,8 +626,10 @@ cube_capture (Fixture *fixture, gconstpointer data)
       g_assert_cmpfloat_with_epsilon (pixel[1], 3, 0.001);
       g_assert_cmpfloat_with_epsilon (pixel[2], 5, 0.001);
     }
-  g_autoptr(GthreePMREMGenerator) generator = gthree_pmrem_generator_new (fixture->renderer);
-  g_autoptr(GthreeTexture) filtered = gthree_pmrem_generator_from_cubemap (generator, texture, 32);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeTexture) filtered =
+      gthree_renderer_generate_pmrem (fixture->renderer, texture, &error);
+  g_assert_no_error (error);
   g_assert_nonnull (filtered);
   g_assert_true (gthree_texture_get_is_pmrem (filtered));
   g_assert_true (gthree_renderer_get_render_target (fixture->renderer) == saved);

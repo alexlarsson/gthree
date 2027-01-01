@@ -209,6 +209,10 @@ gboolean gthree_renderer_compile (GthreeRenderer *renderer,
                                   GthreeCamera *camera,
                                   GError **error);
 GTHREE_API
+GthreeTexture *gthree_renderer_generate_pmrem (GthreeRenderer *renderer,
+                                               GthreeTexture *texture,
+                                               GError **error);
+GTHREE_API
 void gthree_renderer_unrealize (GthreeRenderer *renderer);
 
 G_END_DECLS

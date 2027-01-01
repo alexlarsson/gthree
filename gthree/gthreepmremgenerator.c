@@ -157,7 +157,8 @@ static gboolean
 render_cube (GthreePMREMGeneratorPrivate *priv,
              GthreeRenderTarget *target,
              int lod,
-             GthreeShaderMaterial *material)
+             GthreeShaderMaterial *material,
+             GError **error)
 {
   GthreeUniforms *uniforms =
       gthree_shader_get_uniforms (gthree_material_get_shader (GTHREE_MATERIAL (material)));
@@ -167,8 +168,8 @@ render_cube (GthreePMREMGeneratorPrivate *priv,
   for (int face = 0; face < 6; face++)
     {
       gthree_uniforms_setq_int (uniforms, GTHREE_QUARK (faceIndex), face);
-      if (!gthree_renderer_set_render_target (priv->renderer, target, face, lod, NULL) ||
-          !gthree_renderer_render (priv->renderer, priv->scene, priv->camera, NULL))
+      if (!gthree_renderer_set_render_target (priv->renderer, target, face, lod, error) ||
+          !gthree_renderer_render (priv->renderer, priv->scene, priv->camera, error))
         return FALSE;
     }
   return TRUE;
@@ -177,7 +178,8 @@ render_cube (GthreePMREMGeneratorPrivate *priv,
 static GthreeTexture *
 generate_pmrem (GthreePMREMGenerator *generator,
                 GthreeShaderMaterial *source_material,
-                int cube_size)
+                int cube_size,
+                GError **error)
 {
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
   GthreeRenderer *renderer = priv->renderer;
@@ -204,7 +206,7 @@ generate_pmrem (GthreePMREMGenerator *generator,
   gthree_renderer_set_autoclear (renderer, FALSE);
 
   gboolean success = FALSE;
-  if (!render_cube (priv, priv->source_target, 0, source_material))
+  if (!render_cube (priv, priv->source_target, 0, source_material, error))
     goto out;
   gthree_render_target_update_mipmap (priv->source_target, renderer);
 
@@ -238,13 +240,15 @@ generate_pmrem (GthreePMREMGenerator *generator,
           gthree_uniforms_setq_float (ggx, GTHREE_QUARK (lodBias), bias);
           material = priv->ggx_material;
         }
-      if (!render_cube (priv, target, lod, material))
+      if (!render_cube (priv, target, lod, material, error))
         goto out;
     }
   success = TRUE;
 
 out:
-  gthree_renderer_set_render_target (renderer, old_target, old_face, old_mip, NULL);
+  if (!gthree_renderer_set_render_target (renderer, old_target, old_face, old_mip,
+                                          success ? error : NULL))
+    success = FALSE;
   gthree_renderer_set_autoclear (renderer, old_autoclear);
   return success ? g_object_ref (result) : NULL;
 }
@@ -252,7 +256,8 @@ out:
 GthreeTexture *
 gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
                                      GthreeTexture *cube_texture,
-                                     int cube_size)
+                                     int cube_size,
+                                     GError **error)
 {
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
   GthreeUniforms *uniforms = gthree_shader_get_uniforms (
@@ -260,17 +265,22 @@ gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), cube_texture);
   gthree_uniforms_setq_float (uniforms, GTHREE_QUARK (flipEnvMap),
                               GTHREE_IS_CUBE_TEXTURE (cube_texture) ? -1.f : 1.f);
-  return generate_pmrem (generator, priv->cubemap_material, cube_size);
+  GthreeTexture *pmrem = generate_pmrem (generator, priv->cubemap_material, cube_size, error);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), NULL);
+  return pmrem;
 }
 
 GthreeTexture *
 gthree_pmrem_generator_from_equirectangular (GthreePMREMGenerator *generator,
-                                             GthreeTexture *texture)
+                                             GthreeTexture *texture,
+                                             GError **error)
 {
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
   GthreeUniforms *uniforms = gthree_shader_get_uniforms (
       gthree_material_get_shader (GTHREE_MATERIAL (priv->equirect_material)));
   gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), texture);
-  return generate_pmrem (generator, priv->equirect_material,
-                         MAX (1, gthree_texture_get_width (texture) / 4));
+  GthreeTexture *pmrem = generate_pmrem (generator, priv->equirect_material,
+                                        MAX (1, gthree_texture_get_width (texture) / 4), error);
+  gthree_uniforms_setq_texture (uniforms, GTHREE_QUARK (envMap), NULL);
+  return pmrem;
 }

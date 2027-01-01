@@ -33,9 +33,11 @@ void gthree_pmrem_generator_unrealize (GthreePMREMGenerator *gen);
 
 GthreeTexture *gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
                                                     GthreeTexture *cube_texture,
-                                                    int cube_size);
+                                                    int cube_size,
+                                                    GError **error);
 GthreeTexture *gthree_pmrem_generator_from_equirectangular (GthreePMREMGenerator *generator,
-                                                            GthreeTexture *texture);
+                                                            GthreeTexture *texture,
+                                                            GError **error);
 
 G_END_DECLS
 

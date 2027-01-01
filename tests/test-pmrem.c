@@ -1,5 +1,4 @@
 #include "resource-test-utils.h"
-#include "gthree/gthreepmremgeneratorprivate.h"
 #include <math.h>
 
 static GthreeCubeTexture *
@@ -38,7 +37,7 @@ static void
 face_boundaries (Fixture *fixture, gconstpointer data)
 {
   g_autoptr(GthreeCubeTexture) source = NULL;
-  g_autoptr(GthreePMREMGenerator) generator = NULL;
+  g_autoptr(GError) error = NULL;
   g_autoptr(GthreeTexture) filtered = NULL;
   g_autoptr(GthreeShader) shader = NULL;
   GthreeProgram *program;
@@ -55,8 +54,8 @@ face_boundaries (Fixture *fixture, gconstpointer data)
     return;
 
   source = direction_cube (size);
-  generator = gthree_pmrem_generator_new (fixture->renderer);
-  filtered = gthree_pmrem_generator_from_cubemap (generator, GTHREE_TEXTURE (source), size);
+  filtered = gthree_renderer_generate_pmrem (fixture->renderer, GTHREE_TEXTURE (source), &error);
+  g_assert_no_error (error);
   g_assert_nonnull (filtered);
   g_assert_true (gthree_texture_get_is_pmrem (filtered));
   g_assert_cmpint (gthree_texture_get_mapping (filtered), ==, GTHREE_MAPPING_CUBE_REFLECTION);
@@ -177,13 +176,12 @@ constant_environment (Fixture *fixture, gconstpointer data)
 {
   const int sizes[] = { 16, 512, 16 };
   const float color[] = { 4, 2, 0.5, 0.25 };
-  g_autoptr(GthreePMREMGenerator) generator = NULL;
+  g_autoptr(GError) error = NULL;
   GLuint framebuffer;
 
   if (!fixture->renderer)
     return;
 
-  generator = gthree_pmrem_generator_new (fixture->renderer);
   glGenFramebuffers (1, &framebuffer);
   for (guint pass = 0; pass < G_N_ELEMENTS (sizes); pass++)
     {
@@ -196,7 +194,8 @@ constant_environment (Fixture *fixture, gconstpointer data)
       g_autoptr(GthreeCubeTexture) source = gthree_cube_texture_new_from_bytes (
           faces, size, size * sizeof color, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
       g_autoptr(GthreeTexture) filtered =
-                    gthree_pmrem_generator_from_cubemap (generator, GTHREE_TEXTURE (source), size);
+          gthree_renderer_generate_pmrem (fixture->renderer, GTHREE_TEXTURE (source), &error);
+      g_assert_no_error (error);
       g_assert_nonnull (filtered);
       g_assert_cmpint (gthree_texture_get_width (filtered), ==, MAX (256, size));
       gthree_texture_load (filtered, fixture->renderer, 0);
@@ -221,6 +220,65 @@ constant_environment (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+equirectangular_environment (Fixture *fixture, gconstpointer data)
+{
+  const float color[] = { 2, 1, 0.5, 1 };
+  float pixels[8 * 4 * 4], pixel[4];
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeTexture) source = NULL;
+  g_autoptr(GthreeTexture) filtered = NULL;
+  g_autoptr(GthreeTexture) cached = NULL;
+  GLuint framebuffer;
+  GLint bound;
+
+  if (!fixture->renderer)
+    return;
+
+  for (int i = 0; i < 8 * 4; i++)
+    memcpy (pixels + 4 * i, color, sizeof color);
+  g_autoptr(GBytes) bytes = g_bytes_new (pixels, sizeof pixels);
+  source = gthree_texture_new_from_bytes (bytes, 8, 4, 8 * sizeof color,
+                                         GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT, 0);
+  gthree_texture_set_min_filter (source, GTHREE_FILTER_NEAREST);
+  gthree_texture_set_mag_filter (source, GTHREE_FILTER_NEAREST);
+  gthree_texture_set_generate_mipmaps (source, FALSE);
+  g_assert_null (gthree_renderer_generate_pmrem (fixture->renderer, source, &error));
+  g_assert_error (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT);
+  g_clear_error (&error);
+  gthree_texture_set_mapping (source, GTHREE_MAPPING_EQUIRECTANGULAR_REFLECTION);
+
+  glGenFramebuffers (1, &framebuffer);
+  glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+  filtered = gthree_renderer_generate_pmrem (fixture->renderer, source, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (filtered);
+  cached = gthree_renderer_generate_pmrem (fixture->renderer, source, &error);
+  g_assert_no_error (error);
+  g_assert_true (cached == filtered);
+  g_clear_object (&cached);
+  gthree_texture_set_needs_update (source);
+  cached = gthree_renderer_generate_pmrem (fixture->renderer, source, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (cached);
+  g_assert_true (cached != filtered);
+  g_clear_object (&source);
+
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &bound);
+  g_assert_cmpuint (bound, ==, framebuffer);
+  g_assert_true (gthree_renderer_get_autoclear (fixture->renderer));
+  glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+                          gthree_texture_get_gl_texture (filtered, fixture->renderer), 2);
+  g_assert_cmphex (glCheckFramebufferStatus (GL_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+  glReadPixels (0, 0, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+  for (int c = 0; c < 4; c++)
+    g_assert_cmpfloat_with_epsilon (pixel[c], color[c], 0.005);
+  glBindFramebuffer (GL_FRAMEBUFFER, 0);
+  gthree_renderer_update_window_framebuffer (fixture->renderer);
+  glDeleteFramebuffers (1, &framebuffer);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -230,5 +288,7 @@ main (int argc, char **argv)
   g_test_add ("/pmrem/face-boundaries/512", Fixture, GINT_TO_POINTER (512), setup, face_boundaries,
               teardown);
   g_test_add ("/pmrem/constant-environment", Fixture, NULL, setup, constant_environment, teardown);
+  g_test_add ("/pmrem/equirectangular-environment", Fixture, NULL, setup,
+              equirectangular_environment, teardown);
   return g_test_run ();
 }
