@@ -1,5 +1,6 @@
 #include <math.h>
 #include <epoxy/gl.h>
+#include <gio/gio.h>
 
 #include "gthreerenderer.h"
 #include "gthreeorthographiccamera.h"
@@ -18,6 +19,7 @@
 #include "gthreeshader.h"
 #include "gthreematerial.h"
 #include "gthreeprivate.h"
+#include "gthreecubecamera.h"
 #include "gthreecubetexture.h"
 #include "gthreeshadermaterial.h"
 #include "gthreemeshmaterial.h"
@@ -36,6 +38,7 @@
 #include "gthreemeshlambertmaterial.h"
 #include "gthreemeshphongmaterial.h"
 #include "gthreeenvironmentprivate.h"
+#include "gthreepmremgeneratorprivate.h"
 #include "gthreebackgroundprivate.h"
 #include "gthreeshadowmapprivate.h"
 #include "gthreedebugprivate.h"
@@ -3163,6 +3166,93 @@ gthree_renderer_generate_pmrem (GthreeRenderer *renderer,
   GthreeTexture *pmrem = gthree_environment_prepare_pmrem (priv->environment, texture, error);
   gthree_renderer_pop_current (renderer);
   return pmrem ? g_object_ref (pmrem) : NULL;
+}
+
+/**
+ * gthree_renderer_generate_pmrem_from_scene:
+ * @renderer: an active renderer with its context current
+ * @scene: the scene to capture
+ * @position: (nullable): capture position in world space, or %NULL for the origin
+ * @near: positive near clipping distance
+ * @far: far clipping distance greater than @near, or infinity
+ * @size: requested cube face size, or zero for the default of 256
+ * @error: return location for a capture or filtering failure
+ *
+ * Renders @scene into a linear HDR cubemap with six views and prefilters it
+ * for image-based lighting. Each face is cleared using the scene background
+ * or the renderer's clear color. The face size is rounded down to a power of
+ * two with a minimum of 256.
+ *
+ * The result can be passed to gthree_scene_set_environment(). Its pixels
+ * are stored on the GPU for @renderer and are lost when it is unrealized.
+ *
+ * Returns: (transfer full) (nullable): the PMREM texture, or %NULL on failure
+ */
+GthreeTexture *
+gthree_renderer_generate_pmrem_from_scene (GthreeRenderer *renderer,
+                                           GthreeScene *scene,
+                                           const graphene_vec3_t *position,
+                                           float near,
+                                           float far,
+                                           int size,
+                                           GError **error)
+{
+  g_return_val_if_fail (GTHREE_IS_RENDERER (renderer), NULL);
+  g_return_val_if_fail (GTHREE_IS_SCENE (scene), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
+
+  if (!gthree_renderer_is_active (renderer))
+    {
+      g_set_error_literal (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_INACTIVE,
+                           "The renderer has been unrealized");
+      return NULL;
+    }
+
+  if (!(near > 0 && far > near))
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "Capture clipping distances must satisfy 0 < near < far");
+      return NULL;
+    }
+
+  int cube_size = gthree_pmrem_generator_get_cube_size (size);
+  GLint max_cube_size;
+  glGetIntegerv (GL_MAX_CUBE_MAP_TEXTURE_SIZE, &max_cube_size);
+  if (size < 0 || cube_size > max_cube_size)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "The capture size is outside the renderer's supported range");
+      return NULL;
+    }
+
+  g_autoptr(GthreeRenderTarget) capture = gthree_render_target_new_cube (cube_size);
+  gthree_render_target_set_texture_format (capture, GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT);
+  g_autoptr(GthreeCubeCamera) camera = gthree_cube_camera_new (near, far, capture);
+  if (position)
+    gthree_object_set_position (GTHREE_OBJECT (camera), position);
+
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  if (priv->current_render_target == NULL)
+    gthree_renderer_update_window_framebuffer (renderer);
+
+  gboolean auto_clear = priv->auto_clear;
+  gboolean clear_color = priv->auto_clear_color;
+  gboolean clear_depth = priv->auto_clear_depth;
+  gboolean clear_stencil = priv->auto_clear_stencil;
+  gboolean shadow_needs_update = priv->shadow_map.needs_update;
+  priv->auto_clear = priv->auto_clear_color = priv->auto_clear_depth = priv->auto_clear_stencil = TRUE;
+
+  gboolean captured = gthree_cube_camera_update_checked (camera, renderer, scene, error);
+  priv->auto_clear = auto_clear;
+  priv->auto_clear_color = clear_color;
+  priv->auto_clear_depth = clear_depth;
+  priv->auto_clear_stencil = clear_stencil;
+  priv->shadow_map.needs_update = shadow_needs_update;
+  if (!captured)
+    return NULL;
+
+  return gthree_renderer_generate_pmrem (renderer, gthree_render_target_get_texture (capture),
+                                        error);
 }
 
 guint

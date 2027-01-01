@@ -175,6 +175,12 @@ render_cube (GthreePMREMGeneratorPrivate *priv,
   return TRUE;
 }
 
+int
+gthree_pmrem_generator_get_cube_size (int size)
+{
+  return MAX (MIN_SIZE, 1 << g_bit_nth_msf (MAX (1, size), -1));
+}
+
 static GthreeTexture *
 generate_pmrem (GthreePMREMGenerator *generator,
                 GthreeShaderMaterial *source_material,
@@ -184,7 +190,7 @@ generate_pmrem (GthreePMREMGenerator *generator,
   GthreePMREMGeneratorPrivate *priv = gthree_pmrem_generator_get_instance_private (generator);
   GthreeRenderer *renderer = priv->renderer;
   g_return_val_if_fail (cube_size > 0, NULL);
-  cube_size = MAX (MIN_SIZE, 1 << (int) floor (log2 (cube_size)));
+  cube_size = gthree_pmrem_generator_get_cube_size (cube_size);
   int max_lod = (int) log2 (cube_size) - LOD_MIN;
   g_autoptr(GthreeRenderTarget) target = create_target (cube_size, FALSE);
   GthreeTexture *result = gthree_render_target_get_texture (target);

@@ -213,6 +213,14 @@ GthreeTexture *gthree_renderer_generate_pmrem (GthreeRenderer *renderer,
                                                GthreeTexture *texture,
                                                GError **error);
 GTHREE_API
+GthreeTexture *gthree_renderer_generate_pmrem_from_scene (GthreeRenderer *renderer,
+                                                         GthreeScene *scene,
+                                                         const graphene_vec3_t *position,
+                                                         float near,
+                                                         float far,
+                                                         int size,
+                                                         GError **error);
+GTHREE_API
 void gthree_renderer_unrealize (GthreeRenderer *renderer);
 
 G_END_DECLS

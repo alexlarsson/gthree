@@ -30,6 +30,7 @@ GType gthree_pmrem_generator_get_type (void) G_GNUC_CONST;
 
 GthreePMREMGenerator *gthree_pmrem_generator_new (GthreeRenderer *renderer);
 void gthree_pmrem_generator_unrealize (GthreePMREMGenerator *gen);
+int gthree_pmrem_generator_get_cube_size (int size);
 
 GthreeTexture *gthree_pmrem_generator_from_cubemap (GthreePMREMGenerator *generator,
                                                     GthreeTexture *cube_texture,

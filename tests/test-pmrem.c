@@ -279,6 +279,92 @@ equirectangular_environment (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+scene_environment (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  GthreeRenderer *renderer = fixture->renderer;
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_box (1, 1, 1, 1, 1, 1);
+  g_autoptr(GthreeShader) shader = gthree_shader_new (
+      NULL, NULL, NULL,
+      "#ifndef WORKING\ninvalid_fragment\n#endif\n"
+      "void main() { gl_FragColor = vec4(0.25, 4.0, 0.125, 1.0); }");
+  g_autoptr(GthreeShaderMaterial) material = gthree_shader_material_new (shader);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeRenderTarget) saved = gthree_render_target_new_cube (16);
+  g_autoptr(GError) error = NULL;
+  graphene_vec3_t position, background;
+  GLint saved_framebuffer, bound;
+  GLuint framebuffer;
+
+  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 8, 0, -3);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  graphene_vec3_init (&position, 8, 0, 0);
+  graphene_vec3_init (&background, 4, 2, 1);
+  gthree_renderer_set_clear_color (renderer, &background);
+  gthree_renderer_set_tone_mapping (renderer, GTHREE_TONE_MAPPING_ACES_FILMIC);
+  gthree_renderer_set_autoclear (renderer, FALSE);
+  gthree_renderer_set_autoclear_color (renderer, FALSE);
+  gthree_renderer_set_autoclear_depth (renderer, FALSE);
+  gthree_renderer_set_autoclear_stencil (renderer, FALSE);
+
+  GthreeTexture *saved_texture = gthree_render_target_get_texture (saved);
+  gthree_texture_set_generate_mipmaps (saved_texture, TRUE);
+  gthree_texture_set_min_filter (saved_texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+  gthree_render_target_set_viewport (saved, 0, 0, 8, 8);
+  g_assert_true (gthree_renderer_set_render_target (renderer, saved, 4, 1, &error));
+  g_assert_no_error (error);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &saved_framebuffer);
+
+  g_assert_null (gthree_renderer_generate_pmrem_from_scene (renderer, scene, &position, 0.1, 10, 0,
+                                                            &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_SHADER);
+  g_clear_error (&error);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &bound);
+  g_assert_cmpint (bound, ==, saved_framebuffer);
+  g_assert_false (gthree_renderer_get_autoclear (renderer));
+
+  gthree_shader_set_define (shader, "WORKING", NULL);
+  g_autoptr(GthreeTexture) filtered =
+      gthree_renderer_generate_pmrem_from_scene (renderer, scene, &position, 0.1, 10, 0, &error);
+  g_assert_no_error (error);
+  g_assert_nonnull (filtered);
+  g_assert_true (gthree_texture_get_is_pmrem (filtered));
+  g_assert_cmpint (gthree_texture_get_width (filtered), ==, 256);
+  g_assert_true (gthree_renderer_get_render_target (renderer) == saved);
+  g_assert_cmpint (gthree_renderer_get_active_cube_face (renderer), ==, 4);
+  g_assert_cmpint (gthree_renderer_get_active_mipmap_level (renderer), ==, 1);
+  glGetIntegerv (GL_FRAMEBUFFER_BINDING, &bound);
+  g_assert_cmpint (bound, ==, saved_framebuffer);
+  g_assert_false (gthree_renderer_get_autoclear (renderer));
+  g_assert_false (gthree_renderer_get_autoclear_color (renderer));
+  g_assert_false (gthree_renderer_get_autoclear_depth (renderer));
+  g_assert_false (gthree_renderer_get_autoclear_stencil (renderer));
+
+  glGenFramebuffers (1, &framebuffer);
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, framebuffer);
+  for (int face = 0; face < 6; face++)
+    {
+      const float object_color[] = { 0.25, 4, 0.125 };
+      const float background_color[] = { 4, 2, 1 };
+      const float *expected = face == 5 ? object_color : background_color;
+      float pixel[4];
+      glFramebufferTexture2D (GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                              GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
+                              gthree_texture_get_gl_texture (filtered, renderer), 0);
+      g_assert_cmphex (glCheckFramebufferStatus (GL_READ_FRAMEBUFFER), ==, GL_FRAMEBUFFER_COMPLETE);
+      glReadPixels (128, 128, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+      for (int c = 0; c < 3; c++)
+        g_assert_cmpfloat_with_epsilon (pixel[c], expected[c], 0.005);
+    }
+  glBindFramebuffer (GL_READ_FRAMEBUFFER, saved_framebuffer);
+  glDeleteFramebuffers (1, &framebuffer);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -290,5 +376,6 @@ main (int argc, char **argv)
   g_test_add ("/pmrem/constant-environment", Fixture, NULL, setup, constant_environment, teardown);
   g_test_add ("/pmrem/equirectangular-environment", Fixture, NULL, setup,
               equirectangular_environment, teardown);
+  g_test_add ("/pmrem/scene-environment", Fixture, NULL, setup, scene_environment, teardown);
   return g_test_run ();
 }
