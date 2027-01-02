@@ -409,6 +409,7 @@ guint gthree_render_target_get_gl_framebuffer (GthreeRenderTarget *target,
 guint gthree_render_target_get_gl_draw_framebuffer (GthreeRenderTarget *target,
                                                     GthreeRenderer *renderer);
 void gthree_render_target_mark_changed (GthreeRenderTarget *target, GthreeRenderer *renderer);
+void gthree_render_target_update_mipmap_auto (GthreeRenderTarget *target, GthreeRenderer *renderer);
 gboolean
 gthree_render_target_resolve (GthreeRenderTarget *target, GthreeRenderer *renderer, GError **error);
 guint gthree_render_target_get_gl_framebuffer_for_face (GthreeRenderTarget *target,

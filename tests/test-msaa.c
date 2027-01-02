@@ -652,6 +652,137 @@ cube_capture (Fixture *fixture, gconstpointer data)
   g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
 }
 
+static void
+multiple_color_attachments (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  GthreeRenderer *renderer = fixture->renderer;
+  const GthreeMemoryFormat formats[] = { GTHREE_MEMORY_FORMAT_R8G8B8A8,
+                                         GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT };
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new_with_color_attachments (
+      8, 8, formats, G_N_ELEMENTS (formats));
+  gthree_texture_set_mip_levels (gthree_render_target_get_texture (target), 3);
+  GthreeTexture *hdr_texture = gthree_render_target_get_color_texture (target, 1);
+  gthree_texture_set_generate_mipmaps (hdr_texture, TRUE);
+  gthree_texture_set_min_filter (hdr_texture, GTHREE_FILTER_LINEAR_MIPMAP_LINEAR);
+
+  const char *version =
+      epoxy_is_desktop_gl () ? "#version 330 core\n" : "#version 300 es\nprecision highp float;\n";
+  g_autofree char *vertex = g_strconcat (
+      version, "in vec3 position; void main() { gl_Position = vec4(position, 1.0); }", NULL);
+  g_autofree char *fragment =
+      g_strconcat (version,
+                   "layout(location = 0) out vec4 color;\n"
+                   "layout(location = 1) out vec4 hdr;\n"
+                   "void main() { color = vec4(1, 0, 0, 1); hdr = vec4(0, 2, 0, 1); }",
+                   NULL);
+  g_autoptr(GthreeShader) shader = gthree_shader_new (NULL, NULL, vertex, fragment);
+  g_autoptr(GthreeRawShaderMaterial) material = gthree_raw_shader_material_new (shader);
+  g_autoptr(GthreeGeometry) geometry = gthree_geometry_new_plane (2, 2, 1, 1);
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (geometry, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeCamera) camera = new_camera ();
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+
+  int samples = GPOINTER_TO_INT (data);
+  gthree_render_target_set_samples (target, samples);
+  select_target (renderer, target);
+  if (samples > 0)
+    g_assert_cmpint (gthree_render_target_get_effective_samples (target, renderer), >, 1);
+  render (renderer, scene, camera);
+
+  const cairo_rectangle_int_t area = { 0, 0, 1, 1 };
+  float hdr[4];
+  for (int level = 0; level <= 2; level += 2)
+    {
+      g_assert_true (gthree_render_target_read_color_pixels (
+          target, renderer, 1, 0, level, &area, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
+          (guint8 *) hdr, sizeof hdr, 0, FALSE, NULL));
+      g_assert_cmpfloat (hdr[1], ==, 2);
+    }
+
+  graphene_vec4_t clear_color;
+  gthree_renderer_clear_color_attachment (renderer, 1,
+                                          graphene_vec4_init (&clear_color, 0, 0, 3, 1));
+  g_assert_true (gthree_render_target_read_color_pixels (
+      target, renderer, 1, 0, 0, &area, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT, (guint8 *) hdr,
+      sizeof hdr, 0, FALSE, NULL));
+  g_assert_cmpfloat (hdr[1], ==, 0);
+  g_assert_cmpfloat (hdr[2], ==, 3);
+  guint8 bytes[4];
+  const guint8 red[] = { 255, 0, 0, 255 };
+  g_assert_true (gthree_render_target_read_pixels (target, renderer, 0, 0, &area, formats[0], bytes,
+                                                   sizeof bytes, 0, FALSE, NULL));
+  g_assert_cmpmem (bytes, sizeof bytes, red, sizeof red);
+
+  g_assert_true (gthree_renderer_set_render_target (renderer, target, 0, 1, NULL));
+  gthree_renderer_clear_color_attachment (renderer, 1,
+                                          graphene_vec4_init (&clear_color, 4, 0, 0, 1));
+  select_target (renderer, NULL);
+  g_assert_true (gthree_render_target_read_color_pixels (
+      target, renderer, 1, 0, 1, &area, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT, (guint8 *) hdr,
+      sizeof hdr, 0, FALSE, NULL));
+  g_assert_cmpfloat (hdr[0], ==, 4);
+  g_assert_true (gthree_render_target_read_color_pixels (
+      target, renderer, 1, 0, 0, &area, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT, (guint8 *) hdr,
+      sizeof hdr, 0, FALSE, NULL));
+  g_assert_cmpfloat (hdr[2], ==, 3);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
+static void
+multiple_color_configuration (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  GthreeRenderer *renderer = fixture->renderer;
+  const GthreeMemoryFormat formats[] = { GTHREE_MEMORY_FORMAT_R8G8B8A8,
+                                         GTHREE_MEMORY_FORMAT_R16G16B16A16_FLOAT };
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new_with_color_attachments (
+      8, 8, formats, G_N_ELEMENTS (formats));
+  g_autoptr(GthreeRenderTarget) clone = gthree_render_target_clone (target);
+  g_assert_cmpuint (gthree_render_target_get_n_color_attachments (clone), ==, 2);
+  GthreeTexture *color = gthree_render_target_get_texture (clone);
+  g_assert_true (color == gthree_render_target_get_color_texture (clone, 0));
+  g_assert_null (gthree_render_target_get_color_texture (clone, 2));
+  GthreeTexture *hdr = gthree_render_target_get_color_texture (clone, 1);
+  g_assert_true (hdr != gthree_render_target_get_color_texture (target, 1));
+  g_assert_cmpint (gthree_texture_get_memory_format (hdr), ==, formats[1]);
+
+  select_target (renderer, clone);
+  g_autoptr(GError) error = NULL;
+  guint8 bytes[4];
+  const cairo_rectangle_int_t area = { 0, 0, 1, 1 };
+  g_assert_false (gthree_render_target_read_color_pixels (
+      clone, renderer, 2, 0, 0, &area, formats[0], bytes, sizeof bytes, 0, FALSE, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_READBACK);
+  g_clear_error (&error);
+
+  gthree_render_target_set_color_texture_format (clone, 1, formats[0]);
+  gthree_render_target_set_size (clone, 4, 4);
+  select_target (renderer, clone);
+  GthreeTexture *replacement = gthree_render_target_get_color_texture (clone, 1);
+  g_assert_cmpint (gthree_texture_get_memory_format (replacement), ==, formats[0]);
+  g_assert_cmpint (gthree_texture_get_width (replacement), ==, 4);
+  g_assert_cmpint (gthree_texture_get_width (color), ==, 4);
+
+  GLint max_draw_buffers;
+  glGetIntegerv (GL_MAX_DRAW_BUFFERS, &max_draw_buffers);
+  guint count = max_draw_buffers + 1;
+  g_autofree GthreeMemoryFormat *large_formats = g_new (GthreeMemoryFormat, count);
+  for (guint i = 0; i < count; i++)
+    large_formats[i] = formats[0];
+  g_autoptr(GthreeRenderTarget) too_many =
+                gthree_render_target_new_with_color_attachments (8, 8, large_formats, count);
+  g_assert_false (gthree_renderer_set_render_target (renderer, too_many, 0, 0, &error));
+  g_assert_error (error, GTHREE_RENDERER_ERROR, GTHREE_RENDERER_ERROR_FRAMEBUFFER);
+  g_assert_true (gthree_renderer_get_render_target (renderer) == clone);
+  g_assert_cmphex (glGetError (), ==, GL_NO_ERROR);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -679,5 +810,10 @@ main (int argc, char **argv)
               teardown);
   g_test_add ("/msaa/cube-capture", Fixture, NULL, setup, cube_capture, teardown);
   g_test_add ("/msaa/configuration", Fixture, NULL, setup, configuration, teardown);
+  g_test_add ("/mrt/draw", Fixture, GINT_TO_POINTER (0), setup, multiple_color_attachments,
+              teardown);
+  g_test_add ("/mrt/resolve", Fixture, GINT_TO_POINTER (4), setup, multiple_color_attachments,
+              teardown);
+  g_test_add ("/mrt/configuration", Fixture, NULL, setup, multiple_color_configuration, teardown);
   return g_test_run ();
 }

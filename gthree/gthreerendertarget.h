@@ -41,6 +41,12 @@ GType gthree_render_target_get_type (void) G_GNUC_CONST;
 GTHREE_API
 GthreeRenderTarget *gthree_render_target_new (int width, int height);
 GTHREE_API
+GthreeRenderTarget *
+gthree_render_target_new_with_color_attachments (int width,
+                                                 int height,
+                                                 const GthreeMemoryFormat *formats,
+                                                 guint n_attachments);
+GTHREE_API
 GthreeRenderTarget *gthree_render_target_new_cube (int size);
 GTHREE_API
 GthreeRenderTarget *gthree_render_target_clone (GthreeRenderTarget *target);
@@ -74,6 +80,15 @@ gboolean gthree_render_target_get_scissor_test (GthreeRenderTarget *target);
 GTHREE_API
 void gthree_render_target_set_scissor_test (GthreeRenderTarget *target, gboolean scissor_test);
 GTHREE_API
+guint gthree_render_target_get_n_color_attachments (GthreeRenderTarget *target);
+GTHREE_API
+GthreeTexture *gthree_render_target_get_color_texture (GthreeRenderTarget *target,
+                                                       guint attachment);
+GTHREE_API
+void gthree_render_target_set_color_texture_format (GthreeRenderTarget *target,
+                                                    guint attachment,
+                                                    GthreeMemoryFormat format);
+GTHREE_API
 GthreeTexture *gthree_render_target_get_texture (GthreeRenderTarget *target);
 GTHREE_API
 void gthree_render_target_set_texture_format (GthreeRenderTarget *target,
@@ -106,6 +121,19 @@ GTHREE_API
 void gthree_render_target_set_depth_texture (GthreeRenderTarget *target, GthreeTexture *texture);
 GTHREE_API
 void gthree_render_target_update_mipmap (GthreeRenderTarget *target, GthreeRenderer *renderer);
+GTHREE_API
+gboolean gthree_render_target_read_color_pixels (GthreeRenderTarget *target,
+                                                 GthreeRenderer *renderer,
+                                                 guint attachment,
+                                                 int face,
+                                                 int level,
+                                                 const cairo_rectangle_int_t *area,
+                                                 GthreeMemoryFormat format,
+                                                 guint8 *data,
+                                                 gsize size,
+                                                 gsize stride,
+                                                 gboolean flip_y,
+                                                 GError **error);
 GTHREE_API
 gboolean gthree_render_target_read_pixels (GthreeRenderTarget *target,
                                            GthreeRenderer *renderer,

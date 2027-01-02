@@ -1364,9 +1364,9 @@ gthree_renderer_get_output_color_space (GthreeRenderer *renderer)
  * @error: return location for a framebuffer failure
  *
  * Retains the selected target. Mip levels above zero require allocated mipmaps
- * and cannot use a depth texture. Applies the target's viewport and scissor in
- * physical pixels. Selecting %NULL restores the window viewport and scissor,
- * scaled by the renderer's pixel ratio.
+ * on every color attachment and cannot use a depth texture. Applies the target's
+ * viewport and scissor in physical pixels. Selecting %NULL restores the window
+ * viewport and scissor, scaled by the renderer's pixel ratio.
  * On failure restores the preceding target, or the window if that target is no
  * longer usable. Failures during rendering also fail the enclosing render call.
  *
@@ -1492,7 +1492,9 @@ mark_render_target_changed (GthreeRenderer *renderer, gboolean color, gboolean d
   if (color || depth)
     gthree_render_target_mark_changed (target, renderer);
   if (color)
-    gthree_texture_mark_image_changed (gthree_render_target_get_texture (target), renderer);
+    for (guint i = 0; i < gthree_render_target_get_n_color_attachments (target); i++)
+      gthree_texture_mark_image_changed (gthree_render_target_get_color_texture (target, i),
+                                         renderer);
   if (depth && gthree_render_target_get_depth_buffer (target))
     {
       GthreeTexture *texture = gthree_render_target_get_depth_texture (target);
@@ -1547,6 +1549,38 @@ gthree_renderer_clear_color (GthreeRenderer *renderer)
   clear (&priv->gl_state, TRUE, FALSE, FALSE);
   mark_render_target_changed (renderer, TRUE, FALSE);
 
+  gthree_renderer_pop_current (renderer);
+}
+
+/**
+ * gthree_renderer_clear_color_attachment:
+ * @renderer: an active renderer with a render target selected
+ * @attachment: zero-based color attachment index
+ * @color: linear RGBA clear value
+ *
+ * Clears a single color attachment of the selected target, respecting its scissor.
+ */
+void
+gthree_renderer_clear_color_attachment (GthreeRenderer *renderer,
+                                        guint attachment,
+                                        const graphene_vec4_t *color)
+{
+  GthreeRendererPrivate *priv = gthree_renderer_get_instance_private (renderer);
+  GthreeRenderTarget *target = priv->current_render_target;
+  g_return_if_fail (gthree_renderer_is_active (renderer));
+  g_return_if_fail (target != NULL);
+  g_return_if_fail (color != NULL);
+
+  GthreeTexture *texture = gthree_render_target_get_color_texture (target, attachment);
+  g_return_if_fail (texture != NULL);
+
+  float rgba[4];
+  graphene_vec4_to_float (color, rgba);
+  gthree_renderer_push_current (renderer);
+  gthree_gl_state_set_color_write (&priv->gl_state, TRUE);
+  glClearBufferfv (GL_COLOR, attachment, rgba);
+  gthree_render_target_mark_changed (target, renderer);
+  gthree_texture_mark_image_changed (texture, renderer);
   gthree_renderer_pop_current (renderer);
 }
 
@@ -2993,10 +3027,8 @@ render_scene (GthreeRenderer *renderer,
       if (!gthree_render_target_resolve (priv->current_render_target, renderer,
                                          &priv->render_state->error))
         goto out;
-      if (priv->current_active_mipmap_level == 0 &&
-          gthree_texture_get_mipmaps_auto_update (
-              gthree_render_target_get_texture (priv->current_render_target)))
-        gthree_render_target_update_mipmap (priv->current_render_target, renderer);
+      if (priv->current_active_mipmap_level == 0)
+        gthree_render_target_update_mipmap_auto (priv->current_render_target, renderer);
     }
 
 effects:

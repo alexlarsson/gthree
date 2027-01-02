@@ -199,6 +199,10 @@ void gthree_renderer_clear_depth (GthreeRenderer *renderer);
 GTHREE_API
 void gthree_renderer_clear_color (GthreeRenderer *renderer);
 GTHREE_API
+void gthree_renderer_clear_color_attachment (GthreeRenderer *renderer,
+                                             guint attachment,
+                                             const graphene_vec4_t *color);
+GTHREE_API
 gboolean gthree_renderer_render (GthreeRenderer *renderer,
                                  GthreeScene *scene,
                                  GthreeCamera *camera,
