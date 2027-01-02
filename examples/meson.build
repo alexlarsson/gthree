@@ -19,6 +19,7 @@ examples = [
   'points',
   'properties',
   'rendertarget',
+  'deferred-lighting',
   'shader',
   'shadow',
   'skinning',
