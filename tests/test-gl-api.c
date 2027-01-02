@@ -1119,6 +1119,26 @@ sky_cube_faces (Fixture *fixture, gconstpointer data)
       g_test_message ("face %d: %u %u %u", face, pixel[0], pixel[1], pixel[2]);
       g_assert_cmpint (pixel[0] + pixel[1] + pixel[2], >, 0);
     }
+
+  gthree_render_target_set_size (target, 17, 17);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  gthree_sky_set_sun_position (sky, graphene_vec3_y_axis ());
+  const cairo_rectangle_int_t center = { 8, 8, 1, 1 };
+  float with_sun[4], without_sun[4];
+  g_assert_true (gthree_sky_get_show_sun_disc (sky));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_true (gthree_render_target_read_pixels (
+      target, fixture->renderer, 2, 0, &center, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
+      (guint8 *) with_sun, sizeof with_sun, 0, FALSE, NULL));
+
+  g_object_set (sky, "show-sun-disc", FALSE, NULL);
+  g_assert_false (gthree_sky_get_show_sun_disc (sky));
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_true (gthree_render_target_read_pixels (
+      target, fixture->renderer, 2, 0, &center, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
+      (guint8 *) without_sun, sizeof without_sun, 0, FALSE, NULL));
+  g_assert_cmpfloat (without_sun[0], >, 0);
+  g_assert_cmpfloat (with_sun[0], >, 100 * without_sun[0]);
 }
 
 static void

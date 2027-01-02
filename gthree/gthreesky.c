@@ -14,6 +14,7 @@ typedef struct {
   float mie_coefficient;
   float mie_directional_g;
   graphene_vec3_t sun_position;
+  gboolean show_sun_disc;
   graphene_vec3_t up;
   float cloud_scale;
   float cloud_speed;
@@ -31,6 +32,7 @@ enum {
   PROP_MIE_COEFFICIENT,
   PROP_MIE_DIRECTIONAL_G,
   PROP_SUN_POSITION,
+  PROP_SHOW_SUN_DISC,
   PROP_CLOUD_SCALE,
   PROP_CLOUD_SPEED,
   PROP_CLOUD_COVERAGE,
@@ -57,6 +59,7 @@ gthree_sky_init (GthreeSky *sky)
   priv->mie_coefficient = 0.005;
   priv->mie_directional_g = 0.8;
   graphene_vec3_init (&priv->sun_position, 0, 0, 0);
+  priv->show_sun_disc = TRUE;
   graphene_vec3_init (&priv->up, 0, 1, 0);
   priv->cloud_scale = 0.0002;
   priv->cloud_speed = 0.0001;
@@ -133,6 +136,9 @@ gthree_sky_set_property (GObject *obj, guint prop_id, const GValue *value, GPara
     case PROP_SUN_POSITION:
       gthree_sky_set_sun_position (sky, g_value_get_boxed (value));
       break;
+    case PROP_SHOW_SUN_DISC:
+      gthree_sky_set_show_sun_disc (sky, g_value_get_boolean (value));
+      break;
     case PROP_CLOUD_SCALE:
       gthree_sky_set_cloud_scale (sky, g_value_get_float (value));
       break;
@@ -179,6 +185,9 @@ gthree_sky_get_property (GObject *obj, guint prop_id, GValue *value, GParamSpec 
     case PROP_SUN_POSITION:
       g_value_set_boxed (value, &priv->sun_position);
       break;
+    case PROP_SHOW_SUN_DISC:
+      g_value_set_boolean (value, priv->show_sun_disc);
+      break;
     case PROP_CLOUD_SCALE:
       g_value_set_float (value, priv->cloud_scale);
       break;
@@ -216,6 +225,7 @@ gthree_sky_set_direct_uniforms (GthreeObject *object,
                    { GTHREE_QUARK (rayleigh), priv->rayleigh },
                    { GTHREE_QUARK (mieCoefficient), priv->mie_coefficient },
                    { GTHREE_QUARK (mieDirectionalG), priv->mie_directional_g },
+                   { GTHREE_QUARK (showSunDisc), priv->show_sun_disc },
                    { GTHREE_QUARK (cloudScale), priv->cloud_scale },
                    { GTHREE_QUARK (cloudSpeed), priv->cloud_speed },
                    { GTHREE_QUARK (cloudCoverage), priv->cloud_coverage },
@@ -263,6 +273,9 @@ gthree_sky_class_init (GthreeSkyClass *klass)
   obj_props[PROP_SUN_POSITION] =
       g_param_spec_boxed ("sun-position", "Sun Position", "Sun Position", GRAPHENE_TYPE_VEC3,
                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  obj_props[PROP_SHOW_SUN_DISC] =
+      g_param_spec_boolean ("show-sun-disc", "Show Sun Disc", "Whether to draw the solar disc",
+                            TRUE, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
   obj_props[PROP_CLOUD_SCALE] =
       g_param_spec_float ("cloud-scale", "Cloud Scale", "Cloud Scale", -G_MAXFLOAT, G_MAXFLOAT,
                           0.0002f, G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
@@ -368,6 +381,28 @@ gthree_sky_get_sun_position (GthreeSky *sky)
 {
   GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
   return &priv->sun_position;
+}
+
+/**
+ * gthree_sky_set_show_sun_disc:
+ * @sky: a sky
+ * @show_sun_disc: whether the solar disc is visible, initially %TRUE
+ *
+ * Controls the bright solar disc independently of the scattered skylight.
+ */
+void
+gthree_sky_set_show_sun_disc (GthreeSky *sky, gboolean show_sun_disc)
+{
+  GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
+  priv->show_sun_disc = !!show_sun_disc;
+  g_object_notify_by_pspec (G_OBJECT (sky), obj_props[PROP_SHOW_SUN_DISC]);
+}
+
+gboolean
+gthree_sky_get_show_sun_disc (GthreeSky *sky)
+{
+  GthreeSkyPrivate *priv = gthree_sky_get_instance_private (sky);
+  return priv->show_sun_disc;
 }
 
 void

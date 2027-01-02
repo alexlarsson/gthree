@@ -749,6 +749,7 @@ static GthreeUniformsDefinition sky_uniforms[] = {
   { "mieCoefficient", GTHREE_UNIFORM_TYPE_FLOAT, &f0p005 },
   { "mieDirectionalG", GTHREE_UNIFORM_TYPE_FLOAT, &f0p8 },
   { "sunPosition", GTHREE_UNIFORM_TYPE_VECTOR3, &zerov3 },
+  { "showSunDisc", GTHREE_UNIFORM_TYPE_FLOAT, &f1 },
   { "up", GTHREE_UNIFORM_TYPE_VECTOR3, &upv3 },
   { "cloudScale", GTHREE_UNIFORM_TYPE_FLOAT, &f0p0002 },
   { "cloudSpeed", GTHREE_UNIFORM_TYPE_FLOAT, &f0p0001 },

@@ -55,6 +55,11 @@ GTHREE_API
 const graphene_vec3_t *gthree_sky_get_sun_position (GthreeSky *sky);
 
 GTHREE_API
+void gthree_sky_set_show_sun_disc (GthreeSky *sky, gboolean show_sun_disc);
+GTHREE_API
+gboolean gthree_sky_get_show_sun_disc (GthreeSky *sky);
+
+GTHREE_API
 void gthree_sky_set_up (GthreeSky *sky, const graphene_vec3_t *up);
 
 GTHREE_API
