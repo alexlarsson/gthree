@@ -31,6 +31,14 @@ GTHREE_API
 GthreeLightProbeGrid *
 gthree_light_probe_grid_new (const graphene_box_t *bounds, int nx, int ny, int nz, GError **error);
 GTHREE_API
+GthreeLightProbeGrid *gthree_light_probe_grid_new_full (const graphene_box_t *bounds,
+                                                        int nx,
+                                                        int ny,
+                                                        int nz,
+                                                        gboolean cell_centered,
+                                                        float normal_bias,
+                                                        GError **error);
+GTHREE_API
 void gthree_light_probe_grid_get_probe_position (GthreeLightProbeGrid *grid,
                                                  int x,
                                                  int y,

@@ -50,6 +50,8 @@ vec3 getLightProbeIrradiance( const in vec3 lightProbe[ 9 ], const in vec3 norma
 		vec3 boundsMin;
 		vec3 boundsMax;
 		vec3 resolution;
+		float cellCentered;
+		float probeNormalBias;
 		mat4 viewToGrid;
 		float intensity;
 		float priority;
@@ -64,16 +66,24 @@ vec3 getLightProbeIrradiance( const in vec3 lightProbe[ 9 ], const in vec3 norma
 		return texelFetch( atlas, ivec2( address % width, address / width ), 0 ).rgb;
 	}
 
-	void applyLightProbeGrid( sampler2D atlas, LightProbeGrid grid, vec3 viewPosition, vec3 worldNormal,
+	void applyLightProbeGrid( sampler2D atlas, LightProbeGrid grid, vec3 viewPosition, vec3 viewNormal, vec3 worldNormal,
 		inout vec3 irradiance, inout float priority, inout bool found ) {
 		if ( found && grid.priority < priority ) return;
 
 		vec3 position = ( grid.viewToGrid * vec4( viewPosition, 1.0 ) ).xyz;
 		vec3 fraction = ( position - grid.boundsMin ) / ( grid.boundsMax - grid.boundsMin );
-		if ( any( lessThan( fraction, vec3( 0.0 ) ) ) ||
-			any( greaterThan( fraction, vec3( 1.0 ) ) ) ) return;
+		vec3 intervals = grid.resolution - 1.0 + grid.cellCentered;
+		vec3 spacing = 1.0 / max( intervals, vec3( 1.0 ) );
+		if ( grid.probeNormalBias > 0.0 ) {
+			vec3 localNormal = transformDirection( viewNormal, grid.viewToGrid );
+			fraction += localNormal * spacing * grid.probeNormalBias;
+		}
+		vec3 margin = grid.cellCentered * 0.01 * spacing;
+		if ( ! all( greaterThanEqual( fraction, - margin ) ) ||
+			! all( lessThanEqual( fraction, 1.0 + margin ) ) ) return;
 
-		vec3 coordinate = fraction * ( grid.resolution - 1.0 );
+		vec3 coordinate = clamp( fraction * intervals - 0.5 * grid.cellCentered,
+			vec3( 0.0 ), grid.resolution - 1.0 );
 		ivec3 size = ivec3( grid.resolution );
 		ivec3 lo = ivec3( floor( coordinate ) );
 		ivec3 hi = min( lo + 1, size - 1 );

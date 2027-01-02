@@ -201,7 +201,7 @@ IncidentLight directLight;
 		#pragma unroll_loop_start
 		for ( int i = 0; i < NUM_LIGHT_PROBE_GRIDS; i ++ ) {
 			applyLightProbeGrid( lightProbeGridMaps[ i ], lightProbeGrids[ i ], geometryPosition,
-				gridNormal, gridIrradiance, gridPriority, foundGrid );
+				geometryNormal, gridNormal, gridIrradiance, gridPriority, foundGrid );
 		}
 		#pragma unroll_loop_end
 

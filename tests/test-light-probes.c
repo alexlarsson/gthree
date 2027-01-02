@@ -256,6 +256,63 @@ probe_grid_lighting (Fixture *fixture, gconstpointer data)
 }
 
 static void
+probe_grid_cell_sampling (Fixture *fixture, gconstpointer data)
+{
+  if (!fixture->renderer)
+    return;
+
+  graphene_box_t bounds;
+  graphene_box_init (&bounds, &GRAPHENE_POINT3D_INIT (-1, -1, 0.2),
+                     &GRAPHENE_POINT3D_INIT (1, 1, 1.8));
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GthreeLightProbeGrid) grid =
+                gthree_light_probe_grid_new_full (&bounds, 2, 1, 2, TRUE, 0.5, &error);
+  g_assert_no_error (error);
+  graphene_point3d_t probe;
+  gthree_light_probe_grid_get_probe_position (grid, 0, 0, 0, &probe);
+  g_assert_cmpfloat_with_epsilon (probe.x, -0.5, 0.0001);
+  g_assert_cmpfloat_with_epsilon (probe.y, 0, 0.0001);
+  g_assert_cmpfloat_with_epsilon (probe.z, 0.6, 0.0001);
+  gthree_light_probe_grid_get_probe_position (grid, 1, 0, 1, &probe);
+  g_assert_cmpfloat_with_epsilon (probe.x, 0.5, 0.0001);
+  g_assert_cmpfloat_with_epsilon (probe.z, 1.4, 0.0001);
+
+  graphene_vec3_t coefficients[GTHREE_LIGHT_PROBE_N_COEFFICIENTS] = { 0 };
+  for (int z = 0; z < 2; z++)
+    for (int x = 0; x < 2; x++)
+      {
+        graphene_vec3_init (&coefficients[0], 1 + x, 1 + z, 0);
+        gthree_light_probe_grid_set_probe_coefficients (grid, x, 0, z, coefficients);
+      }
+
+  g_autoptr(GthreeScene) scene = gthree_scene_new ();
+  g_autoptr(GthreeGeometry) plane = gthree_geometry_new_plane (4, 4, 1, 1);
+  g_autoptr(GthreeMeshLambertMaterial) material = gthree_mesh_lambert_material_new ();
+  g_autoptr(GthreeMesh) mesh = gthree_mesh_new (plane, GTHREE_MATERIAL (material));
+  g_autoptr(GthreeCamera) camera =
+                GTHREE_CAMERA (gthree_orthographic_camera_new (-1, 1, 1, -1, 0.1, 10));
+  g_autoptr(GthreeRenderTarget) target = gthree_render_target_new (9, 9);
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (grid));
+  gthree_object_add_child (GTHREE_OBJECT (scene), GTHREE_OBJECT (mesh));
+  gthree_object_set_position_xyz (GTHREE_OBJECT (camera), 0, 0, 4);
+  gthree_render_target_set_texture_format (target, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT);
+  g_assert_true (gthree_renderer_set_render_target (fixture->renderer, target, 0, 0, NULL));
+
+  float pixel[4], weight = 0.886227f / G_PI;
+  render_pixel (fixture, scene, camera, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[0], 1.5 * weight, 0.002);
+  g_assert_cmpfloat_with_epsilon (pixel[1], weight, 0.002);
+
+  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 0, 0, 0.6);
+  render_pixel (fixture, scene, camera, pixel);
+  g_assert_cmpfloat_with_epsilon (pixel[1], 1.5 * weight, 0.002);
+
+  gthree_object_set_position_xyz (GTHREE_OBJECT (mesh), 0, 0, -0.3);
+  render_pixel (fixture, scene, camera, pixel);
+  g_assert_cmpfloat (pixel[1], ==, 0);
+}
+
+static void
 probe_grid_bake (Fixture *fixture, gconstpointer data)
 {
   if (!fixture->renderer)
@@ -339,6 +396,8 @@ main (int argc, char **argv)
               cube_target_projection, teardown);
   g_test_add ("/light-probes/scene", Fixture, NULL, setup, scene_projection, teardown);
   g_test_add ("/light-probes/grid", Fixture, NULL, setup, probe_grid_lighting, teardown);
+  g_test_add ("/light-probes/grid-cell-sampling", Fixture, NULL, setup, probe_grid_cell_sampling,
+              teardown);
   g_test_add ("/light-probes/grid-bake", Fixture, NULL, setup, probe_grid_bake, teardown);
   return g_test_run ();
 }

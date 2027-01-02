@@ -21,6 +21,7 @@ typedef struct {
   graphene_point3d_t minimum;
   graphene_point3d_t maximum;
   int nx, ny, nz;
+  gboolean cell_centered;
   float priority;
   float *pixels;
   GthreeTexture *texture;
@@ -92,6 +93,41 @@ gthree_light_probe_grid_class_init (GthreeLightProbeGridClass *klass)
 GthreeLightProbeGrid *
 gthree_light_probe_grid_new (const graphene_box_t *bounds, int nx, int ny, int nz, GError **error)
 {
+  return gthree_light_probe_grid_new_full (bounds, nx, ny, nz, FALSE, 0, error);
+}
+
+/**
+ * gthree_light_probe_grid_new_full:
+ * @bounds: the box in grid coordinates
+ * @nx: number of samples along X
+ * @ny: number of samples along Y
+ * @nz: number of samples along Z
+ * @cell_centered: whether to place the probes at the centers of equal-sized cells
+ * @normal_bias: nonnegative lookup offset along the surface normal in units of probe spacing
+ * @error: return location for a configuration or allocation error
+ *
+ * Cell-centered probes sit half a cell in from each edge. At the edges the
+ * nearest probe is used. A normal bias moves the lookup away from the surface
+ * before checking the grid bounds and interpolating the samples.
+ *
+ * Returns: (transfer full) (nullable): the new grid, or %NULL on failure
+ */
+GthreeLightProbeGrid *
+gthree_light_probe_grid_new_full (const graphene_box_t *bounds,
+                                  int nx,
+                                  int ny,
+                                  int nz,
+                                  gboolean cell_centered,
+                                  float normal_bias,
+                                  GError **error)
+{
+  if (!isfinite (normal_bias) || normal_bias < 0)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "A light probe grid requires a finite nonnegative normal bias");
+      return NULL;
+    }
+
   graphene_point3d_t minimum, maximum;
   gsize count, cells;
   graphene_box_get_min (bounds, &minimum);
@@ -127,6 +163,7 @@ gthree_light_probe_grid_new (const graphene_box_t *bounds, int nx, int ny, int n
   priv->nx = nx;
   priv->ny = ny;
   priv->nz = nz;
+  priv->cell_centered = !!cell_centered;
   priv->pixels = pixels;
   priv->texture = gthree_texture_new_from_memory ((const guint8 *) pixels, width, height, stride,
                                                   GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
@@ -139,6 +176,8 @@ gthree_light_probe_grid_new (const graphene_box_t *bounds, int nx, int ny, int n
     { "boundsMin", GTHREE_UNIFORM_TYPE_VECTOR3, NULL },
     { "boundsMax", GTHREE_UNIFORM_TYPE_VECTOR3, NULL },
     { "resolution", GTHREE_UNIFORM_TYPE_VECTOR3, NULL },
+    { "cellCentered", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
+    { "probeNormalBias", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
     { "viewToGrid", GTHREE_UNIFORM_TYPE_MATRIX4, NULL },
     { "intensity", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
     { "priority", GTHREE_UNIFORM_TYPE_FLOAT, NULL },
@@ -151,6 +190,8 @@ gthree_light_probe_grid_new (const graphene_box_t *bounds, int nx, int ny, int n
   gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (boundsMax), &value);
   gthree_uniforms_setq_vec3 (priv->uniforms, GTHREE_QUARK (resolution),
                              graphene_vec3_init (&value, nx, ny, nz));
+  gthree_uniforms_setq_float (priv->uniforms, GTHREE_QUARK (cellCentered), priv->cell_centered);
+  gthree_uniforms_setq_float (priv->uniforms, GTHREE_QUARK (probeNormalBias), normal_bias);
   return grid;
 }
 
@@ -174,9 +215,14 @@ write_coefficients (float *pixels, const graphene_vec3_t *coefficients)
 }
 
 static float
-sample_coordinate (float minimum, float maximum, int count, int index)
+sample_coordinate (float minimum, float maximum, int count, int index, gboolean cell_centered)
 {
-  return minimum + (maximum - minimum) * (count == 1 ? 0.5f : (float) index / (count - 1));
+  float fraction = 0.5f;
+  if (cell_centered)
+    fraction = (index + 0.5f) / count;
+  else if (count > 1)
+    fraction = (float) index / (count - 1);
+  return minimum + (maximum - minimum) * fraction;
 }
 
 /**
@@ -196,10 +242,11 @@ gthree_light_probe_grid_get_probe_position (GthreeLightProbeGrid *grid,
 {
   GthreeLightProbeGridPrivate *priv = gthree_light_probe_grid_get_instance_private (grid);
   g_return_if_fail (valid_probe (priv, x, y, z));
-  graphene_point3d_init (position,
-                         sample_coordinate (priv->minimum.x, priv->maximum.x, priv->nx, x),
-                         sample_coordinate (priv->minimum.y, priv->maximum.y, priv->ny, y),
-                         sample_coordinate (priv->minimum.z, priv->maximum.z, priv->nz, z));
+  graphene_point3d_init (
+      position,
+      sample_coordinate (priv->minimum.x, priv->maximum.x, priv->nx, x, priv->cell_centered),
+      sample_coordinate (priv->minimum.y, priv->maximum.y, priv->ny, y, priv->cell_centered),
+      sample_coordinate (priv->minimum.z, priv->maximum.z, priv->nz, z, priv->cell_centered));
 }
 
 /**
