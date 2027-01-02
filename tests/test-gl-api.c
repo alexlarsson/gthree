@@ -1139,6 +1139,24 @@ sky_cube_faces (Fixture *fixture, gconstpointer data)
       (guint8 *) without_sun, sizeof without_sun, 0, FALSE, NULL));
   g_assert_cmpfloat (without_sun[0], >, 0);
   g_assert_cmpfloat (with_sun[0], >, 100 * without_sun[0]);
+
+  gthree_sky_set_turbidity (sky, 10);
+  gthree_sky_set_rayleigh (sky, 2);
+  gthree_sky_set_sun_position (sky, graphene_vec3_init (&sun, -0.5, 0.8660254, 0));
+  float clear[4], cloudy[4];
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_true (gthree_render_target_read_pixels (
+      target, fixture->renderer, 2, 0, &center, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
+      (guint8 *) clear, sizeof clear, 0, FALSE, NULL));
+
+  gthree_sky_set_cloud_coverage (sky, 1);
+  gthree_sky_set_cloud_density (sky, 1);
+  gthree_cube_camera_update (camera, fixture->renderer, scene);
+  g_assert_true (gthree_render_target_read_pixels (
+      target, fixture->renderer, 2, 0, &center, GTHREE_MEMORY_FORMAT_R32G32B32A32_FLOAT,
+      (guint8 *) cloudy, sizeof cloudy, 0, FALSE, NULL));
+  g_assert_cmpfloat (cloudy[0], >, clear[0]);
+  g_assert_cmpfloat (cloudy[0] * clear[2], >, clear[0] * cloudy[2]);
 }
 
 static void
