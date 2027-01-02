@@ -230,6 +230,7 @@ probe_grid_lighting (Fixture *fixture, gconstpointer data)
   gthree_light_probe_grid_get_probe_position (high, 0, 0, 0, &position);
   g_assert_cmpfloat (position.x, ==, 0);
   graphene_vec3_init (&coefficients[0], 4, 0, 0);
+  graphene_vec3_init (&coefficients[2], 0, -1, 0);
   gthree_light_probe_grid_set_probe_coefficients (high, 0, 0, 0, coefficients);
   gthree_light_set_intensity (GTHREE_LIGHT (high), 0.5);
   gthree_light_probe_grid_set_priority (high, 1);

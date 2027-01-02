@@ -96,7 +96,7 @@ vec3 getLightProbeIrradiance( const in vec3 lightProbe[ 9 ], const in vec3 norma
 			sh[ i ] = mix( mix( loYloZ, hiYloZ, t.y ), mix( loYhiZ, hiYhiZ, t.y ), t.z );
 		}
 
-		irradiance = shGetIrradianceAt( worldNormal, sh ) * grid.intensity;
+		irradiance = max( shGetIrradianceAt( worldNormal, sh ), vec3( 0.0 ) ) * grid.intensity;
 		priority = grid.priority;
 		found = true;
 	}
