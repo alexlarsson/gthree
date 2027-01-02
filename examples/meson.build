@@ -33,6 +33,7 @@ examples = [
   'tokyo',
   'instancing',
   'instancing-morph',
+  'batched-mesh',
 ]
 
 bullet_dep = dependency('bullet', required: false)
