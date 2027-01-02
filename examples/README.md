@@ -18,6 +18,7 @@ starting points after the [application guide](https://alexlarsson.github.io/gthr
 | Primitive meshes, edge and wireframe lines, shape extrusion and spline tubes | [geometry.c](geometry.c) |
 | Thick lines, points and sprites | [wide-lines.c](wide-lines.c), [points.c](points.c), [sprites.c](sprites.c) |
 | Shadows and clipping | [shadow.c](shadow.c), [clipping.c](clipping.c) |
+| Baked indirect lighting in Sponza | [lightprobes-sponza.c](lightprobes-sponza.c) |
 | Several views or a rendered texture | [multi.c](multi.c), [rendertarget.c](rendertarget.c) |
 | Dynamic reflections | [dynamic-cubemap.c](dynamic-cubemap.c) |
 | Isometric marble racing with Bullet physics, HDR lighting and textured ceramic tiles | [marble.c](marble.c), [marble-course.c](marble-course.c) (GTK 4, requires Bullet) |
@@ -42,6 +43,20 @@ under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 The model viewer's **Venice Sunset (HDR)** environment uses the 1K Radiance
 panorama by Greg Zaal, also used in the three.js examples. Gthree includes it
 under [CC0](https://polyhaven.com/license). [Source asset](https://polyhaven.com/a/venice_sunset)
+
+## Sponza light probes
+
+Run `./build/examples/lightprobes-sponza-gtk4 /path/to/Sponza/glTF/Sponza.gltf`
+or use the GTK 3 executable. Use a local copy of the
+[Khronos Sponza asset](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza)
+with its textures and buffer alongside the glTF file.
+
+Drag to look around, use **WASD** to move and **Q/E** to change height.
+Switch **Indirect lighting** off and on to compare the baked light, and use
+**Show probes** to see where the scene was sampled. Changes to the sun,
+shadows, grid density, or bounce count start a new bake.
+The default 10 × 7 × 7 grid places probes at cell centers and offsets lookups
+along the surface normal, as in the three.js example.
 
 ## Marble
 

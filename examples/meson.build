@@ -34,6 +34,7 @@ examples = [
   'instancing',
   'instancing-morph',
   'batched-mesh',
+  'lightprobes-sponza',
 ]
 
 bullet_dep = dependency('bullet', required: false)
